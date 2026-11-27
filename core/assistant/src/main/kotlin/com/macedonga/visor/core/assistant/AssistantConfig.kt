@@ -214,6 +214,62 @@ class AssistantConfigStore(context: Context) {
         }
     }
 
+    /** Every provider's saved key and models, including the active one, for an encrypted backup. */
+    fun exportSlots(): JSONObject {
+        val slots = runCatching { JSONObject(prefs.getString(SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
+        val c = _config.value
+        slots.put(c.provider.name, JSONObject().put("key", c.apiKey).put("model", c.model).put("lines", c.linesModel))
+        return slots
+    }
+
+    /** Merges saved provider slots from an encrypted backup. */
+    fun importSlots(incoming: JSONObject) {
+        val slots = runCatching { JSONObject(prefs.getString(SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
+        for (name in incoming.keys()) {
+            val o = incoming.optJSONObject(name) ?: continue
+            if (Provider.entries.none { it.name == name }) continue
+            slots.put(
+                name,
+                JSONObject()
+                    .put("key", o.optString("key"))
+                    .put("model", o.optString("model"))
+                    .put("lines", o.optString("lines")),
+            )
+        }
+        prefs.edit().putString(SLOTS, slots.toString()).apply()
+    }
+
+    /** Every Live AI provider's saved key, model, voice and URL, including the active one, for an encrypted backup. */
+    fun exportLiveSlots(): JSONObject {
+        val slots = runCatching { JSONObject(prefs.getString(LIVE_SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
+        val c = _config.value
+        c.liveProvider?.let { p ->
+            slots.put(
+                p.name,
+                JSONObject().put("key", c.effectiveLiveKey).put("model", c.liveModel).put("voice", c.liveVoice).put("url", c.effectiveLiveApi),
+            )
+        }
+        return slots
+    }
+
+    /** Merges saved Live AI provider slots from an encrypted backup. */
+    fun importLiveSlots(incoming: JSONObject) {
+        val slots = runCatching { JSONObject(prefs.getString(LIVE_SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
+        for (name in incoming.keys()) {
+            val o = incoming.optJSONObject(name) ?: continue
+            if (Provider.entries.none { it.name == name && it.live }) continue
+            slots.put(
+                name,
+                JSONObject()
+                    .put("key", o.optString("key"))
+                    .put("model", o.optString("model"))
+                    .put("voice", o.optString("voice"))
+                    .put("url", o.optString("url")),
+            )
+        }
+        prefs.edit().putString(LIVE_SLOTS, slots.toString()).apply()
+    }
+
     fun update(change: (AssistantConfig) -> AssistantConfig) {
         val before = _config.value
         val next = change(before)
