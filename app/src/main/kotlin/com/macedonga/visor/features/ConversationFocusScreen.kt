@@ -79,6 +79,7 @@ fun ConversationFocusScreen(model: FeaturesModel = hiltViewModel()) {
         if (allowed) item(key = "start") {
             val host = LocalHost.current
             val holds = model.features.holdStartsFocus(host.state)
+            val onWear by model.features.focusOnWear.collectAsStateWithLifecycle()
             val before = host.settings.value(HOLD_KEY)?.let { specOf(host.settings, HOLD_KEY).words(it) }
             Column {
                 SectionLabel(stringResource(R.string.cf_start))
@@ -91,6 +92,7 @@ fun ConversationFocusScreen(model: FeaturesModel = hiltViewModel()) {
                             locked = !host.ready, busy = HOLD_KEY in host.state.pending,
                         )
                     },
+                    row { ToggleRow(stringResource(R.string.cf_on_wear), onWear, onChange = model.features::setFocusOnWear) },
                 )
             }
         }

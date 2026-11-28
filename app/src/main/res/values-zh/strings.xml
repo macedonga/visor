@@ -961,6 +961,7 @@
     <string name="feature_follow_ups_use">先提问，回答后继续说话即可。</string>
     <string name="cf_start">开启</string>
     <string name="cf_hold">长按即可开启</string>
+    <string name="cf_on_wear">戴上即可开启</string>
     <string name="feature_alarms">闹钟</string>
     <string name="feature_alarms_about">用语音设置闹钟，由眼镜响铃提醒。</string>
     <string name="feature_alarms_use">说“Hey Meta，设一个 7 点的闹钟”。</string>

@@ -109,6 +109,11 @@ class Features @Inject constructor(
     /** Conversation focus's style and how much louder the voice is, as last chosen here. */
     val focus: StateFlow<Pair<FocusStyle, Int>> = _focus.asStateFlow()
 
+    private val _onWear = MutableStateFlow(prefs.getBoolean(FOCUS_ON_WEAR, false))
+
+    /** Whether putting the glasses on starts conversation focus (#137). */
+    val focusOnWear: StateFlow<Boolean> = _onWear.asStateFlow()
+
     private val _tested = MutableStateFlow(prefs.getBoolean(HEARING_TESTED, false))
 
     /** Whether a hearing test made hearing correction's profile, kept here as the Meta app keeps it. */
@@ -131,6 +136,7 @@ class Features @Inject constructor(
                 refused.value = load(REFUSED)
                 restart.value = loadRestart()
                 _focus.value = loadFocus()
+                _onWear.value = prefs.getBoolean(FOCUS_ON_WEAR, false)
                 _tested.value = prefs.getBoolean(HEARING_TESTED, false)
             }
         }
@@ -212,6 +218,11 @@ class Features @Inject constructor(
         _focus.value = style to v
         prefs.edit().putInt(FOCUS_STYLE, style.ordinal).putInt(FOCUS_VOLUME, v).apply()
         if (ready) hearing.tune(style, v)
+    }
+
+    fun setFocusOnWear(on: Boolean) {
+        _onWear.value = on
+        prefs.edit().putBoolean(FOCUS_ON_WEAR, on).apply()
     }
 
     fun hearingTested() {
@@ -352,6 +363,7 @@ class Features @Inject constructor(
         const val HOLD_BEFORE = "hold_before"
         const val FOCUS_STYLE = "focus_style"
         const val FOCUS_VOLUME = "focus_volume"
+        const val FOCUS_ON_WEAR = "focus_on_wear"
         const val HEARING_TESTED = "hearing_tested"
         const val RESTART_BOOT = "restart_boot"
     }

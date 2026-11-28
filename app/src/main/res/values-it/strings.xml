@@ -1002,6 +1002,7 @@
     <string name="feature_follow_ups_use">Chiedi qualcosa, poi continua a parlare dopo la risposta.</string>
     <string name="cf_start">Avvio</string>
     <string name="cf_hold">Tieni premuto per avviarlo</string>
+    <string name="cf_on_wear">Si avvia quando li indossi</string>
     <string name="feature_alarms">Sveglie</string>
     <string name="feature_alarms_about">Imposta le sveglie con la voce e gli occhiali le fanno suonare.</string>
     <string name="feature_alarms_use">Di\' “Hey Meta, metti una sveglia alle 7”.</string>

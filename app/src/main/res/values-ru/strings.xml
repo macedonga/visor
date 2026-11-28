@@ -1044,6 +1044,7 @@
     <string name="feature_follow_ups_use">Задайте вопрос и продолжайте говорить после ответа.</string>
     <string name="cf_start">Запуск</string>
     <string name="cf_hold">Запуск касанием с удержанием</string>
+    <string name="cf_on_wear">Запуск, когда очки надеты</string>
     <string name="feature_alarms">Будильники</string>
     <string name="feature_alarms_about">Ставьте будильники голосом, а очки будут звонить.</string>
     <string name="feature_alarms_use">Скажите «Hey Meta, поставь будильник на 7».</string>

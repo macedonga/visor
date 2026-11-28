@@ -1009,6 +1009,7 @@
     <string name="feature_follow_ups_use">Ask something, then keep talking after the answer.</string>
     <string name="cf_start">Start</string>
     <string name="cf_hold">Tap and hold starts it</string>
+    <string name="cf_on_wear">Putting them on starts it</string>
     <string name="feature_alarms">Alarms</string>
     <string name="feature_alarms_about">Set alarms with your voice, and the glasses ring them.</string>
     <string name="feature_alarms_use">Say “Hey Meta, set an alarm for 7”.</string>
