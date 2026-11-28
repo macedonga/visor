@@ -243,6 +243,17 @@
     <string name="live_problem_vpn">Escludi Visor dalla VPN.</string>
     <string name="live_drops">Lo streaming si interrompe spesso</string>
     <string name="live_use_glasses_host">Usa il Wi-Fi degli occhiali</string>
+    <string name="live_problem_local_network">Visor ha bisogno dell\'accesso alla rete locale.</string>
+    <string name="live_problem_no_network">Imposta una rete Wi-Fi nelle impostazioni della visione live.</string>
+    <string name="live_settings_wifi">Wi-Fi</string>
+    <string name="live_wifi_connection">Connessione</string>
+    <string name="live_wifi_direct">Wi-Fi Direct</string>
+    <string name="live_wifi_glasses">Wi-Fi degli occhiali</string>
+    <string name="live_wifi_network">Rete Wi-Fi</string>
+    <string name="live_wifi_network_auto">Come il telefono</string>
+    <string name="live_wifi_password_saved">Salvata sugli occhiali</string>
+    <string name="live_wifi_password_hint">Password (lascia vuoto se salvata sugli occhiali)</string>
+    <string name="live_wifi_network_note">Gli occhiali si collegano a questo Wi-Fi e trasmettono al telefono sulla rete locale. Usa una rete a 2,4 GHz: il 5 GHz a 80 MHz blocca il Wi-Fi degli occhiali.</string>
     <string name="language_voice">Voce</string>
     <string name="voice_ai_named">%1$s (voce IA)</string>
     <string name="voice_pitch_higher">Tono più alto</string>
@@ -330,6 +341,7 @@
     <string name="meta_ai_on_glasses">Fatto dagli occhiali</string>
     <string name="meta_ai_too_late">Troppo tardi per gli occhiali</string>
     <string name="meta_ai_phone">Telefono</string>
+    <string name="meta_ai_voice_question">Domanda a voce</string>
     <string name="meta_ai_call">Chiama %1$s</string>
     <string name="meta_ai_text">Scrivi a %1$s</string>
     <string name="meta_ai_reply">Rispondi a %1$s</string>
@@ -631,6 +643,7 @@
     <string name="ai_chatgpt_expired">Disconnesso: accedi di nuovo</string>
     <string name="ai_chatgpt_failed">Accesso non riuscito: %1$s</string>
     <string name="ai_web_unavailable">Questo modello non può cercare sul web</string>
+    <string name="ai_audio_unavailable">Questo modello non accetta audio</string>
     <string name="ai_key_checking">Chiedo al fornitore…</string>
     <plurals name="ai_key_works">
         <item quantity="one">Funziona · %d modello</item>
@@ -644,6 +657,8 @@
     <string name="ai_other_model">Inserisci l\'ID di un modello…</string>
     <string name="ai_lines_model">Modello per i riassunti del giorno</string>
     <string name="ai_same_model">Stesso modello</string>
+    <string name="ai_live_same_sub">Riconoscimento vocale e il modello sopra</string>
+    <string name="ai_live_audio_sub">Modello audio dal vivo</string>
     <string name="ai_section_answers">Come risponde</string>
     <string name="ai_voice">Voce</string>
     <string name="ai_voice_glasses">Quella degli occhiali</string>
@@ -661,7 +676,9 @@
     <string name="ai_tts_trying">La sta dicendo…</string>
     <string name="ai_glasses_voice">Voce degli occhiali</string>
     <string name="ai_glasses_voice_sub">Spento, le risposte sono dette con la voce del telefono.</string>
+    <string name="ai_audio_input">Invia l\'audio della voce</string>
     <string name="ai_vision">Usa la fotocamera</string>
+    <string name="ai_always_photo">Foto a ogni domanda</string>
     <string name="ai_voice_photos">Foto con la voce</string>
     <string name="ai_web">Cerca sul web</string>
     <string name="ai_quiet_actions">Nessuna risposta se le azioni riescono</string>
@@ -985,6 +1002,7 @@
     <string name="feature_follow_ups_use">Chiedi qualcosa, poi continua a parlare dopo la risposta.</string>
     <string name="cf_start">Avvio</string>
     <string name="cf_hold">Tieni premuto per avviarlo</string>
+    <string name="cf_on_wear">Si avvia quando li indossi</string>
     <string name="feature_alarms">Sveglie</string>
     <string name="feature_alarms_about">Imposta le sveglie con la voce e gli occhiali le fanno suonare.</string>
     <string name="feature_alarms_use">Di\' “Hey Meta, metti una sveglia alle 7”.</string>

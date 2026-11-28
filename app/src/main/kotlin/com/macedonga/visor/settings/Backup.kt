@@ -30,6 +30,7 @@ import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.media.BroadcastCodec
 import com.macedonga.visor.core.media.LiveOverlay
 import com.macedonga.visor.core.media.LiveSettingsStore
+import com.macedonga.visor.core.media.LiveWifi
 import com.macedonga.visor.core.media.StreamQuality
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.GlassesSettings
@@ -119,11 +120,13 @@ class Backups @Inject constructor(
                 "assistant",
                 JSONObject()
                     .put("enabled", a.enabled).put("provider", a.provider.name).put("model", a.model).put("linesModel", a.linesModel)
-                    .put("baseUrl", a.baseUrl).put("webSearch", a.webSearch).put("vision", a.vision).put("voicePhotos", a.voicePhotos).put("glassesVoice", a.tts == TtsPath.GLASSES).put("quietAfterActions", a.quietAfterActions).put("speechLanguage", a.speechLanguage)
+                    .put("baseUrl", a.baseUrl).put("webSearch", a.webSearch).put("audioInput", a.audioInput).put("vision", a.vision).put("alwaysPhoto", a.alwaysPhoto).put("voicePhotos", a.voicePhotos).put("glassesVoice", a.tts == TtsPath.GLASSES).put("quietAfterActions", a.quietAfterActions).put("speechLanguage", a.speechLanguage)
                     .put("instructions", a.instructions).put("memoryMinutes", a.memoryMinutes)
                     .put("answerWaitSeconds", a.answerWaitSeconds)
-                    // The speech service's key stays out, like the model's.
-                    .put("tts", a.tts.name).put("ttsBaseUrl", a.ttsBaseUrl).put("ttsModel", a.ttsModel).put("ttsVoice", a.ttsVoice),
+                    // The speech service's and Live AI's keys stay out, like the model's.
+                    .put("tts", a.tts.name).put("ttsBaseUrl", a.ttsBaseUrl).put("ttsModel", a.ttsModel).put("ttsVoice", a.ttsVoice)
+                    .put("liveProvider", a.liveProvider?.name.orEmpty()).put("liveBaseUrl", a.liveBaseUrl)
+                    .put("liveModel", a.liveModel).put("liveVoice", a.liveVoice),
             )
             .put("notifications", JSONObject().put("enabled", notify.enabled.value).put("onlyLocked", notify.onlyLocked.value).put("muted", JSONArray(apps.muted.value.sorted())))
             .put("import", import.mode.value.name)
@@ -133,7 +136,9 @@ class Backups @Inject constructor(
                 JSONObject()
                     .put("manual", l.manual).put("quality", l.quality.name).put("bitrate", l.bitrate).put("frameRate", l.frameRate)
                     .put("overlays", JSONArray(l.overlays.map { it.name })).put("replaySeconds", l.replaySeconds)
-                    .put("listen", l.listen).put("rtmpUrl", l.rtmpUrl).put("rtmpCodec", l.rtmpCodec.name).put("glassesHost", l.glassesHost),
+                    .put("listen", l.listen).put("rtmpUrl", l.rtmpUrl).put("rtmpCodec", l.rtmpCodec.name)
+                    // The Wi-Fi password stays out, like the stream key.
+                    .put("wifi", l.wifi.name).put("glassesHost", l.glassesHost).put("wifiSsid", l.wifiSsid).put("wifiOpen", l.wifiOpen),
             )
             .put("pins", JSONArray(pins.ids.value))
             // The servers without their keys and sign-ins, which stay on this phone.
@@ -187,7 +192,9 @@ class Backups @Inject constructor(
                     linesModel = o.optString("linesModel", it.linesModel),
                     baseUrl = o.optString("baseUrl", it.baseUrl),
                     webSearch = o.optBoolean("webSearch", it.webSearch),
+                    audioInput = o.optBoolean("audioInput", it.audioInput),
                     vision = o.optBoolean("vision", it.vision),
+                    alwaysPhoto = o.optBoolean("alwaysPhoto", it.alwaysPhoto),
                     voicePhotos = o.optBoolean("voicePhotos", it.voicePhotos),
                     // Older backups carry only the glassesVoice boolean.
                     tts = TtsPath.entries.firstOrNull { p -> p.name == o.optString("tts") }
@@ -200,6 +207,14 @@ class Backups @Inject constructor(
                     instructions = o.optString("instructions", it.instructions),
                     memoryMinutes = o.optInt("memoryMinutes", it.memoryMinutes),
                     answerWaitSeconds = o.optInt("answerWaitSeconds", it.answerWaitSeconds),
+                    liveProvider = if (o.has("liveProvider")) {
+                        o.optString("liveProvider").takeIf { s -> s.isNotEmpty() }
+                            ?.let { s -> runCatching { Provider.valueOf(s) }.getOrNull() }
+                            ?.takeIf { p -> p.live }
+                    } else it.liveProvider,
+                    liveBaseUrl = o.optString("liveBaseUrl", it.liveBaseUrl),
+                    liveModel = o.optString("liveModel", it.liveModel),
+                    liveVoice = o.optString("liveVoice", it.liveVoice),
                 )
             }
         }
@@ -242,7 +257,11 @@ class Backups @Inject constructor(
                     listen = o.optBoolean("listen", it.listen),
                     rtmpUrl = o.optString("rtmpUrl", it.rtmpUrl),
                     rtmpCodec = runCatching { BroadcastCodec.valueOf(o.getString("rtmpCodec")) }.getOrDefault(it.rtmpCodec),
-                    glassesHost = o.optBoolean("glassesHost", it.glassesHost),
+                    // Older backups carry only the glassesHost boolean.
+                    wifi = LiveWifi.entries.firstOrNull { w -> w.name == o.optString("wifi") }
+                        ?: if (!o.has("glassesHost")) it.wifi else if (o.optBoolean("glassesHost")) LiveWifi.GLASSES else LiveWifi.DIRECT,
+                    wifiSsid = o.optString("wifiSsid", it.wifiSsid),
+                    wifiOpen = o.optBoolean("wifiOpen", it.wifiOpen),
                 )
             }
         }

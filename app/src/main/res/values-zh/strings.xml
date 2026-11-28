@@ -238,6 +238,17 @@
     <string name="live_problem_vpn">请将 Visor 从 VPN 中排除。</string>
     <string name="live_drops">画面持续掉线</string>
     <string name="live_use_glasses_host">使用眼镜的 Wi-Fi</string>
+    <string name="live_problem_local_network">Visor 需要本地网络权限。</string>
+    <string name="live_problem_no_network">请在实时画面设置中配置 Wi-Fi 网络。</string>
+    <string name="live_settings_wifi">Wi-Fi</string>
+    <string name="live_wifi_connection">连接方式</string>
+    <string name="live_wifi_direct">Wi-Fi 直连</string>
+    <string name="live_wifi_glasses">眼镜 Wi-Fi</string>
+    <string name="live_wifi_network">Wi-Fi 网络</string>
+    <string name="live_wifi_network_auto">与手机相同</string>
+    <string name="live_wifi_password_saved">使用眼镜已保存的密码</string>
+    <string name="live_wifi_password_hint">密码（若眼镜已保存可留空）</string>
+    <string name="live_wifi_network_note">眼镜会加入此 Wi-Fi 并通过局域网向手机推流。建议使用 2.4 GHz 网络：80 MHz 频宽的 5 GHz 网络会导致眼镜 Wi-Fi 卡死。</string>
     <string name="language_voice">语音</string>
     <string name="voice_ai_named">%1$s（AI 音色）</string>
     <string name="voice_pitch_higher">音调偏高</string>
@@ -324,6 +335,7 @@
     <string name="meta_ai_on_glasses">已在眼镜上完成</string>
     <string name="meta_ai_too_late">太迟了，眼镜已错过</string>
     <string name="meta_ai_phone">手机</string>
+    <string name="meta_ai_voice_question">语音提问</string>
     <string name="meta_ai_call">呼叫%1$s</string>
     <string name="meta_ai_text">给%1$s发短信</string>
     <string name="meta_ai_reply">回复%1$s</string>
@@ -613,6 +625,7 @@
     <string name="ai_chatgpt_expired">已退出登录：请重新登录</string>
     <string name="ai_chatgpt_failed">登录失败：%1$s</string>
     <string name="ai_web_unavailable">此模型无法搜索网页</string>
+    <string name="ai_audio_unavailable">此模型不支持音频输入</string>
     <string name="ai_key_checking">正在向服务商验证…</string>
     <plurals name="ai_key_works">
         <item quantity="other">可用 · %d 个模型</item>
@@ -625,6 +638,8 @@
     <string name="ai_other_model">输入模型 ID…</string>
     <string name="ai_lines_model">每日摘要所用模型</string>
     <string name="ai_same_model">与上面相同</string>
+    <string name="ai_live_same_sub">使用语音识别与上方模型</string>
+    <string name="ai_live_audio_sub">实时语音模型</string>
     <string name="ai_section_answers">回答方式</string>
     <string name="ai_voice">语音</string>
     <string name="ai_voice_glasses">眼镜自带</string>
@@ -642,7 +657,9 @@
     <string name="ai_tts_trying">正在播放…</string>
     <string name="ai_glasses_voice">眼镜自带语音</string>
     <string name="ai_glasses_voice_sub">关闭后，回答会用手机的声音朗读。</string>
+    <string name="ai_audio_input">直接发送语音音频</string>
     <string name="ai_vision">使用相机</string>
+    <string name="ai_always_photo">每次提问都附带照片</string>
     <string name="ai_voice_photos">语音拍照</string>
     <string name="ai_web">搜索网页</string>
     <string name="ai_quiet_actions">操作成功时保持安静</string>
@@ -944,6 +961,7 @@
     <string name="feature_follow_ups_use">先提问，回答后继续说话即可。</string>
     <string name="cf_start">开启</string>
     <string name="cf_hold">长按即可开启</string>
+    <string name="cf_on_wear">戴上即可开启</string>
     <string name="feature_alarms">闹钟</string>
     <string name="feature_alarms_about">用语音设置闹钟，由眼镜响铃提醒。</string>
     <string name="feature_alarms_use">说“Hey Meta，设一个 7 点的闹钟”。</string>

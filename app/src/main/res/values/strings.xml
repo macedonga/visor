@@ -244,6 +244,17 @@
     <string name="live_problem_vpn">Exclude Visor from the VPN.</string>
     <string name="live_drops">The stream keeps dropping</string>
     <string name="live_use_glasses_host">Use the glasses\' Wi-Fi</string>
+    <string name="live_problem_local_network">Visor needs local network access.</string>
+    <string name="live_problem_no_network">Set a Wi-Fi network in Live view settings.</string>
+    <string name="live_settings_wifi">Wi-Fi</string>
+    <string name="live_wifi_connection">Connection</string>
+    <string name="live_wifi_direct">Wi-Fi Direct</string>
+    <string name="live_wifi_glasses">Glasses\' Wi-Fi</string>
+    <string name="live_wifi_network">Wi-Fi network</string>
+    <string name="live_wifi_network_auto">Same as phone</string>
+    <string name="live_wifi_password_saved">Saved on glasses</string>
+    <string name="live_wifi_password_hint">Password (leave blank if saved on glasses)</string>
+    <string name="live_wifi_network_note">The glasses join this Wi-Fi and stream to the phone over the local network. Use a 2.4 GHz network: 5 GHz at 80 MHz stalls the glasses\' Wi-Fi.</string>
     <string name="language_voice">Voice</string>
     <string name="voice_ai_named">%1$s (AI voice)</string>
     <string name="voice_pitch_higher">Higher pitch</string>
@@ -331,6 +342,7 @@
     <string name="meta_ai_on_glasses">Done on the glasses</string>
     <string name="meta_ai_too_late">Too late for the glasses</string>
     <string name="meta_ai_phone">Phone</string>
+    <string name="meta_ai_voice_question">Voice question</string>
     <string name="meta_ai_call">Call %1$s</string>
     <string name="meta_ai_text">Text %1$s</string>
     <string name="meta_ai_reply">Reply to %1$s</string>
@@ -635,6 +647,7 @@
     <string name="ai_chatgpt_expired">Signed out: sign in again</string>
     <string name="ai_chatgpt_failed">Sign-in failed: %1$s</string>
     <string name="ai_web_unavailable">This model can\'t search the web</string>
+    <string name="ai_audio_unavailable">This model can\'t take audio</string>
     <string name="ai_key_checking">Asking the provider…</string>
     <plurals name="ai_key_works">
         <item quantity="one">Works · %d model</item>
@@ -648,6 +661,8 @@
     <string name="ai_other_model">Enter a model ID…</string>
     <string name="ai_lines_model">Day summary model</string>
     <string name="ai_same_model">Same model</string>
+    <string name="ai_live_same_sub">Speech recognition and the model above</string>
+    <string name="ai_live_audio_sub">Live audio model</string>
     <string name="ai_section_answers">How it answers</string>
     <string name="ai_voice">Voice</string>
     <string name="ai_voice_glasses">The glasses\' own</string>
@@ -665,7 +680,9 @@
     <string name="ai_tts_trying">Saying it…</string>
     <string name="ai_glasses_voice">Glasses\' own voice</string>
     <string name="ai_glasses_voice_sub">Off, answers are spoken with the phone\'s voice.</string>
+    <string name="ai_audio_input">Send voice audio</string>
     <string name="ai_vision">Use the camera</string>
+    <string name="ai_always_photo">Photo with every question</string>
     <string name="ai_voice_photos">Voice photos</string>
     <string name="ai_web">Search the web</string>
     <string name="ai_quiet_actions">Silent when actions succeed</string>
@@ -992,6 +1009,7 @@
     <string name="feature_follow_ups_use">Ask something, then keep talking after the answer.</string>
     <string name="cf_start">Start</string>
     <string name="cf_hold">Tap and hold starts it</string>
+    <string name="cf_on_wear">Putting them on starts it</string>
     <string name="feature_alarms">Alarms</string>
     <string name="feature_alarms_about">Set alarms with your voice, and the glasses ring them.</string>
     <string name="feature_alarms_use">Say “Hey Meta, set an alarm for 7”.</string>

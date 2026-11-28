@@ -38,6 +38,8 @@ class GlassesEars(
     private val onPartial: ((String) -> Unit)? = null,
     /** The recogniser's confidence in the utterance [onUtterance] gets next, from 0 to 1, when it says. */
     private val onConfidence: (Float) -> Unit = {},
+    /** Keep the decoded 16 kHz audio for [wav], even if the phone cannot run speech recognition. */
+    private val keepAudio: Boolean = false,
 ) {
     private val main = Handler(Looper.getMainLooper())
 
@@ -47,116 +49,78 @@ class GlassesEars(
     private var pipe: Array<ParcelFileDescriptor>? = null
     private var writer: Thread? = null
     private val queue = LinkedBlockingQueue<ShortArray>(800)
-    private var opus: MediaCodec? = null
-    private val info = MediaCodec.BufferInfo()
+    private var decoder: MicOpusDecoder? = null
+
+    private class Piece(val atMs: Long, val samples: ShortArray)
+    private val recorded = ArrayDeque<Piece>()
+    private var recordedSamples = 0
+    private var takenUntilMs = Long.MIN_VALUE
 
     @Volatile
     private var accepting = false
+    @Volatile
+    private var recognizing = false
     private var usingOnDevice = false
     private var reconnected = false
     @Volatile
     private var closed = false
 
-    // The glasses' audio clock: the newest packet's time, and where the current utterance began.
+    // The glasses' audio clock: the newest packet's time, and where the current utterance began. An ears hears s0 or
+    // the headset, never both, so one of the two clocks stays 0.
     @Volatile
-    private var clockMs = 0L
+    private var headsetMs = 0L
+    private val clockMs: Long get() = (decoder?.clockMs ?: 0L) + headsetMs
     @Volatile
     private var speechFrom = 0L
-
-    // A chunk that did not parse, for the log.
-    private var odd: ByteArray? = null
 
     /** From now on audio is taken; the recogniser starts on the main thread and reads what was queued meanwhile. */
     fun start() {
         if (accepting || closed) return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return onProblem("hearing the glasses needs Android 13 or newer")
-        if (!SpeechRecognizer.isRecognitionAvailable(context)) return onProblem("this phone has no speech recognition")
-        // The recogniser wants the microphone permission even when the audio is handed to it.
-        if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            return onProblem("speech recognition needs the microphone permission; allow it under Meta AI")
+        val canRecognize = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            SpeechRecognizer.isRecognitionAvailable(context) &&
+            context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!canRecognize && !keepAudio) {
+            when {
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> onProblem("hearing the glasses needs Android 13 or newer")
+                !SpeechRecognizer.isRecognitionAvailable(context) -> onProblem("this phone has no speech recognition")
+                else -> onProblem("speech recognition needs the microphone permission; allow it under Meta AI")
+            }
+            return
         }
-        opus = runCatching { opusDecoder() }.getOrElse {
+        decoder = runCatching { MicOpusDecoder(onProblem) }.getOrElse {
             onProblem("no Opus decoder: ${it.message}")
             return
         }
         accepting = true
-        main.post { listen() }
+        recognizing = canRecognize
+        if (canRecognize) main.post { listen() }
     }
 
-    /**
-     * One chunk from the glasses' s0 stream, repeated records of either `[u32 LE len][u32 LE ms][u32 BE opus len]
-     * [u32 BE range][opus]` (a follow-up) or `[u32 BE len][opus]` (the question itself, as the glasses send it in Italian,
-     * with no time: each packet's own length is counted). Audio-only glasses group their packets: `[u32 LE len][u32 LE ms]
-     * [5 bytes]`, then `[u32 LE opus len][opus]` up to len (#80).
-     */
+    /** One chunk from the glasses' s0 microphone stream. */
     fun hear(chunk: ByteArray) {
         if (!accepting) return
-        val b = ByteBuffer.wrap(chunk)
-        // A little-endian length read big-endian is far larger than the chunk, so this tells the two apart.
-        if (b.remaining() >= 5 && b.getInt(0) in 1..b.remaining() - 4) {
-            while (b.remaining() >= 5) {
-                val n = b.int
-                if (n <= 0 || n > b.remaining()) {
-                    if (odd == null) odd = chunk
-                    return
-                }
-                val packet = ByteArray(n).also { b.get(it) }
-                decode(packet, clockMs)
-                clockMs += opusDurationUs(packet) / 1000
-            }
-            return
-        }
-        while (b.remaining() >= 16) {
-            val at = b.position()
-            b.order(ByteOrder.LITTLE_ENDIAN)
-            val len = b.int
-            val ms = b.int.toLong() and 0xFFFFFFFFL
-            b.order(ByteOrder.BIG_ENDIAN)
-            val opusLen = b.int
-            b.int
-            if (opusLen in 1..b.remaining()) {
-                val packet = ByteArray(opusLen).also { b.get(it) }
-                clockMs = ms
-                decode(packet, ms)
-            } else if (!grouped(b, at, len, ms)) {
-                if (odd == null) odd = chunk
-                return
-            }
-        }
+        decoder?.decode(chunk, ::take)
+    }
+
+    private fun take(samples: ShortArray, ms: Long) {
+        if (keepAudio) keep(samples, ms)
+        if (recognizing) queue.offer(samples)
     }
 
     /** 16 kHz 16-bit mono PCM, from the glasses' microphone as a headset rather than from s0. */
     fun hearPcm(samples: ShortArray) {
-        if (accepting) queue.offer(samples)
-    }
-
-    /** A grouped record starting at [at]; false unless its packets fill it exactly. */
-    private fun grouped(b: ByteBuffer, at: Int, len: Int, ms: Long): Boolean {
-        val end = at + 4 + len
-        if (len < GROUP_HEAD + 5 || end > b.limit()) return false
-        b.order(ByteOrder.LITTLE_ENDIAN).position(at + 4 + GROUP_HEAD)
-        val packets = ArrayList<ByteArray>()
-        while (b.position() + 4 <= end) {
-            val n = b.int
-            if (n <= 0 || n > end - b.position()) return false
-            packets += ByteArray(n).also { b.get(it) }
-        }
-        if (b.position() != end) return false
-        var t = ms
-        for (packet in packets) {
-            clockMs = t
-            decode(packet, t)
-            t += opusDurationUs(packet) / 1000
-        }
-        return true
+        if (!accepting) return
+        take(samples, headsetMs)
+        headsetMs += samples.size * 1000L / RATE
     }
 
     /** The stream ended: what is queued still goes to the recogniser, then it hears the end and gives its result. */
     fun finish() {
         if (!accepting) return
         accepting = false
-        odd?.let { c -> onProblem("a microphone chunk of ${c.size} bytes did not parse: " + c.toHexString(0, minOf(64, c.size))) }
-        queue.offer(END)
+        decoder?.drain(::take)
+        decoder?.reportOdd()
+        if (recognizing) queue.offer(END) else main.post { close() }
     }
 
     /** Everything stops now, results or not. */
@@ -165,10 +129,50 @@ class GlassesEars(
         main.post { close() }
     }
 
-    @Synchronized
-    private fun decode(packet: ByteArray, ms: Long) {
-        val codec = opus ?: return
-        runCatching { codec.decode16k(packet, ms * 1000, info).forEach { queue.offer(it) } }
+    /**
+     * The recorded audio as 16 kHz 16-bit mono WAV: from [fromMs] to [toMs] when an utterance's span is given, else
+     * everything heard since the last take. Null when shorter than [minMs] or silent.
+     */
+    fun wav(fromMs: Long? = null, toMs: Long? = null, minMs: Long = MIN_AUDIO_MS): ByteArray? {
+        val samples = synchronized(recorded) {
+            if (recorded.isEmpty()) return null
+            val last = recorded.last()
+            val end = toMs ?: (last.atMs + last.samples.size * 1000L / RATE)
+            val start = when {
+                fromMs != null && fromMs < end -> maxOf(takenUntilMs, fromMs - PRE_ROLL_MS)
+                fromMs != null -> maxOf(takenUntilMs, end - MAX_UTTERANCE_MS)
+                else -> takenUntilMs
+            }
+            val pieces = recorded.filter { it.atMs + it.samples.size * 1000L / RATE > start && it.atMs <= end }
+            val total = pieces.sumOf { it.samples.size }
+            if (total < minMs * RATE / 1000) return null
+            val all = ShortArray(total).also { out ->
+                var at = 0
+                for (p in pieces) {
+                    p.samples.copyInto(out, at)
+                    at += p.samples.size
+                }
+            }
+            val firstLoud = all.indexOfFirst { kotlin.math.abs(it.toInt()) >= SILENCE_FLOOR }
+            if (firstLoud < 0) return null
+            val trimFrom = if (fromMs == null) (firstLoud - (PRE_ROLL_MS * RATE / 1000).toInt()).coerceAtLeast(0) else 0
+            val trimmed = if (trimFrom > 0) all.copyOfRange(trimFrom, all.size) else all
+            if (trimmed.size < minMs * RATE / 1000) return null
+            takenUntilMs = maxOf(takenUntilMs, end)
+            trimmed
+        }
+        return wav16k(samples)
+    }
+
+    private fun keep(samples: ShortArray, ms: Long) {
+        if (samples.isEmpty()) return
+        synchronized(recorded) {
+            recorded.addLast(Piece(ms, samples))
+            recordedSamples += samples.size
+            while (recordedSamples > MAX_RECORDED_SAMPLES && recorded.size > 1) {
+                recordedSamples -= recorded.removeFirst().samples.size
+            }
+        }
     }
 
     private fun listen() {
@@ -233,10 +237,8 @@ class GlassesEars(
             r.destroy()
         }
         recognizer = null
-        synchronized(this) {
-            opus?.let { runCatching { it.stop() }; it.release() }
-            opus = null
-        }
+        decoder?.close()
+        decoder = null
         onDone()
     }
 
@@ -335,13 +337,161 @@ class GlassesEars(
 
     private companion object {
         const val RATE = 16_000
-        // A grouped record's head after its length: the time and five bytes not decoded yet.
-        const val GROUP_HEAD = 9
         const val RESTARTS = 5
         const val RESTART_WINDOW_MS = 5_000L
+        const val MIN_AUDIO_MS = 200L
+        const val PRE_ROLL_MS = 500L
+        const val MAX_UTTERANCE_MS = 15_000L
+        const val MAX_RECORDED_SAMPLES = 30 * RATE
+        const val SILENCE_FLOOR = 150
         val END = ShortArray(0)
         /** Languages the on-device recogniser turned out not to hold, for the life of the process. */
         val notOnDevice: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    }
+}
+
+/** 16-bit mono PCM at 16 kHz in a RIFF WAVE container, for providers that take WAV audio input. */
+internal fun wav16k(samples: ShortArray): ByteArray {
+    val dataBytes = samples.size * 2
+    val b = ByteBuffer.allocate(44 + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
+    b.put("RIFF".toByteArray()).putInt(36 + dataBytes).put("WAVE".toByteArray())
+    b.put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(16_000).putInt(32_000).putShort(2).putShort(16)
+    b.put("data".toByteArray()).putInt(dataBytes)
+    for (s in samples) b.putShort(s)
+    return b.array()
+}
+
+/**
+ * Unpacks and decodes the glasses' s0 Opus microphone stream to 16 kHz 16-bit mono PCM. Chunks carry repeated records
+ * of either `[u32 LE len][u32 LE ms][u32 BE opus len][u32 BE range][opus]` (a follow-up or Live AI) or `[u32 BE len][opus]`
+ * (a plain question, with no time: each packet's own length is counted). Audio-only glasses group their packets:
+ * `[u32 LE len][u32 LE ms][5 bytes]`, then `[u32 LE opus len][opus]` up to len (#80).
+ */
+internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
+    private val codec = opusDecoder()
+    private val info = MediaCodec.BufferInfo()
+    private var odd: ByteArray? = null
+    @Volatile
+    private var closed = false
+
+    @Volatile
+    var clockMs = 0L
+        private set
+
+    @Synchronized
+    fun decode(chunk: ByteArray, onSamples: (samples: ShortArray, clockMs: Long) -> Unit) {
+        if (closed) return
+        val b = ByteBuffer.wrap(chunk)
+        // A little-endian length read big-endian is far larger than the chunk, so this tells the two apart.
+        if (b.remaining() >= 5 && b.getInt(0) in 1..b.remaining() - 4) {
+            while (b.remaining() >= 5) {
+                val n = b.int
+                if (n <= 0 || n > b.remaining()) {
+                    if (odd == null) odd = chunk
+                    return
+                }
+                val packet = ByteArray(n).also { b.get(it) }
+                decodePacket(packet, clockMs, onSamples)
+                clockMs += opusDurationUs(packet) / 1000
+            }
+            return
+        }
+        while (b.remaining() >= 16) {
+            val at = b.position()
+            b.order(ByteOrder.LITTLE_ENDIAN)
+            val len = b.int
+            val ms = b.int.toLong() and 0xFFFFFFFFL
+            b.order(ByteOrder.BIG_ENDIAN)
+            val opusLen = b.int
+            b.int
+            if (opusLen in 1..b.remaining()) {
+                val packet = ByteArray(opusLen).also { b.get(it) }
+                clockMs = ms
+                decodePacket(packet, ms, onSamples)
+            } else if (!grouped(b, at, len, ms, onSamples)) {
+                if (odd == null) odd = chunk
+                return
+            }
+        }
+    }
+
+    private fun grouped(
+        b: ByteBuffer, at: Int, len: Int, ms: Long, onSamples: (samples: ShortArray, clockMs: Long) -> Unit,
+    ): Boolean {
+        val end = at + 4 + len
+        if (len < GROUP_HEAD + 5 || end > b.limit()) return false
+        b.order(ByteOrder.LITTLE_ENDIAN).position(at + 4 + GROUP_HEAD)
+        val packets = ArrayList<ByteArray>()
+        while (b.position() + 4 <= end) {
+            val n = b.int
+            if (n <= 0 || n > end - b.position()) return false
+            packets += ByteArray(n).also { b.get(it) }
+        }
+        if (b.position() != end) return false
+        var t = ms
+        for (packet in packets) {
+            clockMs = t
+            decodePacket(packet, t, onSamples)
+            t += opusDurationUs(packet) / 1000
+        }
+        return true
+    }
+
+    private fun decodePacket(packet: ByteArray, ms: Long, onSamples: (samples: ShortArray, clockMs: Long) -> Unit) {
+        var t = ms
+        runCatching {
+            codec.decode16k(packet, ms * 1000, info).forEach {
+                onSamples(it, t)
+                t += it.size * 1000L / 16_000
+            }
+        }
+    }
+
+    /** The end of the stream: the frames the codec still holds. */
+    @Synchronized
+    fun drain(onSamples: (samples: ShortArray, clockMs: Long) -> Unit) {
+        if (closed) return
+        var t = clockMs
+        runCatching {
+            val i = codec.dequeueInputBuffer(2_000)
+            if (i >= 0) codec.queueInputBuffer(i, 0, 0, clockMs * 1000, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+            while (true) {
+                val o = codec.dequeueOutputBuffer(info, 1_000)
+                if (o < 0) break
+                val out = codec.getOutputBuffer(o)
+                if (out != null && info.size > 0) {
+                    out.position(info.offset)
+                    out.limit(info.offset + info.size)
+                    val full = ShortArray(info.size / 2)
+                    out.order(ByteOrder.nativeOrder()).asShortBuffer().get(full)
+                    val pcm = ShortArray(full.size / 3) { k -> ((full[k * 3] + full[k * 3 + 1] + full[k * 3 + 2]) / 3).toShort() }
+                    onSamples(pcm, t)
+                    t += pcm.size * 1000L / 16_000
+                }
+                codec.releaseOutputBuffer(o, false)
+                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+            }
+        }
+    }
+
+    fun reportOdd() {
+        odd?.let { c ->
+            odd = null
+            onProblem("a microphone chunk of ${c.size} bytes did not parse: " + c.toHexString(0, minOf(64, c.size)))
+        }
+    }
+
+    @Synchronized
+    fun close() {
+        if (closed) return
+        closed = true
+        runCatching { codec.stop() }
+        codec.release()
+    }
+
+    private companion object {
+        // A grouped record's head after its length: the time and five bytes not decoded yet.
+        const val GROUP_HEAD = 9
     }
 }
 

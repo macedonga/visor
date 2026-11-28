@@ -20,6 +20,7 @@ import com.macedonga.visor.band.BandLink
 import com.macedonga.visor.dat.ManifestSync
 import com.macedonga.visor.core.assistant.Assistant
 import com.macedonga.visor.core.assistant.AssistantConfigStore
+import com.macedonga.visor.core.assistant.Hearing
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesLink
 import com.macedonga.visor.core.connection.GlassesState
@@ -38,6 +39,8 @@ import com.macedonga.visor.gallery.ImportChoice
 import com.macedonga.visor.gallery.importOnItsOwn
 import com.macedonga.visor.gallery.notePlaces
 import com.macedonga.visor.home.moodWords
+import com.macedonga.visor.features.Features
+import com.macedonga.visor.features.keepFocusOnWear
 import com.macedonga.visor.language.keepAssistantConfig
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.notify.PhoneContacts
@@ -130,6 +133,12 @@ class GlassesService : Service() {
     @Inject
     lateinit var captionTranscripts: CaptionTranscripts
 
+    @Inject
+    lateinit var features: Features
+
+    @Inject
+    lateinit var hearing: Hearing
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private var started = false
@@ -177,6 +186,7 @@ class GlassesService : Service() {
             developer.keep(scope)
             keepCameraInLine(scope, glassesSettings, assistantConfig, log)
             keepMuseWithWakeWord(scope, glassesSettings, log)
+            keepFocusOnWear(scope, connection, features, hearing, log)
             keepLandscape(scope, connection, glassesSettings, glassesConfig, log)
             media.steadiedOnGlasses = steadiedOnGlasses(glassesSettings)
             media.steadyOnPhone = { steady.on.value }

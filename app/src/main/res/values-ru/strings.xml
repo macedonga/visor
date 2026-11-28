@@ -257,6 +257,17 @@
     <string name="live_problem_vpn">Исключите Visor из VPN.</string>
     <string name="live_drops">Видео с очков часто обрывается</string>
     <string name="live_use_glasses_host">Использовать Wi-Fi очков</string>
+    <string name="live_problem_local_network">Visor нужен доступ к локальной сети.</string>
+    <string name="live_problem_no_network">Укажите сеть Wi-Fi в настройках вида с камеры.</string>
+    <string name="live_settings_wifi">Wi-Fi</string>
+    <string name="live_wifi_connection">Подключение</string>
+    <string name="live_wifi_direct">Wi-Fi Direct</string>
+    <string name="live_wifi_glasses">Wi-Fi очков</string>
+    <string name="live_wifi_network">Сеть Wi-Fi</string>
+    <string name="live_wifi_network_auto">Как на телефоне</string>
+    <string name="live_wifi_password_saved">Сохранён на очках</string>
+    <string name="live_wifi_password_hint">Пароль (оставьте пустым, если сохранён на очках)</string>
+    <string name="live_wifi_network_note">Очки подключаются к этому Wi-Fi и передают видео на телефон по локальной сети. Используйте сеть 2,4 ГГц: 5 ГГц с шириной 80 МГц подвешивает Wi-Fi очков.</string>
     <string name="language_voice">Голос</string>
     <string name="voice_ai_named">%1$s (ИИ-голос)</string>
     <string name="voice_pitch_higher">Тон выше</string>
@@ -344,6 +355,7 @@
     <string name="meta_ai_on_glasses">Выполнено на очках</string>
     <string name="meta_ai_too_late">Слишком поздно для очков</string>
     <string name="meta_ai_phone">Телефон</string>
+    <string name="meta_ai_voice_question">Голосовой вопрос</string>
     <string name="meta_ai_call">Звонок: %1$s</string>
     <string name="meta_ai_text">SMS: %1$s</string>
     <string name="meta_ai_reply">Ответ: %1$s</string>
@@ -657,6 +669,7 @@
     <string name="ai_chatgpt_expired">Вы вышли: войдите снова</string>
     <string name="ai_chatgpt_failed">Не удалось войти: %1$s</string>
     <string name="ai_web_unavailable">Эта модель не умеет искать в интернете</string>
+    <string name="ai_audio_unavailable">Эта модель не принимает аудио</string>
     <string name="ai_key_checking">Спрашиваем у провайдера…</string>
     <plurals name="ai_key_works">
         <item quantity="one">Работает · %d модель</item>
@@ -672,6 +685,8 @@
     <string name="ai_other_model">Ввести ID модели…</string>
     <string name="ai_lines_model">Модель для сводок дня</string>
     <string name="ai_same_model">Та же модель</string>
+    <string name="ai_live_same_sub">Распознавание речи и модель выше</string>
+    <string name="ai_live_audio_sub">Голосовая модель реального времени</string>
     <string name="ai_section_answers">Как отвечает</string>
     <string name="ai_voice">Голос</string>
     <string name="ai_voice_glasses">Голос очков</string>
@@ -689,7 +704,9 @@
     <string name="ai_tts_trying">Произносит…</string>
     <string name="ai_glasses_voice">Собственный голос очков</string>
     <string name="ai_glasses_voice_sub">Если выключено, ответы озвучивает голос телефона.</string>
+    <string name="ai_audio_input">Отправлять аудио голоса</string>
     <string name="ai_vision">Использовать камеру</string>
+    <string name="ai_always_photo">Фото с каждым вопросом</string>
     <string name="ai_voice_photos">Фото голосом</string>
     <string name="ai_web">Искать в интернете</string>
     <string name="ai_quiet_actions">Без ответа, если действия удались</string>
@@ -1027,6 +1044,7 @@
     <string name="feature_follow_ups_use">Задайте вопрос и продолжайте говорить после ответа.</string>
     <string name="cf_start">Запуск</string>
     <string name="cf_hold">Запуск касанием с удержанием</string>
+    <string name="cf_on_wear">Запуск, когда очки надеты</string>
     <string name="feature_alarms">Будильники</string>
     <string name="feature_alarms_about">Ставьте будильники голосом, а очки будут звонить.</string>
     <string name="feature_alarms_use">Скажите «Hey Meta, поставь будильник на 7».</string>
