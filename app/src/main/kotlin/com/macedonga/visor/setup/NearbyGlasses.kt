@@ -145,12 +145,13 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
             letGo()
             throw error
         }
-        if (!newLink || kept.equals(address, ignoreCase = true)) {
+        if (!newLink || link == null) {
             letGo()
             return kept
         }
         // The phone keeps the bond's LE link under the random address. While it is up, an L2CAP channel asked for
-        // under [kept] waits on a second link that never comes (#92); the next link comes up under [kept].
+        // under the consolidated identity address waits on a second link that never comes (#92). On Motorola Android 16,
+        // bondedDevices still reports the RPA (kept == address), so wait for the bond's LE link to close regardless.
         val closed = leLinkClosed(setOf(address, kept), ::letGo)
         log.add("Bond: kept under $kept; the LE link on $address ${if (closed) "closed" else "still up after ${LINK_GONE_MS / 1000} s"}")
         return kept
