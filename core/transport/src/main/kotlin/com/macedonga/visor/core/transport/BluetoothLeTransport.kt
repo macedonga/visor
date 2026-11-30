@@ -20,7 +20,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -207,20 +210,80 @@ class LeFirstTransport(
     override suspend fun connect() {
         // The held link comes up a few seconds after the service starts: worth waiting for.
         if (withTimeoutOrNull(LE_WAIT_MS) { keeper.connected.first { it } } != null) {
-            try {
-                le.connect()
-                active = le
-                onLe(true)
-                keeper.note("session over L2CAP")
-                return
-            } catch (refused: TransportConnectException) {
-                keeper.note("L2CAP refused, trying RFCOMM: ${refused.message}")
-            }
+            if (raceLeAndRfcomm()) return
         }
         rfcomm.connect()
         active = rfcomm
         onLe(false)
         keeper.note("session over RFCOMM")
+    }
+
+    /**
+     * Gives L2CAP a head start (normally <200 ms). If it stalls (e.g. Motorola Android 16 where BTSOCK_L2CAP_LE
+     * never sends LE_Credit_Based_Connection_Request), starts RFCOMM in parallel before the glasses drop BR/EDR (~5 s).
+     */
+    private suspend fun raceLeAndRfcomm(): Boolean = coroutineScope {
+        val settled = AtomicBoolean(false)
+        val done = CompletableDeferred<Boolean>()
+        var leError: TransportConnectException? = null
+        var rfcommError: TransportConnectException? = null
+
+        val leJob = launch {
+            try {
+                le.connect()
+                if (settled.compareAndSet(false, true)) {
+                    active = le
+                    onLe(true)
+                    keeper.note("session over L2CAP")
+                    done.complete(true)
+                } else {
+                    le.close()
+                }
+            } catch (e: TransportConnectException) {
+                leError = e
+                keeper.note("L2CAP refused: ${e.message}")
+            }
+        }
+
+        val rfcommJob = launch {
+            delay(RFCOMM_HEAD_START_MS)
+            if (settled.get()) return@launch
+            keeper.note("L2CAP slow, trying RFCOMM in parallel")
+            try {
+                rfcomm.connect()
+                if (settled.compareAndSet(false, true)) {
+                    active = rfcomm
+                    onLe(false)
+                    keeper.note("session over RFCOMM")
+                    done.complete(true)
+                } else {
+                    rfcomm.close()
+                }
+            } catch (e: TransportConnectException) {
+                rfcommError = e
+                keeper.note("RFCOMM failed: ${e.message}")
+            }
+        }
+
+        val monitor = launch {
+            leJob.join()
+            rfcommJob.join()
+            if (!done.isCompleted) done.complete(false)
+        }
+
+        val won = done.await()
+        monitor.cancel()
+        if (won) {
+            if (active === le) {
+                rfcommJob.cancel()
+                rfcomm.close()
+            } else {
+                leJob.cancel()
+                le.close()
+            }
+            return@coroutineScope true
+        }
+        throw rfcommError ?: leError ?: TransportConnectException(ConnectFailure.NO_ANSWER, "the glasses did not answer")
     }
 
     override suspend fun send(frame: ByteArray) = (active ?: throw TransportClosedException("not connected")).send(frame)
@@ -239,5 +302,6 @@ class LeFirstTransport(
 
     private companion object {
         const val LE_WAIT_MS = 8_000L
+        const val RFCOMM_HEAD_START_MS = 2_500L
     }
 }
