@@ -675,6 +675,7 @@
     <string name="ai_tts_model">Speech model</string>
     <string name="ai_tts_voice_default">The service\'s default</string>
     <string name="ai_tts_voice">Voice</string>
+    <string name="ai_tts_other_voice">Enter a voice ID…</string>
     <string name="ai_tts_try">Try this voice</string>
     <string name="ai_tts_sample">Hello. This is how answers will sound.</string>
     <string name="ai_tts_trying">Saying it…</string>

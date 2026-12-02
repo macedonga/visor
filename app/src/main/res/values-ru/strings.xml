@@ -699,6 +699,7 @@
     <string name="ai_tts_model">Речевая модель</string>
     <string name="ai_tts_voice_default">По умолчанию сервиса</string>
     <string name="ai_tts_voice">Голос</string>
+    <string name="ai_tts_other_voice">Введите ID голоса…</string>
     <string name="ai_tts_try">Попробовать этот голос</string>
     <string name="ai_tts_sample">Привет. Так будут звучать ответы.</string>
     <string name="ai_tts_trying">Произносит…</string>
