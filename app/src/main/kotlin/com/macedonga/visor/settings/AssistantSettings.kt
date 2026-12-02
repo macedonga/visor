@@ -55,9 +55,11 @@ import com.macedonga.visor.core.assistant.ModelsError
 import com.macedonga.visor.core.assistant.Provider
 import com.macedonga.visor.core.assistant.Refusal
 import com.macedonga.visor.core.assistant.SPEECH_LANGUAGES
+import com.macedonga.visor.core.assistant.SpeechVoice
 import com.macedonga.visor.core.assistant.TtsPath
 import com.macedonga.visor.core.assistant.isLiveModelId
 import com.macedonga.visor.core.assistant.listModels
+import com.macedonga.visor.core.assistant.listSpeechVoices
 import com.macedonga.visor.core.assistant.previewSpeech
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.design.Visor
@@ -141,22 +143,38 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
         }
     }
 
-    // Listing the speech service's models checks its key and fills the model list.
-    var ttsCheck by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
+    val speechConfig = config
+    val cloudSpeechSet = speechConfig.tts == TtsPath.CLOUD && isWebAddress(speechConfig.ttsBaseUrl)
+    var ttsCheck by remember(config.tts, config.ttsBaseUrl, config.ttsApiKey) {
+        mutableStateOf<KeyCheck>(if (cloudSpeechSet) KeyCheck.Checking else KeyCheck.None)
+    }
     LaunchedEffect(config.tts, config.ttsBaseUrl, config.ttsApiKey) {
-        if (config.tts != TtsPath.CLOUD || config.ttsApiKey.isBlank()) {
-            ttsCheck = KeyCheck.None
-            return@LaunchedEffect
-        }
-        ttsCheck = KeyCheck.Checking
+        if (!cloudSpeechSet) return@LaunchedEffect
         delay(350)
-        val probe = config.copy(provider = Provider.OPENAI_COMPATIBLE, baseUrl = config.ttsBaseUrl, apiKey = config.ttsApiKey)
+        val probe = speechConfig.copy(provider = Provider.OPENAI_COMPATIBLE, baseUrl = speechConfig.ttsBaseUrl, apiKey = speechConfig.ttsApiKey)
         ttsCheck = try {
             KeyCheck.Works(listModels(probe))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if ((e as? ModelsError)?.refused == true) KeyCheck.Refused(e.message.orEmpty()) else KeyCheck.Failed(e.message ?: e.javaClass.simpleName)
+            if (speechConfig.ttsApiKey.isBlank()) KeyCheck.None
+            else if ((e as? ModelsError)?.refused == true) KeyCheck.Refused(e.message.orEmpty())
+            else KeyCheck.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    var ttsVoices by remember(config.tts, config.ttsBaseUrl, config.ttsApiKey, config.ttsModel) {
+        mutableStateOf<List<SpeechVoice>?>(if (cloudSpeechSet && config.ttsModel.isNotBlank()) null else emptyList())
+    }
+    LaunchedEffect(config.tts, config.ttsBaseUrl, config.ttsApiKey, config.ttsModel) {
+        if (!cloudSpeechSet || speechConfig.ttsModel.isBlank()) return@LaunchedEffect
+        delay(350)
+        ttsVoices = try {
+            listSpeechVoices(speechConfig)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 
@@ -567,9 +585,16 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
             onPick = { id -> model.store.update { it.copy(ttsModel = id) } },
             onDismiss = { sheet = null },
         )
-        "tts_voice" -> TextSheet(
-            stringResource(R.string.ai_tts_voice), config.ttsVoice, onSave = { name -> model.store.update { it.copy(ttsVoice = name.trim()) } },
-            onDismiss = { sheet = null }, hint = "voice-id",
+        "tts_voice" -> CatalogSheet(
+            title = stringResource(R.string.ai_tts_voice),
+            options = ttsVoices.orEmpty().map { CatalogChoice(it.id, it.name) },
+            current = config.ttsVoice,
+            emptyLabel = stringResource(R.string.ai_tts_voice_default),
+            otherLabel = stringResource(R.string.ai_tts_other_voice),
+            hint = "voice-id",
+            onPick = { id -> model.store.update { it.copy(ttsVoice = id) } },
+            onDismiss = { sheet = null },
+            status = { if (ttsVoices == null) CatalogLoading() },
         )
         "model", "lines" -> {
             val lines = sheet == "lines"
@@ -749,43 +774,61 @@ private fun ChatGptRow(
 fun phoneSpeaksVoice(voice: String?, sessionVoices: Set<String>): Boolean =
     isPhoneVoice(voice) || (voice != null && voice in sessionVoices)
 
-/** The provider's models, newest first, with the empty choice on top and a way to type an id it does not list. */
 @Composable
 private fun ModelSheet(title: String, check: KeyCheck, current: String, emptyLabel: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    var typing by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    if (typing) {
-        TextSheet(title, current, onSave = { onPick(it.trim()) }, onDismiss = onDismiss, hint = "model-id")
-        return
-    }
-    VisorSheet(onDismiss) {
-        SheetTitle(title)
-        val models = (check as? KeyCheck.Works)?.models.orEmpty()
-        if (models.size > 10) SearchField(query, { query = it }, stringResource(R.string.settings_filter), Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+    CatalogSheet(
+        title, (check as? KeyCheck.Works)?.models.orEmpty().map { CatalogChoice(it.id, it.name) }, current,
+        emptyLabel, stringResource(R.string.ai_other_model), "model-id", onPick, onDismiss,
+    ) {
         when (check) {
-            KeyCheck.Checking -> Row(Modifier.padding(horizontal = SIDE, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Spinner()
-                Text(stringResource(R.string.ai_key_checking), style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 12.dp))
-            }
+            KeyCheck.Checking -> CatalogLoading()
             is KeyCheck.Refused -> Text(stringResource(R.string.ai_key_refused, check.words), style = Visor.type.body, color = Visor.colors.signal, modifier = Modifier.padding(horizontal = SIDE, vertical = 8.dp))
             is KeyCheck.Failed -> Text(stringResource(R.string.ai_key_failed, check.words), style = Visor.type.body, color = Visor.colors.signal, modifier = Modifier.padding(horizontal = SIDE, vertical = 8.dp))
             else -> Unit
         }
+    }
+}
+
+private data class CatalogChoice(val id: String, val name: String)
+
+@Composable
+private fun CatalogLoading() {
+    Row(Modifier.padding(horizontal = SIDE, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Spinner()
+        Text(stringResource(R.string.ai_key_checking), style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 12.dp))
+    }
+}
+
+@Composable
+private fun CatalogSheet(
+    title: String, options: List<CatalogChoice>, current: String, emptyLabel: String?, otherLabel: String,
+    hint: String, onPick: (String) -> Unit, onDismiss: () -> Unit, status: @Composable () -> Unit,
+) {
+    var typing by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    if (typing) {
+        TextSheet(title, current, onSave = { onPick(it.trim()) }, onDismiss = onDismiss, hint = hint)
+        return
+    }
+    VisorSheet(onDismiss) {
+        SheetTitle(title)
+        if (options.size > 10) SearchField(query, { query = it }, stringResource(R.string.settings_filter), Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+        status()
         val needle = query.trim().lowercase()
-        val shown = models.filter { needle.isEmpty() || needle in it.id.lowercase() || needle in it.name.lowercase() }
+        val shown = options.filter { needle.isEmpty() || needle in it.id.lowercase() || needle in it.name.lowercase() }
         LazyColumn(Modifier.heightIn(max = 560.dp)) {
-            if (emptyLabel != null && needle.isEmpty()) item { ModelRow(emptyLabel, null, current.isBlank()) { onPick(""); onDismiss() } }
+            if (emptyLabel != null && needle.isEmpty()) item { CatalogRow(emptyLabel, null, current.isBlank()) { onPick(""); onDismiss() } }
             items(shown.size) { i ->
                 val m = shown[i]
-                ModelRow(m.name, m.id.takeIf { it != m.name }, m.id == current) { onPick(m.id); onDismiss() }
+                CatalogRow(m.name, m.id.takeIf { it != m.name }, m.id == current) { onPick(m.id); onDismiss() }
             }
-            item { ModelRow(stringResource(R.string.ai_other_model), null, false) { typing = true } }
+            item { CatalogRow(otherLabel, null, false) { typing = true } }
         }
     }
 }
 
 @Composable
-private fun ModelRow(name: String, id: String?, on: Boolean, onClick: () -> Unit) {
+private fun CatalogRow(name: String, id: String?, on: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().semantics { selected = on }.clickable(onClick = onClick).padding(horizontal = SIDE, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(name, style = Visor.type.body, color = Visor.colors.textPrimary)

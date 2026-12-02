@@ -652,6 +652,7 @@
     <string name="ai_tts_model">语音模型</string>
     <string name="ai_tts_voice_default">服务的默认音色</string>
     <string name="ai_tts_voice">音色</string>
+    <string name="ai_tts_other_voice">输入音色 ID…</string>
     <string name="ai_tts_try">试听这个声音</string>
     <string name="ai_tts_sample">你好。Hello。回答听起来会是这样。</string>
     <string name="ai_tts_trying">正在播放…</string>
