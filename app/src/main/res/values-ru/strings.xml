@@ -473,6 +473,9 @@
     <string name="settings_kit_network">Программы и агенты</string>
     <string name="settings_kit_network_on">Разрешить программам подключаться</string>
     <string name="settings_kit_network_lan">Из локальной сети</string>
+    <string name="settings_kit_network_lan_ask">Открыть для локальной сети?</string>
+    <string name="settings_kit_network_lan_warning">Любое устройство в этой сети Wi-Fi сможет подключиться. Ничего не шифруется: токены, фото и расшифровки передаются в открытом виде. Включайте только в доверенной сети и выключайте после использования.</string>
+    <string name="settings_kit_network_lan_confirm">Открыть</string>
     <string name="settings_kit_client_add">Добавить программу</string>
     <string name="settings_kit_client_new">Новая программа</string>
     <string name="settings_kit_client_name">Имя</string>

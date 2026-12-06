@@ -13,6 +13,7 @@ import com.macedonga.visor.kit.server.McpAdapter
 import com.macedonga.visor.log.EventLog
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationCallPipeline
@@ -27,6 +28,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.CloseReason
@@ -148,7 +150,8 @@ class NetworkClients @Inject constructor(@ApplicationContext context: Context) {
 
 /**
  * The kit's network door: JSON-RPC over a WebSocket at `/rpc`, and MCP over HTTP at `/mcp`, on [PORT]. Every request
- * carries a client's token, as `Authorization: Bearer` or, where a browser cannot set headers, as `?token=`.
+ * carries a client's token, as `Authorization: Bearer` or, where a browser cannot set headers, on `/rpc` as the
+ * WebSocket subprotocols `visor-kit, visor-token.<token>`. Never in the URL, where it would end up in histories and logs.
  */
 @Singleton
 class KitNetwork @Inject constructor(
@@ -174,8 +177,8 @@ class KitNetwork @Inject constructor(
                             finish()
                         }
                     }
-                    webSocket {
-                        val client = clientOf(call) ?: return@webSocket close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "No valid token."))
+                    val serve: suspend DefaultWebSocketServerSession.() -> Unit = serve@{
+                        val client = clientOf(call) ?: return@serve close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "No valid token."))
                         // Messages wait in order here, so a slow reader never makes the kit think the client went away.
                         val out = Channel<String>(Channel.UNLIMITED)
                         val writer = launch { for (message in out) outgoing.send(Frame.Text(message)) }
@@ -198,6 +201,9 @@ class KitNetwork @Inject constructor(
                             writer.join()
                         }
                     }
+                    // A browser names the protocol beside its token, and closes a socket whose answer names none.
+                    webSocket(protocol = SUBPROTOCOL, handler = serve)
+                    webSocket(handler = serve)
                 }
                 post("/mcp") {
                     val client = clientOf(call) ?: return@post call.respond(HttpStatusCode.Unauthorized)
@@ -225,13 +231,19 @@ class KitNetwork @Inject constructor(
 
     private fun clientOf(call: ApplicationCall): NetworkClient? {
         val token = call.request.headers["Authorization"]?.removePrefix("Bearer ")?.trim()
-            ?: call.request.queryParameters["token"]
+            ?: call.request.headers.getAll(HttpHeaders.SecWebSocketProtocol).orEmpty()
+                .flatMap { it.split(',') }.map { it.trim() }
+                .firstOrNull { it.startsWith(TOKEN_PROTOCOL) }?.removePrefix(TOKEN_PROTOCOL)
             ?: return null
         return clients.byToken(token)
     }
 
     companion object {
         const val PORT = 7333
+
+        /** The subprotocol a browser asks for, and the one beside it that carries its token. */
+        const val SUBPROTOCOL = "visor-kit"
+        private const val TOKEN_PROTOCOL = "visor-token."
 
         // No Android uid stands behind a network client.
         private const val NETWORK_UID = -1

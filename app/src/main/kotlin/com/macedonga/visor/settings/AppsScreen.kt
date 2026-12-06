@@ -193,13 +193,14 @@ private fun ProgramRows(clients: NetworkClients, network: KitNetwork) {
     val lan by clients.lan.collectAsStateWithLifecycle()
     val all by clients.all.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
+    var askLan by remember { mutableStateOf(false) }
     var made by remember { mutableStateOf<Pair<String, String>?>(null) }
     val remove = stringResource(R.string.settings_kit_remove)
     Column {
         SectionLabel(stringResource(R.string.settings_kit_network))
         Rows(
             { ToggleRow(stringResource(R.string.settings_kit_network_on), on, clients::setOn, keyLine = network.address(lan).takeIf { on }) },
-            if (on) row { ToggleRow(stringResource(R.string.settings_kit_network_lan), lan, clients::setLan) } else null,
+            if (on) row { ToggleRow(stringResource(R.string.settings_kit_network_lan), lan, { want -> if (want) askLan = true else clients.setLan(false) }) } else null,
             if (on) row { NavRow(VisorIcons.Plus, stringResource(R.string.settings_kit_client_add), null, onClick = { adding = true }, onCard = true, chevron = false) } else null,
         )
         if (on && all.isNotEmpty()) {
@@ -219,6 +220,16 @@ private fun ProgramRows(clients: NetworkClients, network: KitNetwork) {
         )
     }
     made?.let { (name, token) -> TokenSheet(name, token, onDismiss = { made = null }) }
+    // The whole Wi-Fi reaches the door then, over plain HTTP: the person says yes knowing it.
+    if (askLan) {
+        ConfirmSheet(
+            stringResource(R.string.settings_kit_network_lan_ask),
+            stringResource(R.string.settings_kit_network_lan_warning),
+            stringResource(R.string.settings_kit_network_lan_confirm),
+            onConfirm = { clients.setLan(true) },
+            onDismiss = { askLan = false },
+        )
+    }
 }
 
 /** Developer mode for the `visor` command and automations, its token, and where to start building. */

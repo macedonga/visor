@@ -453,6 +453,9 @@
     <string name="settings_kit_network">Programmi e agenti</string>
     <string name="settings_kit_network_on">Consenti ai programmi di collegarsi</string>
     <string name="settings_kit_network_lan">Dalla rete locale</string>
+    <string name="settings_kit_network_lan_ask">Aprire alla rete locale?</string>
+    <string name="settings_kit_network_lan_warning">Qualsiasi dispositivo su questa Wi-Fi raggiungerà la porta. Niente è cifrato: token, foto e trascrizioni viaggiano in chiaro. Usalo solo su una rete fidata e spegnilo quando hai finito.</string>
+    <string name="settings_kit_network_lan_confirm">Apri</string>
     <string name="settings_kit_client_add">Aggiungi un programma</string>
     <string name="settings_kit_client_new">Nuovo programma</string>
     <string name="settings_kit_client_name">Nome</string>

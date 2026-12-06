@@ -455,6 +455,9 @@
     <string name="settings_kit_network">Programs and agents</string>
     <string name="settings_kit_network_on">Let programs connect</string>
     <string name="settings_kit_network_lan">From the local network</string>
+    <string name="settings_kit_network_lan_ask">Open to the local network?</string>
+    <string name="settings_kit_network_lan_warning">Any device on this Wi-Fi will reach the door. Nothing is encrypted: tokens, photos and transcripts travel in the clear. Use it only on a network you trust, and turn it off when you are done.</string>
+    <string name="settings_kit_network_lan_confirm">Open</string>
     <string name="settings_kit_client_add">Add a program</string>
     <string name="settings_kit_client_new">New program</string>
     <string name="settings_kit_client_name">Name</string>
