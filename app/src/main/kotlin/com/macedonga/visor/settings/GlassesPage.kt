@@ -123,12 +123,24 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageModel = hiltViewModel(
     val serial = glasses.target?.serial ?: info?.serial
     val name = pairName(serial?.let { seen[it] }, look)
     var renaming by remember { mutableStateOf(false) }
+    var pickingLens by remember { mutableStateOf(false) }
     var forgetting by remember { mutableStateOf(false) }
 
     SettingsPage(
         name, light = 0.6f,
         sheet = {
-            if (renaming) {
+            if (pickingLens && serial != null) {
+        val chosen = remember { model.looks.lensChoice(serial) ?: "" }
+        ChoiceSheet(
+            stringResource(R.string.glasses_lenses),
+            listOf(Triple("", stringResource(R.string.glasses_lens_meta), null)) +
+                Looks.LENS_NAMES.map { (code, name) -> Triple(code, stringResource(name), null) },
+            chosen,
+            onPick = { model.looks.setLens(serial, it.ifEmpty { null }) },
+            onDismiss = { pickingLens = false },
+        )
+    }
+    if (renaming) {
                 TextSheet(
                     stringResource(R.string.glasses_name), serial?.let { seen[it]?.name }.orEmpty(),
                     onSave = { serial?.let { s -> model.lastSeen.rename(s, it.trim()) } },
@@ -199,7 +211,10 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageModel = hiltViewModel(
                         }
                     },
                     look?.let { l -> l.colorName ?: l.color }?.let { v -> @Composable { ValueRow(stringResource(R.string.glasses_color), v, onClick = null) } },
-                    look?.let { l -> l.lensName ?: l.lens }?.let { v -> @Composable { ValueRow(stringResource(R.string.glasses_lenses), v, onClick = null) } },
+                    // Meta knows the lenses the pair was made with; the person may have others put in.
+                    look?.let { l -> l.lensName ?: l.lens }?.let { v ->
+                        @Composable { ValueRow(stringResource(R.string.glasses_lenses), v, onClick = serial?.let { { pickingLens = true } }) }
+                    },
                     {
                         ValueRow(
                             stringResource(R.string.glasses_firmware), info?.build?.let(::firmwareWords) ?: stringResource(R.string.settings_unknown),
