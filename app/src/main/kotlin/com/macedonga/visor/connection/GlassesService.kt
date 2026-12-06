@@ -48,6 +48,7 @@ import com.macedonga.visor.outside.DeveloperMode
 import com.macedonga.visor.outside.Glimpse
 import com.macedonga.visor.outside.Outside
 import com.macedonga.visor.settings.PhoneSteady
+import com.macedonga.visor.settings.keepCustomWakePhrase
 import com.macedonga.visor.settings.keepMuseWithWakeWord
 import com.macedonga.visor.ui.allows
 import dagger.hilt.android.AndroidEntryPoint
@@ -186,6 +187,7 @@ class GlassesService : Service() {
             developer.keep(scope)
             keepCameraInLine(scope, glassesSettings, assistantConfig, log)
             keepMuseWithWakeWord(scope, glassesSettings, log)
+            keepCustomWakePhrase(scope, this, connection, assistant)
             keepFocusOnWear(scope, connection, features, hearing, log)
             keepLandscape(scope, connection, glassesSettings, glassesConfig, log)
             media.steadiedOnGlasses = steadiedOnGlasses(glassesSettings)

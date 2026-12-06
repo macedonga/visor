@@ -118,6 +118,31 @@ class Assistant(
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
+    /** The wearer's own wake phrase, enrolled on the glasses: the phone hears it and leaves it out like "Hey Meta". */
+    @Volatile
+    var customWakePhrase: String? = null
+        set(value) {
+            val phrase = value?.trim()?.ifBlank { null }
+            field = phrase
+            val words = phrase?.split(Regex("[^\\p{L}\\p{N}]+"))?.filter { it.isNotEmpty() }.orEmpty()
+            val pattern = words.joinToString("[\\s,.!?-]*") { Regex.escape(it) }.ifEmpty { null }
+            customStart = pattern?.let { Regex("^$it[\\s,.!?]+", RegexOption.IGNORE_CASE) }
+            customOnly = pattern?.let { Regex("^$it[\\s,.!?]*$", RegexOption.IGNORE_CASE) }
+            brain.wakePhrase = phrase
+        }
+
+    @Volatile
+    private var customStart: Regex? = null
+
+    @Volatile
+    private var customOnly: Regex? = null
+
+    private fun isWakeWordOnly(text: String): Boolean = WAKE_WORD_ONLY.matches(text) || customOnly?.matches(text) == true
+
+    /** [text] without the wearer's own wake phrase at its start. */
+    private fun withoutCustomWake(text: String): String =
+        customStart?.let { text.trim().replace(it, "").trim().ifEmpty { null } } ?: text
+
     /** The glasses' custom wake word enrolment, over this session. */
     val wakeWord = CustomWakeWord(
         send = { id, body ->
@@ -224,7 +249,7 @@ class Assistant(
                     partnerUtterance(l, partner, turnEars, text, startMs, endMs)
                     return@utterance
                 }
-                if ((l.foreign || micInteraction !in l.answered) && !WAKE_WORD_ONLY.matches(text.trim())) words += text
+                if ((l.foreign || micInteraction !in l.answered) && !isWakeWordOnly(text.trim())) words += text
                 scope.launch {
                     val interaction = l.partnerInteraction(micInteraction)
                     if (interaction !in l.partnerTurns) delay(OWN_RECOGNITION_GRACE_MS)
@@ -246,7 +271,7 @@ class Assistant(
                         // Nothing came from the glasses: the whole question was left to the server. Their own
                         // transcript comes only after their stream ends, so wait for that, and never answer the wake word.
                         else -> {
-                            if (WAKE_WORD_ONLY.matches(text.trim())) return@launch
+                            if (isWakeWordOnly(text.trim())) return@launch
                             if (interaction !in l.partnerTurns) {
                                 withTimeoutOrNull(MIC_END_WAIT_MS) { ended.await() }
                                 delay(QUESTION_GRACE_MS)
@@ -331,7 +356,7 @@ class Assistant(
     }
 
     private fun partnerUtterance(l: Link, session: PartnerSession, turnEars: GlassesEars, text: String, startMs: Long, endMs: Long) {
-        if (link !== l || WAKE_WORD_ONLY.matches(text.trim())) return
+        if (link !== l || isWakeWordOnly(text.trim())) return
         val words = withoutWakeWord(text)
         if (words.isEmpty()) return
         // A turn still waiting for its last segments takes this one too.
@@ -379,7 +404,7 @@ class Assistant(
     }
 
     /** [text] without a wake phrase at its start, such as "Hey Meta," or "Хей, мета". */
-    private fun withoutWakeWord(text: String): String = text.trim().replace(WAKE_WORD_START, "").trim()
+    private fun withoutWakeWord(text: String): String = withoutCustomWake(text.trim().replace(WAKE_WORD_START, "").trim())
 
     /** svc15 state for one Bluetooth session. */
     private inner class Link(val mux: DataXConnection) {
@@ -951,7 +976,7 @@ class Assistant(
             if (!l.verified(partner) || interaction !in l.partnerTurns) return
         }
         val words = f[2].asStruct()[3].asText().trim()
-        if (interaction in l.claimed || words.isEmpty() || WAKE_WORD_ONLY.matches(words)) return
+        if (interaction in l.claimed || words.isEmpty() || isWakeWordOnly(words)) return
         say("The glasses did \"$words\" themselves")
         val turn = claimTyped(l, interaction, words)
         if (turn != null) return update(turn) { it.copy(problem = ON_GLASSES) }
@@ -1135,7 +1160,7 @@ class Assistant(
                 withTimeoutOrNull(HEARD_WAIT_MS) { heard.await() }
                 val text = l.words[mic]?.joinToString(" ")?.trim().orEmpty()
                 val language = l.locale.getDisplayLanguage(Locale.ENGLISH)
-                if (text.isEmpty() || WAKE_WORD_ONLY.matches(text)) {
+                if (text.isEmpty() || isWakeWordOnly(text)) {
                     say("Heard nothing in $language myself for $interaction")
                     return@launch speakTurn(l, interaction, "", "Tell the wearer you did not catch the question.")
                 }
@@ -1434,7 +1459,7 @@ class Assistant(
                 "The wearer seems to ask about what they see, but the photo from the glasses did not arrive; say so briefly."
             }).takeIf { visualQuestion && image == null && read.isNullOrBlank() },
             read?.takeIf { it.isNotBlank() }?.let { "The glasses' OCR read this text in what the wearer sees, line by line, with errors: ${it.take(MAX_OCR)}" },
-            "The phone heard this question, wake word and all: its first words may be \"Hey Meta\" misheard, even as a number. Leave them out."
+            "The phone heard this question, wake word and all: its first words may be ${customWakePhrase?.let { "\"Hey Meta\" or \"$it\"" } ?: "\"Hey Meta\""} misheard, even as a number. Leave them out."
                 .takeIf { l.foreign && audio == null },
         ).joinToString(" ")
         val waiting = scope.launch { holdOn(l, interaction) }
@@ -1443,7 +1468,7 @@ class Assistant(
             val budget = (processingTimeoutS() ?: FACTORY_PROCESSING_S) * 1000 - DELIVERY_MS
             val left = (budget - (System.currentTimeMillis() - started)).coerceAtLeast(MIN_MODEL_MS)
             withTimeout(left) {
-                brain.answer(transcript, spoken(l), pastOf(turn), image, note, glasses = glasses,
+                brain.answer(withoutCustomWake(transcript), spoken(l), pastOf(turn), image, note, glasses = glasses,
                     canEnd = interaction !in l.partnerTurns, capturePhoto = capturePhoto, cameraAction = cameraForTurn,
                     audio = audio, fallbackQuestion = fallbackTranscript)
             }
