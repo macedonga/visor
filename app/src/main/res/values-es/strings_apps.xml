@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_title">Apps</string>
+    <string name="apps_sum_none">Aún ninguna</string>
+    <plurals name="apps_count">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <plurals name="apps_webapps_count">
+        <item quantity="one">%d app web</item>
+        <item quantity="other">%d apps web</item>
+    </plurals>
+    <plurals name="apps_programs_count">
+        <item quantity="one">%d programa</item>
+        <item quantity="other">%d programas</item>
+    </plurals>
+    <string name="apps_on_phone">En este móvil</string>
+    <string name="apps_empty_title">Ninguna app usa tus gafas todavía</string>
+    <string name="apps_webapp_add">Añadir una app web</string>
+    <string name="apps_webapp_browse">Explorar las apps web de Meta</string>
+    <string name="apps_display">En la Display</string>
+    <string name="apps_developers">Desarrolladores</string>
+    <string name="apps_build">Crea para tus gafas</string>
+    <string name="apps_sheet_none">Puede que ahora no haga nada.</string>
+    <string name="apps_done">Hecho</string>
+    <string name="search_words_apps">vdk,desarrolladores,modo desarrollador,kit,red,mcp,agentes,programas,permisos,acceso,token,developers,network</string>
+</resources>

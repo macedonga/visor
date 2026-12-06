@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_start">Empieza</string>
+    <string name="nav_start_on">Empieza por %1$s</string>
+    <string name="nav_left">Gira a la izquierda</string>
+    <string name="nav_left_onto">Gira a la izquierda hacia %1$s</string>
+    <string name="nav_right">Gira a la derecha</string>
+    <string name="nav_right_onto">Gira a la derecha hacia %1$s</string>
+    <string name="nav_slight_left">Gira ligeramente a la izquierda</string>
+    <string name="nav_slight_left_onto">Gira ligeramente a la izquierda hacia %1$s</string>
+    <string name="nav_slight_right">Gira ligeramente a la derecha</string>
+    <string name="nav_slight_right_onto">Gira ligeramente a la derecha hacia %1$s</string>
+    <string name="nav_sharp_left">Gira bruscamente a la izquierda</string>
+    <string name="nav_sharp_left_onto">Gira bruscamente a la izquierda hacia %1$s</string>
+    <string name="nav_sharp_right">Gira bruscamente a la derecha</string>
+    <string name="nav_sharp_right_onto">Gira bruscamente a la derecha hacia %1$s</string>
+    <string name="nav_keep_left">Mantente a la izquierda</string>
+    <string name="nav_keep_left_onto">Mantente a la izquierda hacia %1$s</string>
+    <string name="nav_keep_right">Mantente a la derecha</string>
+    <string name="nav_keep_right_onto">Mantente a la derecha hacia %1$s</string>
+    <string name="nav_u_turn">Cambia de sentido</string>
+    <string name="nav_junction">Cruza la intersección</string>
+    <string name="nav_junction_onto">Cruza la intersección hacia %1$s</string>
+    <string name="nav_continue">Sigue recto</string>
+    <string name="nav_continue_on">Sigue por %1$s</string>
+    <string name="nav_arrived">Has llegado</string>
+    <string name="nav_arrived_left">Has llegado, a la izquierda</string>
+    <string name="nav_arrived_right">Has llegado, a la derecha</string>
+    <string name="nav_err_no_position">Sin ubicación del móvil o sin destino</string>
+    <string name="nav_err_no_route">No se encontró ninguna ruta</string>
+</resources>

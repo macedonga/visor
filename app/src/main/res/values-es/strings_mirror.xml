@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mirror_title">Duplicar pantalla</string>
+    <string name="mirror_start">Iniciar</string>
+    <string name="mirror_stop">Detener</string>
+    <string name="mirror_starting">Iniciando…</string>
+    <string name="mirror_live">En directo</string>
+    <string name="mirror_not_read">Las gafas no enviaron su configuración.</string>
+    <string name="mirror_no_flag">Estas gafas no pueden duplicar su pantalla.</string>
+    <string name="mirror_flag_not_sent">Las gafas no activaron la duplicación.</string>
+    <string name="mirror_no_answer">Las gafas no respondieron.</string>
+    <string name="mirror_asleep">La pantalla de las gafas está en reposo.</string>
+    <string name="mirror_timeout">Se agotó el tiempo de espera de las gafas.</string>
+    <string name="mirror_unknown">Las gafas se negaron a duplicar la pantalla.</string>
+    <string name="mirror_needs_restart">Reinicia las gafas una vez para activar la duplicación.</string>
+    <string name="mirror_no_wifi">No se estableció el Wi-Fi hacia las gafas.</string>
+</resources>
