@@ -1215,4 +1215,6 @@
     <string name="toolkit_point_once">Una volta per ogni paio di occhiali</string>
     <string name="toolkit_background">Puoi chiudere questa schermata. La configurazione continua e la notifica ne mostra l\'avanzamento.</string>
     <string name="toolkit_ready_sub">Ora le app possono usare lo schermo e il movimento degli occhiali.</string>
+    <string name="app_language">Lingua dell\'app</string>
+    <string name="app_language_system">Lingua del telefono</string>
 </resources>

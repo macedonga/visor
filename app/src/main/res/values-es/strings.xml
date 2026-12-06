@@ -1215,4 +1215,6 @@
     <string name="toolkit_point_once">Una vez por cada par de gafas</string>
     <string name="toolkit_background">Puedes cerrar esto. La configuración continúa y su notificación muestra cuánto lleva.</string>
     <string name="toolkit_ready_sub">Las apps ya pueden usar la pantalla y el movimiento de tus gafas.</string>
+    <string name="app_language">Idioma de la app</string>
+    <string name="app_language_system">Idioma del móvil</string>
 </resources>
