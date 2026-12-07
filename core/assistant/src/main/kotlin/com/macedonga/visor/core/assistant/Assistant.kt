@@ -447,8 +447,8 @@ class Assistant(
         // What the phone heard on each microphone stream, for a speech language the glasses do not have.
         val heard = ConcurrentHashMap<String, CompletableDeferred<String>>()
         val words = ConcurrentHashMap<String, MutableList<String>>()
-        // The glasses' assistant language, from their 1026.
-        @Volatile var glassesLocale: Locale = phoneLocale
+        // The glasses' assistant language, from their 1026. US until it comes: it also decides if their own voice speaks.
+        @Volatile var glassesLocale: Locale = Locale.US
         val locale: Locale get() = chosenLocale() ?: glassesLocale
         // A partner (3p_) voice: the phone hears and speaks for the glasses.
         val foreign: Boolean get() = glassesVoice()?.startsWith("3p_") == true
