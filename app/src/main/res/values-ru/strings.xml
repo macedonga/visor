@@ -604,6 +604,11 @@
     <string name="glasses_frame">Оправа</string>
     <string name="glasses_color">Цвет</string>
     <string name="glasses_lenses">Линзы</string>
+    <string name="glasses_lens_meta">Как у Meta</string>
+    <string name="glasses_lens_blue">Синие</string>
+    <string name="glasses_lens_green">Зелёные G15</string>
+    <string name="glasses_lens_graphite">Серые</string>
+    <string name="glasses_lens_clear">Прозрачные</string>
     <string name="glasses_battery_charging">%1$d%%, заряжаются</string>
     <string name="glasses_searching">Ищем очки…</string>
     <string name="glasses_battery">Очки</string>

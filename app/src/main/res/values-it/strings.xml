@@ -578,6 +578,11 @@
     <string name="glasses_frame">Montatura</string>
     <string name="glasses_color">Colore</string>
     <string name="glasses_lenses">Lenti</string>
+    <string name="glasses_lens_meta">Come da Meta</string>
+    <string name="glasses_lens_blue">Blu</string>
+    <string name="glasses_lens_green">Verdi G15</string>
+    <string name="glasses_lens_graphite">Grigie</string>
+    <string name="glasses_lens_clear">Trasparenti</string>
     <string name="glasses_battery_charging">%1$d%%, in carica</string>
     <string name="glasses_searching">Li sto cercando…</string>
     <string name="glasses_battery">Occhiali</string>

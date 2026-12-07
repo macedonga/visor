@@ -582,6 +582,11 @@
     <string name="glasses_frame">Frame</string>
     <string name="glasses_color">Colour</string>
     <string name="glasses_lenses">Lenses</string>
+    <string name="glasses_lens_meta">As Meta has them</string>
+    <string name="glasses_lens_blue">Blue</string>
+    <string name="glasses_lens_green">G15 green</string>
+    <string name="glasses_lens_graphite">Grey</string>
+    <string name="glasses_lens_clear">Clear</string>
     <string name="glasses_battery_charging">%1$d%%, charging</string>
     <string name="glasses_searching">Looking for them…</string>
     <string name="glasses_battery">Glasses</string>

@@ -561,6 +561,11 @@
     <string name="glasses_frame">镜框</string>
     <string name="glasses_color">颜色</string>
     <string name="glasses_lenses">镜片</string>
+    <string name="glasses_lens_meta">按 Meta 记录</string>
+    <string name="glasses_lens_blue">蓝色</string>
+    <string name="glasses_lens_green">G15 绿色</string>
+    <string name="glasses_lens_graphite">灰色</string>
+    <string name="glasses_lens_clear">透明</string>
     <string name="glasses_battery_charging">%1$d%%，充电中</string>
     <string name="glasses_searching">正在查找…</string>
     <string name="glasses_battery">眼镜</string>
