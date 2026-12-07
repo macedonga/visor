@@ -22,6 +22,7 @@ import com.macedonga.visor.connection.PhoneCallControl
 import com.macedonga.visor.connection.PhoneMessages
 import com.macedonga.visor.connection.PhonePosition
 import com.macedonga.visor.core.assistant.Handset
+import com.macedonga.visor.R
 import com.macedonga.visor.core.assistant.HandsetDone
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.ui.allows
@@ -50,6 +51,7 @@ class PhoneLine @Inject constructor(
     private val ringer: PhoneRinger,
     private val position: PhonePosition,
     private val log: EventLog,
+    private val confirm: DisplayConfirm,
 ) : Handset {
 
     override suspend fun call(who: String, kind: String, whatsApp: Boolean): HandsetDone = withContext(Dispatchers.IO) {
@@ -63,6 +65,8 @@ class PhoneLine @Inject constructor(
             is Pick.Not -> return@withContext HandsetDone(pick.text, failed = !pick.ask, asked = pick.ask)
             is Pick.One -> pick.number
         }
+        confirm.ask(context.getString(R.string.confirm_call_title, number.name.ifEmpty { number.number }), number.number,
+            context.getString(R.string.confirm_call), number.name)?.let { return@withContext it }
         val why = if (whatsApp) calls.whatsAppCall(number.number) else calls.call(number.number)
         log.add("Phone: ${if (why == null) "calling" else "could not call"} ${number.label}${if (whatsApp) " on WhatsApp" else ""}${why?.let { ": $it" }.orEmpty()}")
         if (why != null) HandsetDone("The call to ${number.label} did not start: $why.", failed = true, subject = number.name)
@@ -79,6 +83,8 @@ class PhoneLine @Inject constructor(
             is Pick.Not -> return@withContext HandsetDone(pick.text, failed = !pick.ask, asked = pick.ask)
             is Pick.One -> pick.number
         }
+        confirm.ask(context.getString(R.string.confirm_text_title, number.name.ifEmpty { number.number }), message,
+            context.getString(R.string.confirm_send), number.name)?.let { return@withContext it }
         val why = messages.text(number.number, message)
         log.add("Phone: ${if (why == null) "texted" else "could not text"} ${number.label}${why?.let { ": $it" }.orEmpty()}")
         if (why != null) HandsetDone("The text to ${number.label} did not go: $why.", failed = true, subject = number.name)

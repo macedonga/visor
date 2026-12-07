@@ -1276,6 +1276,13 @@
     <string name="spotify_client_secret">Секрет клиента</string>
     <string name="phone_steady">Стабилизация на телефоне</string>
     <string name="keep_on_glasses">Оставлять фото и видео на очках</string>
+    <string name="confirm_on_display">Подтверждать звонки и сообщения на Display</string>
+    <string name="confirm_on_display_sub">Прежде чем ассистент позвонит или напишет, Display покажет кому и что, с кнопками, чтобы продолжить или отменить. Только для очков Display.</string>
+    <string name="confirm_call_title">Позвонить: %1$s?</string>
+    <string name="confirm_text_title">Написать: %1$s?</string>
+    <string name="confirm_call">Позвонить</string>
+    <string name="confirm_send">Отправить</string>
+    <string name="confirm_cancel">Отмена</string>
     <string name="toolkit_channel">Настройка очков для приложений</string>
     <string name="toolkit_notification">Настройка очков для приложений</string>
     <string name="toolkit_title">Разрешить приложениям использовать экран очков?</string>

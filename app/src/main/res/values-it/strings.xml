@@ -1230,6 +1230,13 @@
     <string name="spotify_client_secret">Client secret</string>
     <string name="phone_steady">Stabilizzazione sul telefono</string>
     <string name="keep_on_glasses">Lascia foto e video sugli occhiali</string>
+    <string name="confirm_on_display">Conferma chiamate e messaggi sul Display</string>
+    <string name="confirm_on_display_sub">Prima che l\'assistente chiami o scriva a qualcuno, il Display mostra chi e cosa, con i pulsanti per procedere o annullare. Solo per gli occhiali Display.</string>
+    <string name="confirm_call_title">Chiamare %1$s?</string>
+    <string name="confirm_text_title">Scrivere a %1$s?</string>
+    <string name="confirm_call">Chiama</string>
+    <string name="confirm_send">Invia</string>
+    <string name="confirm_cancel">Annulla</string>
     <string name="toolkit_channel">Configurazione degli occhiali per le app</string>
     <string name="toolkit_notification">Configurazione degli occhiali per le app</string>
     <string name="toolkit_title">Permettere alle app di usare lo schermo degli occhiali?</string>

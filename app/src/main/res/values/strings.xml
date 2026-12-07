@@ -1238,6 +1238,13 @@
     <string name="spotify_client_secret">Client secret</string>
     <string name="phone_steady">Phone stabilization</string>
     <string name="keep_on_glasses">Keep photos and videos on the glasses</string>
+    <string name="confirm_on_display">Confirm calls and texts on the Display</string>
+    <string name="confirm_on_display_sub">Before the assistant calls or texts someone, the Display shows who and what, with buttons to go ahead or cancel. Display glasses only.</string>
+    <string name="confirm_call_title">Call %1$s?</string>
+    <string name="confirm_text_title">Text %1$s?</string>
+    <string name="confirm_call">Call</string>
+    <string name="confirm_send">Send</string>
+    <string name="confirm_cancel">Cancel</string>
     <string name="toolkit_channel">Glasses setup for apps</string>
     <string name="toolkit_notification">Setting up your glasses for apps</string>
     <string name="toolkit_title">Let apps use your glasses\' screen?</string>
