@@ -6,14 +6,18 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
 import com.macedonga.visor.band.BandLink
@@ -158,6 +162,7 @@ class GlassesService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel(this)
+        running = true
         if (intent?.action == ACTION_STOP_LIVE) {
             live.stop()
             return START_STICKY
@@ -169,11 +174,21 @@ class GlassesService : Service() {
             return START_NOT_STICKY
         }
 
-        startForeground(
-            NOTIFICATION_ID,
-            posted ?: notification(Status(getString(R.string.mood_searching), null, false, null, null)),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
-        )
+        val shown = posted ?: notification(Status(getString(R.string.mood_searching), null, false, null, null))
+        // With the microphone type too, Android lets the phone's speech recogniser hear the glasses while Visor is in
+        // the background (a phone language such as Russian). That type can only be taken while Visor is in front, so
+        // from the background the service starts without it, and Visor's screen adds it on its next resume.
+        val withMic = allows(Manifest.permission.RECORD_AUDIO)
+        try {
+            startForeground(
+                NOTIFICATION_ID, shown,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or (if (withMic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0),
+            )
+        } catch (e: Exception) {
+            if (!withMic) throw e
+            startForeground(NOTIFICATION_ID, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        }
+        if (intent?.action == ACTION_HEAR) return START_STICKY
 
         // One session only: later intents switch pair or retry.
         if (!started) {
@@ -214,6 +229,8 @@ class GlassesService : Service() {
             }
         } else if (intent?.action == ACTION_RECONNECT) {
             retry()
+        } else if (intent?.action == ACTION_RELOAD) {
+            reload(targetFrom(intent))
         } else {
             targetFrom(intent)?.let(::switchTo)
         }
@@ -226,6 +243,12 @@ class GlassesService : Service() {
         if (live.usingWifi || media.importing.value) return
         // Asked twice in a row, the second finds this pair already chosen.
         scope.launch { connection.restart(scope, target) { it.target?.serial == target.serial } }
+    }
+
+    /** Restarts the session from the store after a backup restores or replaces keys. */
+    private fun reload(target: GlassesTarget?) {
+        if (live.usingWifi || media.importing.value) return
+        scope.launch { connection.restart(scope, target) }
     }
 
     /** [reconnect]: a waiting pair is tried now, unless a new session would end the Live's or an import's on Wi-Fi. */
@@ -242,12 +265,14 @@ class GlassesService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         // Blocking: a new session must not open while the glasses still hold this one.
         runBlocking {
             // The collector stops first, so nothing is posted once the connection ends.
             notifications?.cancelAndJoin()
             connection.stop()
         }
+        if (watchingBluetooth) runCatching { unregisterReceiver(bluetoothBack) }
         keeper.release()
         scope.cancel()
         super.onDestroy()
@@ -271,8 +296,22 @@ class GlassesService : Service() {
         }
     }
 
+    // Bluetooth turned off and on kills the GATT client the keeper holds, and hold() keeps a dead one (#114).
+    private val bluetoothBack = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) != BluetoothAdapter.STATE_ON) return
+            val address = (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address ?: return
+            keeper.note("Bluetooth is back on, holding the glasses again")
+            keeper.release()
+            keeper.hold(address)
+        }
+    }
+    private var watchingBluetooth = false
+
     /** Hold an LE link to the paired glasses for as long as the service runs, as the Meta app does. */
     private fun holdLe() {
+        ContextCompat.registerReceiver(this, bluetoothBack, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        watchingBluetooth = true
         scope.launch {
             connection.state.map { (it.target?.link as? GlassesLink.Bluetooth)?.address }.distinctUntilChanged().collect { address ->
                 if (address != null) keeper.hold(address)
@@ -390,6 +429,18 @@ class GlassesService : Service() {
         const val NOTIFICATION_ID = 1
         const val ACTION_STOP_LIVE = "com.macedonga.visor.action.STOP_LIVE"
         const val ACTION_RECONNECT = "com.macedonga.visor.action.RECONNECT"
+        const val ACTION_RELOAD = "com.macedonga.visor.action.RELOAD"
+        /** Only takes the foreground service's microphone type, now that Visor is in front. */
+        const val ACTION_HEAR = "com.macedonga.visor.action.HEAR"
+
+        @Volatile
+        private var running = false
+
+        /** With Visor in front: let the running service hear in the background too. */
+        fun hearInBackground(context: Context) {
+            if (!running || stoppedByUser || !bluetoothAllowed(context) || !context.allows(Manifest.permission.RECORD_AUDIO)) return
+            runCatching { context.startForegroundService(Intent(context, GlassesService::class.java).setAction(ACTION_HEAR)) }
+        }
 
         const val EXTRA_ADDRESS = "com.macedonga.visor.extra.ADDRESS"
         const val EXTRA_SERIAL = "com.macedonga.visor.extra.SERIAL"
@@ -435,6 +486,15 @@ class GlassesService : Service() {
             stoppedByUser = false
             if (!bluetoothAllowed(context)) return
             context.startForegroundService(Intent(context, GlassesService::class.java).setAction(ACTION_RECONNECT))
+        }
+
+        /** Start the service, or restart its session so newly restored keys take effect. */
+        fun reload(context: Context, target: GlassesTarget? = null) {
+            stoppedByUser = false
+            if (!bluetoothAllowed(context)) return
+            val intent = Intent(context, GlassesService::class.java).setAction(ACTION_RELOAD)
+            if (target != null) (target.link as? GlassesLink.Bluetooth)?.let { intent.putExtra(EXTRA_SERIAL, target.serial).putExtra(EXTRA_ADDRESS, it.address) }
+            context.startForegroundService(intent)
         }
 
         // Checked before a foreground start: a service that stops before startForeground crashes the app.

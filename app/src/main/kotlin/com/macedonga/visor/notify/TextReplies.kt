@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -13,6 +15,8 @@ import javax.inject.Singleton
 @Singleton
 class TextReplies @Inject constructor() {
     private val byThread = ConcurrentHashMap<String, Pair<String, Notification.Action>>()
+    // A reply sent and not yet seen taken: the app updates or removes its notification when it takes one.
+    private val awaiting = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
 
     fun put(thread: String, key: String, action: Notification.Action) {
         byThread[thread] = key to action
@@ -20,7 +24,19 @@ class TextReplies @Inject constructor() {
 
     /** The notification [key] is gone, and its reply with it. */
     fun remove(key: String) {
+        touched(key)
         byThread.values.removeIf { it.first == key }
+    }
+
+    /** The app posted the notification [key] again. */
+    fun touched(key: String) {
+        byThread.forEach { (thread, entry) -> if (entry.first == key) awaiting.remove(thread)?.complete(Unit) }
+    }
+
+    /** Whether the app took the last reply sent in [thread] within [ms]. Firing its reply says nothing about that (#105). */
+    suspend fun taken(thread: String, ms: Long): Boolean {
+        val wait = awaiting[thread] ?: return true
+        return withTimeoutOrNull(ms) { wait.await() } != null
     }
 
     fun has(thread: String) = byThread.containsKey(thread)
@@ -31,6 +47,7 @@ class TextReplies @Inject constructor() {
     /** Sends [text] in [thread] through the app's reply; null when it went, else why not. */
     fun reply(context: Context, thread: String, text: String): String? {
         val action = byThread[thread]?.second ?: return "No reply in that conversation"
+        awaiting[thread] = CompletableDeferred()
         return send(context, action, text)
     }
 

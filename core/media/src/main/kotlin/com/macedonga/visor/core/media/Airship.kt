@@ -274,11 +274,12 @@ class AirshipReceiver(private val spool: File) : Responder {
     private fun handle(channel: Int, type: Int, payload: ByteArray): Reply? {
         when (type) {
             MT_OFFER, MT_OFFER_MULTISCOPE -> {
-                saidEmpty = false
                 val f = parsed(payload)
                 val offer = Offer(f.bytes(1), f.varint(2), f.bytes(3).decodeToString())
                 incoming.remove(channel)?.discard()
                 val taker = if (offer.namespace in ACCEPTED) null else extras.firstOrNull { runCatching { it.wants(offer) }.getOrDefault(false) }
+                // A telemetry offer refused without a note comes back every few minutes: it does not repeat the queue note (#80).
+                if (offer.namespace in ACCEPTED || taker != null || offer.namespace !in QUIET) saidEmpty = false
                 // Refusing still needs the drop, or the glasses' queue stalls behind this offer.
                 if (offer.namespace !in ACCEPTED && taker == null) {
                     if (offer.namespace !in QUIET) _notes.trySend("Refused ${sizeWords(offer.size)} in namespace \"${offer.namespace}\"")
