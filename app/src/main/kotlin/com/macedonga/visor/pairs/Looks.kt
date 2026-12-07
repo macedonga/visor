@@ -1,10 +1,10 @@
 package com.macedonga.visor.pairs
 
-import com.macedonga.visor.R
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.macedonga.visor.R
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.identity.look.GlassesLook
 import com.macedonga.visor.core.identity.look.fetchGlassesLook

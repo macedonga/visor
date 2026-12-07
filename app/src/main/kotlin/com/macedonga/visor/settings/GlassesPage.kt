@@ -130,17 +130,17 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageModel = hiltViewModel(
         name, light = 0.6f,
         sheet = {
             if (pickingLens && serial != null) {
-        val chosen = remember { model.looks.lensChoice(serial) ?: "" }
-        ChoiceSheet(
-            stringResource(R.string.glasses_lenses),
-            listOf(Triple("", stringResource(R.string.glasses_lens_meta), null)) +
-                Looks.LENS_NAMES.map { (code, name) -> Triple(code, stringResource(name), null) },
-            chosen,
-            onPick = { model.looks.setLens(serial, it.ifEmpty { null }) },
-            onDismiss = { pickingLens = false },
-        )
-    }
-    if (renaming) {
+                val chosen = remember { model.looks.lensChoice(serial) ?: "" }
+                ChoiceSheet(
+                    stringResource(R.string.glasses_lenses),
+                    listOf(Triple("", stringResource(R.string.glasses_lens_meta), null)) +
+                        Looks.LENS_NAMES.map { (code, name) -> Triple(code, stringResource(name), null) },
+                    chosen,
+                    onPick = { model.looks.setLens(serial, it.ifEmpty { null }) },
+                    onDismiss = { pickingLens = false },
+                )
+            }
+            if (renaming) {
                 TextSheet(
                     stringResource(R.string.glasses_name), serial?.let { seen[it]?.name }.orEmpty(),
                     onSave = { serial?.let { s -> model.lastSeen.rename(s, it.trim()) } },
