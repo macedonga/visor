@@ -683,6 +683,7 @@
     <string name="ai_model">Модель</string>
     <string name="ai_default_model">По умолчанию (%1$s)</string>
     <string name="ai_other_model">Ввести ID модели…</string>
+    <string name="ai_other_voice">Ввести ID голоса…</string>
     <string name="ai_lines_model">Модель для сводок дня</string>
     <string name="ai_same_model">Та же модель</string>
     <string name="ai_live_same_sub">Распознавание речи и модель выше</string>

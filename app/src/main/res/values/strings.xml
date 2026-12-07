@@ -659,6 +659,7 @@
     <string name="ai_model">Model</string>
     <string name="ai_default_model">Default (%1$s)</string>
     <string name="ai_other_model">Enter a model ID…</string>
+    <string name="ai_other_voice">Enter a voice ID…</string>
     <string name="ai_lines_model">Day summary model</string>
     <string name="ai_same_model">Same model</string>
     <string name="ai_live_same_sub">Speech recognition and the model above</string>

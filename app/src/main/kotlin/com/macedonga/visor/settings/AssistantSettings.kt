@@ -45,6 +45,7 @@ import com.macedonga.visor.WakeWordKey
 import com.macedonga.visor.features.featureSection
 import com.macedonga.visor.core.assistant.ANSWER_WAITS
 import com.macedonga.visor.core.assistant.Assistant
+import com.macedonga.visor.core.assistant.AssistantConfig
 import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.CHATGPT_USAGE
@@ -59,6 +60,7 @@ import com.macedonga.visor.core.assistant.TtsPath
 import com.macedonga.visor.core.assistant.isLiveModelId
 import com.macedonga.visor.core.assistant.listModels
 import com.macedonga.visor.core.assistant.previewSpeech
+import com.macedonga.visor.core.assistant.speechVoices
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.settings.GlassesSettings
@@ -567,9 +569,9 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
             onPick = { id -> model.store.update { it.copy(ttsModel = id) } },
             onDismiss = { sheet = null },
         )
-        "tts_voice" -> TextSheet(
-            stringResource(R.string.ai_tts_voice), config.ttsVoice, onSave = { name -> model.store.update { it.copy(ttsVoice = name.trim()) } },
-            onDismiss = { sheet = null }, hint = "voice-id",
+        "tts_voice" -> VoiceSheet(
+            config.ttsBaseUrl, config.ttsApiKey, config.ttsModel, config.ttsVoice,
+            onPick = { name -> model.store.update { it.copy(ttsVoice = name) } }, onDismiss = { sheet = null },
         )
         "model", "lines" -> {
             val lines = sheet == "lines"
@@ -780,6 +782,41 @@ private fun ModelSheet(title: String, check: KeyCheck, current: String, emptyLab
                 ModelRow(m.name, m.id.takeIf { it != m.name }, m.id == current) { onPick(m.id); onDismiss() }
             }
             item { ModelRow(stringResource(R.string.ai_other_model), null, false) { typing = true } }
+        }
+    }
+}
+
+/** The speech service's own voices when it lists them, else a typed voice ID (#154). */
+@Composable
+private fun VoiceSheet(baseUrl: String, apiKey: String, ttsModel: String, current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val title = stringResource(R.string.ai_tts_voice)
+    var voices by remember { mutableStateOf<List<String>?>(null) }
+    var typing by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    LaunchedEffect(baseUrl, apiKey, ttsModel) {
+        voices = speechVoices(AssistantConfig(ttsBaseUrl = baseUrl, ttsApiKey = apiKey, ttsModel = ttsModel))
+    }
+    if (typing || voices?.isEmpty() == true) {
+        TextSheet(title, current, onSave = { onPick(it.trim()) }, onDismiss = onDismiss, hint = "voice-id")
+        return
+    }
+    VisorSheet(onDismiss) {
+        SheetTitle(title)
+        val list = voices
+        if (list == null) {
+            Row(Modifier.padding(horizontal = SIDE, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Spinner()
+                Text(stringResource(R.string.ai_key_checking), style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 12.dp))
+            }
+            return@VisorSheet
+        }
+        if (list.size > 10) SearchField(query, { query = it }, stringResource(R.string.settings_filter), Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+        val needle = query.trim().lowercase()
+        val shown = list.filter { needle.isEmpty() || needle in it.lowercase() }
+        LazyColumn(Modifier.heightIn(max = 560.dp)) {
+            if (needle.isEmpty()) item { ModelRow(stringResource(R.string.ai_tts_voice_default), null, current.isBlank()) { onPick(""); onDismiss() } }
+            items(shown.size) { i -> ModelRow(shown[i], null, shown[i] == current) { onPick(shown[i]); onDismiss() } }
+            item { ModelRow(stringResource(R.string.ai_other_voice), null, false) { typing = true } }
         }
     }
 }

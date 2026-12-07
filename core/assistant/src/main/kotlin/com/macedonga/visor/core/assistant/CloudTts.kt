@@ -3,6 +3,7 @@ package com.macedonga.visor.core.assistant
 import android.util.Base64
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 import kotlin.coroutines.resume
@@ -40,6 +41,38 @@ suspend fun cloudSpeech(config: AssistantConfig, text: String): SpeechPcm = with
         }
     }
     throw SpeechError(if (known != null) "the service answered 404" else "the service has neither audio/speech nor audio in chat completions")
+}
+
+/**
+ * The voices the speech service lists for its model on GET audio/voices, an extension some services have (#154):
+ * `{"voices": ["alba", ...]}`. Empty when it has no list, and the voice is then typed in.
+ */
+suspend fun speechVoices(config: AssistantConfig): List<String> = withContext(Dispatchers.IO) {
+    val base = config.ttsBaseUrl.trim().trimEnd('/')
+    if (base.isEmpty()) return@withContext emptyList()
+    val model = config.ttsModel.takeIf { it.isNotBlank() }?.let { "?model=" + URLEncoder.encode(it, "UTF-8") }.orEmpty()
+    val http = URL("$base/audio/voices$model").openConnection() as HttpURLConnection
+    try {
+        http.connectTimeout = 8_000
+        http.readTimeout = 10_000
+        if (config.ttsApiKey.isNotBlank()) http.setRequestProperty("Authorization", "Bearer ${config.ttsApiKey.trim()}")
+        if (http.responseCode !in 200..299) return@withContext emptyList()
+        val answer = JSONObject(http.inputStream.use { it.readBytes().decodeToString() })
+        val list = answer.optJSONArray("voices") ?: answer.optJSONArray("data") ?: return@withContext emptyList()
+        (0 until list.length()).mapNotNull { i ->
+            when (val v = list.opt(i)) {
+                is String -> v
+                is JSONObject -> v.optString("id").ifBlank { v.optString("voice_id") }.ifBlank { v.optString("name") }
+                else -> null
+            }?.takeIf { it.isNotBlank() }
+        }.distinct()
+    } catch (_: java.io.IOException) {
+        emptyList()
+    } catch (_: org.json.JSONException) {
+        emptyList()
+    } finally {
+        http.disconnect()
+    }
 }
 
 /** Says [line] in the cloud voice on this phone's speaker: no model and no glasses. */

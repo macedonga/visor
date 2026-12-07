@@ -655,6 +655,7 @@
     <string name="ai_model">Modello</string>
     <string name="ai_default_model">Predefinito (%1$s)</string>
     <string name="ai_other_model">Inserisci l\'ID di un modello…</string>
+    <string name="ai_other_voice">Inserisci l\'ID di una voce…</string>
     <string name="ai_lines_model">Modello per i riassunti del giorno</string>
     <string name="ai_same_model">Stesso modello</string>
     <string name="ai_live_same_sub">Riconoscimento vocale e il modello sopra</string>
