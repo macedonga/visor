@@ -1153,6 +1153,7 @@
     <string name="spotify_client_id">客户端 ID</string>
     <string name="spotify_client_secret">客户端密钥</string>
     <string name="phone_steady">手机防抖</string>
+    <string name="keep_on_glasses">在眼镜上保留照片和视频</string>
     <string name="toolkit_channel">为应用设置眼镜</string>
     <string name="toolkit_notification">正在为应用设置眼镜</string>
     <string name="toolkit_title">允许应用使用眼镜的屏幕吗？</string>

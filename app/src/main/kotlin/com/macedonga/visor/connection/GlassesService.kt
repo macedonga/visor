@@ -47,6 +47,7 @@ import com.macedonga.visor.notify.PhoneContacts
 import com.macedonga.visor.outside.DeveloperMode
 import com.macedonga.visor.outside.Glimpse
 import com.macedonga.visor.outside.Outside
+import com.macedonga.visor.settings.KeepOnGlasses
 import com.macedonga.visor.settings.PhoneSteady
 import com.macedonga.visor.settings.keepMuseWithWakeWord
 import com.macedonga.visor.ui.allows
@@ -116,6 +117,9 @@ class GlassesService : Service() {
 
     @Inject
     lateinit var steady: PhoneSteady
+
+    @Inject
+    lateinit var keepOnGlasses: KeepOnGlasses
 
     // Injected so the widget and the Quick Settings tile follow the glasses while no screen is open.
     @Inject
@@ -190,6 +194,7 @@ class GlassesService : Service() {
             keepLandscape(scope, connection, glassesSettings, glassesConfig, log)
             media.steadiedOnGlasses = steadiedOnGlasses(glassesSettings)
             media.steadyOnPhone = { steady.on.value }
+            media.keepOnGlasses = { keepOnGlasses.on.value }
             notifications = scope.launch {
                 var shown: Shown? = null
                 combine(connection.state, liveNow(), outside.glimpse, ::Triple).collect { (state, now, glimpse) ->

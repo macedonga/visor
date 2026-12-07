@@ -1,6 +1,7 @@
 package com.macedonga.visor.core.assistant
 
 import android.content.Context
+import android.content.res.Resources
 import android.view.textclassifier.TextClassificationManager
 import android.view.textclassifier.TextLanguage
 import com.macedonga.visor.core.assistant.mcp.ToolAction
@@ -300,7 +301,11 @@ class Assistant(
         chosenLocale() ?: store.config.value.speechLanguage.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag) ?: l.locale
 
     /** The language of the confirmed glasses voice, else the glasses' from their 1026. */
-    private val locale: Locale get() = link?.locale ?: chosenLocale() ?: Locale.US
+    private val locale: Locale get() = link?.locale ?: chosenLocale() ?: phoneLocale
+
+    /** The phone's own language (not Visor's), for speech before the glasses say theirs. */
+    private val phoneLocale: Locale
+        get() = Resources.getSystem().configuration.locales[0]?.takeIf { it.language.isNotEmpty() } ?: Locale.US
 
     private fun chosenLocale(): Locale? = glassesVoice()?.takeIf { it.startsWith("3p_") }?.removePrefix("3p_")?.substringBefore('.')
         ?.replace('_', '-')?.let(Locale::forLanguageTag)?.takeIf { it.language.isNotEmpty() }
@@ -442,7 +447,7 @@ class Assistant(
         // What the phone heard on each microphone stream, for a speech language the glasses do not have.
         val heard = ConcurrentHashMap<String, CompletableDeferred<String>>()
         val words = ConcurrentHashMap<String, MutableList<String>>()
-        // The glasses' assistant language, from their 1026.
+        // The glasses' assistant language, from their 1026. US until it comes: it also decides if their own voice speaks.
         @Volatile var glassesLocale: Locale = Locale.US
         val locale: Locale get() = chosenLocale() ?: glassesLocale
         // A partner (3p_) voice: the phone hears and speaks for the glasses.
@@ -571,7 +576,7 @@ class Assistant(
         scope.launch {
             prepareSpeech(link?.let(::spoken) ?: chosenLocale()
                 ?: store.config.value.speechLanguage.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag)
-                ?: Locale.forLanguageTag(speechPrefs.getString("language", null) ?: "en-US"))
+                ?: speechPrefs.getString("language", null)?.let(Locale::forLanguageTag) ?: phoneLocale)
         }
         // A speech language of the wearer's own needs the phone's model for it.
         scope.launch {
@@ -738,7 +743,8 @@ class Assistant(
                 val header = Wire.parse(payload)
                 val stream = header.bytes(1).decodeToString()
                 val interaction = header.bytes(2).decodeToString()
-                if (stream.length > 8) {
+                // Short ids are real: Orca sends "2" (#145).
+                if (stream.isNotBlank()) {
                     l.streamIds[interaction] = stream
                     l.latestStream = stream
                 }
@@ -1064,7 +1070,7 @@ class Assistant(
                 l.claimed.add(it)
             }
         }
-        m[8].asText().takeIf { it.length > 8 && !l.streamIds.containsKey(interaction) }?.let { l.streamIds[interaction] = it }
+        m[8].asText().takeIf { it.isNotBlank() && !l.streamIds.containsKey(interaction) }?.let { l.streamIds[interaction] = it }
         l.simplified = m[30] != false
         val visual = Visual.from(m)
         say("Heard \"$transcript\" (request ${describe(body)}, understanding ${describeRead(m[2])})")

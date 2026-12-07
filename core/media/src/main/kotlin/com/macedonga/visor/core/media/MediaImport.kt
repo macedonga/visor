@@ -193,6 +193,10 @@ class MediaImport(
     @Volatile
     var steadyOnPhone: () -> Boolean = { true }
 
+    /** Whether captures stay on the glasses after import or a delete here; the app sets it from the user's switch. */
+    @Volatile
+    var keepOnGlasses: () -> Boolean = { false }
+
     private val assembly = Assembly(
         context, albums, index, places, ::say,
         onSaved = { handle ->
@@ -331,7 +335,7 @@ class MediaImport(
      * catches up.
      */
     private fun deleteFromGlasses(handle: String) {
-        if (!deleteAsked.add(handle)) return
+        if (keepOnGlasses() || !deleteAsked.add(handle)) return
         connection.submit { deleteCapture(it, handle) }
     }
 

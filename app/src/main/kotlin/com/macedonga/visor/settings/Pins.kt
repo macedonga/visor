@@ -106,6 +106,23 @@ class PhoneSteady @Inject constructor(@ApplicationContext context: Context, sett
     }
 }
 
+/** Whether imported captures stay on the glasses; off by default, as the Meta app deletes them (#153). */
+@Singleton
+class KeepOnGlasses @Inject constructor(@ApplicationContext context: Context) {
+    private val prefs = context.getSharedPreferences("keep_on_glasses", Context.MODE_PRIVATE)
+    private val choice = MutableStateFlow(prefs.getBoolean(KEY, false))
+    val on: StateFlow<Boolean> = choice
+
+    fun set(on: Boolean) {
+        choice.value = on
+        prefs.edit().putBoolean(KEY, on).apply()
+    }
+
+    private companion object {
+        const val KEY = "on"
+    }
+}
+
 /** Visor's own switches, the ones that live on the phone and work with the glasses away. */
 @Singleton
 class VisorToggles @Inject constructor(
@@ -113,6 +130,7 @@ class VisorToggles @Inject constructor(
     assistant: AssistantConfigStore,
     live: LiveSettingsStore,
     steady: PhoneSteady,
+    keep: KeepOnGlasses,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -162,6 +180,7 @@ class VisorToggles @Inject constructor(
             live.settings.on { !it.manual }, { auto -> live.update { it.copy(manual = !auto) } },
         ),
         VisorToggle("phone_steady", R.string.phone_steady, null, Topic.CAMERA, steady.on, steady::set),
+        VisorToggle("keep_on_glasses", R.string.keep_on_glasses, null, Topic.PHOTOS, keep.on, keep::set),
     )
 
     /** The switches the chosen provider or camera setting has no use for. */
