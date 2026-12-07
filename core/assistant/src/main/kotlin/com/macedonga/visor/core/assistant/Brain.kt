@@ -155,6 +155,7 @@ class Brain(
         cameraAction: (suspend (CameraAction) -> Boolean)? = null,
         audio: ByteArray? = null,
         fallbackQuestion: String = "",
+        byPhrase: Boolean = false,
     ): Reply = withContext(Dispatchers.IO) {
         // With the camera off only a stop goes without the model; the model answers the rest, its camera tools withheld.
         val keyword = if (audio == null && cameraAction != null && audience == Audience.GLASSES) {
@@ -172,7 +173,7 @@ class Brain(
             }
             return@withContext Reply(text, actions = turn.actions)
         }
-        val c = ready()
+        val c = (if (byPhrase) config().phraseConfig else null) ?: ready()
         // The tools never stand in the way of an answer: without them the model still answers.
         val box = try {
             hub.toolbox()

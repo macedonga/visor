@@ -123,6 +123,23 @@ class KeepOnGlasses @Inject constructor(@ApplicationContext context: Context) {
     }
 }
 
+/** Whether the assistant's calls and texts wait for a tap on the Display first; off by default (#106). */
+@Singleton
+class ConfirmOnDisplay @Inject constructor(@ApplicationContext context: Context) {
+    private val prefs = context.getSharedPreferences("confirm_on_display", Context.MODE_PRIVATE)
+    private val choice = MutableStateFlow(prefs.getBoolean(KEY, false))
+    val on: StateFlow<Boolean> = choice
+
+    fun set(on: Boolean) {
+        choice.value = on
+        prefs.edit().putBoolean(KEY, on).apply()
+    }
+
+    private companion object {
+        const val KEY = "on"
+    }
+}
+
 /** Visor's own switches, the ones that live on the phone and work with the glasses away. */
 @Singleton
 class VisorToggles @Inject constructor(
@@ -131,6 +148,7 @@ class VisorToggles @Inject constructor(
     live: LiveSettingsStore,
     steady: PhoneSteady,
     keep: KeepOnGlasses,
+    confirm: ConfirmOnDisplay,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -181,6 +199,7 @@ class VisorToggles @Inject constructor(
         ),
         VisorToggle("phone_steady", R.string.phone_steady, null, Topic.CAMERA, steady.on, steady::set),
         VisorToggle("keep_on_glasses", R.string.keep_on_glasses, null, Topic.PHOTOS, keep.on, keep::set),
+        VisorToggle("confirm_on_display", R.string.confirm_on_display, R.string.confirm_on_display_sub, Topic.META_AI, confirm.on, confirm::set),
     )
 
     /** The switches the chosen provider or camera setting has no use for. */

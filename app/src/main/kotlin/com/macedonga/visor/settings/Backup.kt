@@ -173,10 +173,12 @@ class Backups @Inject constructor(
             .put("tts", a.tts.name).put("ttsBaseUrl", a.ttsBaseUrl).put("ttsModel", a.ttsModel).put("ttsVoice", a.ttsVoice)
             .put("liveProvider", a.liveProvider?.name.orEmpty()).put("liveBaseUrl", a.liveBaseUrl)
             .put("liveModel", a.liveModel).put("liveVoice", a.liveVoice)
+            .put("phraseBaseUrl", a.phraseBaseUrl).put("phraseModel", a.phraseModel)
         if (includeKeys) {
             assistantJson
                 .put("apiKey", a.apiKey)
                 .put("ttsApiKey", a.ttsApiKey)
+                .put("phraseApiKey", a.phraseApiKey)
                 .put("chatGpt", a.chatGpt)
                 .put("slots", assistant.exportSlots())
                 .put("liveApiKey", a.liveApiKey)
@@ -390,6 +392,9 @@ class Backups @Inject constructor(
                     ttsApiKey = if (encrypted && o.has("ttsApiKey")) o.optString("ttsApiKey", it.ttsApiKey) else it.ttsApiKey,
                     ttsModel = o.optString("ttsModel", it.ttsModel),
                     ttsVoice = o.optString("ttsVoice", it.ttsVoice),
+                    phraseBaseUrl = o.optString("phraseBaseUrl", it.phraseBaseUrl),
+                    phraseApiKey = if (encrypted && o.has("phraseApiKey")) o.optString("phraseApiKey", it.phraseApiKey) else it.phraseApiKey,
+                    phraseModel = o.optString("phraseModel", it.phraseModel),
                     quietAfterActions = o.optBoolean("quietAfterActions", it.quietAfterActions),
                     speechLanguage = o.optString("speechLanguage", it.speechLanguage),
                     instructions = o.optString("instructions", it.instructions),

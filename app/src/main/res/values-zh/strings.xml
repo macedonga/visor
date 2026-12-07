@@ -636,6 +636,7 @@
     <string name="ai_model">模型</string>
     <string name="ai_default_model">默认（%1$s）</string>
     <string name="ai_other_model">输入模型 ID…</string>
+    <string name="ai_other_voice">输入语音 ID…</string>
     <string name="ai_lines_model">每日摘要所用模型</string>
     <string name="ai_same_model">与上面相同</string>
     <string name="ai_live_same_sub">使用语音识别与上方模型</string>
@@ -652,6 +653,10 @@
     <string name="ai_tts_model">语音模型</string>
     <string name="ai_tts_voice_default">服务的默认音色</string>
     <string name="ai_tts_voice">音色</string>
+    <string name="ai_section_phrase">自定义唤醒词</string>
+    <string name="ai_phrase_url">唤醒词的服务器</string>
+    <string name="ai_phrase_url_sub">以你的自定义唤醒词开头的问题会发送到这个兼容 OpenAI 的服务器，例如 Home Assistant 或本地模型。留空时由上面的模型回答。</string>
+    <string name="ai_phrase_key">服务器密钥</string>
     <string name="ai_tts_try">试听这个声音</string>
     <string name="ai_tts_sample">你好。Hello。回答听起来会是这样。</string>
     <string name="ai_tts_trying">正在播放…</string>
@@ -1182,6 +1187,13 @@
     <string name="spotify_client_secret">客户端密钥</string>
     <string name="phone_steady">手机防抖</string>
     <string name="keep_on_glasses">在眼镜上保留照片和视频</string>
+    <string name="confirm_on_display">在 Display 上确认通话和短信</string>
+    <string name="confirm_on_display_sub">助手拨打电话或发送短信前，Display 会显示对象和内容，并提供继续或取消的按钮。仅限 Display 眼镜。</string>
+    <string name="confirm_call_title">呼叫 %1$s？</string>
+    <string name="confirm_text_title">发短信给 %1$s？</string>
+    <string name="confirm_call">呼叫</string>
+    <string name="confirm_send">发送</string>
+    <string name="confirm_cancel">取消</string>
     <string name="toolkit_channel">为应用设置眼镜</string>
     <string name="toolkit_notification">正在为应用设置眼镜</string>
     <string name="toolkit_title">允许应用使用眼镜的屏幕吗？</string>

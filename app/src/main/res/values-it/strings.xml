@@ -655,6 +655,7 @@
     <string name="ai_model">Modello</string>
     <string name="ai_default_model">Predefinito (%1$s)</string>
     <string name="ai_other_model">Inserisci l\'ID di un modello…</string>
+    <string name="ai_other_voice">Inserisci l\'ID di una voce…</string>
     <string name="ai_lines_model">Modello per i riassunti del giorno</string>
     <string name="ai_same_model">Stesso modello</string>
     <string name="ai_live_same_sub">Riconoscimento vocale e il modello sopra</string>
@@ -671,6 +672,10 @@
     <string name="ai_tts_model">Modello vocale</string>
     <string name="ai_tts_voice_default">Quella predefinita del servizio</string>
     <string name="ai_tts_voice">Voce</string>
+    <string name="ai_section_phrase">Frase di attivazione personalizzata</string>
+    <string name="ai_phrase_url">Server per la tua frase</string>
+    <string name="ai_phrase_url_sub">Le domande che iniziano con la tua frase di attivazione vanno a questo server compatibile con OpenAI, come Home Assistant o un modello locale. Se è vuoto, vanno al modello sopra.</string>
+    <string name="ai_phrase_key">Chiave del server</string>
     <string name="ai_tts_try">Prova questa voce</string>
     <string name="ai_tts_sample">Ciao. Le risposte suoneranno così.</string>
     <string name="ai_tts_trying">La sta dicendo…</string>
@@ -1225,6 +1230,13 @@
     <string name="spotify_client_secret">Client secret</string>
     <string name="phone_steady">Stabilizzazione sul telefono</string>
     <string name="keep_on_glasses">Lascia foto e video sugli occhiali</string>
+    <string name="confirm_on_display">Conferma chiamate e messaggi sul Display</string>
+    <string name="confirm_on_display_sub">Prima che l\'assistente chiami o scriva a qualcuno, il Display mostra chi e cosa, con i pulsanti per procedere o annullare. Solo per gli occhiali Display.</string>
+    <string name="confirm_call_title">Chiamare %1$s?</string>
+    <string name="confirm_text_title">Scrivere a %1$s?</string>
+    <string name="confirm_call">Chiama</string>
+    <string name="confirm_send">Invia</string>
+    <string name="confirm_cancel">Annulla</string>
     <string name="toolkit_channel">Configurazione degli occhiali per le app</string>
     <string name="toolkit_notification">Configurazione degli occhiali per le app</string>
     <string name="toolkit_title">Permettere alle app di usare lo schermo degli occhiali?</string>

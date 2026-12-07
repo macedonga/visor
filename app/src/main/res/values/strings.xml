@@ -659,6 +659,7 @@
     <string name="ai_model">Model</string>
     <string name="ai_default_model">Default (%1$s)</string>
     <string name="ai_other_model">Enter a model ID…</string>
+    <string name="ai_other_voice">Enter a voice ID…</string>
     <string name="ai_lines_model">Day summary model</string>
     <string name="ai_same_model">Same model</string>
     <string name="ai_live_same_sub">Speech recognition and the model above</string>
@@ -675,6 +676,10 @@
     <string name="ai_tts_model">Speech model</string>
     <string name="ai_tts_voice_default">The service\'s default</string>
     <string name="ai_tts_voice">Voice</string>
+    <string name="ai_section_phrase">Custom wake phrase</string>
+    <string name="ai_phrase_url">Server for your phrase</string>
+    <string name="ai_phrase_url_sub">Questions that start with your own wake phrase go to this OpenAI-compatible server, such as Home Assistant or a local model. Empty, they go to the model above.</string>
+    <string name="ai_phrase_key">Server key</string>
     <string name="ai_tts_try">Try this voice</string>
     <string name="ai_tts_sample">Hello. This is how answers will sound.</string>
     <string name="ai_tts_trying">Saying it…</string>
@@ -1233,6 +1238,13 @@
     <string name="spotify_client_secret">Client secret</string>
     <string name="phone_steady">Phone stabilization</string>
     <string name="keep_on_glasses">Keep photos and videos on the glasses</string>
+    <string name="confirm_on_display">Confirm calls and texts on the Display</string>
+    <string name="confirm_on_display_sub">Before the assistant calls or texts someone, the Display shows who and what, with buttons to go ahead or cancel. Display glasses only.</string>
+    <string name="confirm_call_title">Call %1$s?</string>
+    <string name="confirm_text_title">Text %1$s?</string>
+    <string name="confirm_call">Call</string>
+    <string name="confirm_send">Send</string>
+    <string name="confirm_cancel">Cancel</string>
     <string name="toolkit_channel">Glasses setup for apps</string>
     <string name="toolkit_notification">Setting up your glasses for apps</string>
     <string name="toolkit_title">Let apps use your glasses\' screen?</string>

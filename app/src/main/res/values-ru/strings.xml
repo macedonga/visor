@@ -683,6 +683,7 @@
     <string name="ai_model">Модель</string>
     <string name="ai_default_model">По умолчанию (%1$s)</string>
     <string name="ai_other_model">Ввести ID модели…</string>
+    <string name="ai_other_voice">Ввести ID голоса…</string>
     <string name="ai_lines_model">Модель для сводок дня</string>
     <string name="ai_same_model">Та же модель</string>
     <string name="ai_live_same_sub">Распознавание речи и модель выше</string>
@@ -699,6 +700,10 @@
     <string name="ai_tts_model">Речевая модель</string>
     <string name="ai_tts_voice_default">По умолчанию сервиса</string>
     <string name="ai_tts_voice">Голос</string>
+    <string name="ai_section_phrase">Своя фраза активации</string>
+    <string name="ai_phrase_url">Сервер для вашей фразы</string>
+    <string name="ai_phrase_url_sub">Вопросы, начатые вашей фразой активации, идут на этот OpenAI-совместимый сервер, например Home Assistant или локальную модель. Если пусто, отвечает модель выше.</string>
+    <string name="ai_phrase_key">Ключ сервера</string>
     <string name="ai_tts_try">Попробовать этот голос</string>
     <string name="ai_tts_sample">Привет. Так будут звучать ответы.</string>
     <string name="ai_tts_trying">Произносит…</string>
@@ -1271,6 +1276,13 @@
     <string name="spotify_client_secret">Секрет клиента</string>
     <string name="phone_steady">Стабилизация на телефоне</string>
     <string name="keep_on_glasses">Оставлять фото и видео на очках</string>
+    <string name="confirm_on_display">Подтверждать звонки и сообщения на Display</string>
+    <string name="confirm_on_display_sub">Прежде чем ассистент позвонит или напишет, Display покажет кому и что, с кнопками, чтобы продолжить или отменить. Только для очков Display.</string>
+    <string name="confirm_call_title">Позвонить: %1$s?</string>
+    <string name="confirm_text_title">Написать: %1$s?</string>
+    <string name="confirm_call">Позвонить</string>
+    <string name="confirm_send">Отправить</string>
+    <string name="confirm_cancel">Отмена</string>
     <string name="toolkit_channel">Настройка очков для приложений</string>
     <string name="toolkit_notification">Настройка очков для приложений</string>
     <string name="toolkit_title">Разрешить приложениям использовать экран очков?</string>
