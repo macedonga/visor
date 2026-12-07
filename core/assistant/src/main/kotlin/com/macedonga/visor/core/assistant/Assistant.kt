@@ -1476,8 +1476,12 @@ class Assistant(
             read?.takeIf { it.isNotBlank() }?.let { "The glasses' OCR read this text in what the wearer sees, line by line, with errors: ${it.take(MAX_OCR)}" },
             "The phone heard this question, wake word and all: its first words may be ${customWakePhrase?.let { "\"Hey Meta\" or \"$it\"" } ?: "\"Hey Meta\""} misheard, even as a number. Leave them out."
                 .takeIf { l.foreign && audio == null },
-            l.byPhrase[interaction]?.let { "The wearer called you with \"$it\"; if the question starts with those words, leave them out." },
         ).joinToString(" ")
+        // The phrase server takes the question when the glasses say their own phrase woke them, or when the question
+        // starts with the phrase enrolled on them (#100).
+        val byPhrase = store.config.value.phraseConfig != null &&
+            (l.byPhrase.containsKey(interaction) || customStart?.containsMatchIn(transcript.trim()) == true)
+        if (byPhrase && !l.byPhrase.containsKey(interaction)) say("The question starts with \"$customWakePhrase\": it goes to ${store.config.value.phraseBaseUrl}")
         val waiting = scope.launch { holdOn(l, interaction) }
         val reply = try {
             // The glasses give up after their processing timeout; speech and streaming need the last seconds of it.
@@ -1486,7 +1490,7 @@ class Assistant(
             withTimeout(left) {
                 brain.answer(withoutCustomWake(transcript), spoken(l), pastOf(turn), image, note, glasses = glasses,
                     canEnd = interaction !in l.partnerTurns, capturePhoto = capturePhoto, cameraAction = cameraForTurn,
-                    audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = l.byPhrase.containsKey(interaction))
+                    audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase)
             }
         } catch (error: Exception) {
             problem = error.why()
