@@ -2,6 +2,9 @@ package com.macedonga.visor.core.assistant
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 /** What a fulfilment request says about the camera. */
@@ -55,15 +58,32 @@ private val VISUAL = Regex("(?<!\\p{L})(" + VISUAL_WORDS.joinToString("|") { Reg
  * packed behind the assistant's event data, so it is searched for an image and re-encoded.
  */
 internal fun toModelJpeg(bytes: ByteArray, maxSide: Int = 1568): ByteArray? {
-    val bitmap = decodeAt(bytes, 0, maxSide)
-        ?: indexOf(bytes, byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))?.let { decodeAt(bytes, it, maxSide) }
-        ?: indexOf(bytes, "ftyp".toByteArray())?.takeIf { it >= 4 }?.let { decodeAt(bytes, it - 4, maxSide) }
+    val (decoded, at) = decodeAt(bytes, 0, maxSide)?.let { it to 0 }
+        ?: indexOf(bytes, byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))?.let { i -> decodeAt(bytes, i, maxSide)?.let { it to i } }
+        ?: indexOf(bytes, "ftyp".toByteArray())?.takeIf { it >= 4 }?.let { i -> decodeAt(bytes, i - 4, maxSide)?.let { it to i - 4 } }
         ?: return null
+    val bitmap = upright(decoded, bytes, at)
     val scale = maxSide.toFloat() / maxOf(bitmap.width, bitmap.height)
     val sized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true) else bitmap
     val out = ByteArrayOutputStream()
     sized.compress(Bitmap.CompressFormat.JPEG, 85, out)
     return out.toByteArray()
+}
+
+// The glasses' photos are landscape with Exif orientation 6. The decode ignores it and the JPEG made here drops it,
+// so without this the model sees a portrait photo on its side (#50).
+private fun upright(bitmap: Bitmap, bytes: ByteArray, offset: Int): Bitmap {
+    val orientation = runCatching {
+        ExifInterface(ByteArrayInputStream(bytes, offset, bytes.size - offset))
+            .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    val degrees = when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> return bitmap
+    }
+    return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(degrees) }, true)
 }
 
 // Decoded at the largest power-of-two reduction that keeps the long side at least [maxSide].
