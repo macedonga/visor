@@ -743,7 +743,8 @@ class Assistant(
                 val header = Wire.parse(payload)
                 val stream = header.bytes(1).decodeToString()
                 val interaction = header.bytes(2).decodeToString()
-                if (stream.length > 8) {
+                // Short ids are real: Orca sends "2" (#145).
+                if (stream.isNotBlank()) {
                     l.streamIds[interaction] = stream
                     l.latestStream = stream
                 }
@@ -1069,7 +1070,7 @@ class Assistant(
                 l.claimed.add(it)
             }
         }
-        m[8].asText().takeIf { it.length > 8 && !l.streamIds.containsKey(interaction) }?.let { l.streamIds[interaction] = it }
+        m[8].asText().takeIf { it.isNotBlank() && !l.streamIds.containsKey(interaction) }?.let { l.streamIds[interaction] = it }
         l.simplified = m[30] != false
         val visual = Visual.from(m)
         say("Heard \"$transcript\" (request ${describe(body)}, understanding ${describeRead(m[2])})")
