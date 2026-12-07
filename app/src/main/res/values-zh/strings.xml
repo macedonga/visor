@@ -443,6 +443,9 @@
     <string name="settings_kit_network">程序和代理</string>
     <string name="settings_kit_network_on">允许程序连接</string>
     <string name="settings_kit_network_lan">允许局域网访问</string>
+    <string name="settings_kit_network_lan_ask">向局域网开放？</string>
+    <string name="settings_kit_network_lan_warning">此 Wi-Fi 上的任何设备都能连接。所有内容均未加密：令牌、照片和转写文字都以明文传输。仅在可信网络中使用，用完后请关闭。</string>
+    <string name="settings_kit_network_lan_confirm">开放</string>
     <string name="settings_kit_client_add">添加程序</string>
     <string name="settings_kit_client_new">新程序</string>
     <string name="settings_kit_client_name">名称</string>
