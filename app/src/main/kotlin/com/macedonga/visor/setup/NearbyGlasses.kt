@@ -145,13 +145,14 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
             letGo()
             throw error
         }
-        if (!newLink || kept.equals(address, ignoreCase = true)) {
+        if (!newLink) {
             letGo()
             return kept
         }
         // The phone keeps the bond's LE link under the random address. While it is up, an L2CAP channel asked for
-        // under [kept] waits on a second link that never comes (#92); the next link comes up under [kept].
-        val closed = leLinkClosed(setOf(address, kept), ::letGo)
+        // under the identity address waits on a second link that never comes (#92); the next link comes up under it.
+        // A Moto G75 on Android 16 keeps the bond under the random address too, so this waits whatever [kept] is (#147).
+        val closed = leLinkClosed(setOf(address, kept), device.name, ::letGo)
         log.add("Bond: kept under $kept; the LE link on $address ${if (closed) "closed" else "still up after ${LINK_GONE_MS / 1000} s"}")
         return kept
     }
@@ -180,15 +181,19 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
         throw BondFailed(BondFailed.Why.NO_ANSWER)
     }
 
-    /** Runs [letGo], then waits up to [LINK_GONE_MS] for the LE link to any of [addresses] to close; true once it has. */
-    private suspend fun leLinkClosed(addresses: Set<String>, letGo: () -> Unit): Boolean {
+    /**
+     * Runs [letGo], then waits up to [LINK_GONE_MS] for the LE link to any of [addresses], or to the glasses named
+     * [name], to close; true once it has. The phone may name that link by an address the app never saw.
+     */
+    @SuppressLint("MissingPermission")
+    private suspend fun leLinkClosed(addresses: Set<String>, name: String?, letGo: () -> Unit): Boolean {
         val closed = CompletableDeferred<Unit>()
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
                 // A classic link to the same address closing says nothing about the LE one.
                 if (intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_LE) != BluetoothDevice.TRANSPORT_LE) return
-                if (addresses.any { it.equals(device.address, ignoreCase = true) }) closed.complete(Unit)
+                if (addresses.any { it.equals(device.address, ignoreCase = true) } || (name != null && device.name == name)) closed.complete(Unit)
             }
         }
         // Sent by the Bluetooth app, not the system: a receiver that is not exported never hears it.
