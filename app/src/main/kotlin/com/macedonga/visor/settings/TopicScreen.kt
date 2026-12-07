@@ -92,7 +92,7 @@ private fun PhotosPart(model: SettingsViewModel) {
                 stringResource(R.string.import_title), AutoImport.entries.map { it to stringResource(it.title) }, mode, model.importChoice::set,
                 problem = stringResource(R.string.import_problem_wifi_off).takeIf { mode != AutoImport.OFF && !wifi },
             )
-        })
+        }, { VisorToggleRow(model.toggles.byId("keep_on_glasses")!!) })
         SectionLabel(stringResource(R.string.section_album))
         Rows(
             row { ToggleRow(stringResource(R.string.album_together), together, model.albums::setTogether) },

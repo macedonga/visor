@@ -1203,6 +1203,7 @@
     <string name="spotify_client_id">Client ID</string>
     <string name="spotify_client_secret">Client secret</string>
     <string name="phone_steady">Phone stabilization</string>
+    <string name="keep_on_glasses">Keep photos and videos on the glasses</string>
     <string name="toolkit_channel">Glasses setup for apps</string>
     <string name="toolkit_notification">Setting up your glasses for apps</string>
     <string name="toolkit_title">Let apps use your glasses\' screen?</string>
