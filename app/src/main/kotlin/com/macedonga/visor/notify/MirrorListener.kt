@@ -134,6 +134,7 @@ class MirrorListener : NotificationListenerService(), Messaging {
     }
 
     private fun posted(sbn: StatusBarNotification, rankingMap: RankingMap) {
+        textReplies.touched(sbn.key)
         if (!wanted(sbn, rankingMap)) return
         val display = display()
         // The Messages app's conversations are kept whether or not the glasses listen: the Display's list reads them.
@@ -257,6 +258,14 @@ class MirrorListener : NotificationListenerService(), Messaging {
         val text = last?.getCharSequence("text")?.toString()
             ?: (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         val time = last?.getLong("time")?.takeIf { it > 0 } ?: sbn.postTime
+        val group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)
+        val native = provider == GlassesNotification.PROVIDER_NATIVE
+        // A text names its sender by number and its thread as the SMS store does, as svc70 lists them.
+        val number = if (native) numberOf(person, sender) else null
+        // The thread the glasses answer with (FoA 2) names the notification's reply action, for every provider.
+        val threadId = threadOf(sbn, number, group)
+        // Kept from every update, the user's own reply included, so the newest action sends.
+        replyAction(sbn.notification)?.let { textReplies.put(threadId, sbn.key, it) }
         if (text.isBlank()) return null
         // A reply sent from the notification is added to it as the user's own message: not news for the glasses.
         @Suppress("DEPRECATION")
@@ -265,13 +274,6 @@ class MirrorListener : NotificationListenerService(), Messaging {
         if (sentAt[sbn.key] == time) return null
         sentAt[sbn.key] = time
         while (sentAt.size > MAX_KEPT) sentAt.remove(sentAt.keys.first())
-        val group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)
-        val native = provider == GlassesNotification.PROVIDER_NATIVE
-        // A text names its sender by number and its thread as the SMS store does, as svc70 lists them.
-        val number = if (native) numberOf(person, sender) else null
-        // The thread the glasses answer with (FoA 2) names the notification's reply action, for every provider.
-        val threadId = threadOf(sbn, number, group)
-        replyAction(sbn.notification)?.let { textReplies.put(threadId, sbn.key, it) }
         return GlassesNotification(
             key = sbn.key,
             pkg = APP_IDS[provider] ?: sbn.packageName,

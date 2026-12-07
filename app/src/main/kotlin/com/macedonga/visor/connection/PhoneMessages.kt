@@ -223,6 +223,8 @@ class PhoneMessages @Inject constructor(
         // The glasses may have closed the channel by now; the status is then theirs to miss.
         runCatching { mux.send(reply, body, messageType = MT_OUTGOING) }
         requests.finish(id, error ?: "sent", failed = error != null, bytes = text.encodeToByteArray().size.toLong())
+        log.add(if (error == null) "Messages: the Display's text went ${if (viaApp) "to the Messages app" else "as SMS"}" else "Messages: the Display's text did not go: $error")
+        if (viaApp && error == null) watch(thread)
     }
 
     /**
@@ -239,7 +241,14 @@ class PhoneMessages @Inject constructor(
             else -> deliver(number, text)
         }
         requests.finish(id, error ?: "sent", failed = error != null, bytes = text.encodeToByteArray().size.toLong())
+        if (error == null) log.add("Messages: the text went ${if (viaApp) "to the Messages app" else "as SMS"}")
+        if (viaApp && error == null) watch(thread!!)
         return error
+    }
+
+    /** Notes a text handed to the Messages app that it never shows taking: the likely way one goes missing (#105). */
+    private fun watch(thread: String) = scope.launch {
+        if (!replies.taken(thread, TAKEN_MS)) log.add("Messages: the Messages app did not show taking the text, it may not have gone")
     }
 
     /** Sends one text and waits for the radio's word on every part: null when all went, else why not. */
@@ -490,6 +499,7 @@ class PhoneMessages @Inject constructor(
         private const val OUT_SUCCESS = 2L
         private const val OUT_FAILURE = 3L
         private const val SEND_TIMEOUT_MS = 30_000L
+        private const val TAKEN_MS = 15_000L
         private const val POLL_MS = 500L
         // The SMS store dates a text by the phone clock, read on another thread: a second either way.
         private const val CLOCK_SLACK_MS = 2_000L
