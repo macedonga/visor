@@ -137,6 +137,13 @@ class Brain(
 
     private fun config() = store.config.value
 
+    /** The wearer's own wake phrase, when one is enrolled on the glasses. */
+    @Volatile
+    var wakePhrase: String? = null
+
+    private fun audioPrompt(): String =
+        wakePhrase?.let { AUDIO_PROMPT.replace("\"Hey Meta\"", "\"Hey Meta\" or \"$it\"") } ?: AUDIO_PROMPT
+
     /**
      * The answer to [question] (or [audio], a WAV recording of it) after [past], with [image] (a JPEG) when the glasses
      * sent one; [canEnd] offers the end_conversation tool. Should a model refuse [audio], [fallbackQuestion] answers
@@ -192,7 +199,7 @@ class Brain(
             turn.box.prompt +
             (if ((image != null || capturePhoto != null) && turn.box.tools.isNotEmpty()) PHOTO_PROMPT else "")
         fun systemFor(withAudio: Boolean) = baseSystem +
-            (if (withAudio) AUDIO_PROMPT else "") +
+            (if (withAudio) audioPrompt() else "") +
             (if (note.isNotBlank()) " $note" else "") +
             if (c.instructions.isNotBlank()) " " + c.instructions else ""
         val recent = past.takeLast(MAX_EXCHANGES)
