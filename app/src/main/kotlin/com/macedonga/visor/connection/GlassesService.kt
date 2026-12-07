@@ -6,14 +6,18 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
 import com.macedonga.visor.band.BandLink
@@ -248,6 +252,7 @@ class GlassesService : Service() {
             notifications?.cancelAndJoin()
             connection.stop()
         }
+        if (watchingBluetooth) runCatching { unregisterReceiver(bluetoothBack) }
         keeper.release()
         scope.cancel()
         super.onDestroy()
@@ -271,8 +276,22 @@ class GlassesService : Service() {
         }
     }
 
+    // Bluetooth turned off and on kills the GATT client the keeper holds, and hold() keeps a dead one (#114).
+    private val bluetoothBack = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) != BluetoothAdapter.STATE_ON) return
+            val address = (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address ?: return
+            keeper.note("Bluetooth is back on, holding the glasses again")
+            keeper.release()
+            keeper.hold(address)
+        }
+    }
+    private var watchingBluetooth = false
+
     /** Hold an LE link to the paired glasses for as long as the service runs, as the Meta app does. */
     private fun holdLe() {
+        ContextCompat.registerReceiver(this, bluetoothBack, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        watchingBluetooth = true
         scope.launch {
             connection.state.map { (it.target?.link as? GlassesLink.Bluetooth)?.address }.distinctUntilChanged().collect { address ->
                 if (address != null) keeper.hold(address)
