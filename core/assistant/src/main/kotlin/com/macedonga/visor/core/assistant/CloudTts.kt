@@ -45,7 +45,8 @@ suspend fun cloudSpeech(config: AssistantConfig, text: String): SpeechPcm = with
 
 /**
  * The voices the speech service lists for its model on GET audio/voices, an extension some services have (#154):
- * `{"voices": ["alba", ...]}`. Empty when it has no list, and the voice is then typed in.
+ * `{"voices": ["alba", ...]}`, or LocalAI's `{"data": [{"model": ..., "voices": [...]}]}` (from #155). Empty when it
+ * has no list, and the voice is then typed in.
  */
 suspend fun speechVoices(config: AssistantConfig): List<String> = withContext(Dispatchers.IO) {
     val base = config.ttsBaseUrl.trim().trimEnd('/')
@@ -55,10 +56,17 @@ suspend fun speechVoices(config: AssistantConfig): List<String> = withContext(Di
     try {
         http.connectTimeout = 8_000
         http.readTimeout = 10_000
+        // The key goes to the service the wearer typed, never where a redirect points.
+        http.instanceFollowRedirects = false
         if (config.ttsApiKey.isNotBlank()) http.setRequestProperty("Authorization", "Bearer ${config.ttsApiKey.trim()}")
         if (http.responseCode !in 200..299) return@withContext emptyList()
         val answer = JSONObject(http.inputStream.use { it.readBytes().decodeToString() })
-        val list = answer.optJSONArray("voices") ?: answer.optJSONArray("data") ?: return@withContext emptyList()
+        val data = answer.optJSONArray("data")
+        val groups = data?.let { d -> (0 until d.length()).mapNotNull { d.optJSONObject(it)?.takeIf { g -> g.has("voices") } } }.orEmpty()
+        val list = answer.optJSONArray("voices")
+            ?: (groups.firstOrNull { it.optString("model") == config.ttsModel.trim() } ?: groups.singleOrNull())?.optJSONArray("voices")
+            ?: data?.takeIf { groups.isEmpty() }
+            ?: return@withContext emptyList()
         (0 until list.length()).mapNotNull { i ->
             when (val v = list.opt(i)) {
                 is String -> v
