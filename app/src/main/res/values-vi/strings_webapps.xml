@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webapps_row">Ứng dụng web</string>
+    <string name="webapps_add">Thêm</string>
+    <string name="webapps_remove">Xóa</string>
+    <string name="webapps_name">Tên</string>
+    <string name="webapps_url">Địa chỉ (https)</string>
+    <string name="webapps_bluetooth">Thiết bị Bluetooth lân cận</string>
+    <string name="webapps_bluetooth_failed">Không thể thay đổi: %1$s</string>
+    <string name="webapps_access">Quyền truy cập Visor</string>
+    <string name="webapps_saving_read">Đang đọc cấu hình của kính. Việc này chỉ diễn ra một lần và có thể mất một phút.</string>
+    <string name="webapps_saving_send">Đang lưu vào kính…</string>
+    <string name="webapps_summary_bluetooth">Bluetooth</string>
+    <string name="webapps_summary_visor">Visor: %1$s</string>
+    <string name="webapps_tools">Công cụ ứng dụng web cho trợ lý</string>
+    <string name="webapps_tools_sub">Ứng dụng web đang mở trên kính có thể cung cấp công cụ cho trợ lý dùng, chẳng hạn thêm vào danh sách của chính nó. Thay đổi sẽ ghi vào cấu hình của kính.</string>
+    <string name="webapps_on_glasses">Trên kính</string>
+    <string name="webapps_catalogue_failed">Không thể tải danh mục</string>
+    <string name="webapps_catalogue_none">Không có ứng dụng web cho kính này</string>
+    <string name="webapps_not_https">Hãy dùng địa chỉ https</string>
+    <string name="webapps_full">Tối đa 20 ứng dụng web</string>
+    <string name="webapps_unreadable">Không thể đọc ứng dụng web của kính</string>
+    <string name="webapps_err_missing">Không có ứng dụng web này</string>
+    <string name="webapps_err_open">Ứng dụng web mở từ điện thoại</string>
+    <string name="webapps_err_unknown">Thao tác không xác định</string>
+</resources>
