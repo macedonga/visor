@@ -223,6 +223,23 @@ class GlassesEars(
         }
     }
 
+    /** The recogniser goes and the audio stays, as on a phone without recognition: [finish] closes the rest. */
+    private fun stopRecognizing() {
+        if (closed || !recognizing) return
+        recognizing = false
+        queue.clear()
+        queue.offer(END)
+        writer?.interrupt()
+        pipe?.forEach { runCatching { it.close() } }
+        pipe = null
+        recognizer?.let { r ->
+            runCatching { r.stopListening() }
+            r.destroy()
+        }
+        recognizer = null
+        if (!accepting) close()
+    }
+
     private fun close() {
         if (closed) return
         closed = true
@@ -295,6 +312,13 @@ class GlassesEars(
                     SpeechModels.prepare(context, locale, onProblem)
                     relisten(fresh = true)
                 }
+                return
+            }
+            // Refused for want of the microphone, as with Visor in the background: with direct audio on, the model still
+            // gets the recording, so only the recogniser stops.
+            if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && keepAudio) {
+                onProblem("speech recognition for $tag was refused (no microphone in the background); the audio goes to the model")
+                main.post { stopRecognizing() }
                 return
             }
             // Silence ends a session and the next one listens on; anything else stops listening for good.

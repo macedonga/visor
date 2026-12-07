@@ -162,6 +162,7 @@ class GlassesService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel(this)
+        running = true
         if (intent?.action == ACTION_STOP_LIVE) {
             live.stop()
             return START_STICKY
@@ -173,11 +174,21 @@ class GlassesService : Service() {
             return START_NOT_STICKY
         }
 
-        startForeground(
-            NOTIFICATION_ID,
-            posted ?: notification(Status(getString(R.string.mood_searching), null, false, null, null)),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
-        )
+        val shown = posted ?: notification(Status(getString(R.string.mood_searching), null, false, null, null))
+        // With the microphone type too, Android lets the phone's speech recogniser hear the glasses while Visor is in
+        // the background (a phone language such as Russian). That type can only be taken while Visor is in front, so
+        // from the background the service starts without it, and Visor's screen adds it on its next resume.
+        val withMic = allows(Manifest.permission.RECORD_AUDIO)
+        try {
+            startForeground(
+                NOTIFICATION_ID, shown,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or (if (withMic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0),
+            )
+        } catch (e: Exception) {
+            if (!withMic) throw e
+            startForeground(NOTIFICATION_ID, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        }
+        if (intent?.action == ACTION_HEAR) return START_STICKY
 
         // One session only: later intents switch pair or retry.
         if (!started) {
@@ -246,6 +257,7 @@ class GlassesService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         // Blocking: a new session must not open while the glasses still hold this one.
         runBlocking {
             // The collector stops first, so nothing is posted once the connection ends.
@@ -409,6 +421,17 @@ class GlassesService : Service() {
         const val NOTIFICATION_ID = 1
         const val ACTION_STOP_LIVE = "com.macedonga.visor.action.STOP_LIVE"
         const val ACTION_RECONNECT = "com.macedonga.visor.action.RECONNECT"
+        /** Only takes the foreground service's microphone type, now that Visor is in front. */
+        const val ACTION_HEAR = "com.macedonga.visor.action.HEAR"
+
+        @Volatile
+        private var running = false
+
+        /** With Visor in front: let the running service hear in the background too. */
+        fun hearInBackground(context: Context) {
+            if (!running || stoppedByUser || !bluetoothAllowed(context) || !context.allows(Manifest.permission.RECORD_AUDIO)) return
+            runCatching { context.startForegroundService(Intent(context, GlassesService::class.java).setAction(ACTION_HEAR)) }
+        }
 
         const val EXTRA_ADDRESS = "com.macedonga.visor.extra.ADDRESS"
         const val EXTRA_SERIAL = "com.macedonga.visor.extra.SERIAL"
