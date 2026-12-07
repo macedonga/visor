@@ -674,7 +674,7 @@
     <string name="ai_tts_voice">Voce</string>
     <string name="ai_section_phrase">Frase di attivazione personalizzata</string>
     <string name="ai_phrase_url">Server per la tua frase</string>
-    <string name="ai_phrase_url_sub">Le domande che iniziano con la tua frase di attivazione vanno a questo server compatibile con OpenAI, come Home Assistant o un modello locale. Se è vuoto, vanno al modello sopra.</string>
+    <string name="ai_phrase_url_sub">Le domande che iniziano con la tua frase di attivazione vanno a questo server compatibile con OpenAI, come un modello locale o un agente. Se è vuoto, vanno al modello sopra.</string>
     <string name="ai_phrase_key">Chiave del server</string>
     <string name="ai_tts_try">Prova questa voce</string>
     <string name="ai_tts_sample">Ciao. Le risposte suoneranno così.</string>
