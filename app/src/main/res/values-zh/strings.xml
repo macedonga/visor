@@ -386,7 +386,7 @@
     <string name="search_words_hearing">对话专注,专注,听力矫正,助听器,群组对话</string>
     <string name="search_words_memories">记忆,回忆</string>
     <string name="search_words_mcp">mcp,集成,工具,连接器,服务器</string>
-    <string name="search_words_backup">导出,导入,恢复</string>
+    <string name="search_words_backup">导出,导入,恢复,密钥,加密,密码,凭据</string>
     <string name="search_words_flags">标记,mobileconfig,开关</string>
     <string name="search_words_diagnostics">诊断,链接,结论</string>
     <string name="search_words_event_log">日志,事件</string>
@@ -799,9 +799,39 @@
         <item quantity="other">%1$d 项眼镜设置未恢复</item>
     </plurals>
     <string name="backup_visor_only">仅 Visor</string>
+    <string name="backup_encrypted">已加密</string>
+    <string name="backup_include_keys">包含密钥与账号</string>
+    <string name="backup_include_keys_off">默认关闭。不包含眼镜密钥、登录凭据、API 密钥和令牌。</string>
+    <string name="backup_include_keys_on">使用密码短语加密。包含眼镜密钥、登录凭据、API 密钥和令牌。</string>
+    <string name="backup_keys_warning_inline">任何同时持有此文件和密码短语的人都可以访问您的眼镜、Meta 账号和 API 密钥。</string>
+    <string name="backup_keys_warn_title">包含密钥与账号？</string>
+    <string name="backup_keys_warn_intro">此备份将使用您设置的密码短语加密，并包含以下内容：</string>
+    <string name="backup_keys_warn_items">• 眼镜、Neural Band 和工具包私钥\n• Meta 登录会话\n• AI 与 Live AI API 密钥、云端语音密钥与 ChatGPT 登录\n• MCP 集成凭据与 OAuth 令牌\n• RTMP 推流密钥、实时视图 Wi-Fi 密码、Spotify 凭据与开发者 / VDK 令牌</string>
+    <string name="backup_keys_warn_risk">任何同时持有文件和密码短语的人都可以控制您的眼镜并使用这些账号。请妥善保管文件，迁移到新手机后将其删除。</string>
+    <string name="backup_keys_warn_confirm">包含密钥</string>
+    <string name="backup_encrypt_title">加密备份</string>
+    <string name="backup_encrypt_text">请设置密码短语来锁定此备份。恢复时必须输入该密码短语，且无法找回。</string>
+    <string name="backup_passphrase_hint">密码短语（至少 %1$d 个字符）</string>
+    <string name="backup_passphrase_confirm_hint">确认密码短语</string>
+    <string name="backup_passphrase_short">请至少输入 %1$d 个字符</string>
+    <string name="backup_passphrase_mismatch">两次输入的密码短语不一致</string>
+    <string name="backup_show_passphrase">显示密码短语</string>
+    <string name="backup_hide_passphrase">隐藏密码短语</string>
+    <string name="backup_decrypt_title">加密备份</string>
+    <string name="backup_decrypt_text">请输入密码短语以解锁此备份。</string>
+    <string name="backup_decrypt_text_dated">已于 %1$s 保存。请输入密码短语以解锁。</string>
+    <string name="backup_passphrase_enter_hint">密码短语</string>
+    <string name="backup_unlock">解锁</string>
+    <string name="backup_wrong_passphrase">密码短语错误或备份文件已损坏</string>
+    <string name="backup_restored_with_keys">已恢复设置、密钥与账号。</string>
+    <string name="backup_restored_pair_hint">密钥已恢复。请在 Android 蓝牙设置中配对眼镜，无需重置即可连接。</string>
     <string name="backup_restore_title">恢复 %1$s 的备份？</string>
     <string name="backup_restore_text">Visor 自身的设置，以及眼镜上的 %1$d 项。</string>
     <string name="backup_restore_away">现在只恢复 Visor 自身的设置。眼镜上的 %1$d 项设置需要连接后才能恢复：届时请再次恢复。</string>
+    <string name="backup_restore_keys_only">将恢复 Visor 设置、已保存的登录凭据、API 密钥与令牌。</string>
+    <plurals name="backup_restore_keys_pairs">
+        <item quantity="other">将恢复 Visor 设置、%1$d 副眼镜的密钥、已保存的登录凭据、API 密钥与令牌。</item>
+    </plurals>
     <string name="about_title">关于</string>
     <string name="about_debug">调试版</string>
     <string name="about_credits">使用下列工具打造</string>
@@ -825,6 +855,7 @@
     <string name="event_log_bug_report">从眼镜获取问题报告</string>
     <string name="bug_report_asked">错误报告将保存到 Download/Visor</string>
     <string name="onboard_begin">开始</string>
+    <string name="onboard_restore">从备份恢复</string>
     <string name="onboard_access_title">Visor 需要的权限</string>
     <string name="onboard_skip">暂不</string>
     <string name="onboard_continue">继续</string>
