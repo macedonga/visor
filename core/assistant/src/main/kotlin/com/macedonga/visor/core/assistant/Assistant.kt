@@ -444,6 +444,8 @@ class Assistant(
         val claimed: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
         // Questions asked with the wake word rather than as a follow-up: they continue a conversation only right after it.
         val fresh: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
+        // Questions the wearer's own wake phrase started, by the phrase: they go to its server (#100).
+        val byPhrase = ConcurrentHashMap<String, String>()
         // What the phone heard on each microphone stream, for a speech language the glasses do not have.
         val heard = ConcurrentHashMap<String, CompletableDeferred<String>>()
         val words = ConcurrentHashMap<String, MutableList<String>>()
@@ -1063,6 +1065,13 @@ class Assistant(
         val transcript = m[2].asStruct()[1].asStruct()[1].asText()
         if (interaction.isEmpty() || !l.claimed.add(interaction)) return
         if (m[11] !in FOLLOW_UP_INVOCATIONS) l.fresh.add(interaction)
+        // ev57 field 59, wakewordInfo {4 text}: the phrase that woke the glasses. Neither Hey Meta nor Hey Muse is the wearer's own.
+        val woken = m[59].asStruct()[4].asText().trim()
+        val phrase = store.config.value.phraseConfig
+        if (woken.isNotEmpty() && phrase != null && !WAKE_WORD_ONLY.matches(woken.replace('_', ' ')) && !woken.contains("muse", ignoreCase = true)) {
+            l.byPhrase[interaction] = woken
+            say("Woken by \"$woken\": the question goes to ${phrase.baseUrl}")
+        }
         // In a session the request has its own id; the microphone's is the session's, and it is the same turn.
         if (interaction !in l.partnerTurns) {
             l.listening?.takeIf { it != interaction }?.let {
@@ -1442,6 +1451,7 @@ class Assistant(
             read?.takeIf { it.isNotBlank() }?.let { "The glasses' OCR read this text in what the wearer sees, line by line, with errors: ${it.take(MAX_OCR)}" },
             "The phone heard this question, wake word and all: its first words may be \"Hey Meta\" misheard, even as a number. Leave them out."
                 .takeIf { l.foreign && audio == null },
+            l.byPhrase[interaction]?.let { "The wearer called you with \"$it\"; if the question starts with those words, leave them out." },
         ).joinToString(" ")
         val waiting = scope.launch { holdOn(l, interaction) }
         val reply = try {
@@ -1451,7 +1461,7 @@ class Assistant(
             withTimeout(left) {
                 brain.answer(transcript, spoken(l), pastOf(turn), image, note, glasses = glasses,
                     canEnd = interaction !in l.partnerTurns, capturePhoto = capturePhoto, cameraAction = cameraForTurn,
-                    audio = audio, fallbackQuestion = fallbackTranscript)
+                    audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = l.byPhrase.containsKey(interaction))
             }
         } catch (error: Exception) {
             problem = error.why()

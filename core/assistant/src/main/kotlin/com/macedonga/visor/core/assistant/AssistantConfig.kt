@@ -50,7 +50,15 @@ data class AssistantConfig(
     val liveBaseUrl: String = "https://api.openai.com/v1",
     val liveModel: String = "",
     val liveVoice: String = "",
+    // Questions the wearer's own wake phrase starts go to this OpenAI-compatible server instead (#100); off while empty.
+    val phraseBaseUrl: String = "",
+    val phraseApiKey: String = "",
+    val phraseModel: String = "",
 ) {
+    /** The model for a question the custom wake phrase started, or null when that phrase uses the main one. */
+    val phraseConfig: AssistantConfig? get() = if (phraseBaseUrl.isBlank()) null
+        else copy(provider = Provider.OPENAI_COMPATIBLE, baseUrl = phraseBaseUrl, apiKey = phraseApiKey, model = phraseModel, linesModel = "")
+
     /** A model can answer: a service needs its key or sign-in, an OpenAI-compatible server may need neither. */
     val hasModel: Boolean get() = when (provider) {
         Provider.OPENAI_COMPATIBLE -> true
@@ -297,6 +305,9 @@ class AssistantConfigStore(context: Context) {
             .putString("tts_api_key", next.ttsApiKey)
             .putString("tts_model", next.ttsModel)
             .putString("tts_voice", next.ttsVoice)
+            .putString("phrase_base_url", next.phraseBaseUrl)
+            .putString("phrase_api_key", next.phraseApiKey)
+            .putString("phrase_model", next.phraseModel)
             .putBoolean("quiet_after_actions", next.quietAfterActions)
             .putString("speech_language", next.speechLanguage)
             .putString("instructions", next.instructions)
@@ -342,6 +353,9 @@ class AssistantConfigStore(context: Context) {
             ttsApiKey = prefs.getString("tts_api_key", d.ttsApiKey).orEmpty(),
             ttsModel = prefs.getString("tts_model", d.ttsModel).orEmpty(),
             ttsVoice = prefs.getString("tts_voice", d.ttsVoice).orEmpty(),
+            phraseBaseUrl = prefs.getString("phrase_base_url", d.phraseBaseUrl).orEmpty(),
+            phraseApiKey = prefs.getString("phrase_api_key", d.phraseApiKey).orEmpty(),
+            phraseModel = prefs.getString("phrase_model", d.phraseModel).orEmpty(),
             quietAfterActions = prefs.getBoolean("quiet_after_actions", d.quietAfterActions),
             speechLanguage = prefs.getString("speech_language", d.speechLanguage).orEmpty(),
             instructions = prefs.getString("instructions", d.instructions).orEmpty(),

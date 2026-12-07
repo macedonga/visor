@@ -676,6 +676,10 @@
     <string name="ai_tts_model">Speech model</string>
     <string name="ai_tts_voice_default">The service\'s default</string>
     <string name="ai_tts_voice">Voice</string>
+    <string name="ai_section_phrase">Custom wake phrase</string>
+    <string name="ai_phrase_url">Server for your phrase</string>
+    <string name="ai_phrase_url_sub">Questions that start with your own wake phrase go to this OpenAI-compatible server, such as Home Assistant or a local model. Empty, they go to the model above.</string>
+    <string name="ai_phrase_key">Server key</string>
     <string name="ai_tts_try">Try this voice</string>
     <string name="ai_tts_sample">Hello. This is how answers will sound.</string>
     <string name="ai_tts_trying">Saying it…</string>

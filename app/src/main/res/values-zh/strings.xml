@@ -653,6 +653,10 @@
     <string name="ai_tts_model">语音模型</string>
     <string name="ai_tts_voice_default">服务的默认音色</string>
     <string name="ai_tts_voice">音色</string>
+    <string name="ai_section_phrase">自定义唤醒词</string>
+    <string name="ai_phrase_url">唤醒词的服务器</string>
+    <string name="ai_phrase_url_sub">以你的自定义唤醒词开头的问题会发送到这个兼容 OpenAI 的服务器，例如 Home Assistant 或本地模型。留空时由上面的模型回答。</string>
+    <string name="ai_phrase_key">服务器密钥</string>
     <string name="ai_tts_try">试听这个声音</string>
     <string name="ai_tts_sample">你好。Hello。回答听起来会是这样。</string>
     <string name="ai_tts_trying">正在播放…</string>

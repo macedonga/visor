@@ -162,6 +162,25 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
         }
     }
 
+    // Listing the wake phrase server's models checks its address and key and fills its model list.
+    var phraseCheck by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
+    LaunchedEffect(config.phraseBaseUrl, config.phraseApiKey) {
+        val probe = config.phraseConfig
+        if (probe == null) {
+            phraseCheck = KeyCheck.None
+            return@LaunchedEffect
+        }
+        phraseCheck = KeyCheck.Checking
+        delay(350)
+        phraseCheck = try {
+            KeyCheck.Works(listModels(probe))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if ((e as? ModelsError)?.refused == true) KeyCheck.Refused(e.message.orEmpty()) else KeyCheck.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
     var liveCheck by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
     LaunchedEffect(config.liveProvider, config.liveSameProvider, config.liveApiKey, config.liveBaseUrl) {
         val p = config.liveProvider
@@ -344,6 +363,42 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                                     ?: stringResource(R.string.ai_tts_voice_default)
                             },
                             onClick = { sheet = "live_voice" },
+                        )
+                    } else null,
+                )
+            }
+        }
+        item(key = "wake_phrase") {
+            Column {
+                SectionLabel(stringResource(R.string.ai_section_phrase))
+                Rows(
+                    row {
+                        ValueRow(
+                            stringResource(R.string.ai_phrase_url),
+                            config.phraseBaseUrl.ifEmpty { stringResource(R.string.ai_same_model) },
+                            sub = stringResource(R.string.ai_phrase_url_sub),
+                            onClick = { sheet = "phrase_url" },
+                        )
+                    },
+                    if (config.phraseBaseUrl.isNotBlank()) row {
+                        val (sub, problem) = when (val c = phraseCheck) {
+                            KeyCheck.None -> null to null
+                            KeyCheck.Checking -> stringResource(R.string.ai_key_checking) to null
+                            is KeyCheck.Works -> pluralStringResource(R.plurals.ai_key_works, c.models.size, c.models.size) to null
+                            is KeyCheck.Refused -> null to stringResource(R.string.ai_key_refused, c.words)
+                            is KeyCheck.Failed -> null to stringResource(R.string.ai_key_failed, c.words)
+                        }
+                        ValueRow(
+                            stringResource(R.string.ai_phrase_key),
+                            masked(config.phraseApiKey) ?: stringResource(R.string.settings_not_set),
+                            onClick = { sheet = "phrase_key" }, sub = sub, problem = problem, busy = phraseCheck == KeyCheck.Checking,
+                        )
+                    } else null,
+                    if (config.phraseBaseUrl.isNotBlank()) row {
+                        ValueRow(
+                            stringResource(R.string.ai_model),
+                            modelWords(config.phraseModel).ifEmpty { stringResource(R.string.settings_not_set) },
+                            onClick = { sheet = "phrase_model" },
                         )
                     } else null,
                 )
@@ -560,6 +615,24 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
             stringResource(R.string.ai_tts_key), config.ttsApiKey, onSave = { key -> model.store.update { it.copy(ttsApiKey = key.trim()) } },
             onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
             extra = { set -> ActionPill(stringResource(R.string.ai_paste), { paste(context)?.let { set(it.trim()) } }, quiet = true) },
+        )
+        "phrase_url" -> TextSheet(
+            stringResource(R.string.ai_phrase_url), config.phraseBaseUrl,
+            onSave = { url -> model.store.update { it.copy(phraseBaseUrl = url.trim()) } },
+            onDismiss = { sheet = null }, keyboard = KeyboardType.Uri, valid = { it.isBlank() || isWebAddress(it) },
+        )
+        "phrase_key" -> TextSheet(
+            stringResource(R.string.ai_phrase_key), config.phraseApiKey, onSave = { key -> model.store.update { it.copy(phraseApiKey = key.trim()) } },
+            onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
+            extra = { set -> ActionPill(stringResource(R.string.ai_paste), { paste(context)?.let { set(it.trim()) } }, quiet = true) },
+        )
+        "phrase_model" -> ModelSheet(
+            title = stringResource(R.string.ai_model),
+            check = phraseCheck,
+            current = config.phraseModel,
+            emptyLabel = null,
+            onPick = { id -> model.store.update { it.copy(phraseModel = id) } },
+            onDismiss = { sheet = null },
         )
         "tts_model" -> ModelSheet(
             title = stringResource(R.string.ai_tts_model),
