@@ -162,7 +162,8 @@ class NetworkClients @Inject constructor(@ApplicationContext context: Context) {
 /**
  * The kit's network door: JSON-RPC over a WebSocket at `/rpc`, and MCP over HTTP at `/mcp`, on [PORT]. Every request
  * carries a client's token, as `Authorization: Bearer` or, where a browser cannot set headers, on `/rpc` as the
- * WebSocket subprotocols `visor-kit, visor-token.<token>`. Never in the URL, where it would end up in histories and logs.
+ * WebSocket subprotocols `visor-kit, visor-token.<token>`, not in the URL, where it would end up in histories and logs.
+ * `?token=` is still read for clients released before this.
  */
 @Singleton
 class KitNetwork @Inject constructor(
@@ -245,6 +246,8 @@ class KitNetwork @Inject constructor(
             ?: call.request.headers.getAll(HttpHeaders.SecWebSocketProtocol).orEmpty()
                 .flatMap { it.split(',') }.map { it.trim() }
                 .firstOrNull { it.startsWith(TOKEN_PROTOCOL) }?.removePrefix(TOKEN_PROTOCOL)
+            // The TypeScript client 0.1.0 still sends ?token=: kept so apps built on it keep working.
+            ?: call.request.queryParameters["token"]
             ?: return null
         return clients.byToken(token)
     }
