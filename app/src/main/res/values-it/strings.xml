@@ -1245,6 +1245,27 @@
     <string name="confirm_call">Chiama</string>
     <string name="confirm_send">Invia</string>
     <string name="confirm_cancel">Annulla</string>
+    <string name="cards_on_display">Schede di calendario e meteo sul Display</string>
+    <string name="cards_on_display_sub">Quando l\'assistente legge il calendario o il meteo, il Display lo mostra anche in una scheda, per mezzo minuto o finché non tocchi Chiudi. Solo per gli occhiali Display.</string>
+    <string name="card_close">Chiudi</string>
+    <string name="card_today">Oggi</string>
+    <string name="card_tomorrow">Domani</string>
+    <string name="card_all_day">Tutto il giorno</string>
+    <string name="card_calendar_empty">Niente in calendario</string>
+    <plurals name="card_calendar_more">
+        <item quantity="one">Ancora %d evento</item>
+        <item quantity="other">Ancora %d eventi</item>
+    </plurals>
+    <string name="weather_here">Qui</string>
+    <string name="weather_high_low">Max %1$s  Min %2$s</string>
+    <string name="sky_clear">Sereno</string>
+    <string name="sky_partly_cloudy">Parzialmente nuvoloso</string>
+    <string name="sky_cloudy">Nuvoloso</string>
+    <string name="sky_fog">Nebbia</string>
+    <string name="sky_drizzle">Pioviggine</string>
+    <string name="sky_rain">Pioggia</string>
+    <string name="sky_snow">Neve</string>
+    <string name="sky_thunderstorm">Temporali</string>
     <string name="toolkit_channel">Configurazione degli occhiali per le app</string>
     <string name="toolkit_notification">Configurazione degli occhiali per le app</string>
     <string name="toolkit_title">Permettere alle app di usare lo schermo degli occhiali?</string>

@@ -140,6 +140,23 @@ class ConfirmOnDisplay @Inject constructor(@ApplicationContext context: Context)
     }
 }
 
+/** Whether the Display shows the calendar and the weather as cards when the assistant reads them (#106). */
+@Singleton
+class CardsOnDisplay @Inject constructor(@ApplicationContext context: Context) {
+    private val prefs = context.getSharedPreferences("cards_on_display", Context.MODE_PRIVATE)
+    private val choice = MutableStateFlow(prefs.getBoolean(KEY, false))
+    val on: StateFlow<Boolean> = choice
+
+    fun set(on: Boolean) {
+        choice.value = on
+        prefs.edit().putBoolean(KEY, on).apply()
+    }
+
+    private companion object {
+        const val KEY = "on"
+    }
+}
+
 /** Visor's own switches, the ones that live on the phone and work with the glasses away. */
 @Singleton
 class VisorToggles @Inject constructor(
@@ -149,6 +166,7 @@ class VisorToggles @Inject constructor(
     steady: PhoneSteady,
     keep: KeepOnGlasses,
     confirm: ConfirmOnDisplay,
+    cards: CardsOnDisplay,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -200,6 +218,7 @@ class VisorToggles @Inject constructor(
         VisorToggle("phone_steady", R.string.phone_steady, null, Topic.CAMERA, steady.on, steady::set),
         VisorToggle("keep_on_glasses", R.string.keep_on_glasses, null, Topic.PHOTOS, keep.on, keep::set),
         VisorToggle("confirm_on_display", R.string.confirm_on_display, R.string.confirm_on_display_sub, Topic.META_AI, confirm.on, confirm::set),
+        VisorToggle("cards_on_display", R.string.cards_on_display, R.string.cards_on_display_sub, Topic.META_AI, cards.on, cards::set),
     )
 
     /** The switches the chosen provider or camera setting has no use for. */

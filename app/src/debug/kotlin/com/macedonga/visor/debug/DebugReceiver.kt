@@ -744,8 +744,8 @@ class DebugReceiver : BroadcastReceiver() {
                 classicBond.start(if (action == "CLASSIC_REBOND") ClassicBond.Action.REBOND else ClassicBond.Action.UNDO)
                 "started; LOG for the steps"
             }
-            // The assistant's phone tools, without the model: --es do call|text|calls|ring|unring|location|status|calendar|chats,
-            // with --es who --es kind --ez whatsapp, --es text, --ei count --ez missed, --ei from --ei days. chats gives only
+            // The assistant's phone tools, without the model: --es do call|text|calls|ring|unring|location|status|calendar|weather|chats,
+            // with --es who --es kind --ez whatsapp, --es text, --ei count --ez missed, --ei from --ei days, --es place. chats gives only
             // each conversation's app, size and reply; --ez full true adds the words.
             "HANDSET" -> answerLater {
                 val who = intent.getStringExtra("who").orEmpty()
@@ -758,6 +758,7 @@ class DebugReceiver : BroadcastReceiver() {
                     "unring" -> line.findPhone(true).toString()
                     "location" -> line.location().toString()
                     "calendar" -> line.calendar(intent.getIntExtra("from", 0), intent.getIntExtra("days", 1)).toString()
+                    "weather" -> line.weather(intent.getStringExtra("place").orEmpty(), intent.getIntExtra("days", 1)).toString()
                     "chats" -> assistant.messaging?.chats()?.let { chats ->
                         if (intent.getBooleanExtra("full", false)) chats.joinToString("\n")
                         else chats.joinToString("\n") { "${it.conversation.app} lines=${it.lines.size} group=${it.group} reply=${it.canReply}" }.ifEmpty { "none" }

@@ -497,6 +497,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                     } else null,
                     { VisorToggleRow(model.toggles.byId("quiet_actions")!!) },
                     { VisorToggleRow(model.toggles.byId("confirm_on_display")!!) },
+                    { VisorToggleRow(model.toggles.byId("cards_on_display")!!) },
                     {
                         PillsRow(
                             stringResource(R.string.ai_memory_window),

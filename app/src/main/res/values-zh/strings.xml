@@ -1202,6 +1202,26 @@
     <string name="confirm_call">呼叫</string>
     <string name="confirm_send">发送</string>
     <string name="confirm_cancel">取消</string>
+    <string name="cards_on_display">在 Display 上显示日历和天气卡片</string>
+    <string name="cards_on_display_sub">助手读取你的日历或天气时，Display 也会以卡片显示，持续半分钟，或直到你点按“关闭”。仅限 Display 眼镜。</string>
+    <string name="card_close">关闭</string>
+    <string name="card_today">今天</string>
+    <string name="card_tomorrow">明天</string>
+    <string name="card_all_day">全天</string>
+    <string name="card_calendar_empty">日历上没有安排</string>
+    <plurals name="card_calendar_more">
+        <item quantity="other">还有 %d 个日程</item>
+    </plurals>
+    <string name="weather_here">此处</string>
+    <string name="weather_high_low">最高 %1$s  最低 %2$s</string>
+    <string name="sky_clear">晴</string>
+    <string name="sky_partly_cloudy">局部多云</string>
+    <string name="sky_cloudy">多云</string>
+    <string name="sky_fog">雾</string>
+    <string name="sky_drizzle">毛毛雨</string>
+    <string name="sky_rain">雨</string>
+    <string name="sky_snow">雪</string>
+    <string name="sky_thunderstorm">雷暴</string>
     <string name="toolkit_channel">为应用设置眼镜</string>
     <string name="toolkit_notification">正在为应用设置眼镜</string>
     <string name="toolkit_title">允许应用使用眼镜的屏幕吗？</string>
