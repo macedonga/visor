@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_start">Bắt đầu</string>
+    <string name="nav_start_on">Bắt đầu trên %1$s</string>
+    <string name="nav_left">Rẽ trái</string>
+    <string name="nav_left_onto">Rẽ trái vào %1$s</string>
+    <string name="nav_right">Rẽ phải</string>
+    <string name="nav_right_onto">Rẽ phải vào %1$s</string>
+    <string name="nav_slight_left">Chếch sang trái</string>
+    <string name="nav_slight_left_onto">Chếch sang trái vào %1$s</string>
+    <string name="nav_slight_right">Chếch sang phải</string>
+    <string name="nav_slight_right_onto">Chếch sang phải vào %1$s</string>
+    <string name="nav_sharp_left">Rẽ gắt sang trái</string>
+    <string name="nav_sharp_left_onto">Rẽ gắt sang trái vào %1$s</string>
+    <string name="nav_sharp_right">Rẽ gắt sang phải</string>
+    <string name="nav_sharp_right_onto">Rẽ gắt sang phải vào %1$s</string>
+    <string name="nav_keep_left">Đi về bên trái</string>
+    <string name="nav_keep_left_onto">Đi về bên trái vào %1$s</string>
+    <string name="nav_keep_right">Đi về bên phải</string>
+    <string name="nav_keep_right_onto">Đi về bên phải vào %1$s</string>
+    <string name="nav_u_turn">Quay đầu xe</string>
+    <string name="nav_junction">Đi qua giao lộ</string>
+    <string name="nav_junction_onto">Đi qua giao lộ vào %1$s</string>
+    <string name="nav_continue">Đi thẳng</string>
+    <string name="nav_continue_on">Tiếp tục trên %1$s</string>
+    <string name="nav_arrived">Bạn đã đến nơi</string>
+    <string name="nav_arrived_left">Bạn đã đến nơi, ở bên trái</string>
+    <string name="nav_arrived_right">Bạn đã đến nơi, ở bên phải</string>
+    <string name="nav_err_no_position">Không có vị trí điện thoại hoặc điểm đến</string>
+    <string name="nav_err_no_route">Không tìm thấy lộ trình</string>
+</resources>

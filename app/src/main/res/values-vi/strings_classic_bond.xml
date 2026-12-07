@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="classic_bond_title">Liên kết Classic cho cuộc gọi</string>
+    <string name="classic_bond_undo">Hủy liên kết Classic</string>
+    <string name="classic_bond_running">Đang ghép đôi lại…</string>
+    <string name="classic_bond_present">Đã có liên kết Classic</string>
+    <string name="classic_bond_calls_on">Đã kết nối cuộc gọi</string>
+    <string name="classic_bond_calls_off">Chưa kết nối cuộc gọi</string>
+    <string name="classic_bond_unreachable">Không vào được chế độ ghép đôi</string>
+    <string name="classic_bond_ready">Sẵn sàng ghép đôi lại</string>
+    <string name="classic_bond_confirm_title">Ghép đôi lại kính?</string>
+    <string name="classic_bond_undo_title">Ghép đôi lại qua LE?</string>
+    <string name="classic_bond_confirm_text">Kính sẽ hủy ghép đôi với điện thoại này rồi ghép đôi lại. Hãy mở kính và để gần điện thoại, rồi chấp nhận yêu cầu ghép đôi. Nếu cả hai lần ghép đôi đều lỗi, kính cần được đặt lại.</string>
+    <string name="classic_bond_confirm">Ghép đôi lại</string>
+    <string name="classic_bond_fail_unsupported">Không khả dụng</string>
+    <string name="classic_bond_fail_busy">Không thực hiện được khi đang gọi, xem trực tiếp hoặc nhập</string>
+    <string name="classic_bond_fail_companion">Không có thiết bị đồng hành</string>
+    <string name="classic_bond_fail_refused">Bị từ chối (%1$s)</string>
+    <string name="classic_bond_fail_unpair">Điện thoại vẫn giữ lần ghép đôi cũ</string>
+    <string name="classic_bond_fail_restored">Chưa ghép đôi, đã khôi phục lần ghép đôi cũ</string>
+    <string name="classic_bond_fail_lost">Chưa ghép đôi, kính có thể cần đặt lại</string>
+    <string name="classic_bond_fail">Lỗi: %1$s</string>
+</resources>
