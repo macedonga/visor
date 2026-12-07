@@ -868,12 +868,9 @@
     <string name="backup_visor_only">Только Visor</string>
     <string name="backup_encrypted">Зашифровано</string>
     <string name="backup_include_keys">Включить ключи и аккаунты</string>
-    <string name="backup_include_keys_off">Выключено по умолчанию. Без ключей очков, входов, API-ключей и токенов.</string>
-    <string name="backup_include_keys_on">Шифруется парольной фразой. Включает ключи очков, входы, API-ключи и токены.</string>
-    <string name="backup_keys_warning_inline">Любой, у кого есть этот файл и парольная фраза, получит доступ к очкам, аккаунту Meta и API-ключам.</string>
     <string name="backup_keys_warn_title">Включить ключи и аккаунты?</string>
     <string name="backup_keys_warn_intro">Копия будет зашифрована выбранной вами парольной фразой и будет содержать:</string>
-    <string name="backup_keys_warn_items">• Приватные ключи очков, Neural Band и toolkit\n• Сессию входа в Meta\n• API-ключи ИИ и Live AI, облачного голоса и вход ChatGPT\n• Учётные данные и OAuth-токены MCP-интеграций\n• Ключ RTMP-потока, пароль Wi-Fi для Live, учётные данные Spotify и токены разработчика / VDK</string>
+    <string name="backup_keys_warn_items">Приватные ключи очков, Neural Band и toolkit\nСессию входа в Meta\nAPI-ключи ИИ и Live AI, облачного голоса и вход ChatGPT\nУчётные данные и OAuth-токены MCP-интеграций\nКлюч RTMP-потока, пароль Wi-Fi для Live, учётные данные Spotify и токены разработчика / VDK</string>
     <string name="backup_keys_warn_risk">Любой, у кого есть файл и парольная фраза, сможет управлять очками и использовать эти аккаунты. Храните файл бережно и удалите его после переноса на другой телефон.</string>
     <string name="backup_keys_warn_confirm">Включить ключи</string>
     <string name="backup_encrypt_title">Зашифровать копию</string>

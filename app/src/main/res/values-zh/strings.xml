@@ -801,12 +801,9 @@
     <string name="backup_visor_only">仅 Visor</string>
     <string name="backup_encrypted">已加密</string>
     <string name="backup_include_keys">包含密钥与账号</string>
-    <string name="backup_include_keys_off">默认关闭。不包含眼镜密钥、登录凭据、API 密钥和令牌。</string>
-    <string name="backup_include_keys_on">使用密码短语加密。包含眼镜密钥、登录凭据、API 密钥和令牌。</string>
-    <string name="backup_keys_warning_inline">任何同时持有此文件和密码短语的人都可以访问您的眼镜、Meta 账号和 API 密钥。</string>
     <string name="backup_keys_warn_title">包含密钥与账号？</string>
     <string name="backup_keys_warn_intro">此备份将使用您设置的密码短语加密，并包含以下内容：</string>
-    <string name="backup_keys_warn_items">• 眼镜、Neural Band 和工具包私钥\n• Meta 登录会话\n• AI 与 Live AI API 密钥、云端语音密钥与 ChatGPT 登录\n• MCP 集成凭据与 OAuth 令牌\n• RTMP 推流密钥、实时视图 Wi-Fi 密码、Spotify 凭据与开发者 / VDK 令牌</string>
+    <string name="backup_keys_warn_items">眼镜、Neural Band 和工具包私钥\nMeta 登录会话\nAI 与 Live AI API 密钥、云端语音密钥与 ChatGPT 登录\nMCP 集成凭据与 OAuth 令牌\nRTMP 推流密钥、实时视图 Wi-Fi 密码、Spotify 凭据与开发者 / VDK 令牌</string>
     <string name="backup_keys_warn_risk">任何同时持有文件和密码短语的人都可以控制您的眼镜并使用这些账号。请妥善保管文件，迁移到新手机后将其删除。</string>
     <string name="backup_keys_warn_confirm">包含密钥</string>
     <string name="backup_encrypt_title">加密备份</string>

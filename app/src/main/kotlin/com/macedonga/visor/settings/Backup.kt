@@ -547,10 +547,11 @@ class Backups @Inject constructor(
                 val serial = o.optString("serial").takeIf { it.isNotBlank() } ?: continue
                 val address = o.optString("glasses_address").takeIf { it.isNotBlank() } ?: continue
                 val pemB64 = o.optString("private_key_pem").takeIf { it.isNotBlank() } ?: continue
-                val pem = b64.decode(pemB64)
-                // Verify the PEM parses as a valid EC owner key before writing it to the store.
-                readPrivateKeyPem(pem)
-                val deviceKey = o.optString("device_public_key").takeIf { it.isNotBlank() }?.let { b64.decode(it) }
+                // A damaged entry is skipped, not the whole restore: Visor's own settings are already back by now.
+                val pem = runCatching { b64.decode(pemB64).also(::readPrivateKeyPem) }
+                    .onFailure { log.add("Backup: skipped the key for $serial, it does not read: ${it.message}") }
+                    .getOrNull() ?: continue
+                val deviceKey = o.optString("device_public_key").takeIf { it.isNotBlank() }?.let { runCatching { b64.decode(it) }.getOrNull() }
                 parsedBundles += IdentityBundle(
                     privateKeyPem = pem,
                     glassesAddress = address,
@@ -736,7 +737,6 @@ fun BackupScreen(
                             onChange = { on ->
                                 if (on) showKeysWarning = true else includeKeys = false
                             },
-                            sub = stringResource(if (includeKeys) R.string.backup_include_keys_on else R.string.backup_include_keys_off),
                             locked = saving,
                         )
                     },
@@ -773,9 +773,6 @@ fun BackupScreen(
                         )
                     },
                 )
-                if (includeKeys) {
-                    Footnote(stringResource(R.string.backup_keys_warning_inline), color = Visor.colors.signal)
-                }
             }
         }
         item(key = "state") {

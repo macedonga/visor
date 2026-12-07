@@ -830,12 +830,9 @@
     <string name="backup_visor_only">Solo Visor</string>
     <string name="backup_encrypted">Crittografato</string>
     <string name="backup_include_keys">Includi chiavi e account</string>
-    <string name="backup_include_keys_off">Disattivo per impostazione predefinita. Esclude chiavi degli occhiali, accessi, chiavi API e token.</string>
-    <string name="backup_include_keys_on">Crittografato con una passphrase. Include chiavi degli occhiali, accessi, chiavi API e token.</string>
-    <string name="backup_keys_warning_inline">Chiunque abbia questo file e la sua passphrase può accedere agli occhiali, all\'account Meta e alle chiavi API.</string>
     <string name="backup_keys_warn_title">Includere chiavi e account?</string>
     <string name="backup_keys_warn_intro">Questo backup sarà crittografato con una passphrase scelta da te e conterrà:</string>
-    <string name="backup_keys_warn_items">• Chiavi private degli occhiali, della Neural Band e del toolkit\n• Sessione di accesso a Meta\n• Chiavi API dell\'assistente e di Live AI, della voce cloud e accesso a ChatGPT\n• Credenziali e token OAuth delle integrazioni MCP\n• Chiave stream RTMP, password Wi-Fi Live, credenziali Spotify e token sviluppatore / VDK</string>
+    <string name="backup_keys_warn_items">Chiavi private degli occhiali, della Neural Band e del toolkit\nSessione di accesso a Meta\nChiavi API dell\'assistente e di Live AI, della voce cloud e accesso a ChatGPT\nCredenziali e token OAuth delle integrazioni MCP\nChiave stream RTMP, password Wi-Fi Live, credenziali Spotify e token sviluppatore / VDK</string>
     <string name="backup_keys_warn_risk">Chiunque abbia il file e la passphrase può controllare gli occhiali e usare questi account. Custodiscilo con cura ed eliminalo dopo il trasferimento sul nuovo telefono.</string>
     <string name="backup_keys_warn_confirm">Includi chiavi</string>
     <string name="backup_encrypt_title">Crittografa il backup</string>
