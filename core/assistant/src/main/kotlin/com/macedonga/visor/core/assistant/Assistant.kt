@@ -1,6 +1,7 @@
 package com.macedonga.visor.core.assistant
 
 import android.content.Context
+import android.content.res.Resources
 import android.view.textclassifier.TextClassificationManager
 import android.view.textclassifier.TextLanguage
 import com.macedonga.visor.core.assistant.mcp.ToolAction
@@ -300,7 +301,11 @@ class Assistant(
         chosenLocale() ?: store.config.value.speechLanguage.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag) ?: l.locale
 
     /** The language of the confirmed glasses voice, else the glasses' from their 1026. */
-    private val locale: Locale get() = link?.locale ?: chosenLocale() ?: Locale.US
+    private val locale: Locale get() = link?.locale ?: chosenLocale() ?: phoneLocale
+
+    /** The phone's own language (not Visor's), for speech before the glasses say theirs. */
+    private val phoneLocale: Locale
+        get() = Resources.getSystem().configuration.locales[0]?.takeIf { it.language.isNotEmpty() } ?: Locale.US
 
     private fun chosenLocale(): Locale? = glassesVoice()?.takeIf { it.startsWith("3p_") }?.removePrefix("3p_")?.substringBefore('.')
         ?.replace('_', '-')?.let(Locale::forLanguageTag)?.takeIf { it.language.isNotEmpty() }
@@ -443,7 +448,7 @@ class Assistant(
         val heard = ConcurrentHashMap<String, CompletableDeferred<String>>()
         val words = ConcurrentHashMap<String, MutableList<String>>()
         // The glasses' assistant language, from their 1026.
-        @Volatile var glassesLocale: Locale = Locale.US
+        @Volatile var glassesLocale: Locale = phoneLocale
         val locale: Locale get() = chosenLocale() ?: glassesLocale
         // A partner (3p_) voice: the phone hears and speaks for the glasses.
         val foreign: Boolean get() = glassesVoice()?.startsWith("3p_") == true
@@ -571,7 +576,7 @@ class Assistant(
         scope.launch {
             prepareSpeech(link?.let(::spoken) ?: chosenLocale()
                 ?: store.config.value.speechLanguage.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag)
-                ?: Locale.forLanguageTag(speechPrefs.getString("language", null) ?: "en-US"))
+                ?: speechPrefs.getString("language", null)?.let(Locale::forLanguageTag) ?: phoneLocale)
         }
         // A speech language of the wearer's own needs the phone's model for it.
         scope.launch {
