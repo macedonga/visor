@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="captions_title">Subtítulos</string>
+    <string name="captions_share">Compartir</string>
+    <string name="captions_mode">Modo</string>
+    <string name="captions_mode_captions">Subtítulos</string>
+    <string name="captions_mode_translation">Traducción</string>
+    <string name="captions_language">Idioma</string>
+    <string name="captions_self">Hablas tú</string>
+    <string name="captions_other">Hablan ellos</string>
+    <string name="captions_pair">De %1$s a %2$s</string>
+    <string name="captions_heard">Oído</string>
+    <string name="captions_listening">Escuchando…</string>
+    <string name="captions_start">Iniciar en las gafas</string>
+    <string name="captions_stop">Detener</string>
+    <string name="captions_live">En las gafas</string>
+    <string name="captions_start_anyway">Iniciar</string>
+    <string name="captions_get_size">Descargar · %1$s</string>
+    <string name="captions_installing">Instalando en las gafas…</string>
+    <string name="captions_no_pack">Meta no tiene paquete para este idioma</string>
+    <string name="captions_no_space">El móvil necesita %1$s libres</string>
+    <string name="captions_download_stopped">La descarga se detuvo</string>
+    <string name="captions_not_installed">Las gafas no lo instalaron</string>
+</resources>

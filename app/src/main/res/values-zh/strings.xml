@@ -443,6 +443,9 @@
     <string name="settings_kit_network">程序和代理</string>
     <string name="settings_kit_network_on">允许程序连接</string>
     <string name="settings_kit_network_lan">允许局域网访问</string>
+    <string name="settings_kit_network_lan_ask">向局域网开放？</string>
+    <string name="settings_kit_network_lan_warning">此 Wi-Fi 上的任何设备都能连接。所有内容均未加密：令牌、照片和转写文字都以明文传输。仅在可信网络中使用，用完后请关闭。</string>
+    <string name="settings_kit_network_lan_confirm">开放</string>
     <string name="settings_kit_client_add">添加程序</string>
     <string name="settings_kit_client_new">新程序</string>
     <string name="settings_kit_client_name">名称</string>
@@ -561,6 +564,11 @@
     <string name="glasses_frame">镜框</string>
     <string name="glasses_color">颜色</string>
     <string name="glasses_lenses">镜片</string>
+    <string name="glasses_lens_meta">按 Meta 记录</string>
+    <string name="glasses_lens_blue">蓝色</string>
+    <string name="glasses_lens_green">G15 绿色</string>
+    <string name="glasses_lens_graphite">灰色</string>
+    <string name="glasses_lens_clear">透明</string>
     <string name="glasses_battery_charging">%1$d%%，充电中</string>
     <string name="glasses_searching">正在查找…</string>
     <string name="glasses_battery">眼镜</string>
@@ -1194,6 +1202,26 @@
     <string name="confirm_call">呼叫</string>
     <string name="confirm_send">发送</string>
     <string name="confirm_cancel">取消</string>
+    <string name="cards_on_display">在 Display 上显示日历和天气卡片</string>
+    <string name="cards_on_display_sub">助手读取你的日历或天气时，Display 也会以卡片显示，持续半分钟，或直到你点按“关闭”。仅限 Display 眼镜。</string>
+    <string name="card_close">关闭</string>
+    <string name="card_today">今天</string>
+    <string name="card_tomorrow">明天</string>
+    <string name="card_all_day">全天</string>
+    <string name="card_calendar_empty">日历上没有安排</string>
+    <plurals name="card_calendar_more">
+        <item quantity="other">还有 %d 个日程</item>
+    </plurals>
+    <string name="weather_here">此处</string>
+    <string name="weather_high_low">最高 %1$s  最低 %2$s</string>
+    <string name="sky_clear">晴</string>
+    <string name="sky_partly_cloudy">局部多云</string>
+    <string name="sky_cloudy">多云</string>
+    <string name="sky_fog">雾</string>
+    <string name="sky_drizzle">毛毛雨</string>
+    <string name="sky_rain">雨</string>
+    <string name="sky_snow">雪</string>
+    <string name="sky_thunderstorm">雷暴</string>
     <string name="toolkit_channel">为应用设置眼镜</string>
     <string name="toolkit_notification">正在为应用设置眼镜</string>
     <string name="toolkit_title">允许应用使用眼镜的屏幕吗？</string>
@@ -1214,4 +1242,6 @@
     <string name="toolkit_point_once">每副眼镜只需一次</string>
     <string name="toolkit_background">你可以关闭此页面。设置会继续进行，通知会显示进度。</string>
     <string name="toolkit_ready_sub">现在应用可以使用眼镜的屏幕和动作了。</string>
+    <string name="app_language">应用语言</string>
+    <string name="app_language_system">手机语言</string>
 </resources>

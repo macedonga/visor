@@ -453,6 +453,9 @@
     <string name="settings_kit_network">Programmi e agenti</string>
     <string name="settings_kit_network_on">Consenti ai programmi di collegarsi</string>
     <string name="settings_kit_network_lan">Dalla rete locale</string>
+    <string name="settings_kit_network_lan_ask">Aprire alla rete locale?</string>
+    <string name="settings_kit_network_lan_warning">Qualsiasi dispositivo su questa Wi-Fi raggiungerà la porta. Niente è cifrato: token, foto e trascrizioni viaggiano in chiaro. Usalo solo su una rete fidata e spegnilo quando hai finito.</string>
+    <string name="settings_kit_network_lan_confirm">Apri</string>
     <string name="settings_kit_client_add">Aggiungi un programma</string>
     <string name="settings_kit_client_new">Nuovo programma</string>
     <string name="settings_kit_client_name">Nome</string>
@@ -578,6 +581,11 @@
     <string name="glasses_frame">Montatura</string>
     <string name="glasses_color">Colore</string>
     <string name="glasses_lenses">Lenti</string>
+    <string name="glasses_lens_meta">Come da Meta</string>
+    <string name="glasses_lens_blue">Blu</string>
+    <string name="glasses_lens_green">Verdi G15</string>
+    <string name="glasses_lens_graphite">Grigie</string>
+    <string name="glasses_lens_clear">Trasparenti</string>
     <string name="glasses_battery_charging">%1$d%%, in carica</string>
     <string name="glasses_searching">Li sto cercando…</string>
     <string name="glasses_battery">Occhiali</string>
@@ -1237,6 +1245,27 @@
     <string name="confirm_call">Chiama</string>
     <string name="confirm_send">Invia</string>
     <string name="confirm_cancel">Annulla</string>
+    <string name="cards_on_display">Schede di calendario e meteo sul Display</string>
+    <string name="cards_on_display_sub">Quando l\'assistente legge il calendario o il meteo, il Display lo mostra anche in una scheda, per mezzo minuto o finché non tocchi Chiudi. Solo per gli occhiali Display.</string>
+    <string name="card_close">Chiudi</string>
+    <string name="card_today">Oggi</string>
+    <string name="card_tomorrow">Domani</string>
+    <string name="card_all_day">Tutto il giorno</string>
+    <string name="card_calendar_empty">Niente in calendario</string>
+    <plurals name="card_calendar_more">
+        <item quantity="one">Ancora %d evento</item>
+        <item quantity="other">Ancora %d eventi</item>
+    </plurals>
+    <string name="weather_here">Qui</string>
+    <string name="weather_high_low">Max %1$s  Min %2$s</string>
+    <string name="sky_clear">Sereno</string>
+    <string name="sky_partly_cloudy">Parzialmente nuvoloso</string>
+    <string name="sky_cloudy">Nuvoloso</string>
+    <string name="sky_fog">Nebbia</string>
+    <string name="sky_drizzle">Pioviggine</string>
+    <string name="sky_rain">Pioggia</string>
+    <string name="sky_snow">Neve</string>
+    <string name="sky_thunderstorm">Temporali</string>
     <string name="toolkit_channel">Configurazione degli occhiali per le app</string>
     <string name="toolkit_notification">Configurazione degli occhiali per le app</string>
     <string name="toolkit_title">Permettere alle app di usare lo schermo degli occhiali?</string>
@@ -1257,4 +1286,6 @@
     <string name="toolkit_point_once">Una volta per ogni paio di occhiali</string>
     <string name="toolkit_background">Puoi chiudere questa schermata. La configurazione continua e la notifica ne mostra l\'avanzamento.</string>
     <string name="toolkit_ready_sub">Ora le app possono usare lo schermo e il movimento degli occhiali.</string>
+    <string name="app_language">Lingua dell\'app</string>
+    <string name="app_language_system">Lingua del telefono</string>
 </resources>

@@ -17,7 +17,11 @@ import android.provider.CalendarContract.Attendees
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
 import android.provider.CallLog
+import android.text.format.DateFormat
+import android.text.format.DateUtils
 import android.telecom.TelecomManager
+import androidx.core.text.util.LocalePreferences
+import androidx.core.text.util.LocalePreferences.TemperatureUnit
 import com.macedonga.visor.connection.PhoneCallControl
 import com.macedonga.visor.connection.PhoneMessages
 import com.macedonga.visor.connection.PhonePosition
@@ -26,12 +30,14 @@ import com.macedonga.visor.R
 import com.macedonga.visor.core.assistant.HandsetDone
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.ui.allows
+import com.macedonga.visor.ui.temperatureWords
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -52,6 +58,7 @@ class PhoneLine @Inject constructor(
     private val position: PhonePosition,
     private val log: EventLog,
     private val confirm: DisplayConfirm,
+    private val cards: DisplayCards,
 ) : Handset {
 
     override suspend fun call(who: String, kind: String, whatsApp: Boolean): HandsetDone = withContext(Dispatchers.IO) {
@@ -135,23 +142,64 @@ class PhoneLine @Inject constructor(
     }
 
     override suspend fun location(): HandsetDone {
-        if (!context.allows(Manifest.permission.ACCESS_FINE_LOCATION) && !context.allows(Manifest.permission.ACCESS_COARSE_LOCATION)) {
-            return HandsetDone("Visor may not use the phone's location. Tell the wearer to allow Location in Visor, Settings > Phone access.", failed = true)
-        }
-        if (!position.enabled()) return HandsetDone("Location is off on the phone; the wearer turns it on in the phone's quick settings.", failed = true)
-        val now = System.currentTimeMillis()
-        val fix = position.freshFix(FIX_MS) ?: position.fix()?.takeIf { now - it.time < STALE_MS }
-            ?: return HandsetDone(
-                "The phone could not tell where it is just now." + if (!context.allows(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) {
-                    " With Visor in the background, Android needs Location set to Allow all the time, in Visor, Settings > Phone access."
-                } else "",
-                failed = true,
-            )
-        val place = address(fix)
-        val minutes = (now - fix.time) / 60_000
+        val fix = here().getOrElse { return HandsetDone(it.message.orEmpty(), failed = true) }
+        val place = geocoded(fix)?.let(::addressOf)
+        val minutes = (System.currentTimeMillis() - fix.time) / 60_000
         val where = "%.5f, %.5f, within %d m".format(Locale.ROOT, fix.latitude, fix.longitude, fix.accuracy.toInt()) +
             if (minutes > 0) ", $minutes min ago" else ""
         return HandsetDone(if (place != null) "$place ($where)." else "No address is known for it ($where).")
+    }
+
+    override suspend fun weather(place: String, days: Int): HandsetDone = withContext(Dispatchers.IO) {
+        val spot = if (place.isNotEmpty()) {
+            runCatching { OpenMeteo.place(place, Locale.getDefault().language) }
+                .getOrElse { return@withContext HandsetDone("The weather service did not answer: ${it.message}.", failed = true) }
+                ?: return@withContext HandsetDone("No place called $place is known to the weather service. Ask the wearer where they mean.", failed = true)
+        } else {
+            val fix = here().getOrElse { return@withContext HandsetDone(it.message.orEmpty(), failed = true) }
+            val found = geocoded(fix)
+            // About a kilometre, as the Display itself asks for its weather: the service gets no more than that.
+            OpenMeteo.Place(
+                found?.locality ?: found?.subAdminArea ?: found?.adminArea ?: context.getString(R.string.weather_here),
+                Math.round(fix.latitude * 100) / 100.0, Math.round(fix.longitude * 100) / 100.0,
+            )
+        }
+        val f = runCatching { OpenMeteo.forecast(spot, days) }
+            .getOrElse { return@withContext HandsetDone("The weather could not be fetched: ${it.message}.", failed = true) }
+        log.add("Phone: the weather for ${spot.name}, from Open-Meteo")
+        cards.weather(f)
+        val wind = if (LocalePreferences.getTemperatureUnit() == TemperatureUnit.FAHRENHEIT) "%.0f mph".format(Locale.ROOT, f.windKmh * 0.621371)
+            else "%.0f km/h".format(Locale.ROOT, f.windKmh)
+        val now = "${f.place}, from Open-Meteo: now ${temperatureWords(f.celsius)}, feels like ${temperatureWords(f.feels)}, ${f.sky.words}, " +
+            "wind $wind, humidity ${f.humidity}%."
+        val hours = f.hours.joinToString(", ") { "${it.time.format(HOUR)} ${temperatureWords(it.celsius)} ${it.sky.words}" }
+        val daily = f.days.mapIndexed { i, d ->
+            val day = when (i) {
+                0 -> "Today"
+                1 -> "Tomorrow"
+                else -> d.date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))
+            }
+            "$day: ${d.sky.words}, high ${temperatureWords(d.high)}, low ${temperatureWords(d.low)}" + d.rain?.let { ", rain chance $it%" }.orEmpty()
+        }
+        HandsetDone((listOf(now) + listOfNotNull(hours.ifEmpty { null }?.let { "Next hours: $it." }) + daily.map { "$it." }).joinToString(" "))
+    }
+
+    /** Where the phone is now, or why that is not known, in words for the model. */
+    private suspend fun here(): Result<Location> {
+        if (!context.allows(Manifest.permission.ACCESS_FINE_LOCATION) && !context.allows(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+            return Result.failure(IllegalStateException("Visor may not use the phone's location. Tell the wearer to allow Location in Visor, Settings > Phone access."))
+        }
+        if (!position.enabled()) return Result.failure(IllegalStateException("Location is off on the phone; the wearer turns it on in the phone's quick settings."))
+        val now = System.currentTimeMillis()
+        val fix = position.freshFix(FIX_MS) ?: position.fix()?.takeIf { now - it.time < STALE_MS }
+            ?: return Result.failure(
+                IllegalStateException(
+                    "The phone could not tell where it is just now." + if (!context.allows(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) {
+                        " With Visor in the background, Android needs Location set to Allow all the time, in Visor, Settings > Phone access."
+                    } else "",
+                ),
+            )
+        return Result.success(fix)
     }
 
     override fun status(): HandsetDone {
@@ -185,6 +233,8 @@ class PhoneLine @Inject constructor(
         val start = first.atStartOfDay(zone).toInstant().toEpochMilli()
         val end = first.plusDays(days.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
         val uri = Instances.CONTENT_URI.buildUpon().also { ContentUris.appendId(it, start); ContentUris.appendId(it, end) }.build()
+        val clock = DateFormat.getTimeFormat(context)
+        val shown = mutableListOf<CardEvent>()
         val events = runCatching {
             context.contentResolver.query(
                 uri,
@@ -202,8 +252,13 @@ class PhoneLine @Inject constructor(
                         val until = Instant.ofEpochMilli(c.getLong(2)).atZone(zone)
                         val day = at.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))
                         val time = if (allDay) "all day" else at.format(HOUR) + "-" + until.format(HOUR)
-                        val place = c.getString(4)?.takeIf { it.isNotBlank() }?.let { " at $it" }.orEmpty()
-                        add("$day, $time: $title$place")
+                        val where = c.getString(4)?.takeIf { it.isNotBlank() }
+                        add("$day, $time: $title${where?.let { " at $it" }.orEmpty()}")
+                        // The card's line, in the wearer's language: the day only when it covers several.
+                        val dayMs = at.toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
+                        val hours = if (allDay) context.getString(R.string.card_all_day) else clock.format(Date(c.getLong(1))) + " - " + clock.format(Date(c.getLong(2)))
+                        val cardDay = if (days > 1) DateUtils.formatDateTime(context, dayMs, CARD_DAY) + ", " else ""
+                        shown += CardEvent(title, cardDay + hours, where)
                     }
                 }
             }.orEmpty()
@@ -213,14 +268,26 @@ class PhoneLine @Inject constructor(
             days == 1 && from == 1 -> "tomorrow"
             else -> "those days"
         }
+        cards.calendar(
+            when (span) {
+                "today" -> context.getString(R.string.card_today)
+                "tomorrow" -> context.getString(R.string.card_tomorrow)
+                else -> DateUtils.formatDateRange(context, start, end, CARD_DAY)
+            },
+            shown,
+        )
         HandsetDone(events.joinToString("\n").ifEmpty { "Nothing on the calendar $span." })
     }
 
-    /** The street address of [fix], in the phone's language, when the phone's geocoder knows it. */
-    private suspend fun address(fix: Location): String? {
+    /** [found]'s street address, as one line. */
+    private fun addressOf(found: Address): String? =
+        found.getAddressLine(0) ?: listOfNotNull(found.thoroughfare, found.locality, found.countryName).joinToString(", ").ifEmpty { null }
+
+    /** What the phone's geocoder knows of [fix], in the phone's language. */
+    private suspend fun geocoded(fix: Location): Address? {
         if (!Geocoder.isPresent()) return null
         val geocoder = Geocoder(context, Locale.getDefault())
-        val found: Address? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             withTimeoutOrNull(GEOCODE_MS) {
                 suspendCancellableCoroutine { done ->
                     geocoder.getFromLocation(fix.latitude, fix.longitude, 1, object : Geocoder.GeocodeListener {
@@ -233,7 +300,6 @@ class PhoneLine @Inject constructor(
             @Suppress("DEPRECATION")
             withContext(Dispatchers.IO) { runCatching { geocoder.getFromLocation(fix.latitude, fix.longitude, 1)?.firstOrNull() }.getOrNull() }
         }
-        return found?.getAddressLine(0) ?: found?.run { listOfNotNull(thoroughfare, locality, countryName).joinToString(", ") }?.ifEmpty { null }
     }
 
     @SuppressLint("MissingPermission") // checked with allows()
@@ -245,6 +311,8 @@ class PhoneLine @Inject constructor(
         const val STALE_MS = 15 * 60_000L
         const val GEOCODE_MS = 5_000L
         const val MAX_EVENTS = 25
+        const val CARD_DAY = DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or
+            DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR
         val HOUR: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
         /** "today 14:02", "yesterday 9:30" or "Mon 9 Nov 14:02", as the model reads a time. */

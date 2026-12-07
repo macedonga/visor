@@ -87,7 +87,7 @@ class WakeWordModel @Inject constructor(
     @ApplicationContext context: Context,
 ) : ViewModel() {
     // Enrolled on the glasses: each pair has its own phrase.
-    private val prefs = pairPrefs(context, "wake_word", connection.pair.value)
+    private val prefs = pairPrefs(context, PREFS, connection.pair.value)
 
     private val _enrolled = MutableStateFlow(prefs.getString(ENROLLED, null)?.ifBlank { null })
 
@@ -125,6 +125,7 @@ class WakeWordModel @Inject constructor(
 
     private fun keep(name: String) {
         prefs.edit().putString(ENROLLED, name).apply()
+        assistant.customWakePhrase = name
         _enrolled.value = name
     }
 
@@ -168,7 +169,7 @@ class WakeWordModel @Inject constructor(
 
     fun begin() {
         val text = _phrase.value
-        if (text.length < MIN_LETTERS || starting?.isActive == true) return
+        if (!validPhrase(text) || starting?.isActive == true) return
         clips.clear()
         leave()
         starting = viewModelScope.launch {
@@ -218,9 +219,13 @@ class WakeWordModel @Inject constructor(
     companion object {
         const val TAKES = 3
         const val MIN_LETTERS = 4
+        const val PREFS = "wake_word"
+
+        /** Any phrase the wearer records, one word or several, of at least [MIN_LETTERS] letters. */
+        fun validPhrase(text: String): Boolean = text.trim().length >= MIN_LETTERS
         // A quarter second of 16 kHz 16-bit audio: anything shorter is no phrase.
         private const val MIN_BYTES = 8_000
-        private const val ENROLLED = "enrolled"
+        const val ENROLLED = "enrolled"
         private const val OPEN = "open_sessions"
         private val lasting = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
@@ -297,7 +302,7 @@ fun WakeWordScreen(model: WakeWordModel = hiltViewModel()) = SettingsHost(seeThr
     if (editing) {
         TextSheet(
             stringResource(R.string.ww_phrase), phrase, onSave = model::setPhrase, onDismiss = { editing = false },
-            hint = "Hey Jarvis", valid = { it.trim().length >= WakeWordModel.MIN_LETTERS },
+            hint = "Hey Jarvis", valid = { WakeWordModel.validPhrase(it) },
         )
     }
 }
@@ -327,7 +332,7 @@ private fun WakeStepContent(step: WakeStep, phrase: String, model: WakeWordModel
                     WidePill(stringResource(R.string.ww_turn_off), model::turnOff, quiet = true, enabled = host.ready && CWW_KEY !in state.pending)
                     Spacer(Modifier.width(12.dp))
                 }
-                WidePill(stringResource(R.string.ww_continue), model::begin, Modifier.weight(1f), enabled = linked && phrase.length >= WakeWordModel.MIN_LETTERS)
+                WidePill(stringResource(R.string.ww_continue), model::begin, Modifier.weight(1f), enabled = linked && WakeWordModel.validPhrase(phrase))
             }
             when (phase) {
                 AssistantPhase.OFF -> R.string.ww_no_link
@@ -389,6 +394,15 @@ fun WakeWordRow(onClick: () -> Unit, model: WakeWordModel = hiltViewModel()) {
         null -> enrolled ?: stringResource(R.string.settings_not_set)
     }
     NavRow(VisorIcons.Mic, stringResource(R.string.ww_title), value, onClick = onClick, onCard = true)
+}
+
+/** Tells the assistant the phrase enrolled on the connected pair, so the phone hears it as a wake word too. */
+fun keepCustomWakePhrase(scope: CoroutineScope, context: Context, connection: GlassesConnection, assistant: Assistant) {
+    scope.launch {
+        connection.pair.collect { serial ->
+            assistant.customWakePhrase = pairPrefs(context, WakeWordModel.PREFS, serial).getString(WakeWordModel.ENROLLED, null)
+        }
+    }
 }
 
 /** With a custom phrase on the glasses, turns hatch_enabled on after each read: newer firmware wakes on the phrase only with it. */

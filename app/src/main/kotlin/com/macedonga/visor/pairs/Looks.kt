@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.macedonga.visor.R
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.identity.look.GlassesLook
 import com.macedonga.visor.core.identity.look.fetchGlassesLook
@@ -37,12 +38,12 @@ enum class LookProblem { LOGGED_OUT, NO_RECORD, FAILED }
 /** Each pair's look from Meta's records, asked for once and kept; a failure is tried again, no record a day later. */
 @Singleton
 class Looks @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val appContext: Context,
     connection: GlassesConnection,
     private val login: MetaLogin,
     private val log: EventLog,
 ) {
-    private val prefs = context.getSharedPreferences("look", Context.MODE_PRIVATE)
+    private val prefs = appContext.getSharedPreferences("look", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private var serial: String? = null
@@ -56,7 +57,9 @@ class Looks @Inject constructor(
     val problem: StateFlow<LookProblem?> = _problem.asStateFlow()
 
     private val _all = MutableStateFlow(
-        prefs.all.mapNotNull { (key, text) -> if (key.startsWith(LOOK) && text is String) decode(text)?.let { key.removePrefix(LOOK) to it } else null }.toMap(),
+        prefs.all.mapNotNull { (key, text) ->
+            if (key.startsWith(LOOK) && text is String) decode(text)?.let { key.removePrefix(LOOK).let { s -> s to applied(s, it) } } else null
+        }.toMap(),
     )
 
     /** Every pair's look known so far, by serial: the home shows each pair as it is. */
@@ -67,6 +70,28 @@ class Looks @Inject constructor(
             combine(connection.pair, connection.state.map { it.info?.serial }.distinctUntilChanged(), login.status) { pair, told, _ -> pair ?: told }
                 .collect { serial -> if (serial != null) ensure(serial, force = false) }
         }
+    }
+
+    /** The lenses the person chose for [serial] over Meta's record, or null to go by Meta's. */
+    fun lensChoice(serial: String): String? = prefs.getString(LENS + serial, null)
+
+    /**
+     * Sets [serial]'s lenses to [lens], one of [LENS_CHOICES], or back to Meta's record with null: lenses swapped at an
+     * optician's, such as prescription ones, are not in Meta's records.
+     */
+    fun setLens(serial: String, lens: String?) {
+        prefs.edit().apply { if (lens == null) remove(LENS + serial) else putString(LENS + serial, lens) }.apply()
+        val meta = prefs.getString(LOOK + serial, null)?.let(::decode) ?: return
+        val look = applied(serial, meta)
+        _all.value = _all.value + (serial to look)
+        if (this.serial == serial) _look.value = look
+    }
+
+    /** Meta's [look] with the lenses the person chose for [serial], if any. */
+    private fun applied(serial: String, look: GlassesLook): GlassesLook {
+        val lens = lensChoice(serial) ?: return look
+        val name = LENS_NAMES[lens]?.let(appContext::getString) ?: lens
+        return look.copy(lens = lens, lensName = name)
     }
 
     /** Ask again now, whatever was answered before. */
@@ -167,8 +192,9 @@ class Looks @Inject constructor(
                 } else {
                     log.add("Look: ${look.style} ${look.color} ${look.lens}")
                     prefs.edit().putString(LOOK + serial, encode(look)).apply()
-                    _all.value = _all.value + (serial to look)
-                    look to null
+                    val shown = applied(serial, look)
+                    _all.value = _all.value + (serial to shown)
+                    shown to null
                 }
             },
             onFailure = {
@@ -190,6 +216,16 @@ class Looks @Inject constructor(
 
     companion object {
         private const val LOOK = "look_"
+        private const val LENS = "lens_"
+
+        /** The lenses the person may choose, as codes the stage tints, with their names. */
+        val LENS_NAMES: Map<String, Int> = linkedMapOf(
+            "BLUE" to R.string.glasses_lens_blue,
+            "G15GREEN" to R.string.glasses_lens_green,
+            "GRAPHITE" to R.string.glasses_lens_graphite,
+            "CLEAR" to R.string.glasses_lens_clear,
+        )
+        val LENS_CHOICES: List<String> get() = LENS_NAMES.keys.toList()
         private const val NO_RECORD = "no_record_"
         private const val RETRY_MS = 24 * 60 * 60 * 1000L
     }

@@ -34,6 +34,7 @@ class DisplayConfirm @Inject constructor(
     private val choice: ConfirmOnDisplay,
     private val toolkit: Provider<ToolkitSession>,
     private val glasses: Provider<GlassesConnection>,
+    private val cards: DisplayCards,
     private val log: EventLog,
 ) {
     /**
@@ -53,6 +54,8 @@ class DisplayConfirm @Inject constructor(
                 button(GO, go) { primary = true }
             }
         }
+        // A calendar or weather card would hold the screen, and its end would take this one down.
+        cards.dismiss()
         val session = toolkit.get()
         val answer = try {
             withTimeoutOrNull(WAIT_MS) {

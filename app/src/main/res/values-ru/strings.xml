@@ -473,6 +473,9 @@
     <string name="settings_kit_network">Программы и агенты</string>
     <string name="settings_kit_network_on">Разрешить программам подключаться</string>
     <string name="settings_kit_network_lan">Из локальной сети</string>
+    <string name="settings_kit_network_lan_ask">Открыть для локальной сети?</string>
+    <string name="settings_kit_network_lan_warning">Любое устройство в этой сети Wi-Fi сможет подключиться. Ничего не шифруется: токены, фото и расшифровки передаются в открытом виде. Включайте только в доверенной сети и выключайте после использования.</string>
+    <string name="settings_kit_network_lan_confirm">Открыть</string>
     <string name="settings_kit_client_add">Добавить программу</string>
     <string name="settings_kit_client_new">Новая программа</string>
     <string name="settings_kit_client_name">Имя</string>
@@ -604,6 +607,11 @@
     <string name="glasses_frame">Оправа</string>
     <string name="glasses_color">Цвет</string>
     <string name="glasses_lenses">Линзы</string>
+    <string name="glasses_lens_meta">Как у Meta</string>
+    <string name="glasses_lens_blue">Синие</string>
+    <string name="glasses_lens_green">Зелёные G15</string>
+    <string name="glasses_lens_graphite">Серые</string>
+    <string name="glasses_lens_clear">Прозрачные</string>
     <string name="glasses_battery_charging">%1$d%%, заряжаются</string>
     <string name="glasses_searching">Ищем очки…</string>
     <string name="glasses_battery">Очки</string>
@@ -1283,6 +1291,29 @@
     <string name="confirm_call">Позвонить</string>
     <string name="confirm_send">Отправить</string>
     <string name="confirm_cancel">Отмена</string>
+    <string name="cards_on_display">Карточки календаря и погоды на Display</string>
+    <string name="cards_on_display_sub">Когда ассистент читает ваш календарь или погоду, Display показывает это и карточкой: полминуты или пока вы не нажмёте «Закрыть». Только для очков Display.</string>
+    <string name="card_close">Закрыть</string>
+    <string name="card_today">Сегодня</string>
+    <string name="card_tomorrow">Завтра</string>
+    <string name="card_all_day">Весь день</string>
+    <string name="card_calendar_empty">В календаре ничего нет</string>
+    <plurals name="card_calendar_more">
+        <item quantity="one">Ещё %d событие</item>
+        <item quantity="few">Ещё %d события</item>
+        <item quantity="many">Ещё %d событий</item>
+        <item quantity="other">Ещё %d события</item>
+    </plurals>
+    <string name="weather_here">Здесь</string>
+    <string name="weather_high_low">Макс %1$s  Мин %2$s</string>
+    <string name="sky_clear">Ясно</string>
+    <string name="sky_partly_cloudy">Переменная облачность</string>
+    <string name="sky_cloudy">Облачно</string>
+    <string name="sky_fog">Туман</string>
+    <string name="sky_drizzle">Морось</string>
+    <string name="sky_rain">Дождь</string>
+    <string name="sky_snow">Снег</string>
+    <string name="sky_thunderstorm">Грозы</string>
     <string name="toolkit_channel">Настройка очков для приложений</string>
     <string name="toolkit_notification">Настройка очков для приложений</string>
     <string name="toolkit_title">Разрешить приложениям использовать экран очков?</string>
@@ -1303,4 +1334,6 @@
     <string name="toolkit_point_once">Один раз для каждой пары очков</string>
     <string name="toolkit_background">Этот экран можно закрыть. Настройка продолжится, а уведомление покажет её ход.</string>
     <string name="toolkit_ready_sub">Теперь приложения могут использовать экран и движение очков.</string>
+    <string name="app_language">Язык приложения</string>
+    <string name="app_language_system">Язык телефона</string>
 </resources>

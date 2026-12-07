@@ -455,6 +455,9 @@
     <string name="settings_kit_network">Programs and agents</string>
     <string name="settings_kit_network_on">Let programs connect</string>
     <string name="settings_kit_network_lan">From the local network</string>
+    <string name="settings_kit_network_lan_ask">Open to the local network?</string>
+    <string name="settings_kit_network_lan_warning">Any device on this Wi-Fi will reach the door. Nothing is encrypted: tokens, photos and transcripts travel in the clear. Use it only on a network you trust, and turn it off when you are done.</string>
+    <string name="settings_kit_network_lan_confirm">Open</string>
     <string name="settings_kit_client_add">Add a program</string>
     <string name="settings_kit_client_new">New program</string>
     <string name="settings_kit_client_name">Name</string>
@@ -582,6 +585,11 @@
     <string name="glasses_frame">Frame</string>
     <string name="glasses_color">Colour</string>
     <string name="glasses_lenses">Lenses</string>
+    <string name="glasses_lens_meta">As Meta has them</string>
+    <string name="glasses_lens_blue">Blue</string>
+    <string name="glasses_lens_green">G15 green</string>
+    <string name="glasses_lens_graphite">Grey</string>
+    <string name="glasses_lens_clear">Clear</string>
     <string name="glasses_battery_charging">%1$d%%, charging</string>
     <string name="glasses_searching">Looking for them…</string>
     <string name="glasses_battery">Glasses</string>
@@ -1245,6 +1253,27 @@
     <string name="confirm_call">Call</string>
     <string name="confirm_send">Send</string>
     <string name="confirm_cancel">Cancel</string>
+    <string name="cards_on_display">Calendar and weather cards on the Display</string>
+    <string name="cards_on_display_sub">When the assistant reads your calendar or the weather, the Display shows it as a card too, for half a minute or until you tap Close. Display glasses only.</string>
+    <string name="card_close">Close</string>
+    <string name="card_today">Today</string>
+    <string name="card_tomorrow">Tomorrow</string>
+    <string name="card_all_day">All day</string>
+    <string name="card_calendar_empty">Nothing on your calendar</string>
+    <plurals name="card_calendar_more">
+        <item quantity="one">%d more event</item>
+        <item quantity="other">%d more events</item>
+    </plurals>
+    <string name="weather_here">Here</string>
+    <string name="weather_high_low">H %1$s  L %2$s</string>
+    <string name="sky_clear">Clear</string>
+    <string name="sky_partly_cloudy">Partly cloudy</string>
+    <string name="sky_cloudy">Cloudy</string>
+    <string name="sky_fog">Fog</string>
+    <string name="sky_drizzle">Drizzle</string>
+    <string name="sky_rain">Rain</string>
+    <string name="sky_snow">Snow</string>
+    <string name="sky_thunderstorm">Thunderstorms</string>
     <string name="toolkit_channel">Glasses setup for apps</string>
     <string name="toolkit_notification">Setting up your glasses for apps</string>
     <string name="toolkit_title">Let apps use your glasses\' screen?</string>
@@ -1265,4 +1294,6 @@
     <string name="toolkit_point_once">Once for each pair of glasses</string>
     <string name="toolkit_background">You can close this. Setup goes on, and its notification shows how far it has come.</string>
     <string name="toolkit_ready_sub">Apps can use your glasses\' screen and motion now.</string>
+    <string name="app_language">App language</string>
+    <string name="app_language_system">Phone\'s language</string>
 </resources>

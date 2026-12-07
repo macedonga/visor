@@ -39,6 +39,9 @@ interface Handset {
 
     /** The events on the phone's calendars for [days] days from [from] days after today (0 today, 1 tomorrow). */
     suspend fun calendar(from: Int, days: Int): HandsetDone
+
+    /** The weather now and for [days] days from today, in [place], or where the phone is when [place] is empty. */
+    suspend fun weather(place: String, days: Int): HandsetDone
 }
 
 /**
@@ -53,7 +56,8 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
     val prompt = " On the phone you can also call a contact or a number with call, at once when the wearer asks, and send a " +
         "text message with send_text. messages reads the chats in the phone's notifications and reply_message answers one. " +
         "recent_calls says who called, find_phone rings the phone, location says where the wearer is, phone_status gives " +
-        "the phone's battery and sound mode, calendar reads the wearer's events."
+        "the phone's battery and sound mode, calendar reads the wearer's events, weather gives the weather here or in a " +
+        "place the wearer names."
 
     val tools: List<Triple<String, String, JSONObject>> = listOf(
         Triple(
@@ -110,7 +114,7 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
         Triple(
             "location",
             "Where the wearer is now, from the phone: the street address and coordinates. Use it for questions about " +
-                "here, such as where am I, the weather here, or what is near.",
+                "here, such as where am I or what is near.",
             schema(),
         ),
         Triple(
@@ -124,6 +128,15 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
             schema(
                 "from" to prop("integer", "The first day, in days from today: 0 today, 1 tomorrow. 0 when the wearer did not say."),
                 "days" to prop("integer", "How many days, 1 to 14. 1 when the wearer did not say."),
+            ),
+        ),
+        Triple(
+            "weather",
+            "The weather now, the next hours and the coming days, where the wearer is or in a place they name. Use it for " +
+                "any question about the weather, rain or temperature, rather than a web search.",
+            schema(
+                "place" to text("A town or city the wearer named; empty for where the wearer is."),
+                "days" to prop("integer", "How many days from today, 1 to 7: 1 for today, 2 to include tomorrow. 1 when the wearer did not say."),
             ),
         ),
     )
@@ -148,6 +161,9 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
         "location" -> handset.location().let { ToolResult(it.text, it.failed) to null }
         "phone_status" -> handset.status().let { ToolResult(it.text, it.failed) to null }
         "calendar" -> handset.calendar(input.optInt("from", 0).coerceIn(-7, 365), input.optInt("days", 1).coerceIn(1, 14)).let {
+            ToolResult(it.text, it.failed) to null
+        }
+        "weather" -> handset.weather(input.optString("place").trim(), input.optInt("days", 1).coerceIn(1, 7)).let {
             ToolResult(it.text, it.failed) to null
         }
         "find_phone" -> {
