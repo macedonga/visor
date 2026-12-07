@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accounts_title">Cuentas</string>
+    <string name="accounts_meta">Meta</string>
+    <string name="accounts_instagram">Instagram</string>
+    <string name="accounts_link">Vincular</string>
+    <string name="accounts_linked">Vinculada</string>
+    <string name="accounts_not_linked">No vinculada</string>
+    <string name="accounts_logged_out">Inicia sesión primero en Meta</string>
+    <string name="accounts_unreachable">No se pudo contactar con Meta</string>
+    <string name="accounts_no_answer">Las gafas no respondieron</string>
+    <string name="accounts_refused">Las gafas lo rechazaron</string>
+    <string name="accounts_meta_refused">Meta lo rechazó</string>
+    <string name="accounts_failed">No se pudo vincular</string>
+    <string name="accounts_off_for_glasses">%1$s, desactivada para las gafas</string>
+    <string name="accounts_facebook_messenger">Facebook y Messenger</string>
+    <string name="accounts_threads">Threads</string>
+    <string name="accounts_needs_internet">Las gafas necesitan internet</string>
+    <string name="link_channel">Vinculación de cuentas</string>
+    <string name="link_title">Vincula %1$s a tus gafas</string>
+    <string name="link_reconnect_title">Vuelve a conectar %1$s en tus gafas</string>
+</resources>

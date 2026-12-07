@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webapps_row">Apps web</string>
+    <string name="webapps_add">Añadir</string>
+    <string name="webapps_remove">Quitar</string>
+    <string name="webapps_name">Nombre</string>
+    <string name="webapps_url">Dirección (https)</string>
+    <string name="webapps_bluetooth">Dispositivos Bluetooth cercanos</string>
+    <string name="webapps_bluetooth_failed">No se pudo cambiar: %1$s</string>
+    <string name="webapps_access">Acceso a Visor</string>
+    <string name="webapps_saving_read">Leyendo la configuración de las gafas. Solo ocurre una vez y puede tardar un minuto.</string>
+    <string name="webapps_saving_send">Guardando en las gafas…</string>
+    <string name="webapps_summary_bluetooth">Bluetooth</string>
+    <string name="webapps_summary_visor">Visor: %1$s</string>
+    <string name="webapps_tools">Herramientas de apps web para tu asistente</string>
+    <string name="webapps_tools_sub">Una app web abierta en las gafas puede dar a tu asistente herramientas que usar, como añadir cosas a su propia lista. Cambiarlo escribe la configuración de las gafas.</string>
+    <string name="webapps_on_glasses">En las gafas</string>
+    <string name="webapps_catalogue_failed">No se pudo cargar el catálogo</string>
+    <string name="webapps_catalogue_none">No hay apps web para estas gafas</string>
+    <string name="webapps_not_https">Usa una dirección https</string>
+    <string name="webapps_full">Hasta 20 apps web</string>
+    <string name="webapps_unreadable">No se pudieron leer las apps web de las gafas</string>
+    <string name="webapps_err_missing">No existe esa app web</string>
+    <string name="webapps_err_open">Las apps web se abren desde el móvil</string>
+    <string name="webapps_err_unknown">Acción desconocida</string>
+</resources>

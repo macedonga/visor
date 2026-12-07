@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="requests_title">Peticiones</string>
+    <string name="requests_empty">Aún no hay peticiones</string>
+    <string name="requests_copied">Enlace copiado</string>
+    <string name="requests_running">en curso</string>
+    <string name="requests_source">origen %1$d</string>
+    <string name="requests_tunnel">túnel</string>
+    <string name="requests_meta">Meta</string>
+    <string name="requests_location">ubicación</string>
+    <string name="requests_sms">SMS</string>
+    <string name="requests_calls">llamadas</string>
+    <string name="requests_maps">mapas</string>
+</resources>

@@ -1303,4 +1303,6 @@
     <string name="toolkit_point_once">Один раз для каждой пары очков</string>
     <string name="toolkit_background">Этот экран можно закрыть. Настройка продолжится, а уведомление покажет её ход.</string>
     <string name="toolkit_ready_sub">Теперь приложения могут использовать экран и движение очков.</string>
+    <string name="app_language">Язык приложения</string>
+    <string name="app_language_system">Язык телефона</string>
 </resources>

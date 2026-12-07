@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wifi_networks">Redes Wi-Fi</string>
+    <string name="wifi_networks_title">Redes Wi-Fi</string>
+    <string name="wifi_add">Añadir red</string>
+    <string name="wifi_remove">Quitar</string>
+    <string name="wifi_network_name">Nombre de la red</string>
+    <string name="wifi_password">Contraseña</string>
+    <string name="wifi_password_hint">Contraseña (8 caracteres o más)</string>
+    <string name="wifi_open">Red abierta</string>
+    <string name="wifi_none">No hay redes guardadas</string>
+    <string name="wifi_unread">No se pudieron leer las redes</string>
+    <string name="wifi_saved">Guardada</string>
+    <string name="wifi_wrong_password">Contraseña incorrecta</string>
+    <string name="wifi_removed">Quitada</string>
+    <string name="wifi_failed">Error</string>
+</resources>

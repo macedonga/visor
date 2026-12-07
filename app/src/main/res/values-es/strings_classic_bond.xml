@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="classic_bond_title">Emparejamiento clásico para llamadas</string>
+    <string name="classic_bond_undo">Deshacer el emparejamiento clásico</string>
+    <string name="classic_bond_running">Volviendo a emparejar…</string>
+    <string name="classic_bond_present">Emparejamiento clásico presente</string>
+    <string name="classic_bond_calls_on">Llamadas conectadas</string>
+    <string name="classic_bond_calls_off">Llamadas no conectadas</string>
+    <string name="classic_bond_unreachable">No se puede acceder al modo de emparejamiento</string>
+    <string name="classic_bond_ready">Listo para volver a emparejar</string>
+    <string name="classic_bond_confirm_title">¿Volver a emparejar las gafas?</string>
+    <string name="classic_bond_undo_title">¿Emparejar de nuevo por LE?</string>
+    <string name="classic_bond_confirm_text">Las gafas se desemparejan de este móvil y se vuelven a emparejar. Mantenlas abiertas y cerca del móvil, y acepta la solicitud de emparejamiento. Si fallan los dos emparejamientos, habrá que restablecer las gafas.</string>
+    <string name="classic_bond_confirm">Volver a emparejar</string>
+    <string name="classic_bond_fail_unsupported">No disponible</string>
+    <string name="classic_bond_fail_busy">No durante una llamada, la vista en directo o una importación</string>
+    <string name="classic_bond_fail_companion">Sin dispositivo complementario</string>
+    <string name="classic_bond_fail_refused">Rechazado (%1$s)</string>
+    <string name="classic_bond_fail_unpair">El móvil mantuvo el emparejamiento anterior</string>
+    <string name="classic_bond_fail_restored">No emparejadas, se restauró el emparejamiento anterior</string>
+    <string name="classic_bond_fail_lost">No emparejadas, puede que haya que restablecer las gafas</string>
+    <string name="classic_bond_fail">Error: %1$s</string>
+</resources>
