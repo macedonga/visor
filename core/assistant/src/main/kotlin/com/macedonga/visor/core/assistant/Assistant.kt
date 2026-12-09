@@ -382,9 +382,20 @@ class Assistant(
             try {
                 // The question's other segments come within this grace; they are joined into it.
                 delay(PARTNER_JOIN_MS)
+                // The first piece of the first turn can be the wake word heard as a word of the wearer's language
+                // ("хайнета", "примета"): a lone word waits longer for the rest, and is left out once the rest comes.
+                val lone = interaction == session.initialInteraction && words.trim().split(Regex("\\s+")).size == 1
+                if (lone) {
+                    var waited = 0L
+                    while (waited < LONE_WORD_WAIT_MS && synchronized(session) { held.size == 1 } && !session.microphoneEnded) {
+                        delay(LONE_WORD_POLL_MS)
+                        waited += LONE_WORD_POLL_MS
+                    }
+                }
                 val (question, speechEnd) = synchronized(session) {
                     session.joining = null
-                    held.joinToString(" ") to session.lastSpeechEnd.coerceAtLeast(endMs)
+                    val parts = if (lone && held.size > 1) held.drop(1) else held
+                    parts.joinToString(" ") to session.lastSpeechEnd.coerceAtLeast(endMs)
                 }
                 val audio = if (wantAudio()) turnEars.wav(startMs, speechEnd) else null
                 if (!awaitPartnerWake(l, interaction)) return@launch
@@ -2328,6 +2339,9 @@ class Assistant(
         const val UNCLAIMED_AUDIO_MS = 900L
         // How long a 3p turn waits for the rest of its question before it is answered.
         const val PARTNER_JOIN_MS = 1_500L
+        // How much longer a 3p question that is so far one word (often the wake word misheard) waits for the rest.
+        const val LONE_WORD_WAIT_MS = 6_000L
+        const val LONE_WORD_POLL_MS = 200L
         // ev57 field 11, invocationMethod: 1 for the wake word, 3 for the reply to an answer that asked something, 5 for
         // a question after any other answer.
         val FOLLOW_UP_INVOCATIONS = setOf(3L, 5L)
