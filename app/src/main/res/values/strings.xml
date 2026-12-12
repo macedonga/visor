@@ -1296,4 +1296,18 @@
     <string name="toolkit_ready_sub">Apps can use your glasses\' screen and motion now.</string>
     <string name="app_language">App language</string>
     <string name="app_language_system">Phone\'s language</string>
+    <string name="privacy_share_internet">Share the phone\'s internet with the glasses</string>
+    <string name="privacy_share_internet_sub">The glasses\' apps use your phone\'s internet. Off, they are told the phone is offline and Visor fetches nothing more for them.</string>
+    <string name="privacy_briefing_location">Send my location for the Briefing weather</string>
+    <string name="privacy_briefing_location_sub">Meta\'s weather card gets the phone\'s last known place, rounded to about a kilometre. Off, the Briefing is asked without a location.</string>
+    <string name="privacy_share_contacts">Share contacts and call history with the glasses</string>
+    <string name="privacy_share_contacts_sub">The glasses\' contacts and Phone app see the phone\'s address book and recent calls. Off, Visor sends neither and answers call requests empty.</string>
+    <string name="privacy_online_speech">Allow online speech recognition</string>
+    <string name="privacy_online_speech_sub">Visor hears questions left to the phone with the phone\'s speech recogniser, which may send the audio to a server. Off, only its on-device model is used, and Visor asks the phone to download it when it is missing.</string>
+    <string name="meta_ai_online_speech_off">Online speech recognition is off in Privacy, and this phone has no on-device model for this language.</string>
+    <string name="privacy_online_speech_no_device">With online speech recognition off, this phone cannot hear questions: it has no on-device speech recognition.</string>
+    <string name="privacy_online_speech_no_model">With online speech recognition off, the phone cannot hear questions until it has an offline speech model for %1$s.</string>
+    <string name="speech_channel">Speech recognition</string>
+    <string name="speech_notice_title">Visor cannot hear questions</string>
+    <string name="speech_notice_text">Online speech recognition is off in Privacy, and this phone has no offline model to hear with. Tap to change it.</string>
 </resources>

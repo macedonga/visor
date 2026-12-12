@@ -27,6 +27,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -41,13 +42,15 @@ import kotlinx.coroutines.withTimeoutOrNull
  * each IP packet as one message (type 1), framed `1c fb`, its length, its ethertype and two spare bytes; replies go
  * back the same way on the same channel. The phone ends the connections itself: each TCP connection from the Display
  * becomes a socket of the phone's, each UDP flow a datagram socket, so the Display's traffic is the phone's own.
- * Other types go to [PhoneHttpRelay]: a single HTTP request (type 8) answered on its own channel.
+ * Other types go to [PhoneHttpRelay]: a single HTTP request (type 8) answered on its own channel. With
+ * [InternetSharing] off, nothing gets through and every flow is dropped.
  */
 @Singleton
 class PhoneInternet @Inject constructor(
     private val requests: RequestLog,
     private val log: EventLog,
     private val relay: PhoneHttpRelay,
+    private val sharing: InternetSharing,
 ) : Responder {
     // A connection that fails ends alone; nothing in here may take the app down.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> log.add("Internet: a connection failed: $e") })
@@ -58,9 +61,23 @@ class PhoneInternet @Inject constructor(
     // The connection the tunnels run on; a new one ends the old tunnels.
     private var owner: DataXConnection? = null
 
+    init {
+        scope.launch {
+            sharing.enabled.drop(1).collect { on ->
+                if (!on) closeAll()
+            }
+        }
+    }
+
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         val info = message.info
         val channel = info.channelId
+        if (!sharing.enabled.value) {
+            closeAll()
+            // The relay refuses its own HTTP messages with one end each; tunnel traffic gets nothing.
+            relay.handle(message, connection)
+            return
+        }
         if (connection !== owner) {
             // A tunnel of an earlier connection would write on this one under the old keys, and keep retransmitting.
             owner = connection
@@ -72,10 +89,24 @@ class PhoneInternet @Inject constructor(
         when (info.messageType) {
             MT_START -> {
                 sessions.remove(channel)?.close()
-                sessions[channel] = Session(connection, DataXConnection.mirror(channel))
-                log.add("Internet: the Display's apps are using the phone's internet")
+                val session = Session(connection, DataXConnection.mirror(channel))
+                sessions[channel] = session
+                // The switch may have moved between the check above and here: nothing admitted during teardown survives.
+                if (!sharing.enabled.value) {
+                    sessions.remove(channel, session)
+                    session.close()
+                } else {
+                    log.add("Internet: the Display's apps are using the phone's internet")
+                }
             }
-            MT_FRAME -> sessions.getOrPut(channel) { Session(connection, DataXConnection.mirror(channel)) }.inbound(message.payload)
+            MT_FRAME -> {
+                val session = sessions.getOrPut(channel) { Session(connection, DataXConnection.mirror(channel)) }
+                session.inbound(message.payload)
+                if (!sharing.enabled.value) {
+                    sessions.remove(channel, session)
+                    session.close()
+                }
+            }
             else -> relay.handle(message, connection)
         }
     }
@@ -85,14 +116,27 @@ class PhoneInternet @Inject constructor(
         relay.forget(channelId)
     }
 
+    /** Ends every tunnel the Display has open, and any relayed request's stream. Their own jobs end with the sockets. */
+    private fun closeAll() {
+        sessions.values.forEach { it.close() }
+        sessions.clear()
+        relay.clear()
+    }
+
     /** One tunnel from the Display: its TCP and UDP flows, and the way back. */
     private inner class Session(private val mux: DataXConnection, private val reply: Int) {
         private val tcp = ConcurrentHashMap<String, TcpFlow>()
         private val udp = ConcurrentHashMap<String, UdpFlow>()
         private val ids = AtomicInteger(Random.nextInt(0xFFFF))
 
+        // Set before the flows are closed, so one inserted as teardown runs sees it and closes itself.
+        @Volatile
+        private var stopped = false
+
+        fun stopped() = stopped
+
         fun inbound(frame: ByteArray) {
-            if (frame.size < ICEE_HEADER) return
+            if (stopped || frame.size < ICEE_HEADER) return
             val head = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN)
             if (head.getShort(0).toInt() and 0xFFFF != ICEE_MAGIC) return
             val length = head.getShort(2).toInt() and 0xFFFF
@@ -101,7 +145,14 @@ class PhoneInternet @Inject constructor(
                 IpPacket.TCP -> {
                     val seg = TcpSegment.parse(packet.transport) ?: return
                     val key = key(packet, seg.srcPort, seg.dstPort)
-                    val flow = tcp[key] ?: if (seg.syn && !seg.hasAck) TcpFlow(this, packet, seg).also { tcp[key] = it } else {
+                    val flow = tcp[key] ?: if (seg.syn && !seg.hasAck) TcpFlow(this, packet, seg).also {
+                        tcp[key] = it
+                        // A flow inserted as teardown ran would otherwise survive with its socket open.
+                        if (stopped || !sharing.enabled.value) {
+                            tcp.remove(key, it)
+                            it.close()
+                        }
+                    } else {
                         // A segment for a connection the phone does not know: tell the Display it is gone.
                         if (!seg.rst) resetFor(packet, seg)
                         return
@@ -112,7 +163,13 @@ class PhoneInternet @Inject constructor(
                     val d = UdpDatagram.parse(packet.transport) ?: return
                     val key = key(packet, d.srcPort, d.dstPort)
                     // A flow the phone cannot reach (IPv6 on a phone without it) is dropped; the Display falls back.
-                    val flow = udp[key] ?: runCatching { UdpFlow(this, packet, d.srcPort, d.dstPort, key) }.getOrNull()?.also { udp[key] = it } ?: return
+                    val flow = udp[key] ?: runCatching { UdpFlow(this, packet, d.srcPort, d.dstPort, key) }.getOrNull()?.also {
+                        udp[key] = it
+                        if (stopped || !sharing.enabled.value) {
+                            udp.remove(key, it)
+                            it.close()
+                        }
+                    } ?: return
                     flow.send(d.data)
                 }
             }
@@ -140,6 +197,7 @@ class PhoneInternet @Inject constructor(
         }
 
         fun close() {
+            stopped = true
             tcp.values.forEach { it.close() }
             udp.values.forEach { it.close() }
             tcp.clear()
@@ -187,6 +245,11 @@ class PhoneInternet @Inject constructor(
                 return finish("unreachable", failed = true)
             }
             socket = connected
+            // The flow may have been closed while the socket was still connecting: that close saw no socket to shut.
+            if (finished || s.stopped() || !sharing.enabled.value) {
+                close()
+                return
+            }
             output = connected.getOutputStream()
             lock.withLock { synAck() }
             while (true) {

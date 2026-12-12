@@ -80,6 +80,7 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun Composer(
     continuing: String?,
+    onlineSpeech: Boolean,
     onLetGo: () -> Unit,
     onSend: (String) -> Unit,
     onListening: (Boolean) -> Unit,
@@ -106,8 +107,10 @@ internal fun Composer(
         hintAt++
     }
 
+    // Read live, so a change in Privacy reaches the next recogniser without replacing the ears mid-session.
+    val onlineSpeechNow = rememberUpdatedState(onlineSpeech)
     val ears = remember {
-        PhoneEars(context, object : PhoneEars.Listener {
+        PhoneEars(context, { onlineSpeechNow.value }, object : PhoneEars.Listener {
             override fun ready() {
                 ready = true
                 haptics.tick(0.5f)
@@ -126,6 +129,8 @@ internal fun Composer(
                 if (text.isNullOrBlank()) say(R.string.meta_ai_not_heard) else send(text.trim())
                 heard = ""
             }
+
+            override fun blocked() = say(R.string.meta_ai_online_speech_off)
         })
     }
     DisposableEffect(Unit) { onDispose { ears.cancel() } }

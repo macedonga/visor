@@ -19,6 +19,9 @@ data class AssistantConfig(
     val webSearch: Boolean = false,
     // Send the glasses' microphone audio straight to the model instead of a transcript.
     val audioInput: Boolean = false,
+    // Let the phone's usual speech recogniser hear, which often sends the audio to a server. Off, only its on-device
+    // model may.
+    val onlineSpeech: Boolean = false,
     // Let a visual question use the glasses' camera.
     val vision: Boolean = true,
     // Include a photo from the glasses' camera with every question while vision is on.
@@ -297,6 +300,7 @@ class AssistantConfigStore(context: Context) {
             .putString("base_url", next.baseUrl)
             .putBoolean("web_search", next.webSearch)
             .putBoolean("audio_input", next.audioInput)
+            .putBoolean("online_speech", next.onlineSpeech)
             .putBoolean("vision", next.vision)
             .putBoolean("always_photo", next.alwaysPhoto)
             .putBoolean("voice_photos", next.voicePhotos)
@@ -343,6 +347,7 @@ class AssistantConfigStore(context: Context) {
             baseUrl = baseUrl,
             webSearch = prefs.getBoolean("web_search", d.webSearch),
             audioInput = prefs.getBoolean("audio_input", d.audioInput),
+            onlineSpeech = prefs.getBoolean("online_speech", d.onlineSpeech),
             vision = prefs.getBoolean("vision", d.vision),
             alwaysPhoto = prefs.getBoolean("always_photo", d.alwaysPhoto),
             voicePhotos = prefs.getBoolean("voice_photos", d.voicePhotos),

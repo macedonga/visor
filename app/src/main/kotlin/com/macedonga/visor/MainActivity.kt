@@ -86,5 +86,6 @@ class MainActivity : ComponentActivity() {
         const val OPEN_LIVE = "live"
         const val OPEN_META_AI = "metaai"
         const val OPEN_ACCOUNTS = "accounts"
+        const val OPEN_PRIVACY = "privacy"
     }
 }

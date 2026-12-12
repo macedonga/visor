@@ -7,7 +7,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.speech.SpeechRecognizer
+import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.GlassesEars
+import com.macedonga.visor.core.assistant.SpeechModels
 import com.macedonga.visor.core.assistant.headsetListen
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesLink
@@ -49,6 +51,7 @@ class KitTranscripts @Inject constructor(
     private val connection: GlassesConnection,
     private val toolkit: ToolkitSession,
     private val grants: KitGrants,
+    private val store: AssistantConfigStore,
     private val log: EventLog,
 ) {
     private val scope = CoroutineScope(
@@ -128,6 +131,18 @@ class KitTranscripts @Inject constructor(
             fail(KitException(ErrorCode.UNSUPPORTED, "This phone cannot hand recorded speech to its recogniser.", reason = "no_recognizer"))
             return@channelFlow
         }
+        // Off, the phone's usual recogniser may not hear; without an on-device one at all, it cannot hear these apps.
+        if (!store.config.value.onlineSpeech && !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+            SpeechModels.prepare(context, locale) { log.add("Kit: transcripts: $it") }
+            fail(
+                KitException(
+                    ErrorCode.UNSUPPORTED,
+                    "Online speech recognition is off in Privacy, and this phone has no on-device speech recognition.",
+                    reason = "online_speech_off",
+                ),
+            )
+            return@channelFlow
+        }
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             fail(KitException(ErrorCode.UNSUPPORTED, "Visor may not record audio. Allow the microphone in Visor's settings.", reason = "no_permission"))
             return@channelFlow
@@ -141,7 +156,7 @@ class KitTranscripts @Inject constructor(
         // Set just before the utterance it scores, on the same thread.
         var confidence: Double? = null
         val ears = GlassesEars(
-            context, locale,
+            context, locale, { store.config.value.onlineSpeech },
             onUtterance = { text, _, _ ->
                 trySend(Result.success(Transcript(text, tag, System.currentTimeMillis(), confidence = confidence)))
                 confidence = null

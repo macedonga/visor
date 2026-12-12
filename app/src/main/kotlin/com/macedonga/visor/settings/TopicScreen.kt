@@ -1,5 +1,7 @@
 package com.macedonga.visor.settings
 
+import android.os.Build
+import android.speech.SpeechRecognizer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -11,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -19,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.NotifyAppsKey
 import com.macedonga.visor.R
+import com.macedonga.visor.core.assistant.SpeechModels
 import com.macedonga.visor.core.media.Albums
 import com.macedonga.visor.core.media.wifiIsOn
 import com.macedonga.visor.core.design.Visor
@@ -27,7 +31,11 @@ import com.macedonga.visor.features.featureSection
 import com.macedonga.visor.gallery.AutoImport
 import com.macedonga.visor.gallery.rememberPlacesAsk
 import com.macedonga.visor.gallery.title
+import com.macedonga.visor.language.VOICE_KEY
+import com.macedonga.visor.language.isPhoneVoice
+import com.macedonga.visor.language.languageOfVoice
 import com.macedonga.visor.ui.VisorIcons
+import java.util.Locale
 
 /** One topic: Visor's own part of it first where it has one, then the glasses' settings by section. */
 @Composable
@@ -53,6 +61,16 @@ fun TopicScreen(name: String, open: (NavKey) -> Unit, model: SettingsViewModel =
                 )
             }
             Topic.CAMERA -> item(key = "visor") { Rows({ VisorToggleRow(model.toggles.byId("phone_steady")!!) }) }
+            // Visor's own privacy switches, one row each; every one says what it does underneath.
+            Topic.PRIVACY -> item(key = "visor") {
+                Rows(model.toggles.all.filter { it.topic == Topic.PRIVACY }) { toggle ->
+                    VisorToggleRow(
+                        toggle,
+                        sub = toggle.note?.let { stringResource(it) },
+                        problem = if (toggle.id == "online_speech") onlineSpeechHint(model) else null,
+                    )
+                }
+            }
             Topic.PHOTOS -> item(key = "visor") { PhotosPart(model) }
             Topic.BAND -> item(key = "visor") { BandPart(model) }
             else -> Unit
@@ -72,6 +90,30 @@ fun TopicScreen(name: String, open: (NavKey) -> Unit, model: SettingsViewModel =
             }
         }
     }
+}
+
+/**
+ * The warning under the online speech switch: off, the phone may hear only with an offline model, so say when it has
+ * none for the language it would hear.
+ */
+@Composable
+private fun onlineSpeechHint(model: SettingsViewModel): String? {
+    val context = LocalContext.current
+    val config by model.assistant.config.collectAsStateWithLifecycle()
+    if (config.onlineSpeech) return null
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+        return stringResource(R.string.privacy_online_speech_no_device)
+    }
+    // Collected for the recomposition; the value is read from the settings that hold it.
+    model.settings.state.collectAsStateWithLifecycle()
+    val voice = model.settings.value(VOICE_KEY)
+    val voiceLanguage = languageOfVoice(voice)
+    val phoneVoice = voiceLanguage?.javaLocale?.takeIf { isPhoneVoice(voice) }
+    val configured = config.speechLanguage.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag)
+    val language = phoneVoice ?: configured ?: voiceLanguage?.javaLocale ?: Locale.getDefault()
+    val tag = SpeechModels.pick(language)
+    if (SpeechModels.installed.any { it.equals(tag, ignoreCase = true) }) return null
+    return stringResource(R.string.privacy_online_speech_no_model, language.getDisplayLanguage(LocalLocale.current.platformLocale))
 }
 
 /** How photos come over, the albums, and whether the phone notes where they were taken. */

@@ -25,7 +25,7 @@ import com.macedonga.visor.band.Bands
 import com.macedonga.visor.band.DeviceLease
 import com.macedonga.visor.connection.ClassicBond
 import com.macedonga.visor.connection.GlassesService
-import com.macedonga.visor.connection.InternetSwitch
+import com.macedonga.visor.connection.InternetSharing
 import com.macedonga.visor.connection.PhoneMessages
 import com.macedonga.visor.connection.RequestLog
 import com.macedonga.visor.connection.WifiLink
@@ -159,7 +159,7 @@ class DebugReceiver : BroadcastReceiver() {
     @Inject lateinit var screencast: Screencast
     @Inject lateinit var requests: RequestLog
     @Inject lateinit var login: MetaLogin
-    @Inject lateinit var internet: InternetSwitch
+    @Inject lateinit var sharing: InternetSharing
     @Inject lateinit var developer: DeveloperMode
     @Inject lateinit var texts: PhoneMessages
     @Inject lateinit var wifiLink: WifiLink
@@ -637,10 +637,11 @@ class DebugReceiver : BroadcastReceiver() {
                     out.toString().take(4000)
                 }
             }
-            // --ez on false: tell the Display the phone is offline, so it keeps its apps off the phone's internet.
+            // The Privacy switch's setting, as the app itself would flip it: --ez on false keeps the Display's apps off
+            // the phone's internet, now and after a restart.
             "INTERNET" -> {
-                internet.sharing = intent.getBooleanExtra("on", true)
-                resultData = "sharing=${internet.sharing}"
+                sharing.set(intent.getBooleanExtra("on", true))
+                resultData = "sharing=${sharing.enabled.value}"
             }
             // The request log's newest entries, links cut at their query.
             "REQUESTS" -> resultData = requests.items.value.takeLast(intent.getIntExtra("n", 30)).joinToString("\n") {

@@ -99,6 +99,8 @@ class Assistant(
     private val cameraAction: suspend (CameraAction) -> Boolean,
     /** Apps that answer the questions naming them, through the VDK. */
     private val apps: AppVoices,
+    /** A question needed the phone's ears and the Privacy switch refused them: the phone may say so once. */
+    private val onSpeechRefused: () -> Unit,
 ) : Responder {
 
     // A send on a channel the glasses closed, or after the link went, throws: it is logged, not a crash.
@@ -189,6 +191,8 @@ class Assistant(
 
         override fun wantAudio(): Boolean = this@Assistant.wantAudio()
 
+        override fun onlineSpeech(): Boolean = store.config.value.onlineSpeech
+
         override val useLiveModel: Boolean
             get() = store.config.value.hasLiveModel
 
@@ -204,7 +208,7 @@ class Assistant(
         }
 
         override fun note(text: String) = say(text)
-    }, display)
+    }, display, onSpeechRefused)
 
     private fun wantAudio(): Boolean {
         val c = store.config.value
@@ -243,7 +247,7 @@ class Assistant(
         val asked = { words.joinToString(" ").trim() }
         lateinit var turnEars: GlassesEars
         turnEars = GlassesEars(
-            context, spoken(l),
+            context, spoken(l), { store.config.value.onlineSpeech },
             onUtterance = utterance@ { text, startMs, endMs ->
                 val partner = l.partnerSessions[micInteraction]
                 if (partner != null) {
@@ -296,6 +300,7 @@ class Assistant(
                     l.heard.getOrPut(micInteraction) { CompletableDeferred() }.complete(asked())
                 }
             },
+            onRefused = onSpeechRefused,
             keepAudio = wantAudio(),
         ).also {
             if (l.earsOf.size >= 4) l.earsOf.keys.firstOrNull { k -> k != micInteraction }?.let(l.earsOf::remove)

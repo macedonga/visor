@@ -8,10 +8,11 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.macedonga.visor.core.assistant.SpeechModels
 import java.util.Locale
 
 /** The phone's speech recogniser while the mic is held, on the phone when it has the language. Main thread only. */
-class PhoneEars(private val context: Context, private val listener: Listener) {
+class PhoneEars(private val context: Context, private val onlineSpeech: () -> Boolean, private val listener: Listener) {
 
     interface Listener {
         fun ready()
@@ -19,6 +20,9 @@ class PhoneEars(private val context: Context, private val listener: Listener) {
         fun level(value: Float)
         /** The words when the mic was let go; null when nothing was understood. */
         fun done(text: String?)
+
+        /** The phone cannot hear without online speech, which the person turned off in Privacy. */
+        fun blocked()
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -70,6 +74,14 @@ class PhoneEars(private val context: Context, private val listener: Listener) {
     }
 
     private fun listen(tag: String, onDevice: Boolean) {
+        // The switch is read again for every recogniser, so a session that started before it moved stops using the
+        // phone's usual one at its next listen.
+        if (!onDevice && !onlineSpeech()) {
+            cancel()
+            SpeechModels.prepare(context, Locale.forLanguageTag(tag)) {}
+            listener.blocked()
+            return
+        }
         val r = if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
         recognizer = r
         r.setRecognitionListener(object : RecognitionListener {
@@ -100,6 +112,13 @@ class PhoneEars(private val context: Context, private val listener: Listener) {
             override fun onError(error: Int) {
                 // The phone does not hold this language: its usual recogniser instead, which works while Visor is in front.
                 if (onDevice && !stopping && error in LANGUAGE_MISSING) {
+                    // Off, the usual recogniser may not hear: ask for the model and say why nothing was heard.
+                    if (!onlineSpeech()) {
+                        cancel()
+                        SpeechModels.prepare(context, Locale.forLanguageTag(tag)) {}
+                        listener.blocked()
+                        return
+                    }
                     r.destroy()
                     if (recognizer === r) listen(tag, onDevice = false)
                     return

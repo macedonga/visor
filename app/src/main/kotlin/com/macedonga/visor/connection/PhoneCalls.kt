@@ -34,6 +34,7 @@ import org.json.JSONObject
 class PhoneCalls @Inject constructor(
     @ApplicationContext private val context: Context,
     private val requests: RequestLog,
+    private val sharing: ContactsSharing,
     log: EventLog,
 ) : Responder {
     private val scope = responderScope(log, "Calls")
@@ -47,7 +48,7 @@ class PhoneCalls @Inject constructor(
         scope.launch {
             val id = requests.start("calls://sync", RequestSource.CALLS)
             try {
-                val calls = if (context.allows(Manifest.permission.READ_CALL_LOG)) recent(MAX_CALLS) else null
+                val calls = if (sharing.enabled.value && context.allows(Manifest.permission.READ_CALL_LOG)) recent(MAX_CALLS) else null
                 val json = JSONArray()
                 calls?.forEach { c ->
                     val entry = JSONObject()
@@ -59,13 +60,16 @@ class PhoneCalls @Inject constructor(
                         .put("durationSeconds", c.duration)
                     json.put(JSONObject().put("cType", "CDEntryAdd").put("id", c.date.toString()).put("entry", entry))
                 }
+                // The switch may have moved while the call log was read.
+                val shared = sharing.enabled.value
+                val visible = calls?.takeIf { shared }
                 val body = Wire.fieldBytes(1, requestId) +
-                    Wire.fieldString(2, if (calls != null) json.toString() else "") +
-                    Wire.fieldVarint(3, if (calls != null) SUCCESS else NO_PERMISSION) +
+                    Wire.fieldString(2, if (visible != null) json.toString() else "") +
+                    Wire.fieldVarint(3, if (visible != null) SUCCESS else NO_PERMISSION) +
                     Wire.fieldVarint(4, OS_ANDROID)
                 connection.send(reply, body, messageType = MT_SYNC_RESPONSE)
-                if (calls != null) requests.finish(id, "${calls.size} calls", failed = false, bytes = body.size.toLong())
-                else requests.finish(id, "call history not allowed", failed = true)
+                if (visible != null) requests.finish(id, "${visible.size} calls", failed = false, bytes = body.size.toLong())
+                else requests.finish(id, if (!shared) "not shared" else "call history not allowed", failed = true)
             } catch (e: Exception) {
                 requests.finish(id, "failed: ${e.message}", failed = true)
             }
@@ -78,12 +82,21 @@ class PhoneCalls @Inject constructor(
             val provider = request.varint(1).toInt()
             val id = requests.start("calls://recent/$provider", RequestSource.CALLS)
             try {
+                // Off, it is answered empty rather than left waiting.
+                if (!sharing.enabled.value) {
+                    mux.send(reply, Wire.fieldBytes(1, request.bytes(2)), messageType = MT_LOAD_CALL_LOG_RESPONSE)
+                    requests.finish(id, "not shared", failed = false)
+                    return@launch
+                }
                 val count = request.varint(3).toInt().takeIf { it > 0 }?.coerceAtMost(MAX_CALLS) ?: DEFAULT_RECENT
                 val native = provider == GlassesNotification.PROVIDER_NATIVE
                 val allowed = context.allows(Manifest.permission.READ_CALL_LOG)
                 val calls = if (native && allowed) recent(count).filter { it.type != CallLog.Calls.VOICEMAIL_TYPE } else emptyList()
+                // The switch may have moved while the call log was read: the established empty reply goes out instead.
+                val shared = sharing.enabled.value
+                val visible = calls.takeIf { shared }.orEmpty()
                 var body = Wire.fieldBytes(1, request.bytes(2))
-                for (c in calls) {
+                for (c in visible) {
                     // CallLog: 1 name, 3 time, 5 type (1 incoming, 2 outgoing, 3 missed, 0 other), 7 number, 11 video.
                     body += Wire.fieldBytes(
                         2,
@@ -95,11 +108,12 @@ class PhoneCalls @Inject constructor(
                 }
                 mux.send(reply, body, messageType = MT_LOAD_CALL_LOG_RESPONSE)
                 val outcome = when {
+                    !shared -> "not shared"
                     !native -> "not the phone's, none"
                     !allowed -> "call history not allowed"
-                    else -> "${calls.size} calls"
+                    else -> "${visible.size} calls"
                 }
-                requests.finish(id, outcome, failed = native && !allowed, bytes = body.size.toLong())
+                requests.finish(id, outcome, failed = native && (!allowed || !shared), bytes = body.size.toLong())
             } catch (e: Exception) {
                 requests.finish(id, "failed: ${e.message}", failed = true)
             }

@@ -1244,4 +1244,18 @@
     <string name="toolkit_ready_sub">现在应用可以使用眼镜的屏幕和动作了。</string>
     <string name="app_language">应用语言</string>
     <string name="app_language_system">手机语言</string>
+    <string name="privacy_share_internet">与眼镜共享手机的互联网连接</string>
+    <string name="privacy_share_internet_sub">眼镜上的应用通过你的手机上网。关闭后，眼镜会被告知手机离线，Visor 也不再为它们获取任何内容。</string>
+    <string name="privacy_briefing_location">为简报天气发送我的位置</string>
+    <string name="privacy_briefing_location_sub">Meta 的天气卡片会收到手机最近一次已知位置，约精确到一公里。关闭后，简报请求不包含位置。</string>
+    <string name="privacy_share_contacts">与眼镜共享联系人和通话记录</string>
+    <string name="privacy_share_contacts_sub">眼镜的联系人和电话应用会看到手机的通讯录和最近通话。关闭后，Visor 两者都不发送，通话记录请求会收到空列表。</string>
+    <string name="privacy_online_speech">允许在线语音识别</string>
+    <string name="privacy_online_speech_sub">Visor 用手机的语音识别器听取交给手机的问题，而该识别器可能会把音频发送到服务器。关闭后，只使用设备上的模型，缺少时 Visor 会请手机下载。</string>
+    <string name="meta_ai_online_speech_off">隐私设置中已关闭在线语音识别，而此手机没有该语言的本地模型。</string>
+    <string name="privacy_online_speech_no_device">关闭在线语音识别后，此手机无法听取问题：它没有设备上的语音识别功能。</string>
+    <string name="privacy_online_speech_no_model">关闭在线语音识别后，手机需要先安装 %1$s 的本地语音模型才能听取问题。</string>
+    <string name="speech_channel">语音识别</string>
+    <string name="speech_notice_title">Visor 无法听取问题</string>
+    <string name="speech_notice_text">隐私设置中已关闭在线语音识别，而此手机没有可用于听取的本地模型。点按进行更改。</string>
 </resources>

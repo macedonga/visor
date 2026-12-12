@@ -40,14 +40,16 @@ import org.json.JSONObject
  * Plain http(s) streams; with an image transformation the whole image is scaled first. An `instagram://` link wraps a
  * web one: `target_url`, with `headers` (base64 JSON) inside it, and `bytes_to_skip`. `sgmessaging://` is message
  * media: `whatsapp` with `encrypted=true` is the encrypted file on a whatsapp.net host, which the Display decrypts;
- * `phone` is a content URI of the phone's own messages. Messenger's, Instagram's and plain WhatsApp media need those
- * apps' own logins and are refused, as are other schemes.
+ * `phone` is a content URI of the phone's own messages, of the sms or mms provider only. Messenger's, Instagram's and plain WhatsApp media need those
+ * apps' own logins and are refused, as are other schemes. With [InternetSharing] off, every http(s) target is refused
+ * too, the ones `instagram://` and WhatsApp media wrap included; a message file of the phone's own still goes.
  */
 @Singleton
 class DataFetcher @Inject constructor(
     @ApplicationContext private val context: Context,
     private val log: EventLog,
     private val requests: RequestLog,
+    private val sharing: InternetSharing,
 ) : Responder {
     private val scope = responderScope(log, "Fetch")
     private val running = ConcurrentHashMap<Int, Job>()
@@ -100,14 +102,19 @@ class DataFetcher @Inject constructor(
                     }
                     "phone" -> {
                         if (inner == null) return refuse("no uri in the link")
+                        val uri = Uri.parse(inner)
+                        // PhoneMessages hands out content://sms rows, content://mms rows and mms parts, nothing else.
+                        if (uri.scheme != "content" || uri.authority !in MESSAGE_AUTHORITIES) return refuse("not a message file")
                         requests.rename(id, inner)
-                        return servePhone(Uri.parse(inner), link.getQueryParameter("mimeType").orEmpty(), id, reply, mux)
+                        return servePhone(uri, link.getQueryParameter("mimeType").orEmpty(), id, reply, mux)
                     }
                     else -> return refuse("not served: needs ${link.authority}'s own login")
                 }
             }
             else -> return refuse("not served: $scheme links", code = UNKNOWN_TYPE)
         }
+        // Every target above is an http(s) one; a phone file was served and returned before this.
+        if (!sharing.enabled.value) return refuse("the phone's internet is off for the glasses")
         if (target.url != q.url) requests.rename(id, target.url)
         val chunk = (if (q.chunkSize > 0) q.chunkSize else DEFAULT_CHUNK).coerceAtMost(MAX_CHUNK)
         val c = runCatching { open(target) }.getOrElse {
@@ -302,5 +309,6 @@ class DataFetcher @Inject constructor(
         private const val DEFAULT_QUALITY = 85
         private const val PARALLEL = 4
         private const val TIMEOUT_MS = 20_000
+        private val MESSAGE_AUTHORITIES = setOf("sms", "mms")
     }
 }

@@ -36,6 +36,7 @@ class Panels @Inject constructor(
     private val apps: BriefingCards,
     private val requests: RequestLog,
     private val log: EventLog,
+    private val location: BriefingLocation,
 ) : Responder {
     private val scope = responderScope(log, "Panels")
 
@@ -128,16 +129,22 @@ class Panels @Inject constructor(
      * cards the Display asks every few seconds, and Meta's change far less often.
      */
     private fun metaCards(host: Host): JSONObject {
-        val key = listOf(host.versioningId, host.designSystem, host.persist, host.cards.filter { it.enabled }.map { it.id to it.hash }).toString()
+        // One reading of the switch for the question and its cache key: they must agree, and a change mid-fetch must
+        // not produce a key that says one thing and a request that did another.
+        val shareLocation = location.enabled.value
+        val key = listOf(
+            shareLocation, host.versioningId, host.designSystem, host.persist,
+            host.cards.filter { it.enabled }.map { it.id to it.hash },
+        ).toString()
         meta?.takeIf { it.key == key && SystemClock.elapsedRealtime() < it.until }?.let { return it.glanceables }
-        val g = fetch(host)
+        val g = fetch(host, shareLocation)
         meta = Cached(key, g, SystemClock.elapsedRealtime() + g.optLong("fresh_ttl", FRESH_S) * 1_000)
         return g
     }
 
     private class Cached(val key: String, val glanceables: JSONObject, val until: Long)
 
-    private fun fetch(host: Host): JSONObject {
+    private fun fetch(host: Host, shareLocation: Boolean): JSONObject {
         val vars = JSONObject()
             .put("bloks_version_id", host.versioningId)
             .put("device_type", if (host.device == DEVICE_WRIST) "WRIST" else "GREATWHITE")
@@ -146,7 +153,7 @@ class Panels @Inject constructor(
             .put("request_id", host.requestId)
             .put("assistant_locale", Locale.getDefault().toString())
             .put("display_locale", Locale.getDefault().toString())
-        here()?.let { (lat, lon) -> vars.put("latitude", lat).put("longitude", lon) }
+        if (shareLocation) here()?.let { (lat, lon) -> vars.put("latitude", lat).put("longitude", lon) }
         if (host.persist) {
             vars.put("enabled_glanceables", JSONArray(host.cards.filter { it.enabled }.map { JSONObject().put("id", it.id).put("name", it.name).put("cached_hash", it.hash) }))
         }

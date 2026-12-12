@@ -1288,4 +1288,18 @@
     <string name="toolkit_ready_sub">Ora le app possono usare lo schermo e il movimento degli occhiali.</string>
     <string name="app_language">Lingua dell\'app</string>
     <string name="app_language_system">Lingua del telefono</string>
+    <string name="privacy_share_internet">Condividi la connessione a internet del telefono con gli occhiali</string>
+    <string name="privacy_share_internet_sub">Le app degli occhiali usano la connessione a internet del tuo telefono. Se disattivato, agli occhiali viene detto che il telefono è offline e Visor non scarica più nulla per loro.</string>
+    <string name="privacy_briefing_location">Invia la mia posizione per il meteo del Briefing</string>
+    <string name="privacy_briefing_location_sub">La scheda meteo di Meta riceve l\'ultima posizione nota del telefono, arrotondata a circa un chilometro. Se disattivato, il Briefing viene chiesto senza posizione.</string>
+    <string name="privacy_share_contacts">Condividi contatti e cronologia chiamate con gli occhiali</string>
+    <string name="privacy_share_contacts_sub">I contatti degli occhiali e l\'app Telefono vedono la rubrica e le chiamate recenti del telefono. Se disattivato, Visor non invia nessuna delle due e risponde alle richieste di chiamate con un elenco vuoto.</string>
+    <string name="privacy_online_speech">Consenti riconoscimento vocale online</string>
+    <string name="privacy_online_speech_sub">Visor ascolta con il riconoscitore vocale del telefono le domande lasciate al telefono, che può inviare l\'audio a un server. Se disattivato, si usa solo il modello sul dispositivo e Visor chiede al telefono di scaricarlo se manca.</string>
+    <string name="meta_ai_online_speech_off">Il riconoscimento vocale online è disattivato in Privacy e questo telefono non ha un modello locale per questa lingua.</string>
+    <string name="privacy_online_speech_no_device">Con il riconoscimento vocale online disattivato, questo telefono non può sentire le domande: non ha il riconoscimento vocale sul dispositivo.</string>
+    <string name="privacy_online_speech_no_model">Con il riconoscimento vocale online disattivato, il telefono non può sentire le domande finché non ha un modello vocale locale per %1$s.</string>
+    <string name="speech_channel">Riconoscimento vocale</string>
+    <string name="speech_notice_title">Visor non riesce a sentire le domande</string>
+    <string name="speech_notice_text">Il riconoscimento vocale online è disattivato in Privacy e questo telefono non ha un modello locale con cui ascoltare. Tocca per cambiarlo.</string>
 </resources>

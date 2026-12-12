@@ -8,6 +8,7 @@ import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.util.Log
+import com.macedonga.visor.connection.ContactsSharing
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.GlassesContact
@@ -42,6 +43,7 @@ class PhoneContacts @Inject constructor(
     @ApplicationContext private val context: Context,
     private val connection: GlassesConnection,
     private val settings: GlassesSettings,
+    private val sharing: ContactsSharing,
 ) {
     private val running = Mutex()
     private var pending: Job? = null
@@ -50,6 +52,16 @@ class PhoneContacts @Inject constructor(
         scope.launch {
             connection.state.map { it.link == LinkState.READY }.distinctUntilChanged().collect { ready ->
                 if (ready) later(scope, FIRST_DELAY_MS)
+            }
+        }
+        // Turning it back on pushes the address book again; turning it off drops a push not yet started.
+        scope.launch {
+            sharing.enabled.collect { on ->
+                if (on) {
+                    if (connection.state.value.link == LinkState.READY) later(scope, FIRST_DELAY_MS)
+                } else {
+                    pending?.cancel()
+                }
             }
         }
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -69,6 +81,7 @@ class PhoneContacts @Inject constructor(
     }
 
     suspend fun sync(): String = running.withLock {
+        if (!sharing.enabled.value) return "sharing off"
         if (!context.allows(Manifest.permission.READ_CONTACTS)) return "no contacts permission"
         if (connection.state.value.link != LinkState.READY) return "not connected"
         val mine = withContext(Dispatchers.IO) { read() }
@@ -77,7 +90,11 @@ class PhoneContacts @Inject constructor(
         val changed = mine.map(::contactObject).filter { !held[it.uri].contentEquals(it.data) }
         val gone = held.keys - mine.map { it.id }.toSet()
         val push = changed + gone.map { PushObject(it, TYPE_CONTACT, ByteArray(0), deleted = true) }
-        push.chunked(BATCH).forEach { settings.readNamespace(namespace, it) }
+        // The switch may have moved while the address book was read, or between uploads: nothing more goes after that.
+        push.chunked(BATCH).forEach {
+            if (!sharing.enabled.value) return "sharing off"
+            settings.readNamespace(namespace, it)
+        }
         "${mine.size} on the phone, ${held.size} on the glasses, ${changed.size} sent, ${gone.size} removed"
     }
 

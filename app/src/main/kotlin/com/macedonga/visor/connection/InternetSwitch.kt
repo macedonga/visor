@@ -17,39 +17,54 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * svc41108, internet_switch: how the phone's internet is (type 3): connected, metered, and its DNS servers. The Display
  * asks on a channel of its own (type 6), but takes the state only on the phone's channel, which the phone opens when the
  * Display asks and writes again whenever its network changes. The Display keeps its apps off the phone's internet until
- * it hears the phone is connected.
+ * it hears the phone is connected. With [InternetSharing] off, it is told the phone is offline and stays there.
  */
 @Singleton
 class InternetSwitch @Inject constructor(
     @ApplicationContext private val context: Context,
     private val connection: Provider<GlassesConnection>,
     private val log: EventLog,
+    private val sharing: InternetSharing,
 ) : Responder {
     private val watching = AtomicBoolean(false)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     // The last state written and on which link, so an unchanged network is not sent again.
     @Volatile private var sent: Pair<DataXConnection, ByteArray>? = null
 
-    /** False keeps the Display off the phone's internet: it is told the phone is offline. */
-    @Volatile var sharing = true
-        set(value) {
-            field = value
-            push()
-        }
+    // A listen answer is in flight: a switch change then still has to reach the Display.
+    @Volatile private var listening = false
+
+    init {
+        // The switch can move while the glasses are connected, and the Display takes the news on the phone's channel.
+        // Before it has asked, there is no channel for the news, and its question gets the current state anyway.
+        scope.launch { sharing.enabled.collect { if (sent != null || listening) push() } }
+    }
 
     override suspend fun respond(message: DataXMessage, mux: DataXConnection) {
         if (message.info.messageType != MT_LISTEN) return
-        val state = phoneInternet()
-        log.add("Internet: the Display asked; the phone is ${if (state.connected) "online" else "offline"}" + if (state.metered) ", metered" else "")
-        val bytes = encode(state)
-        mux.send(DataXConnection.mirror(message.info.channelId), bytes, messageType = MT_COMPANION_STATE)
-        mux.sendOnService(SVC, MT_COMPANION_STATE, bytes)
-        sent = mux to bytes
+        listening = true
+        try {
+            val state = phoneInternet()
+            log.add("Internet: the Display asked; the phone is ${if (state.connected) "online" else "offline"}" + if (state.metered) ", metered" else "")
+            val bytes = encode(state)
+            mux.send(DataXConnection.mirror(message.info.channelId), bytes, messageType = MT_COMPANION_STATE)
+            mux.sendOnService(SVC, MT_COMPANION_STATE, bytes)
+            sent = mux to bytes
+        } finally {
+            listening = false
+        }
+        // A change while the answer was on its way must not be lost behind the older state it carried; push dedupes.
+        push()
         watchNetwork()
     }
 
@@ -74,8 +89,9 @@ class InternetSwitch @Inject constructor(
     private fun push() {
         val glasses = connection.get()
         if (glasses.state.value.link != LinkState.READY) return
-        val state = encode(phoneInternet())
         glasses.submit { mux ->
+            // Built here, at the send, so the state carries the switch as it is now rather than when push was asked for.
+            val state = encode(phoneInternet())
             val last = sent
             if (last != null && last.first === mux && last.second.contentEquals(state)) return@submit
             mux.sendOnService(SVC, MT_COMPANION_STATE, state)
@@ -86,7 +102,7 @@ class InternetSwitch @Inject constructor(
     private data class PhoneInternet(val connected: Boolean, val metered: Boolean, val dns: List<String>)
 
     private fun phoneInternet(): PhoneInternet {
-        if (!sharing) return PhoneInternet(false, false, emptyList())
+        if (!sharing.enabled.value) return PhoneInternet(false, false, emptyList())
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return PhoneInternet(false, false, emptyList())
         val network = cm.activeNetwork
         val caps = network?.let { cm.getNetworkCapabilities(it) }

@@ -31,9 +31,13 @@ import kotlin.concurrent.thread
 class GlassesEars(
     private val context: Context,
     private val locale: Locale,
+    /** The Privacy switch, read at each listen: off, the phone's usual recogniser may not hear, as it often sends the audio to a server. */
+    private val onlineSpeech: () -> Boolean,
     private val onUtterance: (text: String, startMs: Long, endMs: Long) -> Unit,
     private val onProblem: (String) -> Unit,
     private val onDone: () -> Unit = {},
+    /** The Privacy switch refused the phone's usual recogniser and there was no on-device one; the phone may say so. */
+    private val onRefused: () -> Unit = {},
     /** The text so far of the utterance being spoken; asked of the recogniser only when given. */
     private val onPartial: ((String) -> Unit)? = null,
     /** The recogniser's confidence in the utterance [onUtterance] gets next, from 0 to 1, when it says. */
@@ -76,15 +80,25 @@ class GlassesEars(
     /** From now on audio is taken; the recogniser starts on the main thread and reads what was queued meanwhile. */
     fun start() {
         if (accepting || closed) return
-        val canRecognize = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            SpeechRecognizer.isRecognitionAvailable(context) &&
-            context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val androidOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        val micOk = context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val anyRecognition = androidOk && SpeechRecognizer.isRecognitionAvailable(context)
+        val onDevice = androidOk && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        // Off, only the on-device model may hear: the phone's usual recogniser often sends the audio to a server.
+        val online = onlineSpeech()
+        val canRecognize = micOk && if (online) anyRecognition else onDevice
         if (!canRecognize && !keepAudio) {
             when {
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> onProblem("hearing the glasses needs Android 13 or newer")
-                !SpeechRecognizer.isRecognitionAvailable(context) -> onProblem("this phone has no speech recognition")
-                else -> onProblem("speech recognition needs the microphone permission; allow it under Meta AI")
+                !androidOk -> onProblem("hearing the glasses needs Android 13 or newer")
+                !micOk -> onProblem("speech recognition needs the microphone permission; allow it under Meta AI")
+                !online -> {
+                    onRefused()
+                    onProblem("online speech recognition is off in Privacy, and this phone has no on-device speech recognition")
+                }
+                else -> onProblem("this phone has no speech recognition")
             }
+            // The turn fails now rather than waiting for words that cannot come.
+            onDone()
             return
         }
         decoder = runCatching { MicOpusDecoder(onProblem) }.getOrElse {
@@ -179,9 +193,19 @@ class GlassesEars(
         if (closed) return
         // The glasses' language, or a held model of the same language while its own downloads (SpeechModels, at launch).
         tag = SpeechModels.pick(locale)
-        val (read, write) = ParcelFileDescriptor.createPipe().also { pipe = it }
-        // On the phone if it holds the language, else the phone's usual recogniser.
+        // On the phone if it holds the language, else the phone's usual recogniser, unless the Privacy switch forbids it.
         val onDevice = tag !in notOnDevice && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        if (!onDevice && !onlineSpeech()) {
+            // With direct audio the model still gets the recording, so the question is not lost.
+            if (!keepAudio) onRefused()
+            onProblem("online speech recognition is off in Privacy; asking the phone to download the on-device speech model for $tag")
+            main.post {
+                SpeechModels.prepare(context, locale, onProblem)
+                if (keepAudio) stopRecognizing() else close()
+            }
+            return
+        }
+        val (read, write) = ParcelFileDescriptor.createPipe().also { pipe = it }
         val r = recognizer ?: (
             if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
             ).also {
@@ -306,6 +330,17 @@ class GlassesEars(
         override fun onError(error: Int) {
             // The phone has no model for this language yet: ask it to fetch one, and hear on its usual recogniser.
             if (usingOnDevice && (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)) {
+                // Off, the usual recogniser is not an option: the question is failed with the reason, and the model is
+                // asked for so the next one can be heard on the phone.
+                if (!onlineSpeech()) {
+                    if (!keepAudio) onRefused()
+                    onProblem("online speech recognition is off in Privacy; asking the phone to download the on-device speech model for $tag")
+                    main.post {
+                        SpeechModels.prepare(context, locale, onProblem)
+                        if (keepAudio) stopRecognizing() else close()
+                    }
+                    return
+                }
                 notOnDevice += tag
                 onProblem("no on-device speech model for ${tag}; asking the phone to download it, using its usual recogniser meanwhile")
                 main.post {

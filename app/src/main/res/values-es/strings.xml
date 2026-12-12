@@ -1288,4 +1288,18 @@
     <string name="sky_rain">Lluvia</string>
     <string name="sky_snow">Nieve</string>
     <string name="sky_thunderstorm">Tormentas</string>
+    <string name="privacy_share_internet">Compartir el internet del teléfono con las gafas</string>
+    <string name="privacy_share_internet_sub">Las apps de las gafas usan el internet de tu teléfono. Si se desactiva, se le dice a las gafas que el teléfono no tiene conexión y Visor deja de descargar cosas para ellas.</string>
+    <string name="privacy_briefing_location">Enviar mi ubicación para el tiempo del Briefing</string>
+    <string name="privacy_briefing_location_sub">La tarjeta del tiempo de Meta recibe la última ubicación conocida del teléfono, redondeada a un kilómetro. Si se desactiva, el Briefing se consulta sin ubicación.</string>
+    <string name="privacy_share_contacts">Compartir contactos e historial de llamadas con las gafas</string>
+    <string name="privacy_share_contacts_sub">Los contactos de las gafas y la app Teléfono ven la agenda y las llamadas recientes del teléfono. Si se desactiva, Visor no envía ninguna de las dos cosas y responde a las peticiones de llamadas con una lista vacía.</string>
+    <string name="privacy_online_speech">Permitir el reconocimiento de voz en línea</string>
+    <string name="privacy_online_speech_sub">Visor oye con el reconocedor de voz del teléfono las preguntas que se dejan al teléfono, y este puede enviar el audio a un servidor. Si se desactiva, solo se usa el modelo en el dispositivo, y Visor pide al teléfono que lo descargue si falta.</string>
+    <string name="meta_ai_online_speech_off">El reconocimiento de voz en línea está desactivado en Privacidad y este teléfono no tiene un modelo local para este idioma.</string>
+    <string name="privacy_online_speech_no_device">Con el reconocimiento de voz en línea desactivado, este teléfono no puede oír preguntas: no tiene reconocimiento de voz en el dispositivo.</string>
+    <string name="privacy_online_speech_no_model">Con el reconocimiento de voz en línea desactivado, el teléfono no podrá oír preguntas hasta que tenga un modelo de voz local para %1$s.</string>
+    <string name="speech_channel">Reconocimiento de voz</string>
+    <string name="speech_notice_title">Visor no puede oír las preguntas</string>
+    <string name="speech_notice_text">El reconocimiento de voz en línea está desactivado en Privacidad y este teléfono no tiene un modelo local con el que oír. Toca para cambiarlo.</string>
 </resources>

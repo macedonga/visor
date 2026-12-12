@@ -25,6 +25,7 @@ import com.macedonga.visor.connection.PhoneMessages
 import com.macedonga.visor.connection.PhoneSensors
 import com.macedonga.visor.connection.PhoneSharing
 import com.macedonga.visor.connection.PlaceSearch
+import com.macedonga.visor.connection.SpeechNotice
 import com.macedonga.visor.connection.UserLocation
 import com.macedonga.visor.connection.WebApps
 import com.macedonga.visor.core.assistant.Assistant
@@ -280,6 +281,7 @@ object ConnectionModule {
         kitTools: KitTools,
         chatGpt: ChatGptPlan,
         line: PhoneLine,
+        speechNotice: SpeechNotice,
     ): Assistant = Assistant(
         context, connection, Voice(context), Brain(config, diary, hub, phone, kitTools, chatGpt, line), config, airship, diary,
         liveSession = live.wifiSession,
@@ -294,6 +296,7 @@ object ConnectionModule {
         display = { isDisplayBuild(connection.state.value.info?.build) },
         cameraAction = camera::act,
         apps = kitVoices,
+        onSpeechRefused = speechNotice::show,
     )
 
     @Provides

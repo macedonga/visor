@@ -62,6 +62,7 @@ import com.macedonga.visor.settings.NotifyAppsScreen
 import com.macedonga.visor.settings.PhoneAccessScreen
 import com.macedonga.visor.settings.SettingsGroupScreen
 import com.macedonga.visor.settings.SettingsScreen
+import com.macedonga.visor.settings.Topic
 import com.macedonga.visor.settings.TopicScreen
 import com.macedonga.visor.settings.WakeWordScreen
 import com.macedonga.visor.settings.WifiNetworksScreen
@@ -205,6 +206,7 @@ fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean) {
                 MainActivity.OPEN_META_AI -> MetaAiKey
                 MainActivity.OPEN_ACCOUNTS -> AccountsKey
                 MainActivity.OPEN_LIVE -> LiveKey
+                MainActivity.OPEN_PRIVACY -> TopicKey(Topic.PRIVACY.name)
                 else -> return@collect
             }
             if (backStack.lastOrNull() == key) return@collect

@@ -274,6 +274,7 @@ fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (Str
         if (configured) {
             Composer(
                 continuing = targetLabel,
+                onlineSpeech = config.onlineSpeech,
                 onLetGo = {
                     haptics.tick(0.4f)
                     continuing = null

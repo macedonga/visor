@@ -1336,4 +1336,18 @@
     <string name="toolkit_ready_sub">Теперь приложения могут использовать экран и движение очков.</string>
     <string name="app_language">Язык приложения</string>
     <string name="app_language_system">Язык телефона</string>
+    <string name="privacy_share_internet">Делиться интернетом телефона с очками</string>
+    <string name="privacy_share_internet_sub">Приложения очков выходят в интернет через ваш телефон. Если выключено, очкам сообщается, что телефон не в сети, и Visor больше ничего для них не загружает.</string>
+    <string name="privacy_briefing_location">Отправлять моё местоположение для погоды в Briefing</string>
+    <string name="privacy_briefing_location_sub">Карточка погоды Meta получает последнее известное местоположение телефона с округлением примерно до километра. Если выключено, Briefing запрашивается без местоположения.</string>
+    <string name="privacy_share_contacts">Делиться контактами и историей звонков с очками</string>
+    <string name="privacy_share_contacts_sub">Контакты очков и приложение «Телефон» видят адресную книгу и недавние звонки телефона. Если выключено, Visor не отправляет ни то, ни другое, а на запросы звонков отвечает пустым списком.</string>
+    <string name="privacy_online_speech">Разрешить онлайн-распознавание речи</string>
+    <string name="privacy_online_speech_sub">Visor слушает вопросы, оставленные телефону, его распознавателем речи, который может отправлять аудио на сервер. Если выключено, используется только модель на устройстве, и Visor просит телефон загрузить её, если её нет.</string>
+    <string name="meta_ai_online_speech_off">Онлайн-распознавание речи выключено в разделе «Конфиденциальность», и на этом телефоне нет локальной модели для этого языка.</string>
+    <string name="privacy_online_speech_no_device">Когда онлайн-распознавание речи выключено, этот телефон не может слышать вопросы: на устройстве нет распознавания речи.</string>
+    <string name="privacy_online_speech_no_model">Когда онлайн-распознавание речи выключено, телефон не услышит вопросы, пока не появится локальная модель речи для %1$s.</string>
+    <string name="speech_channel">Распознавание речи</string>
+    <string name="speech_notice_title">Visor не слышит вопросы</string>
+    <string name="speech_notice_text">Онлайн-распознавание речи выключено в разделе «Конфиденциальность», и на этом телефоне нет локальной модели, чтобы слышать. Нажмите, чтобы изменить.</string>
 </resources>

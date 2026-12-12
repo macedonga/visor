@@ -4,6 +4,7 @@ import android.content.Context
 import com.macedonga.visor.core.protocol.ThriftWriter
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -26,6 +27,9 @@ internal interface LiveAiHost {
     /** Whether turns send the recorded microphone audio straight to the model. */
     fun wantAudio(): Boolean
 
+    /** Whether the phone's usual speech recogniser may hear, or only its on-device model, read at each listen. */
+    fun onlineSpeech(): Boolean
+
     /** True when Live AI is configured to connect to a live audio-to-audio model. */
     val useLiveModel: Boolean
 
@@ -35,6 +39,8 @@ internal interface LiveAiHost {
     /** Opens and closes the [LiveAiCamera]. */
     fun cameraOn()
     fun cameraOff()
+
+    /** A note for the log, which the wearer does not hear. */
     fun note(text: String)
 }
 
@@ -62,6 +68,8 @@ internal class LiveAi(
     private val scope: CoroutineScope,
     private val host: LiveAiHost,
     private val display: () -> Boolean,
+    /** A question needed the phone's ears and the Privacy switch refused them. */
+    private val onSpeechRefused: () -> Unit,
 ) {
     private val _phase = MutableStateFlow(LiveAiPhase.OFF)
     val phase: StateFlow<LiveAiPhase> = _phase.asStateFlow()
@@ -156,7 +164,13 @@ internal class LiveAi(
     }
 
     private fun startEars(locale: Locale): GlassesEars =
-        GlassesEars(context, locale, onUtterance = ::heard, onProblem = { host.note("Live AI: $it") }, keepAudio = host.wantAudio()).also {
+        GlassesEars(
+            context, locale, host::onlineSpeech,
+            onUtterance = ::heard,
+            onProblem = { host.note("Live AI: $it") },
+            onRefused = onSpeechRefused,
+            keepAudio = host.wantAudio(),
+        ).also {
             ears = it
             it.start()
         }

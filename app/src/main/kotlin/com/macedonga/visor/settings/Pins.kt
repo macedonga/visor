@@ -2,6 +2,9 @@ package com.macedonga.visor.settings
 
 import android.content.Context
 import com.macedonga.visor.R
+import com.macedonga.visor.connection.BriefingLocation
+import com.macedonga.visor.connection.ContactsSharing
+import com.macedonga.visor.connection.InternetSharing
 import com.macedonga.visor.core.assistant.AssistantConfig
 import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.TtsPath
@@ -167,6 +170,9 @@ class VisorToggles @Inject constructor(
     keep: KeepOnGlasses,
     confirm: ConfirmOnDisplay,
     cards: CardsOnDisplay,
+    sharing: InternetSharing,
+    briefing: BriefingLocation,
+    contacts: ContactsSharing,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -219,6 +225,22 @@ class VisorToggles @Inject constructor(
         VisorToggle("keep_on_glasses", R.string.keep_on_glasses, null, Topic.PHOTOS, keep.on, keep::set),
         VisorToggle("confirm_on_display", R.string.confirm_on_display, R.string.confirm_on_display_sub, Topic.META_AI, confirm.on, confirm::set),
         VisorToggle("cards_on_display", R.string.cards_on_display, R.string.cards_on_display_sub, Topic.META_AI, cards.on, cards::set),
+        VisorToggle(
+            "share_internet", R.string.privacy_share_internet, R.string.privacy_share_internet_sub, Topic.PRIVACY,
+            sharing.enabled, sharing::set,
+        ),
+        VisorToggle(
+            "briefing_location", R.string.privacy_briefing_location, R.string.privacy_briefing_location_sub, Topic.PRIVACY,
+            briefing.enabled, briefing::set,
+        ),
+        VisorToggle(
+            "share_contacts", R.string.privacy_share_contacts, R.string.privacy_share_contacts_sub, Topic.PRIVACY,
+            contacts.enabled, contacts::set,
+        ),
+        VisorToggle(
+            "online_speech", R.string.privacy_online_speech, R.string.privacy_online_speech_sub, Topic.PRIVACY,
+            assistant.config.on { it.onlineSpeech }, { on -> assistant.update { it.copy(onlineSpeech = on) } },
+        ),
     )
 
     /** The switches the chosen provider or camera setting has no use for. */

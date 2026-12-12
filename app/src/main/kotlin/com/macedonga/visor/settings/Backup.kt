@@ -31,7 +31,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.band.BandRecord
 import com.macedonga.visor.band.Bands
+import com.macedonga.visor.connection.BriefingLocation
+import com.macedonga.visor.connection.ContactsSharing
 import com.macedonga.visor.connection.GlassesService
+import com.macedonga.visor.connection.InternetSharing
 import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.ChatGptPlan
 import com.macedonga.visor.core.assistant.Provider
@@ -110,6 +113,9 @@ class Backups @Inject constructor(
     private val assistant: AssistantConfigStore,
     private val chatGpt: ChatGptPlan,
     private val notify: NotifyChoice,
+    private val sharing: InternetSharing,
+    private val briefing: BriefingLocation,
+    private val contacts: ContactsSharing,
     private val apps: NotifyApps,
     private val import: ImportChoice,
     private val albums: Albums,
@@ -164,7 +170,8 @@ class Backups @Inject constructor(
         val l = live.settings.value
         val assistantJson = JSONObject()
             .put("enabled", a.enabled).put("provider", a.provider.name).put("model", a.model).put("linesModel", a.linesModel)
-            .put("baseUrl", a.baseUrl).put("webSearch", a.webSearch).put("audioInput", a.audioInput).put("vision", a.vision)
+            .put("baseUrl", a.baseUrl).put("webSearch", a.webSearch).put("audioInput", a.audioInput).put("onlineSpeech", a.onlineSpeech)
+            .put("vision", a.vision)
             .put("alwaysPhoto", a.alwaysPhoto).put("voicePhotos", a.voicePhotos).put("glassesVoice", a.tts == TtsPath.GLASSES)
             .put("quietAfterActions", a.quietAfterActions).put("speechLanguage", a.speechLanguage)
             .put("instructions", a.instructions).put("memoryMinutes", a.memoryMinutes)
@@ -219,6 +226,9 @@ class Backups @Inject constructor(
             .put("updates", updates.enabled.value)
             .put("assistant", assistantJson)
             .put("notifications", JSONObject().put("enabled", notify.enabled.value).put("onlyLocked", notify.onlyLocked.value).put("muted", JSONArray(apps.muted.value.sorted())))
+            .put("internet", JSONObject().put("share", sharing.enabled.value))
+            .put("briefing", JSONObject().put("location", briefing.enabled.value))
+            .put("contacts", JSONObject().put("share", contacts.enabled.value))
             .put("import", import.mode.value.name)
             .put("albums", JSONObject().put("photos", albums.photos.value).put("videos", albums.videos.value).put("together", albums.together.value))
             .put("live", liveJson)
@@ -382,6 +392,7 @@ class Backups @Inject constructor(
                     baseUrl = o.optString("baseUrl", it.baseUrl),
                     webSearch = o.optBoolean("webSearch", it.webSearch),
                     audioInput = o.optBoolean("audioInput", it.audioInput),
+                    onlineSpeech = o.optBoolean("onlineSpeech", it.onlineSpeech),
                     vision = o.optBoolean("vision", it.vision),
                     alwaysPhoto = o.optBoolean("alwaysPhoto", it.alwaysPhoto),
                     voicePhotos = o.optBoolean("voicePhotos", it.voicePhotos),
@@ -462,6 +473,9 @@ class Backups @Inject constructor(
             notify.setOnlyLocked(o.optBoolean("onlyLocked", false))
             o.optJSONArray("muted")?.let { a -> apps.restore(a.strings().toSet()) }
         }
+        backup.optJSONObject("internet")?.let { o -> if (o.has("share")) sharing.set(o.optBoolean("share", true)) }
+        backup.optJSONObject("briefing")?.let { o -> if (o.has("location")) briefing.set(o.optBoolean("location", false)) }
+        backup.optJSONObject("contacts")?.let { o -> if (o.has("share")) contacts.set(o.optBoolean("share", true)) }
         backup.optString("import").takeIf { it.isNotEmpty() }?.let { m -> runCatching { AutoImport.valueOf(m) }.getOrNull()?.let(import::set) }
         backup.optJSONObject("albums")?.let { o ->
             o.optString("photos").takeIf { it.isNotEmpty() }?.let(albums::setPhotos)

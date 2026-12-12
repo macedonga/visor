@@ -366,6 +366,8 @@ class MirrorListener : NotificationListenerService(), Messaging {
         val sms = Telephony.Sms.getDefaultSmsPackage(this)
         return active()
             .filter { it.packageName != packageName && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+            // A muted app is one the person wants off the glasses, and the assistant's tools keep to that too.
+            .filter { it.packageName !in apps.muted.value }
             .filter { chat(it.notification) || it.packageName == sms }
             .sortedByDescending { it.postTime }
             .mapNotNull(::chatOf)
