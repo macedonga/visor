@@ -479,7 +479,7 @@ class GlassesSession(
         }
         // An empty close frame only ends a channel, and the registry has already forgotten whose it was.
         if (info.flags.isClosed && message.payload.isEmpty()) return
-        publish(ServiceData(serviceId, info.messageType, message.payload))
+        publish(ServiceData(serviceId, info.messageType, message.payload, mux))
     }
 
     /** A responder or command that fails is reported; the link goes on. */

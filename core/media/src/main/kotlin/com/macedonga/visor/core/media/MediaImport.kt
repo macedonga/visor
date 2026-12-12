@@ -278,7 +278,11 @@ class MediaImport(
                         deleteAsked.clear()
                         refresh()
                     }
-                    LinkState.LOST, LinkState.DISCONNECTED -> if (!onWifi) receiver.abandon()
+                    LinkState.LOST, LinkState.DISCONNECTED -> {
+                        if (!onWifi) receiver.abandon()
+                        // A request cannot be answered on a link that is gone: its place is freed and its owner told.
+                        requests.end()?.onRefused("the link dropped")
+                    }
                     else -> Unit
                 }
             }
@@ -598,9 +602,13 @@ class MediaImport(
         }
     }
 
-    /** Gets each bug report zip before it goes to Download/Visor. */
+    /** Gets each bug report zip before it goes to Download/Visor, and whether it arrived whole. */
     @Volatile
-    var bugReportReader: ((File) -> Unit)? = null
+    var bugReportReader: ((File, Boolean) -> Unit)? = null
+
+
+    /** The one request outstanding at a time, so an answer is attributed to the request it answers, without guessing. */
+    private val requests = ReportRequests()
 
     /** [input] steadied or cut as an import would, into [output], with the logs kept for [handle]: for checking by hand. */
     fun finishAgain(input: File, handle: String, output: File, landscape: Boolean, steadiness: Int): String {
@@ -610,27 +618,67 @@ class MediaImport(
     }
 
     /**
-     * Asks the glasses for a bug report on svc7006; the zip comes over airship to Download/Visor.
-     * [mode] is BugReportParams.mode (field 6.1), null for the glasses' default.
+     * Asks the glasses for a bug report on svc7006 as the ordinary path: its zip goes to the reader and Download/Visor.
+     * [mode] is BugReportParams.mode (field 6.1), null for the glasses' default. False means another request is
+     * outstanding, whose answer could not be told apart from this one.
      */
-    fun requestBugReport(mode: Int? = null) {
+    fun requestBugReport(mode: Int? = null): Boolean =
+        ask(Any(), mode, save = true, onReport = { file, verified -> bugReportReader?.let { read -> runCatching { read(file, verified) } } },
+            onRefused = { say("The glasses refused the bug report: $it") })
+
+    /**
+     * Asks for one report on behalf of [owner]. Only one request is outstanding at a time, so a report can be
+     * attributed to the request it answers although the glasses never echo its id. False means one is already
+     * outstanding: its answer is not this owner's to take.
+     */
+    fun requestBugReport(owner: Any, mode: Int?, onReport: (File, Boolean) -> Unit, onRefused: (String) -> Unit): Boolean =
+        ask(owner, mode, save = false, onReport, onRefused)
+
+    /** [owner] stops waiting; the request keeps its place until the glasses answer, and that answer is dropped. */
+    fun cancelReport(owner: Any) = requests.cancel(owner)
+
+    private fun ask(
+        owner: Any,
+        mode: Int?,
+        save: Boolean,
+        onReport: (File, Boolean) -> Unit,
+        onRefused: (String) -> Unit,
+    ): Boolean {
+        // The link this request belongs to, taken before it is registered: a handoff after a reconnect must not send it.
+        if (connection.state.value.link != LinkState.READY) return false
+        val link = connection.link ?: return false
+        val pending = ReportRequests.Pending(owner, save, onReport, onRefused)
+        pending.link = link
+        if (requests.start(pending) !is ReportRequests.Start.Accepted) return false
         val id = UUID.randomUUID().toString()
         fun text(field: Int, value: String) = Wire.fieldString(field, value)
         fun entry(key: String, value: String) = Wire.fieldBytes(5, text(1, key) + text(2, value))
         val request = text(1, "Meta AI") + Wire.fieldVarintNonZero(2, 1) + text(3, "") + text(4, id) +
             entry("bug_category_label", "visor") + entry("is_constellation", "false") + entry("bug_report_id", id) +
             (mode?.let { Wire.fieldBytes(6, Wire.fieldVarintNonZero(1, it.toLong())) } ?: ByteArray(0))
-        connection.submit { it.sendOnService(SVC_BUG_REPORTER, MT_REQUEST_BUG_REPORT, request) }
+        connection.submit { mux ->
+            // One atomic check before dispatch: the same request, not cancelled, and still the link it was asked on.
+            if (!requests.dispatch(pending) || !mux.isOn(link)) {
+                requests.abandon(pending)?.onRefused("the link changed before the report was asked for")
+                return@submit
+            }
+            mux.sendOnService(SVC_BUG_REPORTER, MT_REQUEST_BUG_REPORT, request)
+        }
         say("Asked the glasses for a bug report. It comes over airship: minutes over Bluetooth, seconds over Wi-Fi.")
+        return true
     }
 
     private fun onBugReporter(data: ServiceData) {
         val f = Wire.parse(data.payload)
         when (data.messageType) {
             // RequestBugReportResponse: 1 status (0 success, 1 failure), 2 error message.
-            MT_REQUEST_BUG_REPORT_RESPONSE -> say(
-                if (f.varint(1) == 0L) "The glasses are making a bug report" else "The glasses refused the bug report: ${f.bytes(2).decodeToString()}",
-            )
+            MT_REQUEST_BUG_REPORT_RESPONSE -> {
+                val ok = f.varint(1) == 0L
+                val why = f.bytes(2).decodeToString()
+                say(if (ok) "The glasses are making a bug report" else "The glasses refused the bug report: $why")
+                // A refusal answers the request: the owner hears it instead of waiting out its own deadline.
+                if (!ok) requests.refused(data.on)?.onRefused(why)
+            }
             else -> say("Bug reporter: type ${data.messageType}, ${data.payload.size} bytes " + data.payload.toHexString(0, minOf(24, data.payload.size)))
         }
     }
@@ -659,8 +707,26 @@ class MediaImport(
     private fun keep(received: Received) {
         if (received.offer.namespace == NAMESPACE_BUGREPORT) {
             try {
-                bugReportReader?.let { read -> runCatching { read(received.file) }.onFailure { say("Could not read the bug report: ${it.message}") } }
-                keepBugReport(received)
+                // The report was tagged with the session it arrived on: one received on a link this phone no longer
+                // has is dropped, so a queued report cannot answer a request or be read as a fresh one.
+                val on = received.on
+                val live = connection.link
+                val answer = if (on != null && on.isOn(live)) requests.answer(on) else ReportRequests.Answer.Foreign
+                when (answer) {
+                    is ReportRequests.Answer.Wanted -> {
+                        runCatching { answer.pending.onReport(received.file, received.verified) }
+                            .onFailure { say("Could not read the bug report: ${it.message}") }
+                        if (answer.pending.save) keepBugReport(received)
+                    }
+                    ReportRequests.Answer.Discard -> Unit
+                    // From a session this phone no longer has: it cannot answer the request outstanding now, and it
+                    // must not be read as a report nobody asked for either.
+                    ReportRequests.Answer.Foreign -> Unit
+                    ReportRequests.Answer.Spontaneous -> {
+                        bugReportReader?.let { read -> runCatching { read(received.file, received.verified) }.onFailure { say("Could not read the bug report: ${it.message}") } }
+                        keepBugReport(received)
+                    }
+                }
             } catch (error: Exception) {
                 say("Could not save the bug report: ${error.message}")
             } finally {

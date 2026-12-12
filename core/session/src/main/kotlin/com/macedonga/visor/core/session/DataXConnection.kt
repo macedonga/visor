@@ -67,6 +67,9 @@ class DataXConnection(
     /** True once [startReader] has run. */
     val hasReader: Boolean get() = reader != null
 
+    /** Whether this connection rides [expected]'s link: the identity a queued request or report is checked against. */
+    fun isOn(expected: SecureLink?): Boolean = link === expected
+
     /** Start the one coroutine that reads the link into this connection, and return its job. */
     fun startReader(scope: CoroutineScope): Job {
         check(reader == null) { "this connection already has a reader" }

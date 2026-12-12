@@ -315,8 +315,9 @@ class DebugReceiver : BroadcastReceiver() {
                 media.finishAgain(input, intent.getStringExtra("handle").orEmpty(), out, intent.getBooleanExtra("landscape", false), intent.getIntExtra("strength", 0))
             }
             "BUGREPORT" -> {
-                media.requestBugReport(if (intent.hasExtra("mode")) intent.getIntExtra("mode", 0) else null)
-                resultData = "asked; the zip goes to Download/Visor"
+                // One request at a time: the answer to a report already on its way is not this one's to take.
+                val asked = media.requestBugReport(if (intent.hasExtra("mode")) intent.getIntExtra("mode", 0) else null)
+                resultData = if (asked) "asked; the zip goes to Download/Visor" else "refused: a report is already on its way"
             }
             "DRIVE_SET" -> {
                 val key = intent.getStringExtra("key").orEmpty()

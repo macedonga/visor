@@ -61,7 +61,7 @@ class Offer(val idBytes: ByteArray, val size: Long, val namespace: String) {
 }
 
 /** A whole file. [verified] is true when our adler32 matches the glasses'. */
-class Received(val offer: Offer, val file: File, val verified: Boolean)
+class Received(val offer: Offer, val file: File, val verified: Boolean, val on: DataXConnection?)
 
 /** A file in flight. */
 data class Transfer(val uuid: String, val received: Long, val size: Long, val bytesPerSecond: Long)
@@ -157,7 +157,7 @@ class AirshipReceiver(private val spool: File) : Responder {
             it.trySend(Reply(message.info.messageType, message.payload))
             return
         }
-        val reply = lock.withLock { handle(channel, message.info.messageType, message.payload) } ?: return
+        val reply = lock.withLock { handle(channel, message.info.messageType, message.payload, connection) } ?: return
         connection.send(DataXConnection.mirror(channel), reply.payload, messageType = reply.type)
     }
 
@@ -271,7 +271,7 @@ class AirshipReceiver(private val spool: File) : Responder {
         publish()
     }
 
-    private fun handle(channel: Int, type: Int, payload: ByteArray): Reply? {
+    private fun handle(channel: Int, type: Int, payload: ByteArray, on: DataXConnection): Reply? {
         when (type) {
             MT_OFFER, MT_OFFER_MULTISCOPE -> {
                 val f = parsed(payload)
@@ -314,7 +314,7 @@ class AirshipReceiver(private val spool: File) : Responder {
                 t.out.close()
                 val f = parsed(payload)
                 val verified = f.varint(1) == t.received && f.varint(2) == t.adler.value
-                val whole = Received(t.offer, t.file, verified)
+                val whole = Received(t.offer, t.file, verified, on)
                 if (t.offer.namespace in ACCEPTED) {
                     if (t.offer.namespace == NAMESPACE_MEDIA) extras.forEach { x ->
                         runCatching { x.peek(whole) }.onFailure { _notes.trySend("A file taker failed: ${it.message ?: it}") }
