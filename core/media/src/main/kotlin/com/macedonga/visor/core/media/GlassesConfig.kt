@@ -196,14 +196,15 @@ class GlassesConfig(
 
     /**
      * The correction's own whole report has just shown the glasses with the switch already off: retire the stale
-     * mark and the cache it guarded. The values, the schema and the baseline go, so nothing here can write or resend
-     * the pre-correction tables; an ordinary read later fills the cache again through the usual policy. Call under
-     * the write lock.
+     * mark and the cache it guarded. The values and the schema go, so nothing here can write or resend the
+     * pre-correction tables; an ordinary read later fills the cache again through the usual policy. The baseline
+     * stays, because it is the wearer's only way back to the values from before Visor's first write. Call under the
+     * write lock.
      */
     fun retireStale() {
         if (!stale) return
         // The writable cache first, each deletion verified, and the mark last: a mark gone over a cache that is still
-        // there would let an old table out. A failure here leaves the mark in place and stops the send.
+        // there would let an old table out. A failure here leaves the mark in place and fails the check.
         if (!StaleRetirement.retire(dir, listOf(VALUES, REPORTED, MAP, NAMES), STALE)) {
             error("the glasses' cached configuration could not be retired; the correction's mark stays")
         }
