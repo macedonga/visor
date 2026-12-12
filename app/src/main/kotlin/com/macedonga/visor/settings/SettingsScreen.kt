@@ -109,6 +109,7 @@ import com.macedonga.visor.band.BandPair
 import com.macedonga.visor.band.BandPeers
 import com.macedonga.visor.band.BandSetup
 import com.macedonga.visor.band.Bands
+import com.macedonga.visor.connection.CameraCorrectionFlow
 import com.macedonga.visor.connection.GLASSES_CAMERA_KEYS
 import com.macedonga.visor.connection.WebApps
 import com.macedonga.visor.core.assistant.AssistantConfig
@@ -197,6 +198,7 @@ class SettingsViewModel @Inject constructor(
     val kitNetwork: KitNetwork,
     val media: MediaImport,
     val webApps: WebApps,
+    val correction: CameraCorrectionFlow,
 ) : ViewModel()
 
 /** Settings: the lit pair on the stage, and a sheet with search, pinned tiles and topics that folds the stage as it scrolls. */

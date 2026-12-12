@@ -6,7 +6,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,7 +42,6 @@ import com.macedonga.visor.IntegrationsKey
 import com.macedonga.visor.MemoriesKey
 import com.macedonga.visor.R
 import com.macedonga.visor.WakeWordKey
-import com.macedonga.visor.connection.CameraCorrectionFlow
 import com.macedonga.visor.features.featureSection
 import com.macedonga.visor.core.assistant.ANSWER_WAITS
 import com.macedonga.visor.core.assistant.Assistant
@@ -86,7 +84,6 @@ class AssistantViewModel @Inject constructor(
     val settings: GlassesSettings,
     val hub: McpHub,
     val chatGpt: ChatGptPlan,
-    val correction: CameraCorrectionFlow,
 ) : ViewModel()
 
 /** What came of asking the provider for its models, which is also the test of the key. */
@@ -492,14 +489,6 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                         VisorToggleRow(model.toggles.byId("audio_input")!!, problem = if (refused) stringResource(R.string.ai_audio_unavailable) else null)
                     } else null,
                     { VisorToggleRow(model.toggles.byId("vision")!!) },
-                    if (config.vision) row {
-                        ValueRow(
-                            stringResource(R.string.ai_camera_fix),
-                            null,
-                            onClick = { sheet = "camera_fix" },
-                            sub = stringResource(R.string.ai_camera_fix_sub),
-                        )
-                    } else null,
                     if (config.vision) row { VisorToggleRow(model.toggles.byId("always_photo")!!) } else null,
                     if (partner || config.voicePhotos) row { VisorToggleRow(model.toggles.byId("voice_photos")!!) } else null,
                     if (config.provider.search != null) row {
@@ -554,7 +543,6 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
     }
 
     when (sheet) {
-        "camera_fix" -> CameraFixSheet(model.correction) { sheet = null }
         "provider" -> ChoiceSheet(
             stringResource(R.string.ai_provider),
             Provider.entries.map { Triple(it, providerName(it), providerDetail(it)) },
@@ -726,79 +714,6 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
             onDismiss = { sheet = null },
             hint = config.liveProvider?.liveDefaultVoice?.takeIf { it.isNotEmpty() } ?: "voice-id",
         )
-    }
-}
-
-/**
- * The assistant camera correction: what it does and costs, then the wait, then what the glasses said. A sheet closed
- * while the report is on its way leaves the correction running, and the row shows the same state when reopened.
- */
-@Composable
-private fun CameraFixSheet(correction: CameraCorrectionFlow, onDismiss: () -> Unit) {
-    val state by correction.state.collectAsStateWithLifecycle()
-    val close = {
-        correction.reset()
-        onDismiss()
-    }
-    VisorSheet(onDismiss = close) {
-        when (state.phase) {
-            CameraCorrectionFlow.Phase.IDLE -> {
-                SheetBody { SheetTitle(stringResource(R.string.ai_camera_fix), stringResource(R.string.ai_camera_fix_what)) }
-                SheetAnswers(
-                    stringResource(R.string.ai_camera_fix_run), { correction.check() },
-                    stringResource(R.string.cancel), onDismiss,
-                )
-            }
-            CameraCorrectionFlow.Phase.CHECKING -> {
-                SheetBody { SheetTitle(stringResource(R.string.ai_camera_fix_waiting), stringResource(R.string.ai_camera_fix_cost)) }
-                OnePill(stringResource(R.string.cancel)) { correction.cancel(); onDismiss() }
-            }
-            CameraCorrectionFlow.Phase.CONFIRM -> {
-                SheetBody { SheetTitle(stringResource(R.string.ai_camera_fix_confirm), stringResource(R.string.ai_camera_fix_cost)) }
-                SheetAnswers(
-                    stringResource(R.string.ai_camera_fix_apply), { correction.confirm() },
-                    stringResource(R.string.cancel), { correction.cancel(); onDismiss() },
-                )
-            }
-            CameraCorrectionFlow.Phase.SENDING -> {
-                SheetBody { SheetTitle(stringResource(R.string.ai_camera_fix_sending)) }
-                OnePill(stringResource(R.string.close), onDismiss)
-            }
-            CameraCorrectionFlow.Phase.NOT_PRESENT -> {
-                SheetBody { SheetTitle(stringResource(R.string.ai_camera_fix_not_present)) }
-                OnePill(stringResource(R.string.close), onDismiss)
-            }
-            CameraCorrectionFlow.Phase.ABSENT -> {
-                SheetBody { SheetTitle(stringResource(R.string.ai_camera_fix_absent)) }
-                OnePill(stringResource(R.string.close), onDismiss)
-            }
-            CameraCorrectionFlow.Phase.ALREADY_OFF -> {
-                SheetBody { SheetTitle(stringResource(R.string.ai_camera_fix_already_off)) }
-                SheetAnswers(
-                    stringResource(R.string.ai_camera_fix_again), { correction.check() },
-                    stringResource(R.string.close), onDismiss,
-                )
-            }
-            CameraCorrectionFlow.Phase.SENT -> {
-                SheetBody { SheetTitle(stringResource(R.string.ai_camera_fix_sent)) }
-                SheetAnswers(
-                    stringResource(R.string.ai_camera_fix_again), { correction.check() },
-                    stringResource(R.string.close), onDismiss,
-                )
-            }
-            CameraCorrectionFlow.Phase.FAILED -> {
-                SheetBody { SheetTitle(stringResource(R.string.ai_camera_fix_failed, state.detail)) }
-                OnePill(stringResource(R.string.close), onDismiss)
-            }
-        }
-    }
-}
-
-/** One wide pill under a sheet's words, for a state that has a single way out. */
-@Composable
-private fun OnePill(label: String, onTap: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        WidePill(label, onTap, Modifier.weight(1f), quiet = true)
     }
 }
 
