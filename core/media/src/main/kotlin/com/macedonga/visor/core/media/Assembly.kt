@@ -111,7 +111,11 @@ class Assembly(
                 } finally {
                     made.delete()
                 }
-                val what = listOfNotNull("steadied".takeIf { finished?.steadied == true }, "landscape".takeIf { finished?.landscape == true })
+                val what = listOfNotNull(
+                    "steadied".takeIf { finished?.steadied == true },
+                    "landscape".takeIf { finished?.landscape == true },
+                    "hyperlapsed".takeIf { finished?.hyperlapsed == true },
+                )
                 say("Saved a ${(what + "video").joinToString(" ")}: $where")
                 Kept(handle, uri.toString(), type, takenAt, lat = place?.lat, lon = place?.lon)
             }
@@ -173,7 +177,8 @@ class Assembly(
         )
     }
 
-    /** The video steadied or cut to landscape into [made], or null to keep it as it came: nothing to do, or this phone could not. */
+    /** The video steadied, cut to landscape or sped up as a hyperlapse into [made], or null to keep it as it came: nothing to do,
+     * or this phone could not. */
     private fun steadyOrCrop(dir: File, main: File, made: File, handle: String, landscape: Boolean, steadiness: Int): Finished? =
         runCatching { finishVideo(context, main, made, File(dir, IMU), File(dir, FRAMES), steadiness, landscape, steadyOnPhone, steadiedOnGlasses) }.getOrElse {
             say("Could not steady or crop ${handle.take(8)} (${it.message}): saving it as it came")

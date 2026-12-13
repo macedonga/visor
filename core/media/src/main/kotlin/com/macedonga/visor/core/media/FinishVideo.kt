@@ -17,6 +17,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 import androidx.media3.effect.GlShaderProgram
+import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
@@ -30,12 +31,27 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /** What [finishVideo] did to a video. */
-internal class Finished(val steadied: Boolean, val landscape: Boolean)
+internal class Finished(val steadied: Boolean, val landscape: Boolean, val hyperlapsed: Boolean)
+
+/**
+ * A hyperlapse the glasses recorded is a real-time video undersampled to a few frames per second: nothing speeds its
+ * playback up unless this does. [isHyperlapse] calls it from the gap between frames ([ptsUs], in order), not from
+ * anything the glasses' capture list says (it carries no such flag), so this catches one started from the glasses'
+ * own button as well as from the phone. Calibrated against "a few fps over many minutes"; not yet checked against a
+ * real hyperlapse capture.
+ */
+private fun isHyperlapse(ptsUs: LongArray): Boolean {
+    if (ptsUs.size < HYPERLAPSE_MIN_FRAMES) return false
+    val meanGapUs = (ptsUs.last() - ptsUs.first()).toDouble() / (ptsUs.size - 1)
+    return meanGapUs in HYPERLAPSE_GAP_US
+}
 
 /**
  * [input] as the gallery keeps it, in [output]: steadied on the phone when [steadyOnPhone] says so and the glasses did not
- * ([steadiedOnGlasses] says by its size), with its motion logs here, cut to a 4:3 band when [landscape]. One re-encode,
- * HEVC, the sound as it was. Null when there is nothing to do; throws when it cannot be done.
+ * ([steadiedOnGlasses] says by its size), with its motion logs here, cut to a 4:3 band when [landscape], and played back
+ * at [HYPERLAPSE_SPEED] when it looks like a hyperlapse ([isHyperlapse]). One re-encode, HEVC; the sound is dropped on a
+ * hyperlapse (it would otherwise run on, unsped, well past the shortened video - not yet checked whether the glasses
+ * send hyperlapse audio at all), kept as it was otherwise. Null when there is nothing to do; throws when it cannot be done.
  */
 @OptIn(UnstableApi::class)
 internal fun finishVideo(
@@ -62,12 +78,22 @@ internal fun finishVideo(
     check(width > 0 && height > 0) { "no video track" }
     val cut = landscape && width < height
     val steady = steadyOnPhone() && !steadiedOnGlasses(width, height)
-    if (!cut && !steady) return null
-    val warps = Steady.plan(width, height, frameTimesUs(input).toLongArray(), readImu(imu), readFrames(frames), steadiness, steady, cut) ?: return null
+    val ptsUs = frameTimesUs(input).toLongArray()
+    val hyperlapse = isHyperlapse(ptsUs)
+    if (!cut && !steady && !hyperlapse) return null
+    val warps = (cut || steady).let { if (it) Steady.plan(width, height, ptsUs, readImu(imu), readFrames(frames), steadiness, steady, cut) else null }
+    if ((cut || steady) && warps == null && !hyperlapse) return null
+    val videoEffects = buildList {
+        warps?.let { add(WarpEffect(it)) }
+        if (hyperlapse) add(SpeedChangeEffect(HYPERLAPSE_SPEED))
+    }
     val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(input)))
-        .setEffects(Effects(emptyList(), listOf(WarpEffect(warps))))
+        .setEffects(Effects(emptyList(), videoEffects))
+        .setRemoveAudio(hyperlapse)
         .build()
-    val share = warps.outWidth.toDouble() * warps.outHeight / (width.toDouble() * height)
+    val outWidth = warps?.outWidth ?: width
+    val outHeight = warps?.outHeight ?: height
+    val share = outWidth.toDouble() * outHeight / (width.toDouble() * height)
     val encoders = DefaultEncoderFactory.Builder(context)
         .apply { if (bitrate > 0) setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate((bitrate * share).toInt()).build()) }
         .build()
@@ -102,10 +128,16 @@ internal fun finishVideo(
     } finally {
         thread.quitSafely()
     }
-    return Finished(warps.steadied, cut)
+    return Finished(warps?.steadied == true, cut, hyperlapse)
 }
 
 private const val EXPORT_MINUTES = 15L
+
+// A hyperlapse here runs a few fps over many minutes: a normal video's frames, even dropped ones, sit far closer
+// together than this. Not yet measured against a real hyperlapse capture.
+private const val HYPERLAPSE_MIN_FRAMES = 30
+private val HYPERLAPSE_GAP_US = 150_000.0..2_000_000.0
+private const val HYPERLAPSE_SPEED = 10f
 
 /** Each frame drawn through its own warp. */
 @OptIn(UnstableApi::class)
