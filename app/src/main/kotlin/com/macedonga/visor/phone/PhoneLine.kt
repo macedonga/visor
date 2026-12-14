@@ -156,7 +156,8 @@ class PhoneLine @Inject constructor(
                 .getOrElse { return@withContext HandsetDone("The weather service did not answer: ${it.message}.", failed = true) }
                 ?: return@withContext HandsetDone("No place called $place is known to the weather service. Ask the wearer where they mean.", failed = true)
         } else {
-            val fix = here().getOrElse { return@withContext HandsetDone(it.message.orEmpty(), failed = true) }
+            // The weather needs only the town, so a fix from the last half hour beats waiting up to 8 s for a new one indoors.
+            val fix = here(recentMs = RECENT_MS).getOrElse { return@withContext HandsetDone(it.message.orEmpty(), failed = true) }
             val found = geocoded(fix)
             // About a kilometre, as the Display itself asks for its weather: the service gets no more than that.
             OpenMeteo.Place(
@@ -184,14 +185,14 @@ class PhoneLine @Inject constructor(
         HandsetDone((listOf(now) + listOfNotNull(hours.ifEmpty { null }?.let { "Next hours: $it." }) + daily.map { "$it." }).joinToString(" "))
     }
 
-    /** Where the phone is now, or why that is not known, in words for the model. */
-    private suspend fun here(): Result<Location> {
+    /** Where the phone is now, or why that is not known, in words for the model. A known fix younger than [recentMs] skips the wait. */
+    private suspend fun here(recentMs: Long = 0): Result<Location> {
         if (!context.allows(Manifest.permission.ACCESS_FINE_LOCATION) && !context.allows(Manifest.permission.ACCESS_COARSE_LOCATION)) {
             return Result.failure(IllegalStateException("Visor may not use the phone's location. Tell the wearer to allow Location in Visor, Settings > Phone access."))
         }
         if (!position.enabled()) return Result.failure(IllegalStateException("Location is off on the phone; the wearer turns it on in the phone's quick settings."))
         val now = System.currentTimeMillis()
-        val fix = position.freshFix(FIX_MS) ?: position.fix()?.takeIf { now - it.time < STALE_MS }
+        val fix = position.fix()?.takeIf { now - it.time < recentMs } ?: position.freshFix(FIX_MS) ?: position.fix()?.takeIf { now - it.time < STALE_MS }
             ?: return Result.failure(
                 IllegalStateException(
                     "The phone could not tell where it is just now." + if (!context.allows(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) {
@@ -309,6 +310,7 @@ class PhoneLine @Inject constructor(
     private companion object {
         const val FIX_MS = 8_000L
         const val STALE_MS = 15 * 60_000L
+        const val RECENT_MS = 30 * 60_000L
         const val GEOCODE_MS = 5_000L
         const val MAX_EVENTS = 25
         const val CARD_DAY = DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or
