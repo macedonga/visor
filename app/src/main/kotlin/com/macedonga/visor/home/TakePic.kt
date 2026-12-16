@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
-import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,7 +18,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.R
 import com.macedonga.visor.core.connection.Shutter
 import com.macedonga.visor.core.design.Visor
@@ -31,8 +29,6 @@ import com.macedonga.visor.settings.SheetTitle
 import com.macedonga.visor.settings.VisorSheet
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -41,12 +37,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONArray
-import org.json.JSONObject
 
 enum class SnapStep { TAKING, BRINGING, DESCRIBING }
 
-/** Where the Take pic tile is: a step under way, the photo with what Google says of it, or why it stopped. */
+/** Where the Take pic tile is: a step under way, the photo with what the models say of it, or why it stopped. */
 sealed interface PhotoLook {
     data class Working(val step: SnapStep) : PhotoLook
     class Described(val jpeg: ByteArray, val text: String) : PhotoLook
@@ -97,43 +91,6 @@ class GlassesSnapshot @Inject constructor(
         const val LIST_POLL_MS = 2_000L
         const val LIST_WAIT_MS = 45_000L
         const val IMPORT_WAIT_MS = 90_000L
-    }
-}
-
-/** Google's Gemini, asked what a photo shows. The key is google.api.key in local.properties. */
-object GoogleVision {
-    private const val API = "https://generativelanguage.googleapis.com/v1beta"
-    private const val MODEL = "gemini-flash-latest"
-    private const val PROMPT = "Describe what this photo shows in two or three sentences."
-
-    suspend fun describe(jpeg: ByteArray, prompt: String = PROMPT): String = withContext(Dispatchers.IO) {
-        val key = BuildConfig.GOOGLE_API_KEY
-        check(key.isNotBlank()) { "No Google API key: add google.api.key to local.properties and build again." }
-        val parts = JSONArray()
-            .put(JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))))
-            .put(JSONObject().put("text", prompt))
-        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
-        val http = URL("$API/models/$MODEL:generateContent").openConnection() as HttpURLConnection
-        try {
-            http.requestMethod = "POST"
-            http.connectTimeout = 15_000
-            http.readTimeout = 60_000
-            http.doOutput = true
-            http.setRequestProperty("Content-Type", "application/json")
-            http.setRequestProperty("x-goog-api-key", key)
-            http.outputStream.use { it.write(body.toString().toByteArray()) }
-            val ok = http.responseCode in 200..299
-            val text = (if (ok) http.inputStream else http.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            check(ok) {
-                val why = runCatching { JSONObject(text).getJSONObject("error").getString("message") }.getOrNull() ?: text.take(200)
-                "Google answered ${http.responseCode}: $why"
-            }
-            val answer = JSONObject(text).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
-            (0 until answer.length()).joinToString("") { answer.getJSONObject(it).optString("text") }.trim()
-                .ifEmpty { error("Google sent no description.") }
-        } finally {
-            http.disconnect()
-        }
     }
 }
 

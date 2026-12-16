@@ -210,14 +210,16 @@ class HomeViewModel @Inject constructor(
     val look: StateFlow<PhotoLook?> = _look
     private var looking: Job? = null
 
-    /** Takes a photo on the glasses, brings it here and has Google describe it. */
+    /** Takes a photo on the glasses, brings it here and has the models describe it. */
     fun takePhoto() {
         if (looking?.isActive == true) return
         looking = viewModelScope.launch {
             _look.value = try {
                 val jpeg = snapshot.take { _look.value = PhotoLook.Working(it) }
                 _look.value = PhotoLook.Working(SnapStep.DESCRIBING)
-                PhotoLook.Described(jpeg, GoogleVision.describe(jpeg))
+                val answers = MultiModel.askAll(MultiModel.DESCRIBE, jpeg)
+                check(answers.isNotEmpty()) { "No model answered within 60 seconds." }
+                PhotoLook.Described(jpeg, answers.entries.joinToString("\n\n") { (name, text) -> "$name: $text" })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

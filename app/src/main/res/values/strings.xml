@@ -31,7 +31,7 @@
     <string name="home_place_take_photo">Take pic</string>
     <string name="take_pic_taking">Taking the photo on the glasses…</string>
     <string name="take_pic_bringing">Bringing it to the phone…</string>
-    <string name="take_pic_describing">Asking Google what it shows…</string>
+    <string name="take_pic_describing">Asking the models what it shows…</string>
     <string name="home_place_live">Live view</string>
     <string name="home_place_meta_ai">Meta AI</string>
     <string name="home_place_settings">Settings</string>
