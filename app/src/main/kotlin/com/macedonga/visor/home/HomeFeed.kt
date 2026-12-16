@@ -579,12 +579,16 @@ fun Places(
     onMetaAi: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier,
+    onTakePhoto: () -> Unit = {},
     forThisPair: Boolean = true,
     camera: Boolean = true,
+    ready: Boolean = true,
 ) {
     Column(modifier) {
         NavRow(VisorIcons.Gallery, stringResource(R.string.home_place_media), null, onMedia)
         // The Live, Meta AI and settings are the connected pair's: not while the home shows another.
+        // A photo needs the link up: the glasses take it, the phone imports it and Google describes it.
+        if (camera) NavRow(VisorIcons.Camera, stringResource(R.string.home_place_take_photo), null, onTakePhoto, enabled = forThisPair && ready, chevron = false)
         if (camera) NavRow(VisorIcons.Live, stringResource(R.string.home_place_live), null, onLive, enabled = forThisPair)
         NavRow(VisorIcons.Voice, stringResource(R.string.home_place_meta_ai), null, onMetaAi, enabled = forThisPair)
         NavRow(VisorIcons.Settings, stringResource(R.string.home_place_settings), null, onSettings, enabled = forThisPair)

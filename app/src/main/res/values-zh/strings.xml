@@ -31,6 +31,7 @@
     <string name="key_refused_set_up_again">重新设置</string>
     <string name="home_import">导入</string>
     <string name="home_place_media">图库</string>
+    <string name="home_place_take_photo">拍照</string>
     <string name="home_place_live">实时画面</string>
     <string name="home_place_meta_ai">Meta AI</string>
     <string name="home_place_settings">设置</string>

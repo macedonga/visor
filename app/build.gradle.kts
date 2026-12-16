@@ -15,6 +15,9 @@ android {
         versionCode = providers.environmentVariable("VISOR_VERSION_CODE").orNull?.toInt() ?: 1
         versionName = providers.environmentVariable("VISOR_VERSION_NAME").orNull ?: "0.1"
         buildConfigField("boolean", "TAGGED", providers.environmentVariable("VISOR_VERSION_NAME").isPresent.toString())
+        // The Take pic tile's Google key: google.api.key in local.properties, which git ignores.
+        val local = java.util.Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.reader()?.use { load(it) } }
+        buildConfigField("String", "GOOGLE_API_KEY", "\"${local.getProperty("google.api.key", "")}\"")
     }
 
     // The release key comes from the environment: the CI's secrets, or a shell that exports the same names.

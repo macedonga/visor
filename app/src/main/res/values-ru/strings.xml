@@ -27,6 +27,7 @@
     <string name="key_refused_set_up_again">Настроить заново</string>
     <string name="home_import">Импортировать</string>
     <string name="home_place_media">Галерея</string>
+    <string name="home_place_take_photo">Сделать фото</string>
     <string name="home_place_live">Вид с камеры</string>
     <string name="home_place_meta_ai">Meta AI</string>
     <string name="home_place_settings">Настройки</string>

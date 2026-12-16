@@ -127,7 +127,9 @@ import com.macedonga.visor.update.openLink
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -159,6 +161,7 @@ class HomeViewModel @Inject constructor(
     val band: BandLink,
     val bands: Bands,
     val star: StarAsk,
+    private val snapshot: GlassesSnapshot,
 ) : ViewModel() {
     /** The LE link is up: the glasses are right here, whatever RFCOMM says. */
     val nearby = keeper.connected
@@ -199,6 +202,33 @@ class HomeViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private val _look = MutableStateFlow<PhotoLook?>(null)
+
+    /** The Take pic tile's sheet: null when closed. */
+    val look: StateFlow<PhotoLook?> = _look
+    private var looking: Job? = null
+
+    /** Takes a photo on the glasses, brings it here and has Google describe it. */
+    fun takePhoto() {
+        if (looking?.isActive == true) return
+        looking = viewModelScope.launch {
+            _look.value = try {
+                val jpeg = snapshot.take { _look.value = PhotoLook.Working(it) }
+                _look.value = PhotoLook.Working(SnapStep.DESCRIBING)
+                PhotoLook.Described(jpeg, GoogleVision.describe(jpeg))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PhotoLook.Failed(e.message ?: e.toString())
+            }
+        }
+    }
+
+    fun closeLook() {
+        looking?.cancel()
+        _look.value = null
     }
 
     fun refresh() {
@@ -289,6 +319,8 @@ fun HomeScreen(
     val haptics = rememberHaptics()
     val stage = LocalStage.current
     HideGestureHandle()
+    val look by model.look.collectAsStateWithLifecycle()
+    look?.let { PhotoLookSheet(it, model::closeLook) }
     // Only the launch gets an entrance: coming back from another screen, the home is simply there as it was.
     val firstVisit = remember { !returning.entered }
     LaunchedEffect(Unit) { returning.entered = true }
@@ -516,7 +548,14 @@ fun HomeScreen(
             }
             item(key = "places") {
                 val camera = elsewhere || hasCamera(productId(state.info?.build) ?: selectedProduct)
-                Places(onMedia, onLive, onMetaAi, onSettings, Modifier.appear(entrance, 5), forThisPair = !elsewhere, camera = camera)
+                Places(
+                    onMedia, onLive, onMetaAi, onSettings, Modifier.appear(entrance, 5),
+                    // The stage flashes and buzzes once the glasses say the photo started.
+                    onTakePhoto = model::takePhoto,
+                    forThisPair = !elsewhere,
+                    camera = camera,
+                    ready = state.link == LinkState.READY,
+                )
             }
         }
 

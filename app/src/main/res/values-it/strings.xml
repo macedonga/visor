@@ -27,6 +27,7 @@
     <string name="key_refused_set_up_again">Configura di nuovo</string>
     <string name="home_import">Importa</string>
     <string name="home_place_media">Galleria</string>
+    <string name="home_place_take_photo">Scatta foto</string>
     <string name="home_place_live">Visione live</string>
     <string name="home_place_meta_ai">Meta AI</string>
     <string name="home_place_settings">Impostazioni</string>
