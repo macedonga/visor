@@ -37,48 +37,83 @@ internal suspend fun headsetTake(context: Context, address: String?, ms: Long, s
         val rec = runCatching {
             AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE * 2))
         }.getOrElse { say("no headset recorder: ${it.message}"); return@withContext null }
+        // A recorder that comes up uninitialised silently records nothing (seen once in the log), so say so instead.
+        if (rec.state != AudioRecord.STATE_INITIALIZED) {
+            rec.release()
+            say("the headset recorder came up uninitialized")
+            return@withContext null
+        }
         try {
             rec.setPreferredDevice(am.getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull { it.type == glasses.type && it.address.equals(address, ignoreCase = true) })
             rec.startRecording()
             val out = ByteArrayOutputStream()
             val buf = ByteArray(3_200)
-            // The headset link takes a second or two to come up and reads exact zeros until then: time the take from
-            // the first sound, or give up.
+            // The headset link takes a second or two to come up, and until it does the recorder is still on the phone's
+            // own microphone: nothing read before the route arrives is kept, however loud, so wait for the route, and
+            // then for the first sound, or give up.
             val opened = System.currentTimeMillis()
+            var routedAfter = -1L
             var waited = -1L
+            var routed: AudioDeviceInfo? = null
+            var failure = 0
             while (System.currentTimeMillis() - opened < LIVE_WAIT_MS) {
                 ensureActive()
+                val before = rec.routedDevice
                 val n = rec.read(buf, 0, buf.size)
-                if (n < 0) break
+                if (n < 0) {
+                    failure = n
+                    break
+                }
+                val device = rec.routedDevice
+                // The route can move during a read, and the buffer then holds a mix of the glasses and the phone: keep
+                // only the reads that began and ended on the glasses.
+                if (!before.isGlasses(glasses, address) || !device.isGlasses(glasses, address)) continue
+                routed = device
+                if (routedAfter < 0) routedAfter = System.currentTimeMillis() - opened
                 if ((0 until n).any { buf[it].toInt() != 0 }) {
                     waited = System.currentTimeMillis() - opened
                     out.write(buf, 0, n)
                     break
                 }
             }
-            if (waited < 0) {
-                say("headset from ${glasses.productName} stayed silent for $LIVE_WAIT_MS ms")
+            if (failure < 0) {
+                say("the headset recorder failed ($failure)")
                 return@withContext null
             }
-            val routed = rec.routedDevice
-            if (routed == null || !routed.isHeadset()) {
-                say("the call mic went to ${routed?.productName ?: "nothing"}, not the glasses")
+            val reached = routed
+            if (reached == null) {
+                say("the call mic went to ${rec.routedDevice.describe()} after ${System.currentTimeMillis() - opened} ms, not the glasses")
+                return@withContext null
+            }
+            if (waited < 0) {
+                say("headset from ${glasses.productName} stayed silent for $LIVE_WAIT_MS ms")
                 return@withContext null
             }
             var loudest = peakOf(buf, out.size())
             val end = System.currentTimeMillis() + ms
             while (System.currentTimeMillis() < end) {
                 ensureActive()
+                val before = rec.routedDevice
                 val n = rec.read(buf, 0, buf.size)
-                if (n < 0) break
+                if (n < 0) {
+                    say("the headset recorder failed ($n)")
+                    break
+                }
                 if (n == 0) continue
+                val device = rec.routedDevice
+                // A call or another app can take the route mid-take, and a take is never worth keeping if any part of
+                // it came from the phone's own microphone.
+                if (!before.isGlasses(glasses, address) || !device.isGlasses(glasses, address)) {
+                    say("the call mic left the glasses mid-take (${before.describe()}, then ${device.describe()})")
+                    return@withContext null
+                }
                 out.write(buf, 0, n)
                 val p = peakOf(buf, n)
                 peak(p)
                 loudest = maxOf(loudest, p)
             }
             val pcm = out.toByteArray()
-            say("headset take from ${glasses.productName} (type ${glasses.type}, routed to ${routed.productName}): ${pcm.size / CustomWakeWord.BYTES_PER_MS} ms, peak $loudest, live after $waited ms")
+            say("headset take from ${glasses.productName} (type ${glasses.type}, routed to ${reached.productName}): ${pcm.size / CustomWakeWord.BYTES_PER_MS} ms, peak $loudest, routed after $routedAfter ms, live after $waited ms")
             pcm
         } finally {
             runCatching { rec.stop() }
@@ -139,6 +174,13 @@ suspend fun headsetListen(context: Context, address: String?, onPcm: (ShortArray
 }
 
 private fun AudioDeviceInfo.isHeadset() = type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || type == AudioDeviceInfo.TYPE_BLE_HEADSET
+
+/** Whether this input, if any, is the headset at [address]: never the phone's own microphone. */
+private fun AudioDeviceInfo?.isGlasses(glasses: AudioDeviceInfo, address: String) =
+    this != null && isHeadset() && type == glasses.type && this.address.equals(address, ignoreCase = true)
+
+/** What this input is, for a note: its name and type, or that there was none. No address: people share the log. */
+private fun AudioDeviceInfo?.describe() = this?.let { "${it.productName} (type ${it.type})" } ?: "nothing"
 
 /** The loudest of the first [n] bytes of 16-bit little-endian PCM. */
 private fun peakOf(pcm: ByteArray, n: Int): Int {
