@@ -419,6 +419,7 @@
     <string name="flags_read">Đọc từ kính</string>
     <string name="flags_last_read">Lần đọc gần nhất</string>
     <string name="flags_busy_reading">Đang đọc từ kính…</string>
+    <string name="flags_busy_reading_full">Đang đọc từ kính. Kính gửi toàn bộ báo cáo lỗi, nên qua Bluetooth sẽ mất vài phút.</string>
     <string name="flags_all">Mọi cờ</string>
     <string name="flags_search">Tìm theo tên</string>
     <plurals name="flags_more">

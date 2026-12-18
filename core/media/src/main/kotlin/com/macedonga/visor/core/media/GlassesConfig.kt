@@ -38,7 +38,7 @@ import org.json.JSONObject
 /** One MobileConfig param from the glasses' params map. type: 1 bool, 2 int64, 3 string, 4 double. */
 class McParam(val name: String, val type: Int, val slot: Int, val sessionless: Boolean)
 
-enum class ConfigBusy { READING, SENDING }
+enum class ConfigBusy { READING, READING_FULL, SENDING }
 
 /** How the last read or write ended; [why] is a write's failure. */
 data class ConfigNote(val kind: Kind, val why: String = "") {
@@ -125,9 +125,9 @@ class GlassesConfig(
         load()
     }
 
-    /** Ask the glasses for a bug report and read their configuration out of it. */
-    fun read() {
-        readAsync()
+    /** Ask the glasses for a bug report and read their configuration out of it; [asked] by the wearer, a full report will do. */
+    fun read(asked: Boolean = false) {
+        readAsync(asked)
     }
 
     /** [read], waited for: true once the report came in. A second ask joins the read on its way. */
@@ -145,17 +145,21 @@ class GlassesConfig(
     }
 
     @Synchronized
-    private fun readAsync(): Deferred<Boolean> = reading?.takeIf { it.isActive } ?: scope.async {
-        if (_state.value.unserved) return@async false
+    private fun readAsync(asked: Boolean = false): Deferred<Boolean> = reading?.takeIf { it.isActive } ?: scope.async {
         // AirShield 16 firmware ignores the lite mode and sends the full report, about 5 MB and many minutes over
-        // Bluetooth (#122): no read there.
-        if (connection.link?.peerAirshieldVersion == FULL_REPORTS_ONLY) {
+        // Bluetooth (#122): read there only when the wearer asks.
+        val fullOnly = connection.link?.peerAirshieldVersion == FULL_REPORTS_ONLY
+        if (fullOnly && !asked) {
             _state.update { if (it.params.isEmpty()) it.copy(unserved = true) else it }
             return@async false
         }
+        if (_state.value.unserved && !fullOnly) {
+            if (asked) _state.update { it.copy(note = ConfigNote(ConfigNote.Kind.NOT_READ)) }
+            return@async false
+        }
         val done = CompletableDeferred<Boolean>().also { waiting = it }
-        _state.update { it.copy(busy = ConfigBusy.READING, note = null) }
-        media.requestBugReport(LITE_REPORT)
+        _state.update { it.copy(busy = if (fullOnly) ConfigBusy.READING_FULL else ConfigBusy.READING, note = null) }
+        media.requestBugReport(if (fullOnly) null else LITE_REPORT)
         val got = withTimeoutOrNull(READ_TIMEOUT_MS) { done.await() } == true
         waiting = null
         _state.update { it.copy(busy = null, note = if (got) it.note else ConfigNote(ConfigNote.Kind.NOT_READ)) }

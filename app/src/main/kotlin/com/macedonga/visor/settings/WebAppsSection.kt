@@ -341,7 +341,7 @@ private fun ToolsRow(model: WebAppsModel, ready: Boolean) {
         ToggleRow(
             stringResource(R.string.webapps_tools), on == true, model::setTools,
             sub = when {
-                saving && busy == ConfigBusy.READING -> stringResource(R.string.webapps_saving_read)
+                saving && busy != null && busy != ConfigBusy.SENDING -> stringResource(R.string.webapps_saving_read)
                 saving -> stringResource(R.string.webapps_saving_send)
                 else -> stringResource(R.string.webapps_tools_sub)
             },
@@ -388,7 +388,7 @@ private fun AppSheet(app: WebApp, model: WebAppsModel, ready: Boolean, onRemove:
             Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(top = 12.dp)) {
                 Spinner()
                 Text(
-                    stringResource(if (busy == ConfigBusy.READING) R.string.webapps_saving_read else R.string.webapps_saving_send),
+                    stringResource(if (busy != ConfigBusy.SENDING) R.string.webapps_saving_read else R.string.webapps_saving_send),
                     style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 12.dp),
                 )
             }

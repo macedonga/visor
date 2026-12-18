@@ -422,6 +422,7 @@
     <string name="flags_read">안경에서 읽기</string>
     <string name="flags_last_read">마지막 읽음</string>
     <string name="flags_busy_reading">안경에서 읽는 중…</string>
+    <string name="flags_busy_reading_full">안경에서 읽는 중입니다. 전체 버그 리포트를 보내므로 블루투스로는 몇 분이 걸립니다.</string>
     <string name="flags_all">모든 플래그</string>
     <string name="flags_search">이름으로 검색</string>
     <plurals name="flags_more">
