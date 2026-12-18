@@ -1493,6 +1493,9 @@ class Assistant(
         val note = listOfNotNull(
             (if (alwaysPhoto && !visual.glassesCaptured && !visual.glassesWantImage) {
                 "A photo from the glasses was requested with this question, but it did not arrive; mention that only if the question needs what the wearer sees."
+            } else if (l.onFrameKillswitch[interaction] == true) {
+                // Otherwise the wearer never learns where the switch is (#180).
+                "The wearer seems to ask about what they see, but the photo from the glasses did not arrive. The glasses have a camera killswitch on that may block it: say so briefly, and that it can be turned off in Visor, under Settings, Advanced, Feature flags."
             } else {
                 "The wearer seems to ask about what they see, but the photo from the glasses did not arrive; say so briefly."
             }).takeIf { visualQuestion && image == null && read.isNullOrBlank() },
