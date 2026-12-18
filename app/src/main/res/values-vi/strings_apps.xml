@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_title">Ứng dụng</string>
+    <string name="apps_sum_none">Chưa có</string>
+    <plurals name="apps_count">
+        <item quantity="other">%d ứng dụng</item>
+    </plurals>
+    <plurals name="apps_webapps_count">
+        <item quantity="other">%d ứng dụng web</item>
+    </plurals>
+    <plurals name="apps_programs_count">
+        <item quantity="other">%d chương trình</item>
+    </plurals>
+    <string name="apps_on_phone">Trên điện thoại này</string>
+    <string name="apps_empty_title">Chưa có ứng dụng nào dùng kính của bạn</string>
+    <string name="apps_webapp_add">Thêm ứng dụng web</string>
+    <string name="apps_webapp_browse">Duyệt ứng dụng web của Meta</string>
+    <string name="apps_display">Trên Display</string>
+    <string name="apps_developers">Nhà phát triển</string>
+    <string name="apps_build">Xây dựng cho kính của bạn</string>
+    <string name="apps_sheet_none">Hiện có thể chưa làm được gì.</string>
+    <string name="apps_done">Xong</string>
+    <string name="search_words_apps">vdk,nhà phát triển,chế độ nhà phát triển,bộ công cụ,mạng,mcp,agent,chương trình,quyền,truy cập,token</string>
+</resources>

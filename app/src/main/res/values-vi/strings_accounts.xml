@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accounts_title">Tài khoản</string>
+    <string name="accounts_meta">Meta</string>
+    <string name="accounts_instagram">Instagram</string>
+    <string name="accounts_link">Liên kết</string>
+    <string name="accounts_linked">Đã liên kết</string>
+    <string name="accounts_not_linked">Chưa liên kết</string>
+    <string name="accounts_logged_out">Hãy đăng nhập Meta trước</string>
+    <string name="accounts_unreachable">Không thể kết nối với Meta</string>
+    <string name="accounts_no_answer">Kính không phản hồi</string>
+    <string name="accounts_refused">Kính từ chối</string>
+    <string name="accounts_meta_refused">Meta từ chối</string>
+    <string name="accounts_failed">Không thể liên kết</string>
+    <string name="accounts_off_for_glasses">%1$s, đã tắt cho kính</string>
+    <string name="accounts_facebook_messenger">Facebook và Messenger</string>
+    <string name="accounts_threads">Threads</string>
+    <string name="accounts_needs_internet">Kính cần có internet</string>
+    <string name="link_channel">Liên kết tài khoản</string>
+    <string name="link_title">Liên kết %1$s với kính</string>
+    <string name="link_reconnect_title">Kết nối lại %1$s trên kính</string>
+</resources>
