@@ -429,7 +429,7 @@
     <string name="flags_read">Leer de las gafas</string>
     <string name="flags_last_read">Última lectura</string>
     <string name="flags_busy_reading">Leyendo de las gafas…</string>
-    <string name="flags_busy_reading_full">Leyendo de las gafas. Envían el informe de errores completo, así que por Bluetooth tarda unos minutos.</string>
+    <string name="flags_busy_reading_full">Leyendo de las gafas. Envían el informe de errores completo, que por Bluetooth tarda unos 10 minutos.</string>
     <string name="flags_all">Todos los indicadores</string>
     <string name="flags_search">Buscar por nombre</string>
     <plurals name="flags_more">

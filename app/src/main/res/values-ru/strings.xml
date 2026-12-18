@@ -447,7 +447,7 @@
     <string name="flags_read">Считать с очков</string>
     <string name="flags_last_read">Последнее чтение</string>
     <string name="flags_busy_reading">Чтение с очков…</string>
-    <string name="flags_busy_reading_full">Чтение с очков. Они отправляют полный отчёт об ошибке, поэтому по Bluetooth это займёт несколько минут.</string>
+    <string name="flags_busy_reading_full">Чтение с очков. Они отправляют полный отчёт об ошибке, по Bluetooth это занимает около 10 минут.</string>
     <string name="flags_all">Все флаги</string>
     <string name="flags_search">Поиск по имени</string>
     <plurals name="flags_more">

@@ -429,7 +429,7 @@
     <string name="flags_read">Leggi dagli occhiali</string>
     <string name="flags_last_read">Ultima lettura</string>
     <string name="flags_busy_reading">Lettura dagli occhiali…</string>
-    <string name="flags_busy_reading_full">Lettura dagli occhiali. Inviano l\'intero bug report, quindi via Bluetooth ci vogliono alcuni minuti.</string>
+    <string name="flags_busy_reading_full">Lettura dagli occhiali. Inviano l\'intero bug report: via Bluetooth ci vogliono circa 10 minuti.</string>
     <string name="flags_all">Tutti i flag</string>
     <string name="flags_search">Cerca per nome</string>
     <plurals name="flags_more">
