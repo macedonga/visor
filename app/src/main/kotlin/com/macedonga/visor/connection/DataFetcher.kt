@@ -100,8 +100,11 @@ class DataFetcher @Inject constructor(
                     }
                     "phone" -> {
                         if (inner == null) return refuse("no uri in the link")
+                        val uri = Uri.parse(inner)
+                        // Only the phone's own messages: never another provider or a file:// path into Visor's files.
+                        if (uri.scheme != "content" || uri.authority !in MESSAGE_AUTHORITIES) return refuse("not a message file")
                         requests.rename(id, inner)
-                        return servePhone(Uri.parse(inner), link.getQueryParameter("mimeType").orEmpty(), id, reply, mux)
+                        return servePhone(uri, link.getQueryParameter("mimeType").orEmpty(), id, reply, mux)
                     }
                     else -> return refuse("not served: needs ${link.authority}'s own login")
                 }
@@ -302,5 +305,6 @@ class DataFetcher @Inject constructor(
         private const val DEFAULT_QUALITY = 85
         private const val PARALLEL = 4
         private const val TIMEOUT_MS = 20_000
+        private val MESSAGE_AUTHORITIES = setOf("sms", "mms")
     }
 }
