@@ -1,7 +1,9 @@
 package com.macedonga.visor.core.assistant
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.os.Build
 import android.view.textclassifier.TextClassificationManager
 import android.view.textclassifier.TextLanguage
 import com.macedonga.visor.core.assistant.mcp.ToolAction
@@ -1513,7 +1515,7 @@ class Assistant(
                     audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase)
             }
         } catch (error: Exception) {
-            problem = error.why()
+            problem = error.why() + lanHint(error)
             Reply(fallback(spoken(l)))
         }
         val text = reply.text
@@ -1591,7 +1593,7 @@ class Assistant(
         val reply = try {
             brain.answer(initialQuestion, spoken(l), pastOf(sub), image, liveAiNote(), audio = audio, fallbackQuestion = question)
         } catch (error: Exception) {
-            problem = error.why()
+            problem = error.why() + lanHint(error)
             Reply(fallback(spoken(l)))
         }
         val text = reply.text
@@ -1874,6 +1876,13 @@ class Assistant(
     private fun keepAudio(turn: String, wav: ByteArray) {
         val file = File(audioDir, "$turn.wav")
         if (runCatching { audioDir.mkdirs(); file.writeBytes(wav) }.isSuccess) update(turn) { it.copy(audio = file.path) }
+    }
+
+    /** Why a home-network model can't be reached on Android 17 without the local network permission (#184), or "". */
+    private fun lanHint(error: Throwable): String {
+        if (Build.VERSION.SDK_INT < 37 || context.checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return ""
+        val words = generateSequence(error) { it.cause }.joinToString(" ") { it.message.orEmpty() }
+        return if (HOME_ADDRESS.containsMatchIn(words)) ". Visor may not use the local network: allow it in Settings > Meta AI" else ""
     }
 
     /**
@@ -2235,7 +2244,7 @@ class Assistant(
             }
             diary.update(id) { it.copy(answer = reply.text, problem = "", remembered = reply.remembered, actions = reply.actions, modelMs = System.currentTimeMillis() - started) }
         } catch (error: Exception) {
-            val why = if (error is TimeoutCancellationException) "no answer in ${PHONE_BUDGET_MS / 1000} s" else error.why()
+            val why = if (error is TimeoutCancellationException) "no answer in ${PHONE_BUDGET_MS / 1000} s" else error.why() + lanHint(error)
             say("The model did not answer in the app: $why")
             diary.update(id) { it.copy(problem = why, modelMs = System.currentTimeMillis() - started) }
         }
@@ -2433,6 +2442,10 @@ private fun hex(b: ByteArray): String = b.toHexString(0, minOf(24, b.size))
 private fun present(s: String) = if (s.isEmpty()) "empty" else "present"
 
 private fun Throwable.why() = message ?: this::class.simpleName.orEmpty()
+
+// A private IPv4 address after the host name in a connect error ("host/192.168.1.2").
+private val HOME_ADDRESS = Regex("/(10|192\\.168|172\\.(1[6-9]|2\\d|3[01])|169\\.254)\\.\\d+\\.\\d+")
+private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
 
 /** A Thrift struct in one line: scalars and short strings shown, structs by their field ids. */
 internal fun describe(body: ByteArray): String {
