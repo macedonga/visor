@@ -34,11 +34,8 @@ import java.util.concurrent.TimeUnit
 internal class Finished(val steadied: Boolean, val landscape: Boolean, val hyperlapsed: Boolean)
 
 /**
- * A hyperlapse the glasses recorded is a real-time video undersampled to a few frames per second: nothing speeds its
- * playback up unless this does. [isHyperlapse] calls it from the gap between frames ([ptsUs], in order), not from
- * anything the glasses' capture list says (it carries no such flag), so this catches one started from the glasses'
- * own button as well as from the phone. Calibrated against "a few fps over many minutes"; not yet checked against a
- * real hyperlapse capture.
+ * The glasses record a hyperlapse at about 3 frames per second with real-time timestamps. The capture list does not
+ * say which captures are hyperlapses, so the gap between frames ([ptsUs], in order) does.
  */
 private fun isHyperlapse(ptsUs: LongArray): Boolean {
     if (ptsUs.size < HYPERLAPSE_MIN_FRAMES) return false
@@ -50,8 +47,7 @@ private fun isHyperlapse(ptsUs: LongArray): Boolean {
  * [input] as the gallery keeps it, in [output]: steadied on the phone when [steadyOnPhone] says so and the glasses did not
  * ([steadiedOnGlasses] says by its size), with its motion logs here, cut to a 4:3 band when [landscape], and played back
  * at [HYPERLAPSE_SPEED] when it looks like a hyperlapse ([isHyperlapse]). One re-encode, HEVC; the sound is dropped on a
- * hyperlapse (it would otherwise run on, unsped, well past the shortened video - not yet checked whether the glasses
- * send hyperlapse audio at all), kept as it was otherwise. Null when there is nothing to do; throws when it cannot be done.
+ * hyperlapse, kept as it was otherwise. Null when there is nothing to do; throws when it cannot be done.
  */
 @OptIn(UnstableApi::class)
 internal fun finishVideo(
@@ -133,9 +129,9 @@ internal fun finishVideo(
 
 private const val EXPORT_MINUTES = 15L
 
-// A hyperlapse here runs a few fps over many minutes: a normal video's frames, even dropped ones, sit far closer
-// together than this. Not yet measured against a real hyperlapse capture.
-private const val HYPERLAPSE_MIN_FRAMES = 30
+// A normal video's frames, even dropped ones, sit far closer together than this. 10x is the Meta app's own hyperlapse
+// speed; 10 frames is a 3 s hyperlapse.
+private const val HYPERLAPSE_MIN_FRAMES = 10
 private val HYPERLAPSE_GAP_US = 150_000.0..2_000_000.0
 private const val HYPERLAPSE_SPEED = 10f
 
