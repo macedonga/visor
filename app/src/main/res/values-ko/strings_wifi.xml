@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wifi_networks">Wi-Fi 네트워크</string>
+    <string name="wifi_networks_title">Wi-Fi 네트워크</string>
+    <string name="wifi_add">네트워크 추가</string>
+    <string name="wifi_remove">삭제</string>
+    <string name="wifi_network_name">네트워크 이름</string>
+    <string name="wifi_password">비밀번호</string>
+    <string name="wifi_password_hint">비밀번호(8자 이상)</string>
+    <string name="wifi_open">개방형 네트워크</string>
+    <string name="wifi_none">저장된 네트워크가 없습니다</string>
+    <string name="wifi_unread">네트워크를 읽을 수 없습니다</string>
+    <string name="wifi_saved">저장됨</string>
+    <string name="wifi_wrong_password">비밀번호가 틀렸습니다</string>
+    <string name="wifi_removed">삭제됨</string>
+    <string name="wifi_failed">실패</string>
+</resources>

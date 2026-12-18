@@ -1,7 +1,9 @@
 package com.macedonga.visor.core.assistant
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.os.Build
 import android.view.textclassifier.TextClassificationManager
 import android.view.textclassifier.TextLanguage
 import com.macedonga.visor.core.assistant.mcp.ToolAction
@@ -382,9 +384,20 @@ class Assistant(
             try {
                 // The question's other segments come within this grace; they are joined into it.
                 delay(PARTNER_JOIN_MS)
+                // The first piece of the first turn can be the wake word heard as a word of the wearer's language
+                // ("хайнета", "примета"): a lone word waits longer for the rest, and is left out once the rest comes.
+                val lone = interaction == session.initialInteraction && words.trim().split(Regex("\\s+")).size == 1
+                if (lone) {
+                    var waited = 0L
+                    while (waited < LONE_WORD_WAIT_MS && synchronized(session) { held.size == 1 } && !session.microphoneEnded) {
+                        delay(LONE_WORD_POLL_MS)
+                        waited += LONE_WORD_POLL_MS
+                    }
+                }
                 val (question, speechEnd) = synchronized(session) {
                     session.joining = null
-                    held.joinToString(" ") to session.lastSpeechEnd.coerceAtLeast(endMs)
+                    val parts = if (lone && held.size > 1) held.drop(1) else held
+                    parts.joinToString(" ") to session.lastSpeechEnd.coerceAtLeast(endMs)
                 }
                 val audio = if (wantAudio()) turnEars.wav(startMs, speechEnd) else null
                 if (!awaitPartnerWake(l, interaction)) return@launch
@@ -499,8 +512,17 @@ class Assistant(
         @Volatile var describeAgainAt = 0L
         // The Display's interactions for questions typed in the app, to the app's turn for each.
         val typedOf = ConcurrentHashMap<String, String>()
-        // Each start interaction's MMAI_ONFRAME_KILLSWITCH (field 41), for the photo log.
-        val onFrameKillswitch = ConcurrentHashMap<String, Any>()
+        // The model can ask for more than one photo in a turn, so keep the flag across retries.
+        val onFrameKillswitch = ConcurrentHashMap<String, Boolean>()
+        fun rememberKillswitch(id: String, value: Boolean?) {
+            // A repeated start without the flag must not leave the earlier value behind.
+            if (value == null) {
+                onFrameKillswitch.remove(id)
+                return
+            }
+            if (onFrameKillswitch.size >= 8) onFrameKillswitch.keys.firstOrNull { it != id }?.let(onFrameKillswitch::remove)
+            onFrameKillswitch[id] = value
+        }
         // Questions typed or handwritten on the Display (ev341): no microphone, so no stream id for the phone's voice.
         val written: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
     }
@@ -901,7 +923,7 @@ class Assistant(
         // Use case 7 opens a session ("SCI", English): there the glasses never speak text from the phone.
         l.sessionTurn = fields[5] == SESSION_USE_CASE
         val id = fields[1].asText()
-        fields[41]?.let { l.onFrameKillswitch[id] = it }
+        l.rememberKillswitch(id, namedKillswitch(fields))
         // On a voice's session turns the glasses never speak the phone's text, so the phone speaks; a plain turn undoes it.
         fields[4].asText().takeIf { it.isNotEmpty() && !it.startsWith("3p_") }?.let { voice ->
             val marked = voice in store.sessionVoices.value
@@ -1493,7 +1515,7 @@ class Assistant(
                     audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase)
             }
         } catch (error: Exception) {
-            problem = error.why()
+            problem = error.why() + lanHint(error)
             Reply(fallback(spoken(l)))
         }
         val text = reply.text
@@ -1571,7 +1593,7 @@ class Assistant(
         val reply = try {
             brain.answer(initialQuestion, spoken(l), pastOf(sub), image, liveAiNote(), audio = audio, fallbackQuestion = question)
         } catch (error: Exception) {
-            problem = error.why()
+            problem = error.why() + lanHint(error)
             Reply(fallback(spoken(l)))
         }
         val text = reply.text
@@ -1856,12 +1878,24 @@ class Assistant(
         if (runCatching { audioDir.mkdirs(); file.writeBytes(wav) }.isSuccess) update(turn) { it.copy(audio = file.path) }
     }
 
+    /** Why a home-network model can't be reached on Android 17 without the local network permission (#184), or "". */
+    private fun lanHint(error: Throwable): String {
+        if (Build.VERSION.SDK_INT < 37 || context.checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return ""
+        val words = generateSequence(error) { it.cause }.joinToString(" ") { it.message.orEmpty() }
+        return if (HOME_ADDRESS.containsMatchIn(words)) ". Visor may not use the local network: allow it in Settings > Meta AI" else ""
+    }
+
     /**
      * The photo for a visual question: inline in the request, or the file the glasses send over
      * airship. If they did not take one, ask with RemoteImageCaptureRequest (73); they answer 74
      * with the image's id and then send the file.
      */
     private suspend fun photo(l: Link, interaction: String, visual: Visual): ByteArray? {
+        // Enabled, the flag may keep the glasses from taking the photo; the log reports it as a possible cause, not a
+        // proven one.
+        val killswitch = l.onFrameKillswitch[interaction]?.toString() ?: "absent"
+        say("Photo for the question: imageUuid ${present(visual.imageUuid)}, captureHandle ${present(visual.captureHandle)}, " +
+            "inline ${visual.inline?.let { "${it.size} bytes" } ?: "none"}, MMAI_ONFRAME_KILLSWITCH $killswitch")
         glassesPhotos.take(visual.imageUuid)?.let { bytes ->
             toModelJpeg(bytes)?.let {
                 say("The photo had come already on svc53, ${bytes.size / 1000} KB")
@@ -1879,9 +1913,6 @@ class Assistant(
         try {
             early?.let { offerEarly(it) }
             if (waiting.image.isCompleted) return waiting.image.await()
-            val killswitch = l.onFrameKillswitch[interaction]?.let { deep(it) } ?: "absent"
-            say("Photo for the question: imageUuid ${present(visual.imageUuid)}, captureHandle ${present(visual.captureHandle)}, " +
-                "inline ${visual.inline?.let { "${it.size} bytes" } ?: "none"}, MMAI_ONFRAME_KILLSWITCH $killswitch")
             if (!visual.glassesCaptured) {
                 val m0 = l.m0 ?: return null
                 val request = ThriftWriter().bool(1, false).bool(2, true).bool(3, false).str(4, interaction).done()
@@ -1896,8 +1927,15 @@ class Assistant(
             }
             val image = withTimeoutOrNull(PHOTO_WAIT_MS) { waiting.image.await() }
             if (image == null) {
+                // The flag may block the photo, but it is no proof: say so on the line that reports the miss, not only
+                // in the code.
+                val mayBlock = if (killswitch == "true") {
+                    ". MMAI_ONFRAME_KILLSWITCH is true, which may block assistant photos: assistant_on_sn.mmai_onframe_killswitch in Settings > Advanced > Feature flags"
+                } else {
+                    ""
+                }
                 say("No photo arrived in ${PHOTO_WAIT_MS / 1000} s; during the wait svc53 ${waiting.count("svc53")}, " +
-                    "airship ${waiting.count("airship")}, ev74 ${waiting.count("ev74")}, ev65 ${waiting.count("ev65")}")
+                    "airship ${waiting.count("airship")}, ev74 ${waiting.count("ev74")}, ev65 ${waiting.count("ev65")}$mayBlock")
             }
             return image
         } finally {
@@ -2206,7 +2244,7 @@ class Assistant(
             }
             diary.update(id) { it.copy(answer = reply.text, problem = "", remembered = reply.remembered, actions = reply.actions, modelMs = System.currentTimeMillis() - started) }
         } catch (error: Exception) {
-            val why = if (error is TimeoutCancellationException) "no answer in ${PHONE_BUDGET_MS / 1000} s" else error.why()
+            val why = if (error is TimeoutCancellationException) "no answer in ${PHONE_BUDGET_MS / 1000} s" else error.why() + lanHint(error)
             say("The model did not answer in the app: $why")
             diary.update(id) { it.copy(problem = why, modelMs = System.currentTimeMillis() - started) }
         }
@@ -2328,17 +2366,20 @@ class Assistant(
         const val UNCLAIMED_AUDIO_MS = 900L
         // How long a 3p turn waits for the rest of its question before it is answered.
         const val PARTNER_JOIN_MS = 1_500L
+        // How much longer a 3p question that is so far one word (often the wake word misheard) waits for the rest.
+        const val LONE_WORD_WAIT_MS = 6_000L
+        const val LONE_WORD_POLL_MS = 200L
         // ev57 field 11, invocationMethod: 1 for the wake word, 3 for the reply to an answer that asked something, 5 for
         // a question after any other answer.
         val FOLLOW_UP_INVOCATIONS = setOf(3L, 5L)
         const val FRESH_WINDOW_MS = 2 * 60_000L
         val WAKE_WORD_ONLY = Regex(
-            "^((hey|hi|ehi|ei|ok|okay)?[ ,]*(meta|mata|metta|matta|meda)|(хей|хэй|хай|эй)([ ,]+(мета|мэта|метта|мэтта|это|вета))?|мета|мэта|метта|мэтта|вета|всем[ ,]+это)[.!?]*$",
+            "^((hey|hej|hi|ehi|ei|ok|okay)?[ ,]*(meta|mata|metta|matta|meda)|(хей|хэй|хай|эй)([ ,]+(мета|мэта|метта|мэтта|это|вета))?|мета|мэта|метта|мэтта|вета|всем[ ,]+это)[.!?]*$",
             RegexOption.IGNORE_CASE,
         )
         // A wake phrase at the start of a question, with the punctuation after it.
         val WAKE_WORD_START = Regex(
-            "^((hey|hi|ehi|ei|ok|okay)?[ ,]*(meta|mata|metta|matta|meda)|(хей|хэй|хай|эй)([ ,]+(мета|мэта|метта|мэтта|это|вета))?|мета|мэта|метта|мэтта|вета|всем[ ,]+это)[ ,.!?]+",
+            "^((hey|hej|hi|ehi|ei|ok|okay)?[ ,]*(meta|mata|metta|matta|meda)|(хей|хэй|хай|эй)([ ,]+(мета|мэта|метта|мэтта|это|вета))?|мета|мэта|метта|мэтта|вета|всем[ ,]+это)[ ,.!?]+",
             RegexOption.IGNORE_CASE,
         )
         const val MIN_MODEL_MS = 6_000L
@@ -2402,6 +2443,10 @@ private fun present(s: String) = if (s.isEmpty()) "empty" else "present"
 
 private fun Throwable.why() = message ?: this::class.simpleName.orEmpty()
 
+// A private IPv4 address after the host name in a connect error ("host/192.168.1.2").
+private val HOME_ADDRESS = Regex("/(10|192\\.168|172\\.(1[6-9]|2\\d|3[01])|169\\.254)\\.\\d+\\.\\d+")
+private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
 /** A Thrift struct in one line: scalars and short strings shown, structs by their field ids. */
 internal fun describe(body: ByteArray): String {
     val f = runCatching { Thrift.loads(body) }.getOrNull() ?: return hex(body)
@@ -2430,6 +2475,13 @@ private fun describeRead(value: Any?): String {
         }
     }
 }
+
+/**
+ * The named MMAI_ONFRAME_KILLSWITCH from a StartInteraction's server ASR context (18.41), not the bare top-level
+ * 41: the two can disagree, and only the named one says whether the glasses mean to stop sending frames.
+ */
+internal fun namedKillswitch(fields: Map<Int, Any?>): Boolean? =
+    ((fields[18].asStruct()[41] as? Map<*, *>)?.get("MMAI_ONFRAME_KILLSWITCH")) as? Boolean
 
 /** The problem of an answer that came after the glasses had closed its turn: kept, never spoken. */
 const val ANSWER_TOO_LATE = "too late for the glasses"

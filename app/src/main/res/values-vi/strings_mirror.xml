@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mirror_title">Phản chiếu</string>
+    <string name="mirror_start">Bắt đầu</string>
+    <string name="mirror_stop">Dừng</string>
+    <string name="mirror_starting">Đang bắt đầu…</string>
+    <string name="mirror_live">Trực tiếp</string>
+    <string name="mirror_not_read">Kính không gửi cấu hình của nó.</string>
+    <string name="mirror_no_flag">Kính này không thể phản chiếu màn hình.</string>
+    <string name="mirror_flag_not_sent">Kính chưa bật phản chiếu.</string>
+    <string name="mirror_no_answer">Kính không phản hồi.</string>
+    <string name="mirror_asleep">Màn hình kính đang ngủ.</string>
+    <string name="mirror_timeout">Kính đã hết thời gian chờ.</string>
+    <string name="mirror_unknown">Kính từ chối phản chiếu.</string>
+    <string name="mirror_needs_restart">Hãy khởi động lại kính một lần để bật phản chiếu.</string>
+    <string name="mirror_no_wifi">Không kết nối được Wi-Fi tới kính.</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="captions_title">Phụ đề</string>
+    <string name="captions_share">Chia sẻ</string>
+    <string name="captions_mode">Chế độ</string>
+    <string name="captions_mode_captions">Phụ đề</string>
+    <string name="captions_mode_translation">Dịch</string>
+    <string name="captions_language">Ngôn ngữ</string>
+    <string name="captions_self">Bạn nói</string>
+    <string name="captions_other">Người kia nói</string>
+    <string name="captions_pair">%1$s sang %2$s</string>
+    <string name="captions_heard">Đã nghe</string>
+    <string name="captions_listening">Đang nghe…</string>
+    <string name="captions_start">Bắt đầu trên kính</string>
+    <string name="captions_stop">Dừng</string>
+    <string name="captions_live">Trên kính</string>
+    <string name="captions_start_anyway">Bắt đầu</string>
+    <string name="captions_get_size">Tải xuống · %1$s</string>
+    <string name="captions_installing">Đang cài đặt trên kính…</string>
+    <string name="captions_no_pack">Meta chưa có gói cho ngôn ngữ này</string>
+    <string name="captions_no_space">Điện thoại cần trống %1$s</string>
+    <string name="captions_download_stopped">Quá trình tải xuống đã dừng</string>
+    <string name="captions_not_installed">Kính chưa cài đặt được</string>
+</resources>

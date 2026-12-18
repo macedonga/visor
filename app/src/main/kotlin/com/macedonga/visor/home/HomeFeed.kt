@@ -358,6 +358,8 @@ fun WaitingCard(
     modifier: Modifier,
     problem: ImportProblem? = null,
     overBluetooth: Boolean = false,
+    // The glasses start an import over Bluetooth: without the link, Import does nothing (#182).
+    ready: Boolean = true,
 ) {
     val colors = Visor.colors
     val newest = fresh.sortedByDescending { it.timestampNs }
@@ -398,7 +400,7 @@ fun WaitingCard(
             }
             if (!importing) {
                 Spacer(Modifier.size(12.dp))
-                ActionPill(stringResource(if (failed != null) R.string.try_again else R.string.home_import), onImport)
+                ActionPill(stringResource(if (failed != null) R.string.try_again else R.string.home_import), onImport, enabled = ready)
             }
         }
         if (importing) {

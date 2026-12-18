@@ -212,8 +212,13 @@ class GlassesConfig(
         try {
             val lost = ZipFile(zip).use { z ->
                 fun bytes(path: String) = z.getEntry(path)?.let { e -> z.getInputStream(e).use { it.readBytes() } }
-                val map = bytes("mobileconfig/maps/current/merged_params_map_v4_u0.txt") ?: return
-                val names = bytes("mobileconfig/maps/current/merged_params_names_v4_u0.txt") ?: return
+                // Newer firmware (AirShield 16) keeps the schema flat, in the same format (#178).
+                val merged = bytes("mobileconfig/maps/current/merged_params_map_v4_u0.txt")?.let { m ->
+                    bytes("mobileconfig/maps/current/merged_params_names_v4_u0.txt")?.let { m to it }
+                }
+                val (map, names) = merged ?: bytes("mobileconfig/params_map_v4_u0.txt")?.let { m ->
+                    bytes("mobileconfig/params_names_v4_u0.txt")?.let { m to it }
+                } ?: return
                 val values = bytes("mobileconfig/current_mc_values.json")
                 values?.let {
                     File(dir, VALUES).writeBytes(it)

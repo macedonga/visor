@@ -3,7 +3,6 @@ package com.macedonga.visor.connection
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
-import android.webkit.CookieManager
 import com.macedonga.visor.R
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.protocol.Wire
@@ -153,20 +152,9 @@ class WebApps @Inject constructor(
         }
     }
 
-    /** Get cookies: the phone's own jar for the page's address, as cookies for its host. */
-    private fun cookies(f: Wire.Fields): ByteArray {
-        val url = f.bytes(2).decodeToString()
-        val host = Uri.parse(url).host.orEmpty()
-        val jar = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull().orEmpty()
-        val cookies = jar.split(";").map { it.trim().split("=", limit = 2) }.filter { it.size == 2 }.fold(ByteArray(0)) { out, (name, value) ->
-            out + Wire.fieldBytes(
-                3,
-                Wire.fieldString(1, name) + Wire.fieldString(2, value) +
-                    Wire.fieldString(3, host) + Wire.fieldString(4, "/"),
-            )
-        }
-        return Wire.fieldBytes(1, f.bytes(1)) + Wire.fieldString(2, url) + cookies
-    }
+    /** Get cookies: none. The phone's jar is no web app's business, whatever address it names. */
+    private fun cookies(f: Wire.Fields): ByteArray =
+        Wire.fieldBytes(1, f.bytes(1)) + Wire.fieldString(2, f.bytes(2).decodeToString())
 
     /** WebappAppInfo {1 partnerKey, 2 appName, 3 appUrl, 4 iconUrl}. */
     private fun info(app: WebApp): ByteArray =

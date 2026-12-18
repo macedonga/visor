@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wifi_networks">Mạng Wi-Fi</string>
+    <string name="wifi_networks_title">Mạng Wi-Fi</string>
+    <string name="wifi_add">Thêm mạng</string>
+    <string name="wifi_remove">Xóa</string>
+    <string name="wifi_network_name">Tên mạng</string>
+    <string name="wifi_password">Mật khẩu</string>
+    <string name="wifi_password_hint">Mật khẩu (từ 8 ký tự)</string>
+    <string name="wifi_open">Mạng mở</string>
+    <string name="wifi_none">Chưa lưu mạng nào</string>
+    <string name="wifi_unread">Không thể đọc danh sách mạng</string>
+    <string name="wifi_saved">Đã lưu</string>
+    <string name="wifi_wrong_password">Sai mật khẩu</string>
+    <string name="wifi_removed">Đã xóa</string>
+    <string name="wifi_failed">Thất bại</string>
+</resources>

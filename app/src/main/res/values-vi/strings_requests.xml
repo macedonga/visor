@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="requests_title">Yêu cầu</string>
+    <string name="requests_empty">Chưa có yêu cầu</string>
+    <string name="requests_copied">Đã sao chép liên kết</string>
+    <string name="requests_running">đang chạy</string>
+    <string name="requests_source">nguồn %1$d</string>
+    <string name="requests_tunnel">tunnel</string>
+    <string name="requests_meta">Meta</string>
+    <string name="requests_location">vị trí</string>
+    <string name="requests_sms">SMS</string>
+    <string name="requests_calls">cuộc gọi</string>
+    <string name="requests_maps">bản đồ</string>
+</resources>

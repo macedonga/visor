@@ -474,7 +474,7 @@ fun HomeScreen(
             val waitingPage: (@Composable (Modifier) -> Unit)? = if (!elsewhere && (wantsWaiting || leaving)) {
                 { m ->
                     val waiting = if (importing || leaving) imp.set else fresh
-                    WaitingCard(waiting, previews, transferring || leaving, if (leaving) 1f else imp.progress, onImport, m, problem, overBluetooth)
+                    WaitingCard(waiting, previews, transferring || leaving, if (leaving) 1f else imp.progress, onImport, m, problem, overBluetooth, ready)
                 }
             } else null
             item(key = "hero") {

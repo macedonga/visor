@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,6 +77,7 @@ import com.macedonga.visor.ui.allows
 import com.macedonga.visor.ui.copy
 import com.macedonga.visor.ui.lineLimit
 import com.macedonga.visor.ui.paste
+import com.macedonga.visor.core.media.localNetworkAllowed
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -356,7 +358,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
         lanAllowed = now
         onPauseOrDispose { }
     }
-    val needsLan = !lanAllowed && isLocalAddress(server.url)
+    val needsLan by produceState(false, lanAllowed, server.url) { value = !lanAllowed && reachesLocalNetwork(server.url) }
     val mine = signIn.takeIf { it.id == id }
     val update: ((McpServer) -> McpServer) -> Unit = { change -> hub.store.update(id, change) }
 
@@ -618,23 +620,4 @@ internal fun openInBrowser(context: Context, url: String) {
     }.onFailure {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
-}
-
-private fun localNetworkAllowed(context: Context): Boolean =
-    Build.VERSION.SDK_INT < 37 || context.allows(Manifest.permission.ACCESS_LOCAL_NETWORK)
-
-/** An address on the home network: private ranges, link-local, .local and the like, a bare host name. */
-private fun isLocalAddress(url: String): Boolean {
-    val host = runCatching { Uri.parse(url.trim()).host }.getOrNull()?.lowercase() ?: return false
-    if (host == "localhost" || host.startsWith("127.")) return false
-    // Uri keeps an IPv6 literal's brackets.
-    if (':' in host) {
-        val v6 = host.trim('[', ']')
-        return v6.startsWith("fe80") || v6.startsWith("fc") || v6.startsWith("fd")
-    }
-    val v4 = host.split('.').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 4 }
-    if (v4 != null) {
-        return v4[0] == 10 || (v4[0] == 192 && v4[1] == 168) || (v4[0] == 172 && v4[1] in 16..31) || (v4[0] == 169 && v4[1] == 254)
-    }
-    return '.' !in host || listOf(".local", ".lan", ".home", ".home.arpa", ".internal").any { host.endsWith(it) }
 }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_start">출발</string>
+    <string name="nav_start_on">%1$s에서 출발</string>
+    <string name="nav_left">좌회전</string>
+    <string name="nav_left_onto">%1$s 방면으로 좌회전</string>
+    <string name="nav_right">우회전</string>
+    <string name="nav_right_onto">%1$s 방면으로 우회전</string>
+    <string name="nav_slight_left">왼쪽 방향</string>
+    <string name="nav_slight_left_onto">%1$s 방면 왼쪽 방향</string>
+    <string name="nav_slight_right">오른쪽 방향</string>
+    <string name="nav_slight_right_onto">%1$s 방면 오른쪽 방향</string>
+    <string name="nav_sharp_left">급좌회전</string>
+    <string name="nav_sharp_left_onto">%1$s 방면으로 급좌회전</string>
+    <string name="nav_sharp_right">급우회전</string>
+    <string name="nav_sharp_right_onto">%1$s 방면으로 급우회전</string>
+    <string name="nav_keep_left">왼쪽 차선 유지</string>
+    <string name="nav_keep_left_onto">%1$s 방면 왼쪽 차선 유지</string>
+    <string name="nav_keep_right">오른쪽 차선 유지</string>
+    <string name="nav_keep_right_onto">%1$s 방면 오른쪽 차선 유지</string>
+    <string name="nav_u_turn">유턴</string>
+    <string name="nav_junction">교차로 통과</string>
+    <string name="nav_junction_onto">교차로를 지나 %1$s 방면</string>
+    <string name="nav_continue">직진</string>
+    <string name="nav_continue_on">%1$s 따라 직진</string>
+    <string name="nav_arrived">도착했습니다</string>
+    <string name="nav_arrived_left">도착했습니다. 목적지는 왼쪽에 있습니다</string>
+    <string name="nav_arrived_right">도착했습니다. 목적지는 오른쪽에 있습니다</string>
+    <string name="nav_err_no_position">휴대전화 위치나 목적지가 없습니다</string>
+    <string name="nav_err_no_route">경로를 찾을 수 없습니다</string>
+</resources>

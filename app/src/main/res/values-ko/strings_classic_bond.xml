@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="classic_bond_title">통화용 클래식 페어링</string>
+    <string name="classic_bond_undo">클래식 페어링 되돌리기</string>
+    <string name="classic_bond_running">다시 페어링하는 중…</string>
+    <string name="classic_bond_present">클래식 페어링 있음</string>
+    <string name="classic_bond_calls_on">통화 연결됨</string>
+    <string name="classic_bond_calls_off">통화 연결 안 됨</string>
+    <string name="classic_bond_unreachable">페어링 모드에 연결할 수 없음</string>
+    <string name="classic_bond_ready">다시 페어링할 준비 완료</string>
+    <string name="classic_bond_confirm_title">안경을 다시 페어링할까요?</string>
+    <string name="classic_bond_undo_title">다시 LE로 페어링할까요?</string>
+    <string name="classic_bond_confirm_text">안경이 이 휴대전화와 페어링을 해제한 뒤 다시 페어링합니다. 안경을 펼친 채 휴대전화 가까이에 두고 페어링 요청을 수락하세요. 두 페어링이 모두 실패하면 안경을 초기화해야 합니다.</string>
+    <string name="classic_bond_confirm">다시 페어링</string>
+    <string name="classic_bond_fail_unsupported">사용할 수 없음</string>
+    <string name="classic_bond_fail_busy">통화, 라이브 보기 또는 가져오기 중에는 할 수 없음</string>
+    <string name="classic_bond_fail_companion">컴패니언 기기 없음</string>
+    <string name="classic_bond_fail_refused">거부됨(%1$s)</string>
+    <string name="classic_bond_fail_unpair">휴대전화가 이전 페어링을 유지했습니다</string>
+    <string name="classic_bond_fail_restored">페어링되지 않음, 이전 페어링 복원됨</string>
+    <string name="classic_bond_fail_lost">페어링되지 않음, 안경을 초기화해야 할 수 있음</string>
+    <string name="classic_bond_fail">실패: %1$s</string>
+</resources>

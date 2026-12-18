@@ -129,7 +129,7 @@ class Voice(private val context: Context) {
         return out
     }
 
-    /** The platform Opus encoder, one packet per output buffer, codec config left out. */
+    /** The platform Opus encoder, codec config left out. It drains every ready packet each pass and waits only once all input is in. */
     private fun encodeOpus(pcm: ShortArray): List<OpusPacket> {
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, 48_000, 1).apply {
             setInteger(MediaFormat.KEY_BIT_RATE, 32_000)
@@ -145,9 +145,10 @@ class Voice(private val context: Context) {
             var fed = 0
             var inputDone = false
             val info = MediaCodec.BufferInfo()
-            while (true) {
+            var finished = false
+            while (!finished) {
                 if (!inputDone) {
-                    val index = codec.dequeueInputBuffer(10_000)
+                    val index = codec.dequeueInputBuffer(1_000)
                     if (index >= 0) {
                         val buffer = checkNotNull(codec.getInputBuffer(index))
                         val take = minOf(buffer.capacity(), raw.size - fed) and 1.inv()
@@ -163,8 +164,10 @@ class Voice(private val context: Context) {
                         }
                     }
                 }
-                val out = codec.dequeueOutputBuffer(info, 10_000)
-                if (out >= 0) {
+                // Waiting up to 10 ms for each 20 ms packet made encoding run at about real time.
+                while (true) {
+                    val out = codec.dequeueOutputBuffer(info, if (inputDone) 10_000 else 0)
+                    if (out < 0) break
                     val buffer = checkNotNull(codec.getOutputBuffer(out))
                     if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 && info.size > 0) {
                         val data = ByteArray(info.size)
@@ -173,7 +176,10 @@ class Voice(private val context: Context) {
                         packets += OpusPacket(data, opusDurationUs(data))
                     }
                     codec.releaseOutputBuffer(out, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                        finished = true
+                        break
+                    }
                 }
             }
         } finally {

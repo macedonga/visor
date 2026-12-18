@@ -2,6 +2,7 @@ package com.macedonga.visor.settings
 
 import android.Manifest
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,6 +62,7 @@ import com.macedonga.visor.core.assistant.TtsPath
 import com.macedonga.visor.core.assistant.isLiveModelId
 import com.macedonga.visor.core.assistant.listModels
 import com.macedonga.visor.core.assistant.previewSpeech
+import com.macedonga.visor.core.media.localNetworkAllowed
 import com.macedonga.visor.core.assistant.speechVoices
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.design.Visor
@@ -117,9 +120,22 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
         hearing = granted
         if (!granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == false) openAppPage(context)
     }
+    // Android 17 blocks home-network addresses without the local network permission (#184).
+    var lanAllowed by rememberOnResume { localNetworkAllowed(context) }
+    val askLan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        lanAllowed = granted
+        if (!granted && Build.VERSION.SDK_INT >= 37 && activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) == false) openAppPage(context)
+    }
+    val lanUrls = listOfNotNull(
+        config.baseUrl.takeIf { config.provider == Provider.OPENAI_COMPATIBLE },
+        config.liveBaseUrl.takeIf { config.liveProvider == Provider.OPENAI_COMPATIBLE && !config.liveSameProvider },
+        config.phraseBaseUrl.takeIf { it.isNotBlank() },
+        config.ttsBaseUrl.takeIf { config.tts == TtsPath.CLOUD },
+    )
+    val needsLan by produceState(false, lanAllowed, lanUrls) { value = !lanAllowed && lanUrls.any { reachesLocalNetwork(it) } }
 
     var check by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
-    LaunchedEffect(config.provider, config.apiKey, config.baseUrl, config.chatGpt) {
+    LaunchedEffect(config.provider, config.apiKey, config.baseUrl, config.chatGpt, lanAllowed) {
         if (!config.hasModel) {
             check = KeyCheck.None
             return@LaunchedEffect
@@ -145,7 +161,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
 
     // Listing the speech service's models checks its key and fills the model list.
     var ttsCheck by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
-    LaunchedEffect(config.tts, config.ttsBaseUrl, config.ttsApiKey) {
+    LaunchedEffect(config.tts, config.ttsBaseUrl, config.ttsApiKey, lanAllowed) {
         if (config.tts != TtsPath.CLOUD || config.ttsApiKey.isBlank()) {
             ttsCheck = KeyCheck.None
             return@LaunchedEffect
@@ -164,7 +180,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
 
     // Listing the wake phrase server's models checks its address and key and fills its model list.
     var phraseCheck by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
-    LaunchedEffect(config.phraseBaseUrl, config.phraseApiKey) {
+    LaunchedEffect(config.phraseBaseUrl, config.phraseApiKey, lanAllowed) {
         val probe = config.phraseConfig
         if (probe == null) {
             phraseCheck = KeyCheck.None
@@ -182,7 +198,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
     }
 
     var liveCheck by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
-    LaunchedEffect(config.liveProvider, config.liveSameProvider, config.liveApiKey, config.liveBaseUrl) {
+    LaunchedEffect(config.liveProvider, config.liveSameProvider, config.liveApiKey, config.liveBaseUrl, lanAllowed) {
         val p = config.liveProvider
         if (p == null || config.liveSameProvider || (p != Provider.OPENAI_COMPATIBLE && config.liveApiKey.isBlank()) ||
             (p == Provider.OPENAI_COMPATIBLE && config.liveBaseUrl.isBlank())
@@ -248,6 +264,11 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                 if (!hearing) row {
                     RowFrame(stringResource(R.string.access_mic), onClick = null) {
                         ActionPill(stringResource(R.string.allow), { askHearing.launch(Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.padding(start = 12.dp))
+                    }
+                } else null,
+                if (needsLan) row {
+                    RowFrame(stringResource(R.string.mcp_local_network), onClick = null) {
+                        ActionPill(stringResource(R.string.allow), { if (Build.VERSION.SDK_INT >= 37) askLan.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }, modifier = Modifier.padding(start = 12.dp))
                     }
                 } else null,
             )

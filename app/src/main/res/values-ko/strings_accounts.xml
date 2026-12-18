@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accounts_title">계정</string>
+    <string name="accounts_meta">Meta</string>
+    <string name="accounts_instagram">Instagram</string>
+    <string name="accounts_link">연결</string>
+    <string name="accounts_linked">연결됨</string>
+    <string name="accounts_not_linked">연결 안 됨</string>
+    <string name="accounts_logged_out">먼저 Meta에 로그인하세요</string>
+    <string name="accounts_unreachable">Meta에 연결할 수 없습니다</string>
+    <string name="accounts_no_answer">안경이 응답하지 않았습니다</string>
+    <string name="accounts_refused">안경이 거부했습니다</string>
+    <string name="accounts_meta_refused">Meta가 거부했습니다</string>
+    <string name="accounts_failed">연결할 수 없습니다</string>
+    <string name="accounts_off_for_glasses">%1$s, 안경에서는 꺼짐</string>
+    <string name="accounts_facebook_messenger">Facebook 및 Messenger</string>
+    <string name="accounts_threads">Threads</string>
+    <string name="accounts_needs_internet">안경에 인터넷이 필요합니다</string>
+    <string name="link_channel">계정 연결</string>
+    <string name="link_title">%1$s을(를) 안경에 연결</string>
+    <string name="link_reconnect_title">안경에서 %1$s 다시 연결</string>
+</resources>
