@@ -276,8 +276,9 @@ class Assistant(
                         else -> {
                             if (isWakeWordOnly(text.trim())) return@launch
                             if (interaction !in l.partnerTurns) {
-                                withTimeoutOrNull(MIC_END_WAIT_MS) { ended.await() }
-                                delay(QUESTION_GRACE_MS)
+                                // Glasses that leave every question to the server keep the microphone open (#170): no transcript of theirs is coming.
+                                if (withTimeoutOrNull(MIC_END_WAIT_MS) { ended.await() } != null) delay(QUESTION_GRACE_MS)
+                                else say("The glasses kept their microphone open: answering without waiting for it")
                             }
                             if (link !== l || interaction in l.closed || !l.claimed.add(interaction)) return@launch
                             l.fresh.add(interaction)
@@ -2349,7 +2350,8 @@ class Assistant(
         const val OWN_RECOGNITION_GRACE_MS = 1_200L
         // From the glasses' question to the phone's own words for it, in a language the glasses do not hear.
         const val HEARD_WAIT_MS = 8_000L
-        const val MIC_END_WAIT_MS = 10_000L
+        // Glasses that never close their microphone time out on a longer wait (#170).
+        const val MIC_END_WAIT_MS = 4_000L
         const val SESSION_USE_CASE = 7L
         const val LIVE_AI_USE_CASE = 3L
         const val REMOTE_SUCCESS = 12L

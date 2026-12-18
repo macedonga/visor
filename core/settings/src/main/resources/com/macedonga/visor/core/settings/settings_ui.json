@@ -10671,7 +10671,7 @@
 {
 "key":"hatch_enabled",
 "label":"Muse",
-"note":"Meta's Muse assistant. Newer firmware wakes on a custom phrase only with it on.",
+"note":"Meta's Muse assistant. Newer firmware wakes on a custom phrase only with it on. With it on, the glasses read notifications out late: first they wait for a voice from Meta's servers, which Visor cannot give.",
 "group":"Meta AI",
 "invert":false,"confidence":"medium",
 "control":{
