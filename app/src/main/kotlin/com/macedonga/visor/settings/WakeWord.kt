@@ -1,6 +1,9 @@
 package com.macedonga.visor.settings
 
+import android.Manifest
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -25,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -327,12 +331,16 @@ private fun WakeStepContent(step: WakeStep, phrase: String, model: WakeWordModel
                 Text(stringResource(R.string.ww_english), style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(top = 12.dp))
             }
             val host = LocalHost.current
+            // The headset fallback records with the phone's microphone permission: ask before the first take (#175).
+            val context = LocalContext.current
+            val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { model.begin() }
+            val begin = { if (Need.MIC.granted(context)) model.begin() else askMic.launch(Manifest.permission.RECORD_AUDIO) }
             Row(Modifier.padding(top = 28.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (on) {
                     WidePill(stringResource(R.string.ww_turn_off), model::turnOff, quiet = true, enabled = host.ready && CWW_KEY !in state.pending)
                     Spacer(Modifier.width(12.dp))
                 }
-                WidePill(stringResource(R.string.ww_continue), model::begin, Modifier.weight(1f), enabled = linked && WakeWordModel.validPhrase(phrase))
+                WidePill(stringResource(R.string.ww_continue), begin, Modifier.weight(1f), enabled = linked && WakeWordModel.validPhrase(phrase))
             }
             when (phase) {
                 AssistantPhase.OFF -> R.string.ww_no_link
