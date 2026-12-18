@@ -281,6 +281,11 @@
 "product":"Ray-Ban Meta",
 "does":"Read by getter key 0x44 (68) through getter 0x155e0ac. The timeout is adjusted by VAD. If the result is not positive, the code logs 'ASR timeout became non-positive after VAD adjustment ({}s). Skipping ASR.'"
 },
+"assistant_on_sn.mmai_onframe_killswitch":{
+"product":"Ray-Ban Meta",
+"does":"Sent to the phone in each StartInteraction (18.41, MMAI_ONFRAME_KILLSWITCH). On one pair (#178, AirShield 16) every photo question timed out with it on; turned off and the glasses restarted, the photos came back.",
+"change":"Off: the assistant takes photos for visual questions again on that pair. Restart the glasses after the change."
+},
 "assistant_on_sn.music_pt_integration_enabled":{
 "product":"Ray-Ban Meta",
 "does":"When on, the assistant registers an AVRCP handler (setAvrcpHandler) on ARWirelessServiceProvider. When off, that call is skipped. setBtcHandler runs either way.",

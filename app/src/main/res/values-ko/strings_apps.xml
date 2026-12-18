@@ -11,7 +11,7 @@
     <plurals name="apps_programs_count">
         <item quantity="other">프로그램 %d개</item>
     </plurals>
-    <string name="apps_on_phone">이 휴대전화</string>
+    <string name="apps_on_phone">이 휴대전화에서</string>
     <string name="apps_empty_title">아직 안경을 사용하는 앱이 없습니다</string>
     <string name="apps_webapp_add">웹 앱 추가</string>
     <string name="apps_webapp_browse">Meta의 웹 앱 둘러보기</string>

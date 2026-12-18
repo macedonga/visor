@@ -2443,8 +2443,9 @@ private fun present(s: String) = if (s.isEmpty()) "empty" else "present"
 
 private fun Throwable.why() = message ?: this::class.simpleName.orEmpty()
 
-// A private IPv4 address after the host name in a connect error ("host/192.168.1.2").
-private val HOME_ADDRESS = Regex("/(10|192\\.168|172\\.(1[6-9]|2\\d|3[01])|169\\.254)\\.\\d+\\.\\d+")
+// The private IPv4 address a connect error names as the server ("to host/192.168.1.2"). Not the phone's own address
+// after "from", which is private on any home Wi-Fi.
+private val HOME_ADDRESS = Regex("to \\S*/(10|192\\.168|172\\.(1[6-9]|2\\d|3[01])|169\\.254)\\.\\d+\\.\\d+")
 private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
 
 /** A Thrift struct in one line: scalars and short strings shown, structs by their field ids. */
