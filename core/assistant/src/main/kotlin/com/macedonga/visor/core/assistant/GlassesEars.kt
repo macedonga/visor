@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -72,6 +73,12 @@ class GlassesEars(
     private val clockMs: Long get() = (decoder?.clockMs ?: 0L) + headsetMs
     @Volatile
     private var speechFrom = 0L
+    // When the recogniser last heard speech end, 0 while it is speech or before any.
+    @Volatile
+    private var quietSince = 0L
+
+    /** How long the recogniser has heard no speech after some, or null. */
+    fun quietMs(): Long? = quietSince.takeIf { it > 0 }?.let { SystemClock.elapsedRealtime() - it }
 
     /** From now on audio is taken; the recogniser starts on the main thread and reads what was queued meanwhile. */
     fun start() {
@@ -223,6 +230,9 @@ class GlassesEars(
         }
     }
 
+    /** Recognition failed for good: with the audio kept for the model, only the recogniser goes (#196). */
+    private fun giveUp() = if (keepAudio) stopRecognizing() else close()
+
     /** The recogniser goes and the audio stays, as on a phone without recognition: [finish] closes the rest. */
     private fun stopRecognizing() {
         if (closed || !recognizing) return
@@ -271,7 +281,7 @@ class GlassesEars(
             while (starts.size > RESTARTS) starts.removeFirst()
             if (starts.size == RESTARTS && now - starts.first() < RESTART_WINDOW_MS) {
                 onProblem("speech recognition keeps ending at once; stopped listening")
-                return@post close()
+                return@post giveUp()
             }
             relisten(fresh = false)
         }
@@ -293,10 +303,13 @@ class GlassesEars(
         override fun onReadyForSpeech(params: Bundle?) = Unit
         override fun onBeginningOfSpeech() {
             speechFrom = clockMs
+            quietSince = 0L
         }
         override fun onRmsChanged(rmsdB: Float) = Unit
         override fun onBufferReceived(buffer: ByteArray?) = Unit
-        override fun onEndOfSpeech() = Unit
+        override fun onEndOfSpeech() {
+            quietSince = SystemClock.elapsedRealtime()
+        }
         override fun onPartialResults(partialResults: Bundle?) {
             val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
             if (!text.isNullOrEmpty()) onPartial?.invoke(text)
@@ -334,7 +347,7 @@ class GlassesEars(
                 SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "speech recognition for $tag is unavailable; download its speech model or check the network"
                 else -> "speech recognition error $error for $tag; stopped listening"
             })
-            main.post { close() }
+            main.post { giveUp() }
         }
 
         override fun onResults(results: Bundle?) {

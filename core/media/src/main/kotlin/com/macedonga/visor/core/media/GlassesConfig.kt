@@ -160,7 +160,7 @@ class GlassesConfig(
         val done = CompletableDeferred<Boolean>().also { waiting = it }
         _state.update { it.copy(busy = if (fullOnly) ConfigBusy.READING_FULL else ConfigBusy.READING, note = null) }
         media.requestBugReport(if (fullOnly) null else LITE_REPORT)
-        val got = withTimeoutOrNull(READ_TIMEOUT_MS) { done.await() } == true
+        val got = withTimeoutOrNull(if (fullOnly) FULL_READ_TIMEOUT_MS else READ_TIMEOUT_MS) { done.await() } == true
         waiting = null
         _state.update { it.copy(busy = null, note = if (got) it.note else ConfigNote(ConfigNote.Kind.NOT_READ)) }
         got
@@ -378,6 +378,8 @@ class GlassesConfig(
         const val STAMP = "MMM-dd-yyyy-HH-mm-ss"
         const val STALE_MARGIN_MS = 15 * 60_000L
         const val READ_TIMEOUT_MS = 10 * 60_000L
+        // A full report took 8 to 9 minutes over Bluetooth on one AirShield 16 pair (#180).
+        const val FULL_READ_TIMEOUT_MS = 20 * 60_000L
         // Auto-import looks every 15 s, so an import on its way starts well inside this.
         const val BRING_OVER_MS = 2 * 60_000L
         // BugReportParams.mode 1: the lite report, without dumpstate.
