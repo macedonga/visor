@@ -396,6 +396,7 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
     private val info = MediaCodec.BufferInfo()
     private var odd: ByteArray? = null
     private var formatSaid = false
+    private var dropped = 0
     @Volatile
     private var closed = false
 
@@ -464,17 +465,17 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
 
     private fun decodePacket(packet: ByteArray, ms: Long, onSamples: (samples: ShortArray, clockMs: Long) -> Unit) {
         var t = ms
-        if (!formatSaid) {
-            formatSaid = true
-            runCatching { codec.outputFormat }.getOrNull()?.let { f ->
-                val words = pcmWords(f)
-                if (words != "48000 Hz, 1 ch, 16-bit") onProblem("the phone's Opus decoder gives $words; converting it to 16 kHz")
-            }
-        }
         runCatching {
-            codec.decode16k(packet, ms * 1000, info).forEach {
+            codec.decode16k(packet, ms * 1000, info, onDropped = { dropped++ }).forEach {
                 onSamples(it, t)
                 t += it.size * 1000L / 16_000
+            }
+        }
+        // The real output format is known only once the codec has given audio.
+        if (!formatSaid && t > ms) {
+            formatSaid = true
+            runCatching { pcmWords(codec.outputFormat) }.getOrNull()?.let { words ->
+                if (words != "48000 Hz, 1 ch, 16-bit") onProblem("the phone's Opus decoder gives $words; converting it to 16 kHz")
             }
         }
     }
@@ -489,6 +490,7 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
             if (i >= 0) codec.queueInputBuffer(i, 0, 0, clockMs * 1000, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
             while (true) {
                 val o = codec.dequeueOutputBuffer(info, 1_000)
+                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) continue
                 if (o < 0) break
                 codec.pcm16k(o, info)?.let { pcm ->
                     onSamples(pcm, t)
@@ -501,6 +503,8 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
     }
 
     fun reportOdd() {
+        if (dropped > 0) onProblem("$dropped microphone packets were dropped: the Opus decoder took no input")
+        dropped = 0
         odd?.let { c ->
             odd = null
             onProblem("a microphone chunk of ${c.size} bytes did not parse: " + c.toHexString(0, minOf(64, c.size)))
@@ -532,16 +536,20 @@ internal fun recognizeIntent(tag: String): Intent = Intent(RecognizerIntent.ACTI
     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
     .putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
 
-/** One Opus packet through [opusDecoder], out as 16 kHz mono. A packet with no free input buffer is dropped. */
-internal fun MediaCodec.decode16k(packet: ByteArray, ptsUs: Long, info: MediaCodec.BufferInfo): List<ShortArray> {
+/** One Opus packet through [opusDecoder], out as 16 kHz mono. A packet with no free input buffer is dropped: [onDropped]. */
+internal fun MediaCodec.decode16k(packet: ByteArray, ptsUs: Long, info: MediaCodec.BufferInfo, onDropped: () -> Unit = {}): List<ShortArray> {
     val i = dequeueInputBuffer(5_000)
     if (i >= 0) {
         getInputBuffer(i)!!.apply { clear(); put(packet) }
         queueInputBuffer(i, 0, packet.size, ptsUs, 0)
+    } else {
+        onDropped()
     }
     val decoded = ArrayList<ShortArray>()
     while (true) {
         val o = dequeueOutputBuffer(info, 0)
+        // A format change comes before the first buffer in the new format: read on.
+        if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) continue
         if (o < 0) break
         pcm16k(o, info)?.let { decoded += it }
         releaseOutputBuffer(o, false)
