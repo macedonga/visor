@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mirror_title">미러링</string>
+    <string name="mirror_start">시작</string>
+    <string name="mirror_stop">중지</string>
+    <string name="mirror_starting">시작하는 중…</string>
+    <string name="mirror_live">실행 중</string>
+    <string name="mirror_not_read">안경이 구성을 보내지 않았습니다.</string>
+    <string name="mirror_no_flag">이 안경은 화면을 미러링할 수 없습니다.</string>
+    <string name="mirror_flag_not_sent">안경이 미러링을 켜지 않았습니다.</string>
+    <string name="mirror_no_answer">안경이 응답하지 않았습니다.</string>
+    <string name="mirror_asleep">안경 화면이 절전 상태입니다.</string>
+    <string name="mirror_timeout">안경의 응답 시간이 초과되었습니다.</string>
+    <string name="mirror_unknown">안경이 미러링을 거부했습니다.</string>
+    <string name="mirror_needs_restart">미러링을 켜려면 안경을 한 번 다시 시작하세요.</string>
+    <string name="mirror_no_wifi">안경과의 Wi-Fi 연결이 되지 않았습니다.</string>
+</resources>

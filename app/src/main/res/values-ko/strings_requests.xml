@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="requests_title">요청</string>
+    <string name="requests_empty">아직 요청이 없습니다</string>
+    <string name="requests_copied">링크 복사됨</string>
+    <string name="requests_running">실행 중</string>
+    <string name="requests_source">소스 %1$d</string>
+    <string name="requests_tunnel">터널</string>
+    <string name="requests_meta">Meta</string>
+    <string name="requests_location">위치</string>
+    <string name="requests_sms">SMS</string>
+    <string name="requests_calls">통화</string>
+    <string name="requests_maps">지도</string>
+</resources>

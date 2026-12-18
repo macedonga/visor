@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="captions_title">자막</string>
+    <string name="captions_share">공유</string>
+    <string name="captions_mode">모드</string>
+    <string name="captions_mode_captions">자막</string>
+    <string name="captions_mode_translation">번역</string>
+    <string name="captions_language">언어</string>
+    <string name="captions_self">내가 말하는 언어</string>
+    <string name="captions_other">상대가 말하는 언어</string>
+    <string name="captions_pair">%1$s → %2$s</string>
+    <string name="captions_heard">들은 내용</string>
+    <string name="captions_listening">듣는 중…</string>
+    <string name="captions_start">안경에서 시작</string>
+    <string name="captions_stop">중지</string>
+    <string name="captions_live">안경에서 실행 중</string>
+    <string name="captions_start_anyway">시작</string>
+    <string name="captions_get_size">다운로드 · %1$s</string>
+    <string name="captions_installing">안경에 설치하는 중…</string>
+    <string name="captions_no_pack">Meta에 이 언어의 팩이 없습니다</string>
+    <string name="captions_no_space">휴대전화에 %1$s의 여유 공간이 필요합니다</string>
+    <string name="captions_download_stopped">다운로드가 중단되었습니다</string>
+    <string name="captions_not_installed">안경이 설치하지 않았습니다</string>
+</resources>

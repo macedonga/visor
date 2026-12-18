@@ -19,6 +19,7 @@ private val APP_LANGUAGES = listOf(
     "en" to "English",
     "es" to "Español",
     "it" to "Italiano",
+    "ko" to "한국어",
     "ru" to "Русский",
     "vi" to "Tiếng Việt",
     "zh" to "中文",
