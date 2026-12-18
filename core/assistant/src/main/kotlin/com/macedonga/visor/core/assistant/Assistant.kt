@@ -1921,7 +1921,7 @@ class Assistant(
                 // The flag may block the photo, but it is no proof: say so on the line that reports the miss, not only
                 // in the code.
                 val mayBlock = if (killswitch == "true") {
-                    ". MMAI_ONFRAME_KILLSWITCH is true, which may block assistant photos"
+                    ". MMAI_ONFRAME_KILLSWITCH is true, which may block assistant photos: assistant_on_sn.mmai_onframe_killswitch in Settings > Advanced > Feature flags"
                 } else {
                     ""
                 }
