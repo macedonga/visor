@@ -72,12 +72,11 @@ import com.macedonga.visor.core.assistant.mcp.Probe
 import com.macedonga.visor.core.assistant.mcp.SignIn
 import com.macedonga.visor.core.assistant.mcp.Transport
 import com.macedonga.visor.core.design.Visor
+import com.macedonga.visor.core.media.localNetworkAllowed
 import com.macedonga.visor.ui.VisorIcons
-import com.macedonga.visor.ui.allows
 import com.macedonga.visor.ui.copy
 import com.macedonga.visor.ui.lineLimit
 import com.macedonga.visor.ui.paste
-import com.macedonga.visor.core.media.localNetworkAllowed
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.launch

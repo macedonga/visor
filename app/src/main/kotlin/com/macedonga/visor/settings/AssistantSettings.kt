@@ -62,10 +62,10 @@ import com.macedonga.visor.core.assistant.TtsPath
 import com.macedonga.visor.core.assistant.isLiveModelId
 import com.macedonga.visor.core.assistant.listModels
 import com.macedonga.visor.core.assistant.previewSpeech
-import com.macedonga.visor.core.media.localNetworkAllowed
 import com.macedonga.visor.core.assistant.speechVoices
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.design.Visor
+import com.macedonga.visor.core.media.localNetworkAllowed
 import com.macedonga.visor.core.settings.GlassesSettings
 import com.macedonga.visor.language.VOICE_KEY
 import com.macedonga.visor.language.isPhoneVoice
