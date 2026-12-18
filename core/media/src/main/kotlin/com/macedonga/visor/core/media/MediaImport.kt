@@ -606,7 +606,7 @@ class MediaImport(
     fun finishAgain(input: File, handle: String, output: File, landscape: Boolean, steadiness: Int): String {
         val logs = index.originals(handle)
         val done = finishVideo(context, input, output, File(logs, Assembly.IMU), File(logs, Assembly.FRAMES), steadiness, landscape, { steadyOnPhone() }, steadiedOnGlasses)
-        return done?.let { "steadied ${it.steadied}, landscape ${it.landscape}" } ?: "nothing to do"
+        return done?.let { "steadied ${it.steadied}, landscape ${it.landscape}, hyperlapsed ${it.hyperlapsed}" } ?: "nothing to do"
     }
 
     /**
