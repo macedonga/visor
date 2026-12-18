@@ -90,7 +90,7 @@ fun FlagsScreen(model: FlagsViewModel = hiltViewModel()) {
         light = 0.3f,
         actions = {
             if (state.busy != null) Spinner(Modifier.padding(horizontal = 13.dp))
-            else if (ready && state.params.isNotEmpty()) RoundIcon(VisorIcons.Refresh, stringResource(R.string.advanced_read_again), { model.config.read() })
+            else if (ready && state.params.isNotEmpty()) RoundIcon(VisorIcons.Refresh, stringResource(R.string.advanced_read_again), { model.config.read(asked = true) })
         },
         sheet = {
             details?.let { n ->
@@ -112,7 +112,7 @@ fun FlagsScreen(model: FlagsViewModel = hiltViewModel()) {
         if (state.params.isEmpty()) {
             item(key = "read") {
                 Row(Modifier.padding(horizontal = SIDE).padding(top = 14.dp)) {
-                    ActionPill(stringResource(R.string.flags_read), { model.config.read() }, enabled = idle)
+                    ActionPill(stringResource(R.string.flags_read), { model.config.read(asked = true) }, enabled = idle)
                 }
             }
         } else {
@@ -161,7 +161,13 @@ fun FlagsScreen(model: FlagsViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun busyText(b: ConfigBusy) = stringResource(if (b == ConfigBusy.READING) R.string.flags_busy_reading else R.string.features_sending)
+private fun busyText(b: ConfigBusy) = stringResource(
+    when (b) {
+        ConfigBusy.READING -> R.string.flags_busy_reading
+        ConfigBusy.READING_FULL -> R.string.flags_busy_reading_full
+        ConfigBusy.SENDING -> R.string.features_sending
+    },
+)
 
 @Composable
 private fun noteText(n: ConfigNote) = when (n.kind) {

@@ -431,6 +431,7 @@
     <string name="flags_read">Read from the glasses</string>
     <string name="flags_last_read">Last read</string>
     <string name="flags_busy_reading">Reading from the glasses…</string>
+    <string name="flags_busy_reading_full">Reading from the glasses. They send their whole bug report, so this takes a few minutes over Bluetooth.</string>
     <string name="flags_all">Every flag</string>
     <string name="flags_search">Search by name</string>
     <plurals name="flags_more">

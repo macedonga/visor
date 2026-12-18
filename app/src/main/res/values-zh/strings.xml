@@ -420,6 +420,7 @@
     <string name="flags_read">从眼镜读取</string>
     <string name="flags_last_read">上次读取</string>
     <string name="flags_busy_reading">正在从眼镜读取…</string>
+    <string name="flags_busy_reading_full">正在从眼镜读取。眼镜会发送完整的问题报告，通过蓝牙需要几分钟。</string>
     <string name="flags_all">全部标志</string>
     <string name="flags_search">按名称搜索</string>
     <plurals name="flags_more">
