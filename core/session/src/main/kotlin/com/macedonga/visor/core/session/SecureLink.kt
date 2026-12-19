@@ -1,5 +1,6 @@
 package com.macedonga.visor.core.session
 
+import com.macedonga.visor.core.protocol.AirShieldCipher
 import com.macedonga.visor.core.protocol.AuthenticationException
 import com.macedonga.visor.core.protocol.Ecdh
 import com.macedonga.visor.core.protocol.EnableEncryption
@@ -262,7 +263,9 @@ class SecureLink(private val transport: Transport) {
             withContext(NonCancellable) {
                 var at = 0
                 do {
-                    val end = minOf(plaintext.size, at + FRAME_PLAINTEXT)
+                    var end = minOf(plaintext.size, at + FRAME_PLAINTEXT)
+                    // As the glasses do: a last byte that would be taken for a pad goes in a frame of its own.
+                    if (AirShieldCipher.endsLikePad(plaintext.copyOfRange(at, end))) end--
                     // Framing.pack adds the 0x40 type byte: [0x40][8B tag][1B blockCount][ct].
                     txTransport.send(Framing.pack(FrameType.DATA, 0, crypto.seal(plaintext.copyOfRange(at, end))))
                     at = end
