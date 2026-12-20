@@ -61,11 +61,12 @@ class DesktopLibrary @Inject constructor(
         return next.values.map { it.described }
     }
 
-    private suspend fun current(): Map<String, Entry> = built.ifEmpty { items(); built }
+    // A key the last list does not hold may be newer than it: list once more before saying it is gone.
+    private suspend fun entry(key: String): Entry? = built[key] ?: run { items(); built[key] }
 
     override suspend fun thumb(key: String, px: Int): ByteArray? = withContext(Dispatchers.IO) {
         runCatching {
-            val item = current()[key]?.item ?: return@runCatching null
+            val item = entry(key)?.item ?: return@runCatching null
             val bitmap = item.phone?.let { context.contentResolver.loadThumbnail(it.uri, Size(px, px), null) }
                 ?: item.capture?.preview?.let { media.previews.value[it.id] }?.let { decodePreview(it, px) }
                 ?: return@runCatching null
@@ -79,7 +80,7 @@ class DesktopLibrary @Inject constructor(
 
     /** Not suspending: the door calls it on a background thread. */
     override fun open(key: String, part: String): LibraryFile? {
-        val entry = runBlocking { current() }[key] ?: return null
+        val entry = runBlocking { entry(key) } ?: return null
         val wanted = entry.described.parts.firstOrNull { it.name == part } ?: return null
         val item = entry.item
         if (part == Library.MAIN) {

@@ -31,10 +31,12 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -109,8 +111,10 @@ class DesktopDoor @Inject constructor(
     /** For the app's start: follows the linked computers for as long as the process lives. */
     fun start() {
         scope.launch {
-            combine(store.peers, server.offer) { peers, offer -> peers.isNotEmpty() || offer != null }.distinctUntilChanged().collect { wanted ->
-                if (wanted) open() else close()
+            combine(store.peers, server.offer) { peers, offer -> peers.isNotEmpty() || offer != null }.distinctUntilChanged().collectLatest { wanted ->
+                if (!wanted) return@collectLatest close()
+                // A busy port is tried again: whatever held it may be gone by then.
+                while (!open()) delay(REOPEN_MS)
             }
         }
         scope.launch {
@@ -154,17 +158,18 @@ class DesktopDoor @Inject constructor(
         server.drop(id)
     }
 
-    private fun open() {
-        if (server.running) return
+    private fun open(): Boolean {
+        if (server.running) return true
         try {
             server.start()
             _blocked.value = false
         } catch (e: IOException) {
+            if (!_blocked.value) log.add("Computers: the door did not open: ${e.message}")
             _blocked.value = true
-            log.add("Computers: the door did not open: ${e.message}")
-            return
+            return false
         }
         announce()
+        return true
     }
 
     private fun close() {
@@ -209,6 +214,7 @@ class DesktopDoor @Inject constructor(
 
         // No file takes longer; a lock that outlives a broken transfer ends here.
         private const val MOVING_LIMIT_MS = 60 * 60_000L
+        private const val REOPEN_MS = 20_000L
 
         /** What a linked computer may do: see the glasses, switch pairs, bring captures over and change settings. */
         val SCOPES: Set<Scope> = setOf(Scope.STATE, Scope.PAIRS, Scope.CAMERA, Scope.SETTINGS)

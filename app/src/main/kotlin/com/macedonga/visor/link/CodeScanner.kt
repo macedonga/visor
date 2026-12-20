@@ -118,7 +118,10 @@ fun CodeScanner(onRead: (String) -> Boolean, onClose: () -> Unit) {
         }
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
+        var gone = false
         future.addListener({
+            // Closed before the camera was ready: nothing is left to unbind it.
+            if (gone) return@addListener
             val cameras = runCatching { future.get() }.getOrNull() ?: return@addListener run { missing = true }
             provider = cameras
             val selector = focusing(cameras.availableCameraInfos) ?: return@addListener run { missing = true }
@@ -126,6 +129,7 @@ fun CodeScanner(onRead: (String) -> Boolean, onClose: () -> Unit) {
             missing = camera == null
         }, main)
         onDispose {
+            gone = true
             analysis.clearAnalyzer()
             provider?.unbind(preview, analysis)
             frames.shutdown()
