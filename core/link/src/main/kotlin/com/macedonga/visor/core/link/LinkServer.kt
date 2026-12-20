@@ -406,7 +406,7 @@ class LinkServer(
         wire.send(encode(BlobHeader.serializer(), BlobHeader(request.id, refusal = Refusal(code, message))))
 
     private fun served(): Map<String, Int> = Link.METHODS.filterKeys {
-        it != Link.SETTINGS_TOPICS || it in answers
+        it !in FROM_APP || it in answers
     } + answers.keys.filter { it !in Link.METHODS }.associateWith { 1 }
 
     private fun refresh() {
@@ -445,6 +445,9 @@ class LinkServer(
         const val BLOB_IDLE_MS = 120_000
         const val ACCEPT_PAUSE_MS = 500L
         const val FORGET_MS = 300L
+
+        // Answered by the app, when it gave an answer for them.
+        val FROM_APP = setOf(Link.SETTINGS_TOPICS, Link.HOME)
         val EMPTY = JsonObject(emptyMap())
 
         // A name comes from the other machine: one line, no control characters, not too long.

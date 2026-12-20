@@ -1,6 +1,7 @@
 link 1
 oldest 1
 port 7334
+method home.state 1
 method library.fetch 1
 method library.list 1
 method library.open 1

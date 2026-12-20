@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.core.link.Changed
+import com.macedonga.visor.core.link.HomeState
 import com.macedonga.visor.core.link.Link
 import com.macedonga.visor.core.link.LinkCode
 import com.macedonga.visor.core.link.LinkServer
@@ -56,6 +57,7 @@ class DesktopDoor @Inject constructor(
     kit: KitHost,
     library: DesktopLibrary,
     private val settings: DesktopSettings,
+    private val home: DesktopHome,
     private val pins: Pins,
     private val log: EventLog,
 ) {
@@ -63,7 +65,10 @@ class DesktopDoor @Inject constructor(
     private val store = LinkStore(File(context.filesDir, "link"))
     private val server = LinkServer(
         store, kit.dispatcher, { Caller(UID, it.name, network = true) }, library,
-        mapOf(Link.SETTINGS_TOPICS to { _: JsonElement? -> Json.encodeToJsonElement(SettingsTopics.serializer(), settings.topics()) }),
+        mapOf(
+            Link.SETTINGS_TOPICS to { _: JsonElement? -> Json.encodeToJsonElement(SettingsTopics.serializer(), settings.topics()) },
+            Link.HOME to { _: JsonElement? -> Json.encodeToJsonElement(HomeState.serializer(), home.state.value) },
+        ),
         app = BuildConfig.VERSION_NAME, name = ::phoneName, log = { log.add("Computers: $it") },
     )
 
@@ -132,6 +137,7 @@ class DesktopDoor @Inject constructor(
         }
         // Pins moved on the phone: the computer lays its settings out again.
         scope.launch { pins.ids.drop(1).collect { server.changed(Changed.SETTINGS) } }
+        scope.launch { home.state.drop(1).collect { server.changed(Changed.HOME) } }
     }
 
     /** Takes a scanned code or an opened link. False when it is not a computer's code. */
