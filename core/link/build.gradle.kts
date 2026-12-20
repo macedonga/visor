@@ -16,3 +16,13 @@ dependencies {
 
     implementation(libs.bouncycastle)
 }
+
+// The link's wire surface is kept in api/link.api. linkApiDump writes it; linkApiCheck fails a build that changed it.
+for ((task, verb) in listOf("linkApiDump" to "dump", "linkApiCheck" to "check")) {
+    tasks.register<JavaExec>(task) {
+        classpath = sourceSets["main"].runtimeClasspath
+        mainClass = "com.macedonga.visor.core.link.LinkApiKt"
+        args(verb, layout.projectDirectory.file("api/link.api").asFile.path)
+    }
+}
+tasks.named("check") { dependsOn("linkApiCheck") }

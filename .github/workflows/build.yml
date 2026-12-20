@@ -1,5 +1,6 @@
-# Builds the debug and release APKs on every push to main and every pull request.
-# There are no test suites: the glasses are the test. This only proves that the app still builds.
+# Builds the debug and release APKs and the desktop app on every push to main and every pull request.
+# There are no test suites: the glasses are the test. This only proves that both still build, and that the link
+# between them did not change without core/link/api/link.api saying so.
 name: Build
 
 on:
@@ -38,6 +39,9 @@ jobs:
 
       - name: Build the debug and release APKs
         run: ./gradlew :app:assembleDebug :app:assembleRelease
+
+      - name: Build the desktop app and check the link
+        run: ./gradlew :desktop:classes :core:link:linkApiCheck
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
