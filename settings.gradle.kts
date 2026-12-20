@@ -46,4 +46,5 @@ include(":core:media")
 include(":core:settings")
 include(":core:assistant")
 include(":core:design")
+include(":core:link")
 
