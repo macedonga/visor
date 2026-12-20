@@ -136,8 +136,11 @@ class KitRoutes @Inject constructor(
     fun routes(): Routes = Routes().apply {
         answer(Methods.GLASSES_STATUS) { _, _ -> glassesStatus(known()) }
         // Not before Visor has read its store: until then, no pair reads the same as none set up.
+        // The name and the product are read from the store, not from the state: a rename tells on its own.
         stream(Topics.GLASSES_STATUS) { _, _ ->
-            connection.state.filter { it.target != null || it.noGlasses }.map(::glassesStatus).distinctUntilChanged()
+            combine(connection.state.filter { it.target != null || it.noGlasses }, lastSeen.seen, lastSeen.product) { state, _, _ ->
+                glassesStatus(state)
+            }.distinctUntilChanged()
         }
         answer(Methods.GLASSES_PAIRS) { _, _ -> pairsNow() }
         stream(Topics.GLASSES_PAIRS) { _, _ ->
