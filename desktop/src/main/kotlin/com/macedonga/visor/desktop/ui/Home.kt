@@ -76,7 +76,8 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
         // One group, in the middle of the window however large it is: the pair over its light, the words under it,
         // its numbers and the card after them. The pair grows with the window, up to the size its picture holds.
-        val under = WORDS_ROOM + (if (facts) FACTS_ROOM else 0.dp) + CARD_ROOM
+        val readings = pair.battery != null || pair.case != null
+        val under = WORDS_ROOM + (if (readings) READINGS_ROOM else 0.dp) + (if (facts) FACTS_ROOM else 0.dp) + CARD_ROOM
         val pairWidth = min(min(maxWidth * 0.64f, (maxHeight - under) * 1.5f), MAX_PAIR).coerceAtLeast(320.dp)
         val pairHeight = pairWidth / STILL_ASPECT
         val top = ((maxHeight - pairHeight - under) * 0.44f).coerceAtLeast(16.dp)
@@ -93,8 +94,8 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
             Box(Modifier.size(pairWidth, pairHeight)) {
                 Pair(pair.pair?.look, pair.closed, pair.mood, light, Modifier.fillMaxSize())
             }
-            Column(Modifier.height(WORDS_ROOM), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(pair.name, style = Visor.type.title, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp).padding(horizontal = SIDE))
+            Column(Modifier.height(WORDS_ROOM + if (readings) READINGS_ROOM else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(pair.name, style = Visor.type.title, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = PAIR_GAP).padding(horizontal = SIDE))
                 val words = when {
                     pair.other -> pair.seen?.takeIf { it > 0 }?.let { T.seenAgo.fill(ago(it)) } ?: T.notConnected
                     !online -> T.notConnected
@@ -104,14 +105,14 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
                 Text(
                     words, style = Visor.type.body,
                     color = if (pair.mood == Mood.RECORDING && online) Visor.colors.signal else Visor.colors.textSecondary,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = 6.dp),
                 )
-                if (pair.battery != null || pair.case != null) Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
+                if (readings) Row(Modifier.padding(top = GROUP_GAP), horizontalArrangement = Arrangement.spacedBy(56.dp)) {
                     pair.battery?.let { Reading("$it%", T.glasses, low = pair.live && it <= CRITICAL_PERCENT && !pair.charging, pair.live, pair.charging) }
                     pair.case?.let { Reading("$it%", T.caseBattery, low = false, pair.live, pair.caseCharging) }
                 }
             }
-            if (facts) Box(Modifier.height(FACTS_ROOM).padding(horizontal = SIDE).widthIn(max = WIDE), contentAlignment = Alignment.TopCenter) {
+            if (facts) Box(Modifier.height(FACTS_ROOM).padding(top = GROUP_GAP).padding(horizontal = SIDE).widthIn(max = WIDE), contentAlignment = Alignment.TopCenter) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(CARD_RADIUS)).background(Visor.colors.raised)) {
                     val dash = "\u2014"
                     Fact(T.factFree, pair.freeMb?.let { sizeWords(it * 1_048_576L) } ?: dash, pair.live)
@@ -134,11 +135,11 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
                             connecting = false
                         }
                     },
-                    Modifier.padding(top = 6.dp), enabled = online, busy = connecting,
+                    Modifier.padding(top = CARD_GAP), enabled = online, busy = connecting,
                 )
             }
             AnimatedVisibility(importing, enter = fadeIn(tween(220)), exit = fadeOut(tween(160))) {
-                Card(Modifier.padding(horizontal = SIDE).widthIn(max = WIDE)) {
+                Card(Modifier.padding(top = CARD_GAP).padding(horizontal = SIDE).widthIn(max = WIDE)) {
                     // An import is said here, where it was asked for.
                     if (now != null || missed.isNotEmpty()) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { ImportWords(app, now, missed) }
@@ -158,10 +159,15 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
 // The phone's pool and the dip under the pair, in metres on its stage (0.21 x 0.058 and 0.17 x 0.02 of 0.256 m).
 private val POOL_METRES = Size(0.0538f, 0.0148f)
 private val CONTACT_METRES = Size(0.0435f, 0.0051f)
-// The name, the state and the batteries under the pair; the four numbers with their margin; the card after them.
-private val WORDS_ROOM = 150.dp
-private val FACTS_ROOM = 94.dp
-private val CARD_ROOM = 76.dp
+// Air between the pair and its name, between the groups under it, and before the card.
+private val PAIR_GAP = 40.dp
+private val GROUP_GAP = 36.dp
+private val CARD_GAP = 20.dp
+// The name and the state under the pair, the batteries, the four numbers, the card: each with the air above it.
+private val WORDS_ROOM = 100.dp
+private val READINGS_ROOM = 106.dp
+private val FACTS_ROOM = 112.dp
+private val CARD_ROOM = 92.dp
 private val WIDE = 600.dp
 // The still is drawn sharp up to here.
 private val MAX_PAIR = 960.dp
