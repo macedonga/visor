@@ -17,7 +17,7 @@ import java.io.File
 /** Everything that lives as long as the app does. With [fake], the phone is one made of nothing on this computer. */
 class App(dir: File, fake: Boolean) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    internal val fakePhone = if (fake) FakePhone(dir).also { it.start() } else null
+    private val fakePhone = if (fake) FakePhone(dir).also { it.start() } else null
     val store = LinkStore(dir)
     val dialer = Dialer(store.identity, Platform.version, Platform.computerName, Platform.osName)
     val link = if (fakePhone != null) {
