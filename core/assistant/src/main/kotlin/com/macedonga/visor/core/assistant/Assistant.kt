@@ -1633,7 +1633,13 @@ class Assistant(
         }
         val toolset = brain.liveTools(locale, note, hasCamera = hasCamera, capturePhoto = capturePhoto)
         val session = LiveModelSession(scope, c, locale, toolset, LiveAudioPlayout(), frameGrabber, onSessionFailed = { onFailed() })
-        session.start()
+        // Nothing holds a session whose start failed or was cancelled, so it must close here or Gemini keeps resuming it.
+        try {
+            session.start()
+        } catch (e: Throwable) {
+            session.close()
+            throw e
+        }
         return session
     }
 
