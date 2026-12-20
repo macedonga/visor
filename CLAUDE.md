@@ -36,6 +36,7 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
 - A key hint's salt says its own length: the high nibble of its first byte is the length minus one (3 for four
   bytes). With a random first byte the Display matches no key, and svc151 answers error 2.
 - Framing is `4 + length`, not `header_len + length`.
+- A block-aligned frame gets no pad. A whole block of `0xD0` after it makes a Gen 1 on firmware 109 drop the link.
 - Trust is signed with `NONEwithECDSA` over a prehashed digest, coordinates fixed at 32 bytes,
   `s` low-half. Any mistake shows up as `0x1043 INVALID_APP_IDENTITY`.
 - Airship: accepting a file (or refusing it) must end with a drop on type 7, or the glasses'
