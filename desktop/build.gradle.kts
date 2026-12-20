@@ -37,6 +37,8 @@ dependencies {
 
     // The code the phone reads.
     implementation(libs.zxing.core)
+    // Videos and live photos, played by the system's own decoders.
+    implementation(libs.compose.media.player)
     implementation(libs.jna)
     implementation(libs.jna.platform)
     // A phone made of nothing, for working on the app without one.

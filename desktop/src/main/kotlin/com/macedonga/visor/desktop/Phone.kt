@@ -1,6 +1,7 @@
 package com.macedonga.visor.desktop
 
 import com.macedonga.visor.core.link.Changed
+import com.macedonga.visor.core.link.HomeState
 import com.macedonga.visor.core.link.LibraryFetch
 import com.macedonga.visor.core.link.LibraryFetching
 import com.macedonga.visor.core.link.LibraryItem
@@ -59,6 +60,11 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
     /** How the phone lays the settings out. Null until the phone said. */
     val layout: StateFlow<SettingsTopics?> = _layout.asStateFlow()
 
+    private val _home = MutableStateFlow<HomeState?>(null)
+
+    /** What the phone's Home says of the glasses. Null for a phone that does not say. */
+    val home: StateFlow<HomeState?> = _home.asStateFlow()
+
     private val _library = MutableStateFlow<List<LibraryItem>?>(null)
 
     /** The phone's gallery, newest first. Null until it was read once. */
@@ -91,6 +97,7 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
                     _pairs.value = emptyList()
                     _settings.value = emptyMap()
                     _layout.value = null
+                    _home.value = null
                     _library.value = null
                     _arriving.value = emptyMap()
                     _failed.value = emptySet()
@@ -137,7 +144,9 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
             }
         }
         launch { readLayout(session) }
+        launch { readHome(session) }
         launch { readLibrary(session) }
+        launch { session.changes.filter { it == Changed.HOME }.conflate().collect { readHome(session) } }
         launch { session.changes.filter { it == Changed.SETTINGS }.conflate().collect { readLayout(session) } }
         launch {
             session.changes.filter { it == Changed.LIBRARY }.conflate().collect {
@@ -149,6 +158,10 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
 
     private suspend fun readLayout(session: LinkSession) = quietly {
         if (session.serves(Link.SETTINGS_TOPICS)) _layout.value = JSON.decodeFromJsonElement(SettingsTopics.serializer(), session.call(Link.SETTINGS_TOPICS))
+    }
+
+    private suspend fun readHome(session: LinkSession) = quietly {
+        if (session.serves(Link.HOME)) _home.value = JSON.decodeFromJsonElement(HomeState.serializer(), session.call(Link.HOME))
     }
 
     private suspend fun readLibrary(session: LinkSession) = quietly {

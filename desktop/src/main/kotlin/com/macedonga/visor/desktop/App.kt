@@ -32,6 +32,8 @@ class App(dir: File, fake: Boolean) {
     val phone = Phone(link, scope)
     val importer = Importer(phone, dialer, prefs, ledger, scope)
     val thumbs = Thumbs(phone, dialer, scope)
+    val views = Views(phone, dialer, ledger, if (fake) File(dir, "cache") else File(Platform.cache, "view"))
+    val player = Player(scope)
     val updates = Updates(Platform.version, scope)
 
     fun start() {
@@ -56,6 +58,7 @@ class App(dir: File, fake: Boolean) {
     }
 
     fun close() {
+        player.close()
         scope.cancel()
         fakePhone?.stop()
     }

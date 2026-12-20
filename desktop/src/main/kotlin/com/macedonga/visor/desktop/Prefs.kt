@@ -21,6 +21,10 @@ data class Choices(
     val originals: Boolean = false,
     /** Closing the window leaves Visor in the tray. */
     val background: Boolean = false,
+    /** The viewer shows the details beside the picture. */
+    val details: Boolean = false,
+    /** How wide a picture is in the gallery, in dp. */
+    val tile: Int = 176,
     val width: Int = 1120,
     val height: Int = 760,
     val maximized: Boolean = false,

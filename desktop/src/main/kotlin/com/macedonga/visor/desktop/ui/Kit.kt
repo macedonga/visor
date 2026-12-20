@@ -1,5 +1,8 @@
 package com.macedonga.visor.desktop.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.TooltipArea
+import androidx.compose.foundation.TooltipPlacement
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -17,6 +20,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -25,6 +30,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -54,6 +61,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.desktop.T
@@ -101,19 +109,44 @@ fun Spinner(size: Dp = 18.dp, color: Color = Visor.colors.textPrimary) {
     CircularProgressIndicator(Modifier.size(size), color = color, strokeWidth = 2.dp, trackColor = Color.Transparent)
 }
 
-/** A round button holding one icon. */
+/** A round button holding one icon. Resting on it says what it does, and the [keys] that do the same. */
 @Composable
-fun RoundIcon(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 34.dp, tint: Color = Visor.colors.textPrimary, fill: Color = Color.Transparent) {
+fun RoundIcon(
+    icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 34.dp,
+    tint: Color = Visor.colors.textPrimary, fill: Color = Color.Transparent, keys: String? = null,
+) {
     val touch = remember { MutableInteractionSource() }
     val hovered by touch.collectIsHoveredAsState()
-    Box(
-        modifier.size(size).clip(CircleShape).background(if (hovered) HOVER.compositeOver(fill) else fill)
-            .hoverable(touch).pointerHoverIcon(PointerIcon.Hand)
-            .clickable(interactionSource = touch, indication = null, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, description, Modifier.size(size * 0.56f), tint = tint)
+    Hint(description, keys, modifier) {
+        Box(
+            Modifier.size(size).clip(CircleShape).background(if (hovered) HOVER.compositeOver(fill) else fill)
+                .hoverable(touch).pointerHoverIcon(PointerIcon.Hand)
+                .clickable(interactionSource = touch, indication = null, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, description, Modifier.size(size * 0.56f), tint = tint)
+        }
     }
+}
+
+/** What the thing under the pointer does, once the pointer has rested on it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Hint(text: String, keys: String? = null, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    TooltipArea(
+        tooltip = {
+            Row(
+                Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF2A2A2D)).padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text, style = Visor.type.label, color = Visor.colors.textPrimary)
+                if (keys != null) Text(keys, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 10.dp))
+            }
+        },
+        modifier = modifier, delayMillis = 550,
+        tooltipPlacement = TooltipPlacement.CursorPoint(offset = DpOffset(0.dp, 18.dp)),
+        content = content,
+    )
 }
 
 private fun Color.compositeOver(under: Color): Color {
@@ -315,6 +348,21 @@ fun PageTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable
     Row(modifier.fillMaxWidth().padding(top = 26.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = Visor.type.title, color = Visor.colors.textPrimary, modifier = Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = trailing)
+    }
+}
+
+/**
+ * A page that is read, not looked at: a column as wide as it reads well, in the middle of whatever room the window
+ * gives it. A list stretched across a wide screen puts a row's name and its switch a metre apart.
+ */
+@Composable
+fun PageColumn(max: Dp, scrolls: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxSize().background(Visor.colors.canvas).then(if (scrolls) Modifier.verticalScroll(scroll) else Modifier), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = max + SIDE * 2).fillMaxWidth().then(if (scrolls) Modifier.padding(bottom = 96.dp) else Modifier.fillMaxHeight()).padding(horizontal = SIDE),
+            content = content,
+        )
     }
 }
 
