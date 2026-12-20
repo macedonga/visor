@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="computers_title">电脑</string>
+    <string name="computers_link">连接电脑</string>
+    <string name="computers_get">在 visor.macedonga.com/desktop 获取电脑版 Visor</string>
+    <string name="computers_ask_title">连接这台电脑？</string>
+    <string name="computers_ask_text">它会获取你的照片和视频，并可以更改眼镜的设置。</string>
+    <string name="computers_ask_confirm">连接</string>
+    <string name="computers_waiting">正在等待电脑</string>
+    <string name="computers_no_answer">电脑没有响应。它必须与手机连接同一个 Wi-Fi。</string>
+    <string name="computers_connected">已连接</string>
+    <string name="computers_unlink">断开连接</string>
+    <string name="computers_unlink_title">断开与 %1$s 的连接？</string>
+    <string name="computers_scan_hint">将相机对准电脑上的二维码</string>
+    <string name="computers_other_code">这不是电脑的二维码</string>
+    <string name="computers_no_camera">相机不可用</string>
+    <string name="computers_torch">手电筒</string>
+    <string name="computers_camera_denied">Visor 需要相机来读取二维码。</string>
+    <string name="computers_network_denied">Visor 需要本地网络才能连接电脑。</string>
+    <string name="computers_port_taken">手机上的另一个应用正在使用 7334 端口。</string>
+    <string name="search_words_computers">computer,desktop,pc,mac,windows,linux,laptop,qr,code,link,电脑,二维码,连接</string>
+</resources>

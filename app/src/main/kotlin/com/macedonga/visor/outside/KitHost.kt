@@ -15,6 +15,7 @@ import com.macedonga.visor.kit.server.Gate
 import com.macedonga.visor.kit.server.KitServer
 import com.macedonga.visor.kit.server.McpAdapter
 import com.macedonga.visor.kit.server.ShellServer
+import com.macedonga.visor.link.DesktopDoor
 import com.macedonga.visor.log.EventLog
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.IOException
@@ -52,6 +53,8 @@ class KitHost @Inject constructor(
 
         override fun granted(caller: Caller): Set<Scope> = when {
             caller.uid == KitWebApps.WEB_UID -> webApps.scopesOf(caller.packageName)
+            // Visor on a linked computer: the person linked it by its code, so it asks for nothing more.
+            caller.uid == DesktopDoor.UID -> DesktopDoor.SCOPES
             caller.network -> clients.scopesOf(caller.packageName)
             else -> grants.scopesOf(caller.packageName)
         }
@@ -69,7 +72,8 @@ class KitHost @Inject constructor(
         }
     }
 
-    private val dispatcher = Dispatcher(BuildConfig.VERSION_NAME, gate, routes.routes(), log::add)
+    /** Also behind the door for linked computers. */
+    val dispatcher = Dispatcher(BuildConfig.VERSION_NAME, gate, routes.routes(), log::add)
     val server = KitServer(dispatcher)
     private val shell = ShellServer(dispatcher)
     private val mcp = McpAdapter(dispatcher, "Visor", BuildConfig.VERSION_NAME)

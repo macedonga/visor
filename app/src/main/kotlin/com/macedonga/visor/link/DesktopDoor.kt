@@ -1,0 +1,222 @@
+@file:OptIn(KitInternal::class)
+
+package com.macedonga.visor.link
+
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import com.macedonga.visor.BuildConfig
+import com.macedonga.visor.core.link.Changed
+import com.macedonga.visor.core.link.Link
+import com.macedonga.visor.core.link.LinkCode
+import com.macedonga.visor.core.link.LinkServer
+import com.macedonga.visor.core.link.LinkStore
+import com.macedonga.visor.core.link.Peer
+import com.macedonga.visor.core.link.SettingsTopics
+import com.macedonga.visor.kit.protocol.KitInternal
+import com.macedonga.visor.kit.protocol.Scope
+import com.macedonga.visor.kit.server.Caller
+import com.macedonga.visor.log.EventLog
+import com.macedonga.visor.outside.KitHost
+import com.macedonga.visor.settings.Pins
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+
+/**
+ * The door for Visor on a computer. The phone keeps the glasses; a linked computer dials this door over the local
+ * network and works them through the kit, as a program on the network door does, with a fixed set of scopes. The door
+ * is open only while a computer is linked or one is about to be.
+ */
+@Singleton
+class DesktopDoor @Inject constructor(
+    @ApplicationContext private val context: Context,
+    kit: KitHost,
+    library: DesktopLibrary,
+    private val settings: DesktopSettings,
+    private val pins: Pins,
+    private val log: EventLog,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val store = LinkStore(File(context.filesDir, "link"))
+    private val server = LinkServer(
+        store, kit.dispatcher, { Caller(UID, it.name, network = true) }, library,
+        mapOf(Link.SETTINGS_TOPICS to { _: JsonElement? -> Json.encodeToJsonElement(SettingsTopics.serializer(), settings.topics()) }),
+        app = BuildConfig.VERSION_NAME, name = ::phoneName, log = { log.add("Computers: $it") },
+    )
+
+    /** The linked computers. */
+    val computers: StateFlow<List<Peer>> = store.peers
+
+    /** The ids of the ones connected now. */
+    val connected: StateFlow<Set<String>> = server.connected
+
+    /** A computer that just linked. */
+    val linked: SharedFlow<Peer> = server.linked
+
+    private val _asked = MutableStateFlow<LinkCode?>(null)
+
+    /** A code that was read, until the person says whether to link its computer. */
+    val asked: StateFlow<LinkCode?> = _asked.asStateFlow()
+
+    /** True while the phone waits for the computer whose code it read. */
+    val waiting: StateFlow<Boolean> = MutableStateFlow(false).also { waiting ->
+        scope.launch { server.offer.map { it != null }.collect { waiting.value = it } }
+    }
+
+    private val _blocked = MutableStateFlow(false)
+
+    /** The door's port is taken by something else on the phone. */
+    val blocked: StateFlow<Boolean> = _blocked.asStateFlow()
+
+    private val nsd = context.getSystemService(NsdManager::class.java)
+    private var announced: NsdManager.RegistrationListener? = null
+
+    // Files on their way to a computer: the Wi-Fi must not doze off under them.
+    private val wifi by lazy {
+        context.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "visor:computers").apply {
+            setReferenceCounted(false)
+        }
+    }
+
+    // And the processor must not sleep between two blocks of a file while the screen is off.
+    private val awake by lazy {
+        context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "visor:computers").apply {
+            setReferenceCounted(false)
+        }
+    }
+
+    /** For the app's start: follows the linked computers for as long as the process lives. */
+    fun start() {
+        scope.launch {
+            combine(store.peers, server.offer) { peers, offer -> peers.isNotEmpty() || offer != null }.distinctUntilChanged().collectLatest { wanted ->
+                if (!wanted) return@collectLatest close()
+                // A busy port is tried again: whatever held it may be gone by then.
+                while (!open()) delay(REOPEN_MS)
+            }
+        }
+        scope.launch {
+            server.moving.map { it > 0 }.distinctUntilChanged().collect { moving ->
+                runCatching {
+                    if (moving) {
+                        wifi.acquire()
+                        awake.acquire(MOVING_LIMIT_MS)
+                    } else {
+                        if (wifi.isHeld) wifi.release()
+                        if (awake.isHeld) awake.release()
+                    }
+                }
+            }
+        }
+        // Pins moved on the phone: the computer lays its settings out again.
+        scope.launch { pins.ids.drop(1).collect { server.changed(Changed.SETTINGS) } }
+    }
+
+    /** Takes a scanned code or an opened link. False when it is not a computer's code. */
+    fun read(text: String): Boolean {
+        _asked.value = LinkCode.parse(text) ?: return false
+        return true
+    }
+
+    /** The person said yes: the computer may link for the next two minutes. */
+    fun accept() {
+        val code = _asked.value ?: return
+        _asked.value = null
+        server.offer(code)
+    }
+
+    fun decline() {
+        _asked.value = null
+    }
+
+    fun stopWaiting() = server.withdraw()
+
+    fun unlink(id: String) {
+        store.remove(id)
+        server.drop(id)
+    }
+
+    private fun open(): Boolean {
+        if (server.running) return true
+        try {
+            server.start()
+            _blocked.value = false
+        } catch (e: IOException) {
+            if (!_blocked.value) log.add("Computers: the door did not open: ${e.message}")
+            _blocked.value = true
+            return false
+        }
+        announce()
+        return true
+    }
+
+    private fun close() {
+        server.stop()
+        _blocked.value = false
+        announced?.let { runCatching { nsd?.unregisterService(it) } }
+        announced = null
+    }
+
+    // So the computer finds the phone by name on the network instead of knocking on every address.
+    private fun announce() {
+        val info = NsdServiceInfo().apply {
+            serviceName = "Visor ${store.identity.id}"
+            serviceType = Link.SERVICE
+            port = server.port
+            setAttribute("id", store.identity.id)
+        }
+        val listener = object : NsdManager.RegistrationListener {
+            override fun onServiceRegistered(info: NsdServiceInfo) = Unit
+            override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
+            override fun onUnregistrationFailed(info: NsdServiceInfo, error: Int) = Unit
+            override fun onRegistrationFailed(info: NsdServiceInfo, error: Int) {
+                log.add("Computers: the door is not announced on the network ($error)")
+            }
+        }
+        try {
+            nsd?.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+            announced = listener
+        } catch (e: RuntimeException) {
+            // Without it the computer still finds the door by its last address or by a sweep.
+            log.add("Computers: the door is not announced on the network: ${e.message}")
+        }
+    }
+
+    private fun phoneName(): String =
+        runCatching { Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: Build.MODEL.orEmpty().ifBlank { "Phone" }
+
+    companion object {
+        /** The uid a linked computer's calls carry, next to the network door's -1 and a web app's -2. */
+        const val UID = -3
+
+        // No file takes longer; a lock that outlives a broken transfer ends here.
+        private const val MOVING_LIMIT_MS = 60 * 60_000L
+        private const val REOPEN_MS = 20_000L
+
+        /** What a linked computer may do: see the glasses, switch pairs, bring captures over and change settings. */
+        val SCOPES: Set<Scope> = setOf(Scope.STATE, Scope.PAIRS, Scope.CAMERA, Scope.SETTINGS)
+    }
+}

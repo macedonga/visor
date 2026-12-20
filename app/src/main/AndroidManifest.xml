@@ -45,7 +45,13 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
+    <!-- Reads the code a computer shows, to link Visor on it. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Keeps the Wi-Fi awake while files go to a linked computer. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
@@ -109,6 +115,13 @@
             <!-- A long press on the Quick Settings tile opens the app. -->
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+            <!-- The code Visor shows on a computer: any camera app that reads it opens the link here. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="visor.macedonga.com" android:pathPrefix="/link" />
             </intent-filter>
             <meta-data
                 android:name="android.app.shortcuts"

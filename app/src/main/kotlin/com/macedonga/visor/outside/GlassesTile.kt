@@ -13,8 +13,8 @@ import android.service.quicksettings.TileService
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
 import com.macedonga.visor.connection.GlassesService
+import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.home.moodWords
-import com.macedonga.visor.stage.Mood
 import com.macedonga.visor.ui.allows
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject

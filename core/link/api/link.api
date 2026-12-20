@@ -1,0 +1,88 @@
+link 1
+oldest 1
+port 7334
+method library.list 1
+method library.open 1
+method library.thumb 1
+method link.forget 1
+method link.ping 1
+method settings.topics 1
+type Greeting
+  link Int
+  oldest Int
+  app String
+  channel String
+  id String
+  name String
+  os String optional
+  proof String? optional
+type Answer
+  link Int
+  oldest Int
+  app String
+  id String optional
+  name String optional
+  methods LinkedHashMap optional
+  proof String? optional
+  refusal Refusal? optional
+type Refusal
+  code String
+  message String
+type Changed
+  what String
+type LibraryQuery
+  after String? optional
+  limit Int optional
+type LibraryPage
+  items ArrayList
+  next String? optional
+  total Int optional
+type LibraryItem
+  key String
+  type String
+  time Long
+  name String
+  mime String
+  size Long optional
+  width Int optional
+  height Int optional
+  durationMs Long optional
+  capture String? optional
+  onPhone Boolean optional
+  favorite Boolean optional
+  parts ArrayList optional
+type LibraryPart
+  name String
+  file String
+  size Long
+type SettingsTopics
+  product Int? optional
+  topics ArrayList optional
+  pins ArrayList optional
+  notes LinkedHashMap optional
+type SettingsTopic
+  id String
+  title String
+  sections ArrayList optional
+type SettingsSection
+  title String? optional
+  keys ArrayList optional
+type SettingNote
+  label String? optional
+  note String? optional
+  invert Boolean optional
+type BlobRequest
+  id Long
+  get String
+  key String
+  part String optional
+  px Int optional
+  from Long optional
+type BlobHeader
+  id Long
+  size Long optional
+  from Long optional
+  name String optional
+  mime String optional
+  modified Long optional
+  refusal Refusal? optional

@@ -44,6 +44,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.IntOffset
+import com.macedonga.visor.core.design.LightLook
 import com.macedonga.visor.ui.animationsOff
 import kotlin.math.abs
 import kotlin.math.roundToInt

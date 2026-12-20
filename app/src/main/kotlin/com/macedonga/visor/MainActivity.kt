@@ -15,6 +15,7 @@ import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesLink
 import com.macedonga.visor.core.design.VisorTheme
 import com.macedonga.visor.core.session.LinkState
+import com.macedonga.visor.link.DesktopDoor
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.phone.askCompanionOnce
 import com.macedonga.visor.phone.observeCompanions
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var updates: Updates
     @Inject lateinit var connection: GlassesConnection
     @Inject lateinit var log: EventLog
+    @Inject lateinit var computers: DesktopDoor
 
     private val association = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { }
 
@@ -45,7 +47,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val open = if (savedInstanceState == null) intent?.getStringExtra(EXTRA_OPEN) else null
+        val open = if (savedInstanceState == null) intent?.let { it.getStringExtra(EXTRA_OPEN) ?: computerOf(it) } else null
         open?.let(::take)
         // The mark opens the app where the system splash leaves it, unless the launch goes straight somewhere else.
         val mark = savedInstanceState == null && open == null
@@ -71,8 +73,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra(EXTRA_OPEN)?.let(::take)
+        (intent.getStringExtra(EXTRA_OPEN) ?: computerOf(intent))?.let(::take)
     }
+
+    // A computer's code, read by a camera app or opened from the site: the Computers page asks whether to link it.
+    private fun computerOf(intent: Intent): String? =
+        intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.takeIf(computers::read)?.let { OPEN_COMPUTERS }
 
     // The update notification comes here, not to the browser: a PendingIntent stays explicit.
     private fun take(open: String) {
@@ -86,5 +92,6 @@ class MainActivity : ComponentActivity() {
         const val OPEN_LIVE = "live"
         const val OPEN_META_AI = "metaai"
         const val OPEN_ACCOUNTS = "accounts"
+        const val OPEN_COMPUTERS = "computers"
     }
 }

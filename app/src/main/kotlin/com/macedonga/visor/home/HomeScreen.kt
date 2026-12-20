@@ -80,7 +80,10 @@ import com.macedonga.visor.core.connection.hasCamera
 import com.macedonga.visor.core.connection.isDisplayBuild
 import com.macedonga.visor.core.connection.isDisplayProduct
 import com.macedonga.visor.core.connection.productId
+import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.design.Visor
+import com.macedonga.visor.core.design.ghostLook
+import com.macedonga.visor.core.design.lookOf
 import com.macedonga.visor.core.media.Albums
 import com.macedonga.visor.core.media.Capture
 import com.macedonga.visor.core.media.LiveStream
@@ -100,7 +103,6 @@ import com.macedonga.visor.stage.Choreography
 import com.macedonga.visor.stage.HOME_STRIP
 import com.macedonga.visor.stage.HOME_STRIP_SCALE
 import com.macedonga.visor.stage.LocalStage
-import com.macedonga.visor.stage.Mood
 import com.macedonga.visor.stage.SETTLE_EASE
 import com.macedonga.visor.stage.SHEET_RADIUS
 import com.macedonga.visor.stage.STAGE_ASPECT
@@ -108,9 +110,7 @@ import com.macedonga.visor.stage.StageDebug
 import com.macedonga.visor.stage.StageLight
 import com.macedonga.visor.stage.StagePages
 import com.macedonga.visor.stage.closedOf
-import com.macedonga.visor.stage.ghostLook
 import com.macedonga.visor.stage.liveliness
-import com.macedonga.visor.stage.lookOf
 import com.macedonga.visor.stage.modelled
 import com.macedonga.visor.stage.moodOf
 import com.macedonga.visor.stage.sheetShape

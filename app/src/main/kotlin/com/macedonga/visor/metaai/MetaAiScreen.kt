@@ -56,6 +56,7 @@ import com.macedonga.visor.R
 import com.macedonga.visor.core.assistant.ON_GLASSES
 import com.macedonga.visor.core.assistant.TurnRecord
 import com.macedonga.visor.core.assistant.date
+import com.macedonga.visor.core.design.LightFrame
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.gallery.clockTime
 import com.macedonga.visor.gallery.dayTitle
@@ -71,7 +72,6 @@ import com.macedonga.visor.settings.TopBar
 import com.macedonga.visor.settings.UndoPill
 import com.macedonga.visor.settings.VisorSheet
 import com.macedonga.visor.stage.AnimateLight
-import com.macedonga.visor.stage.LightFrame
 import com.macedonga.visor.stage.LightPool
 import com.macedonga.visor.ui.VisorIcons
 import com.macedonga.visor.ui.asHeading

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.macedonga.visor.core.design.LightLook
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.settings.BAR
 import com.macedonga.visor.settings.TopBar

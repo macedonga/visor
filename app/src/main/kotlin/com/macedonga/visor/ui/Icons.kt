@@ -39,6 +39,9 @@ object VisorIcons {
 
     val Chevron = icon("M10 6.5l5.5 5.5-5.5 5.5")
 
+    /** A screen on its foot: Visor on a computer. */
+    val Computer = icon("M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z", "M12 16.5V20", "M8.5 20h7")
+
     val Glasses = icon(
         "M7 13m-3.3 0a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0",
         "M17 13m-3.3 0a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0",

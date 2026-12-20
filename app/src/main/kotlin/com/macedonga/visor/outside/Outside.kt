@@ -3,6 +3,7 @@ package com.macedonga.visor.outside
 import android.content.Context
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesState
+import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.identity.IdentityStore
 import com.macedonga.visor.core.media.Albums
 import com.macedonga.visor.core.media.LiveStream
@@ -18,7 +19,6 @@ import com.macedonga.visor.home.moments
 import com.macedonga.visor.home.recentShots
 import com.macedonga.visor.home.restingMood
 import com.macedonga.visor.home.shownBattery
-import com.macedonga.visor.stage.Mood
 import com.macedonga.visor.stage.moodOf
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject

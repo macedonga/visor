@@ -17,8 +17,11 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
   read from a bug report, written back as mctables on airship `mobileconfig`).
 - `core/settings`: glasses settings over svc31 and RLDrive (svc33), the catalogue `settings_ui.json`, contacts.
 - `core/assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model.
-- `core/design`: colours and type.
-- `app`: `GlassesService`, the screens (`VisorNav`), the event log, setup, media import.
+- `core/design`: colours, type and the light, shared with the desktop (Kotlin Multiplatform).
+- `core/link`: the link to Visor on a computer: pairing by a code, the phone's door (TLS, port 7334), the
+  computer's dialer. Plain JVM. Its wire surface is kept in `core/link/api/link.api`.
+- `app`: `GlassesService`, the screens (`VisorNav`), the event log, setup, media import, the door for computers (`link/`).
+- `desktop`: Visor for Windows, macOS and Linux (Compose Multiplatform). A client of the phone, which keeps the glasses.
 - `shared`: the iPhone app's framework, `VisorCore`: `VisorClient` over the multiplatform modules, and the iPhone's
   CoreBluetooth link.
 - `iosApp`: the SwiftUI app. Its Xcode project is generated from `project.yml`.
@@ -80,6 +83,10 @@ iPhone: the Kotlin compiles on any host (`./gradlew :shared:compileKotlinIosArm6
     cd iosApp && xcodegen && open Visor.xcodeproj
 
 Xcode's build runs `:shared:embedAndSignAppleFrameworkForXcode` for `VisorCore`. CI builds it for the simulator.
+
+Desktop: `./gradlew :desktop:run`, with `--args="--fake"` for a phone made of nothing. `:desktop:packageExe`
+(`packageDmg`, `packageDeb`) builds an unsigned installer on the system it is for. After a change to the link that is
+meant, `./gradlew :core:link:linkApiDump` and commit the file; an old method or field stays for released Visors.
 
 Releases: push a tag `vX.Y.Z`. `.github/workflows/release.yml` builds the APK, signs it with the key in the repo
 secrets and publishes it. Run it by hand for a draft. A release key never goes in the repo.

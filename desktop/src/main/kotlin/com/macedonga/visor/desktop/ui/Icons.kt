@@ -1,0 +1,51 @@
+package com.macedonga.visor.desktop.ui
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+/** The phone app's icons, the ones this app shows: thin strokes on a 24 grid, tinted by whoever shows them. */
+object Icons {
+    val Home = icon("M4.5 10.8L12 4.5l7.5 6.3V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18z", "M9.8 19.5v-5.2h4.4v5.2")
+    val Gallery = icon(
+        "M6 4.5h12a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 17V7A2.5 2.5 0 0 1 6 4.5z",
+        "M3.8 16.2l5.2-4.7 3.8 3.4 2.6-2.2 4.8 4.1",
+        "M15.5 8.2m-1.4 0a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0",
+    )
+    val Settings = icon(
+        "M4 8h9", "M17 8h3", "M15 8m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+        "M4 16h3", "M11 16h9", "M9 16m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+    )
+    val Glasses = icon(
+        "M7 13m-3.3 0a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0",
+        "M17 13m-3.3 0a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0",
+        "M10.3 12.4q1.7-1.1 3.4 0",
+        "M3.7 12.2L2.4 9.6",
+        "M20.3 12.2l1.3-2.6",
+    )
+    val Phone = icon("M8.5 3.5h7A1.5 1.5 0 0 1 17 5v14a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19V5a1.5 1.5 0 0 1 1.5-1.5z", "M10.8 17.6h2.4")
+    val Chevron = icon("M10 6.5l5.5 5.5-5.5 5.5")
+    val ChevronDown = icon("M6.5 10l5.5 5.5 5.5-5.5")
+    val Check = icon("M5.5 12.5l4.2 4.2 8.8-9.4")
+    val Close = icon("M6.5 6.5l11 11", "M17.5 6.5l-11 11")
+    val Search = icon("M10.8 10.8m-5.8 0a5.8 5.8 0 1 0 11.6 0a5.8 5.8 0 1 0-11.6 0", "M15.2 15.2l4.3 4.3")
+    val Play = icon("M8.5 6.2v11.6l9.5-5.8z")
+    val Download = icon("M12 4.5v10.5", "M7.5 11l4.5 4.5 4.5-4.5", "M5 19.5h14")
+    val Folder = icon("M4.5 7A1.5 1.5 0 0 1 6 5.5h3.6l2 2.2H18A1.5 1.5 0 0 1 19.5 9.2V17a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 17z")
+    val Pin = icon("M9 4.5h6l-.8 5 2.8 3.2H7l2.8-3.2z", "M12 12.7V20")
+
+    private fun icon(vararg paths: String): ImageVector = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+        .apply {
+            for (path in paths) {
+                addPath(
+                    addPathNodes(path), stroke = SolidColor(Color.White), strokeLineWidth = 1.5f,
+                    strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+                )
+            }
+        }
+        .build()
+}

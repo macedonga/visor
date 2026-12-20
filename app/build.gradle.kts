@@ -65,6 +65,7 @@ dependencies {
     implementation(project(":core:media"))
     implementation(project(":core:settings"))
     implementation(project(":core:assistant"))
+    implementation(project(":core:link"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -81,6 +82,13 @@ dependencies {
 
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
+
+    // Reads a computer's code: Settings > Computers.
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.zxing.cpp)
 
     implementation(libs.filament.android)
     implementation(libs.gltfio.android)
