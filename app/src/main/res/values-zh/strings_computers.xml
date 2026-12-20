@@ -3,6 +3,8 @@
     <string name="computers_title">电脑</string>
     <string name="computers_link">连接电脑</string>
     <string name="computers_get">在 visor.macedonga.com/desktop 获取电脑版 Visor</string>
+    <string name="computers_empty_title">在电脑上使用 Visor</string>
+    <string name="computers_empty_text">在电脑上打开 Visor，然后扫描它显示的二维码。</string>
     <string name="computers_ask_title">连接这台电脑？</string>
     <string name="computers_ask_text">它会获取你的照片和视频，并可以更改眼镜的设置。</string>
     <string name="computers_ask_confirm">连接</string>

@@ -3,6 +3,8 @@
     <string name="computers_title">Ordenadores</string>
     <string name="computers_link">Vincular un ordenador</string>
     <string name="computers_get">Consigue Visor para tu ordenador en visor.macedonga.com/desktop</string>
+    <string name="computers_empty_title">Visor en tu ordenador</string>
+    <string name="computers_empty_text">Abre Visor en el ordenador y lee el código que muestra.</string>
     <string name="computers_ask_title">¿Vincular este ordenador?</string>
     <string name="computers_ask_text">Recibe tus fotos y vídeos, y puede cambiar los ajustes de las gafas.</string>
     <string name="computers_ask_confirm">Vincular</string>

@@ -3,6 +3,8 @@
     <string name="computers_title">컴퓨터</string>
     <string name="computers_link">컴퓨터 연결</string>
     <string name="computers_get">컴퓨터용 Visor는 visor.macedonga.com/desktop에서 받으세요.</string>
+    <string name="computers_empty_title">컴퓨터에서 Visor 사용</string>
+    <string name="computers_empty_text">컴퓨터에서 Visor를 열고 표시되는 코드를 읽으세요.</string>
     <string name="computers_ask_title">이 컴퓨터를 연결할까요?</string>
     <string name="computers_ask_text">사진과 동영상을 가져오고, 안경 설정을 바꿀 수 있습니다.</string>
     <string name="computers_ask_confirm">연결</string>

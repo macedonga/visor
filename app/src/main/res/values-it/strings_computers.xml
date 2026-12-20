@@ -3,6 +3,8 @@
     <string name="computers_title">Computer</string>
     <string name="computers_link">Collega un computer</string>
     <string name="computers_get">Scarica Visor per il tuo computer su visor.macedonga.com/desktop</string>
+    <string name="computers_empty_title">Visor sul computer</string>
+    <string name="computers_empty_text">Apri Visor sul computer e inquadra il codice che mostra.</string>
     <string name="computers_ask_title">Collegare questo computer?</string>
     <string name="computers_ask_text">Riceve le tue foto e i tuoi video, e può cambiare le impostazioni degli occhiali.</string>
     <string name="computers_ask_confirm">Collega</string>
