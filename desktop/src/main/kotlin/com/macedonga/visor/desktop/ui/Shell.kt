@@ -212,13 +212,10 @@ private fun PairHead(app: App, serial: String?, onSerial: (String?) -> Unit, onH
                 .background(if (hovered || open) Visor.colors.raised else Visor.colors.surface)
                 .hoverable(touch).pointerHoverIcon(PointerIcon.Hand)
                 .clickable(touch, null) { if (several) open = true else onHome() }
-                .padding(start = 13.dp, end = 10.dp),
+                .padding(start = 14.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(Visor.colors.control), contentAlignment = Alignment.Center) {
-                Icon(Icons.Glasses, null, Modifier.size(20.dp), tint = Visor.colors.textPrimary)
-            }
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Column(Modifier.weight(1f)) {
                 Text(pair.name, style = Visor.type.body, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(pairWords(pair, state is LinkState.Connected), style = Visor.type.label, color = if (pair.mood == Mood.RECORDING) Visor.colors.signal else Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

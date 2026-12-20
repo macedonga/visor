@@ -60,27 +60,25 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
     val fresh by app.importer.fresh.collectAsState()
     val now by app.importer.now.collectAsState()
     val missed by app.importer.missed.collectAsState()
-    val library by app.phone.library.collectAsState()
     val online = state is LinkState.Connected
     val pair = shown(app, serial)
     val light = LocalLight.current
     val notice = LocalNotice.current
     val scope = rememberCoroutineScope()
     var connecting by remember { mutableStateOf(false) }
-    // The phone's gallery lists what is still on the glasses too: its newest picture is the last one taken.
-    val lastCapture = if (pair.other) null else library?.maxOfOrNull { it.time }
-    val facts = pair.freeMb != null || pair.volume != null || pair.temperature != null
     // Said only when there is something to do or to follow.
     val importing = !pair.other && (now != null || missed.isNotEmpty() || fresh.isNotEmpty())
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
-        // One group, in the middle of the window however large it is: the pair over its light, the words under it,
-        // its numbers and the card after them. The pair grows with the window, up to the size its picture holds.
+        // One group, in the middle of the window however large it is: the pair over its light, its name, its state
+        // and its batteries. The pair grows with the window, up to the size its picture holds. The card comes under
+        // the group when there is something to say, and has its room kept.
         val readings = pair.battery != null || pair.case != null
-        val under = WORDS_ROOM + (if (readings) READINGS_ROOM else 0.dp) + (if (facts) FACTS_ROOM else 0.dp) + CARD_ROOM
-        val pairWidth = min(min(maxWidth * 0.64f, (maxHeight - under) * 1.5f), MAX_PAIR).coerceAtLeast(320.dp)
+        val under = WORDS_ROOM + if (readings) READINGS_ROOM else 0.dp
+        val pairWidth = min(min(maxWidth * 0.64f, (maxHeight - under - CARD_ROOM) * 1.5f), MAX_PAIR).coerceAtLeast(320.dp)
         val pairHeight = pairWidth / STILL_ASPECT
-        val top = ((maxHeight - pairHeight - under) * 0.44f).coerceAtLeast(16.dp)
+        val free = maxHeight - pairHeight - under
+        val top = min(free * 0.44f, free - CARD_ROOM).coerceAtLeast(16.dp)
         // The phone's pool, in metres on its stage, at the scale of the still.
         val metre = STILL_METRE * (pairWidth / maxWidth)
         LightPool(
@@ -110,18 +108,6 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
                 if (readings) Row(Modifier.padding(top = GROUP_GAP), horizontalArrangement = Arrangement.spacedBy(56.dp)) {
                     pair.battery?.let { Reading("$it%", T.glasses, low = pair.live && it <= CRITICAL_PERCENT && !pair.charging, pair.live, pair.charging) }
                     pair.case?.let { Reading("$it%", T.caseBattery, low = false, pair.live, pair.caseCharging) }
-                }
-            }
-            if (facts) Box(Modifier.height(FACTS_ROOM).padding(top = GROUP_GAP).padding(horizontal = SIDE).widthIn(max = WIDE), contentAlignment = Alignment.TopCenter) {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(CARD_RADIUS)).background(Visor.colors.raised)) {
-                    val dash = "\u2014"
-                    Fact(T.factFree, pair.freeMb?.let { sizeWords(it * 1_048_576L) } ?: dash, pair.live)
-                    Rule()
-                    Fact(T.factVolume, pair.volume?.let { "$it%" } ?: dash, pair.live)
-                    Rule()
-                    Fact(T.factLastCapture, lastCapture?.let { ago(it) } ?: dash, pair.live)
-                    Rule()
-                    Fact(T.factTemperature, pair.temperature?.let(::temperatureWords) ?: dash, pair.live)
                 }
             }
             if (pair.other) {
@@ -163,10 +149,9 @@ private val CONTACT_METRES = Size(0.0435f, 0.0051f)
 private val PAIR_GAP = 40.dp
 private val GROUP_GAP = 36.dp
 private val CARD_GAP = 20.dp
-// The name and the state under the pair, the batteries, the four numbers, the card: each with the air above it.
+// The name and the state under the pair, the batteries, the card: each with the air above it.
 private val WORDS_ROOM = 100.dp
 private val READINGS_ROOM = 106.dp
-private val FACTS_ROOM = 112.dp
 private val CARD_ROOM = 92.dp
 private val WIDE = 600.dp
 // The still is drawn sharp up to here.
@@ -183,23 +168,4 @@ private fun Reading(value: String, label: String, low: Boolean, live: Boolean, c
         }
         Text(label, style = Visor.type.label, color = Visor.colors.textSecondary)
     }
-}
-
-/** One of the Home's numbers, as on the phone: what it is, and how much. */
-@Composable
-private fun RowScope.Fact(label: String, value: String, live: Boolean) {
-    Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Text(label, style = Visor.type.label, color = Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            value, style = Visor.type.readoutSmall.copy(fontSize = 19.sp, lineHeight = 24.sp),
-            // Away, only the number dims: old, and still readable.
-            color = Visor.colors.textPrimary.copy(alpha = if (live) 1f else 0.6f),
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
-        )
-    }
-}
-
-@Composable
-private fun Rule() {
-    Box(Modifier.fillMaxHeight().padding(vertical = 14.dp).width(1.dp).background(Visor.colors.hairline))
 }

@@ -38,13 +38,18 @@ fun GlassesPage(app: App) {
     val state by app.phone.state.collectAsState()
     val status by app.phone.status.collectAsState()
     val pairs by app.phone.pairs.collectAsState()
+    val library by app.phone.library.collectAsState()
     val scope = rememberCoroutineScope()
     val notice = LocalNotice.current
     val online = state is LinkState.Connected
     var switching by remember { mutableStateOf<String?>(null) }
+    // The numbers of the phone's Home, as it last read them.
+    val pair = shown(app, null)
+    // The phone's gallery lists what is still on the glasses too: its newest picture is the last one taken.
+    val lastCapture = library?.maxOfOrNull { it.time }
 
     PageColumn(680.dp) {
-        PageTitle(T.glasses)
+        PageTitle(T.about)
         LinkTrouble(app, Modifier.padding(bottom = 14.dp))
         Column {
             val s = status
@@ -60,6 +65,10 @@ fun GlassesPage(app: App) {
                     s.firmware?.let { { Fact(T.firmware, it) } },
                     s.battery?.takeIf { there }?.let { { Fact(T.battery, "$it%" + if (s.charging == true) " · ${T.charging}" else "") } },
                     s.caseBattery?.takeIf { there }?.let { { Fact(T.caseBattery, "$it%") } },
+                    pair.freeMb?.let { { Fact(T.factFree, sizeWords(it * 1_048_576L)) } },
+                    pair.volume?.let { { Fact(T.factVolume, "$it%") } },
+                    pair.temperature?.let { { Fact(T.factTemperature, temperatureWords(it)) } },
+                    lastCapture?.let { { Fact(T.factLastCapture, ago(it)) } },
                 )
             }
             if (pairs.size > 1) {
