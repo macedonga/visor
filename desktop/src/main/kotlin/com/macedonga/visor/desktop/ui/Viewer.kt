@@ -1,7 +1,9 @@
 package com.macedonga.visor.desktop.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -106,6 +108,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** What the keys do to the item on show: set by whatever shows it, so a photo zooms and a video plays. */
@@ -342,44 +345,53 @@ private fun Note(text: String, spin: Boolean = false) {
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun Still(poster: ImageBitmap?, picture: ImageBitmap?, hands: Hands, dim: Boolean) {
-    var scale by remember { mutableFloatStateOf(1f) }
+    // The scale glides to where it was asked; the picture moves with it, so the point under the pointer stays put.
+    val scale = remember { Animatable(1f) }
+    var goal by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     var box by remember { mutableStateOf(IntSize.Zero) }
     val scope = rememberCoroutineScope()
+    val shown = picture ?: poster
+    // The picture's own size in the window before any zoom: what is left of the window is not the picture's to move in.
+    val fit = if (shown == null || box == IntSize.Zero) Size.Zero else minOf(box.width.toFloat() / shown.width, box.height.toFloat() / shown.height).let { Size(shown.width * it, shown.height * it) }
     fun held(next: Offset, at: Float): Offset {
-        val x = box.width * (at - 1f) / 2f
-        val y = box.height * (at - 1f) / 2f
+        val x = ((fit.width * at - box.width) / 2f).coerceAtLeast(0f)
+        val y = ((fit.height * at - box.height) / 2f).coerceAtLeast(0f)
         return Offset(next.x.coerceIn(-x, x), next.y.coerceIn(-y, y))
     }
-    fun zoom(factor: Float, around: Offset) {
-        val next = (scale * factor).coerceIn(1f, MAX_ZOOM)
-        pan = if (next == 1f) Offset.Zero else held((pan - around) * (next / scale) + around, next)
-        scale = next
+    fun zoom(to: Float, pointer: Offset) {
+        goal = to.coerceIn(1f, MAX_ZOOM)
+        val from = scale.value
+        val before = pan
+        // A pointer beside the picture zooms on the edge nearest to it.
+        val around = Offset(
+            pointer.x.coerceIn(before.x - fit.width * from / 2f, before.x + fit.width * from / 2f),
+            pointer.y.coerceIn(before.y - fit.height * from / 2f, before.y + fit.height * from / 2f),
+        )
+        scope.launch {
+            scale.animateTo(goal, ZOOM_SPRING) { pan = held(around - (around - before) * (value / from), value) }
+        }
     }
     DisposableEffect(picture != null) {
         if (picture != null) {
-            hands.zoom = { zoom(it, Offset.Zero) }
-            hands.fit = {
-                scale = 1f
-                pan = Offset.Zero
-            }
+            hands.zoom = { zoom(goal * it, Offset.Zero) }
+            hands.fit = { zoom(1f, Offset.Zero) }
         }
         onDispose { }
     }
-    val shownScale by animateFloatAsState(scale, tween(120))
-    val shown = picture ?: poster
     Box(
         Modifier.fillMaxSize().onSizeChanged { box = it }
             .onPointerEvent(PointerEventType.Scroll) { event ->
                 if (picture == null) return@onPointerEvent
                 val change = event.changes.firstOrNull() ?: return@onPointerEvent
-                val dy = change.scrollDelta.y
-                if (dy != 0f) zoom(if (dy < 0) WHEEL_STEP else 1f / WHEEL_STEP, change.position - Offset(box.width / 2f, box.height / 2f))
+                // A notch of a wheel is one step; a trackpad sends many small ones, each its share of a step.
+                val dy = change.scrollDelta.y.coerceIn(-WHEEL_MOST, WHEEL_MOST)
+                if (dy != 0f) zoom(goal * WHEEL_STEP.pow(-dy), change.position - Offset(box.width / 2f, box.height / 2f))
             }
             .pointerInput(picture != null) {
                 if (picture == null) return@pointerInput
                 detectTapGestures(
-                    onDoubleTap = { at -> if (scale > 1f) hands.fit() else zoom(DOUBLE_ZOOM, at - Offset(box.width / 2f, box.height / 2f)) },
+                    onDoubleTap = { at -> zoom(if (goal > 1f) 1f else DOUBLE_ZOOM, at - Offset(box.width / 2f, box.height / 2f)) },
                     onPress = {
                         val hold = scope.launch {
                             delay(HOLD_MS)
@@ -393,23 +405,23 @@ private fun Still(poster: ImageBitmap?, picture: ImageBitmap?, hands: Hands, dim
             }
             .pointerInput(Unit) {
                 detectDragGestures { change, drag ->
-                    if (scale > 1f) {
+                    if (scale.value > 1f) {
                         change.consume()
-                        pan = held(pan + drag, scale)
+                        pan = held(pan + drag, scale.value)
                     }
                 }
             }
-            .pointerHoverIcon(if (scale > 1f) PointerIcon.Hand else PointerIcon.Default),
+            .pointerHoverIcon(if (goal > 1f) PointerIcon.Hand else PointerIcon.Default),
         contentAlignment = Alignment.Center,
     ) {
         if (shown != null) {
             // Below its own size a picture wants its smaller copies, above it the smooth curve.
-            val fitted = minOf(box.width.toFloat() / shown.width, box.height.toFloat() / shown.height) * scale
+            val fitted = minOf(box.width.toFloat() / shown.width, box.height.toFloat() / shown.height) * goal
             Image(
                 shown, null,
                 Modifier.fillMaxSize().graphicsLayer {
-                    scaleX = shownScale
-                    scaleY = shownScale
+                    scaleX = scale.value
+                    scaleY = scale.value
                     translationX = pan.x
                     translationY = pan.y
                     alpha = if (dim) 0.55f else 1f
@@ -707,7 +719,9 @@ private const val HOLD_MS = 160L
 private const val SKIP_S = 5.0
 private const val MAX_ZOOM = 8f
 private const val ZOOM_STEP = 1.5f
-private const val WHEEL_STEP = 1.18f
+private const val WHEEL_STEP = 1.25f
+private const val WHEEL_MOST = 4f
+private val ZOOM_SPRING = spring<Float>(dampingRatio = 1f, stiffness = 520f)
 private const val DOUBLE_ZOOM = 2.5f
 
 // A photo below this comes faster than a bar would be read.
