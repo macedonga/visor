@@ -85,6 +85,7 @@ import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.AboutKey
 import com.macedonga.visor.AdvancedKey
 import com.macedonga.visor.AppsKey
+import com.macedonga.visor.ComputersKey
 import com.macedonga.visor.AssistantSettingsKey
 import com.macedonga.visor.BackupKey
 import com.macedonga.visor.BuildConfig
@@ -266,6 +267,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
                         NavRow(VisorIcons.Glasses, stringResource(R.string.glasses_title), null, onClick = { open(GlassesKey) })
                         // The VDK's home, up front: the apps, programs and agents that use the glasses.
                         NavRow(VisorIcons.Apps, stringResource(R.string.apps_title), appsSummary(model), onClick = { open(AppsKey) })
+                        NavRow(VisorIcons.Computer, stringResource(R.string.computers_title), null, onClick = { open(ComputersKey) })
                     }
                 }
                 // The Display's own pages, up front rather than inside the Glasses page.
@@ -778,6 +780,7 @@ private fun pageHits(product: Int?): List<Triple<Int, Int?, NavKey>> =
         displayPages(product) + listOf(
             Triple(R.string.glasses_title, R.string.search_words_glasses, GlassesKey),
             Triple(R.string.apps_title, R.string.search_words_apps, AppsKey),
+            Triple(R.string.computers_title, R.string.search_words_computers, ComputersKey),
             Triple(R.string.advanced_title, R.string.search_words_advanced, AdvancedKey),
             Triple(R.string.backup_title, R.string.search_words_backup, BackupKey()),
             Triple(R.string.about_title, R.string.search_words_about, AboutKey),

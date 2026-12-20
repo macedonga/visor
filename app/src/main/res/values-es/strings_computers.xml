@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="computers_title">Ordenadores</string>
+    <string name="computers_link">Vincular un ordenador</string>
+    <string name="computers_get">Consigue Visor para tu ordenador en visor.macedonga.com/desktop</string>
+    <string name="computers_ask_title">¿Vincular este ordenador?</string>
+    <string name="computers_ask_text">Recibe tus fotos y vídeos, y puede cambiar los ajustes de las gafas.</string>
+    <string name="computers_ask_confirm">Vincular</string>
+    <string name="computers_waiting">Esperando al ordenador</string>
+    <string name="computers_no_answer">El ordenador no ha respondido. Tiene que estar en el mismo Wi-Fi que el móvil.</string>
+    <string name="computers_connected">Conectado</string>
+    <string name="computers_unlink">Desvincular</string>
+    <string name="computers_unlink_title">¿Desvincular %1$s?</string>
+    <string name="computers_scan_hint">Apunta la cámara al código de tu ordenador</string>
+    <string name="computers_other_code">Ese no es el código de un ordenador</string>
+    <string name="computers_no_camera">La cámara no está disponible</string>
+    <string name="computers_torch">Luz</string>
+    <string name="computers_camera_denied">Visor necesita la cámara para leer el código.</string>
+    <string name="computers_network_denied">Visor necesita la red local para llegar al ordenador.</string>
+    <string name="computers_port_taken">Otra app del móvil usa el puerto 7334.</string>
+    <string name="search_words_computers">computer,desktop,pc,mac,windows,linux,laptop,qr,code,link,ordenador,código,vincular</string>
+</resources>

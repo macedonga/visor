@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="computers_title">Компьютеры</string>
+    <string name="computers_link">Подключить компьютер</string>
+    <string name="computers_get">Получите Visor для компьютера на visor.macedonga.com/desktop</string>
+    <string name="computers_ask_title">Подключить этот компьютер?</string>
+    <string name="computers_ask_text">Он получает ваши фото и видео и может менять настройки очков.</string>
+    <string name="computers_ask_confirm">Подключить</string>
+    <string name="computers_waiting">Ждём компьютер</string>
+    <string name="computers_no_answer">Компьютер не ответил. Он должен быть в той же сети Wi-Fi, что и телефон.</string>
+    <string name="computers_connected">Подключён</string>
+    <string name="computers_unlink">Отключить</string>
+    <string name="computers_unlink_title">Отключить %1$s?</string>
+    <string name="computers_scan_hint">Наведите камеру на код на компьютере</string>
+    <string name="computers_other_code">Это не код компьютера</string>
+    <string name="computers_no_camera">Камера недоступна</string>
+    <string name="computers_torch">Фонарик</string>
+    <string name="computers_camera_denied">Visor нужна камера, чтобы считать код.</string>
+    <string name="computers_network_denied">Visor нужна локальная сеть, чтобы связаться с компьютером.</string>
+    <string name="computers_port_taken">Другое приложение на телефоне использует порт 7334.</string>
+    <string name="search_words_computers">computer,desktop,pc,mac,windows,linux,laptop,qr,code,link,компьютер,код,подключить</string>
+</resources>

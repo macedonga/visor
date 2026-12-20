@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="computers_title">Máy tính</string>
+    <string name="computers_link">Kết nối máy tính</string>
+    <string name="computers_get">Tải Visor cho máy tính của bạn tại visor.macedonga.com/desktop</string>
+    <string name="computers_ask_title">Kết nối máy tính này?</string>
+    <string name="computers_ask_text">Máy tính sẽ nhận ảnh và video của bạn, và có thể thay đổi cài đặt của kính.</string>
+    <string name="computers_ask_confirm">Kết nối</string>
+    <string name="computers_waiting">Đang chờ máy tính</string>
+    <string name="computers_no_answer">Máy tính không phản hồi. Máy tính phải cùng mạng Wi-Fi với điện thoại.</string>
+    <string name="computers_connected">Đã kết nối</string>
+    <string name="computers_unlink">Ngắt kết nối</string>
+    <string name="computers_unlink_title">Ngắt kết nối %1$s?</string>
+    <string name="computers_scan_hint">Hướng camera vào mã trên máy tính</string>
+    <string name="computers_other_code">Đây không phải mã của máy tính</string>
+    <string name="computers_no_camera">Không dùng được camera</string>
+    <string name="computers_torch">Đèn</string>
+    <string name="computers_camera_denied">Visor cần camera để đọc mã.</string>
+    <string name="computers_network_denied">Visor cần mạng nội bộ để kết nối với máy tính.</string>
+    <string name="computers_port_taken">Một ứng dụng khác trên điện thoại đang dùng cổng 7334.</string>
+    <string name="search_words_computers">computer,desktop,pc,mac,windows,linux,laptop,qr,code,link,máy tính,mã,kết nối,liên kết</string>
+</resources>

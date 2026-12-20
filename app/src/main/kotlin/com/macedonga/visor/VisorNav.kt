@@ -50,6 +50,7 @@ import com.macedonga.visor.metaai.MetaAiScreen
 import com.macedonga.visor.settings.AboutScreen
 import com.macedonga.visor.settings.AccountsScreen
 import com.macedonga.visor.settings.AdvancedScreen
+import com.macedonga.visor.link.ComputersScreen
 import com.macedonga.visor.settings.AppsScreen
 import com.macedonga.visor.settings.AssistantSettingsScreen
 import com.macedonga.visor.settings.BackupScreen
@@ -168,6 +169,9 @@ data object AboutKey : NavKey
 data object PhoneAccessKey : NavKey
 
 @Serializable
+data object ComputersKey : NavKey
+
+@Serializable
 data object NotifyAppsKey : NavKey
 
 @Serializable
@@ -205,6 +209,7 @@ fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean) {
                 MainActivity.OPEN_META_AI -> MetaAiKey
                 MainActivity.OPEN_ACCOUNTS -> AccountsKey
                 MainActivity.OPEN_LIVE -> LiveKey
+                MainActivity.OPEN_COMPUTERS -> ComputersKey
                 else -> return@collect
             }
             if (backStack.lastOrNull() == key) return@collect
@@ -302,6 +307,7 @@ fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean) {
                     }
                     entry<AboutKey> { AboutScreen() }
                     entry<PhoneAccessKey> { PhoneAccessScreen() }
+                    entry<ComputersKey> { ComputersScreen() }
                     entry<NotifyAppsKey> { NotifyAppsScreen() }
                     entry<PrompterKey> { PrompterScreen() }
                     entry<GesturesKey> { GesturesScreen(open) }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="computers_title">Computer</string>
+    <string name="computers_link">Collega un computer</string>
+    <string name="computers_get">Scarica Visor per il tuo computer su visor.macedonga.com/desktop</string>
+    <string name="computers_ask_title">Collegare questo computer?</string>
+    <string name="computers_ask_text">Riceve le tue foto e i tuoi video, e può cambiare le impostazioni degli occhiali.</string>
+    <string name="computers_ask_confirm">Collega</string>
+    <string name="computers_waiting">In attesa del computer</string>
+    <string name="computers_no_answer">Il computer non ha risposto. Deve essere sulla stessa rete Wi-Fi del telefono.</string>
+    <string name="computers_connected">Collegato</string>
+    <string name="computers_unlink">Scollega</string>
+    <string name="computers_unlink_title">Scollegare %1$s?</string>
+    <string name="computers_scan_hint">Inquadra con la fotocamera il codice sul computer</string>
+    <string name="computers_other_code">Non è il codice di un computer</string>
+    <string name="computers_no_camera">La fotocamera non è disponibile</string>
+    <string name="computers_torch">Luce</string>
+    <string name="computers_camera_denied">Visor ha bisogno della fotocamera per leggere il codice.</string>
+    <string name="computers_network_denied">Visor ha bisogno della rete locale per raggiungere il computer.</string>
+    <string name="computers_port_taken">Un\'altra app sul telefono usa la porta 7334.</string>
+    <string name="search_words_computers">computer,desktop,pc,mac,windows,linux,laptop,qr,code,link,codice,collega</string>
+</resources>
