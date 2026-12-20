@@ -5,6 +5,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -41,11 +42,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.core.design.LightFrame
+import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.design.lookOf
 import com.macedonga.visor.core.link.LinkState
@@ -54,6 +63,7 @@ import com.macedonga.visor.desktop.App
 import com.macedonga.visor.desktop.Chrome
 import com.macedonga.visor.desktop.Importing
 import com.macedonga.visor.desktop.Missed
+import com.macedonga.visor.desktop.Os
 import com.macedonga.visor.desktop.Platform
 import com.macedonga.visor.desktop.T
 import com.macedonga.visor.desktop.fill
@@ -71,10 +81,13 @@ val LocalNotice = staticCompositionLocalOf<Notice> { error("no shell") }
 fun Shell(app: App) {
     val state by app.phone.state.collectAsState()
     val status by app.phone.status.collectAsState()
+    val home by app.phone.home.collectAsState()
     val importing by app.importer.now.collectAsState()
     val light = remember { LightFrame() }
     val notice = remember { Notice() }
-    AnimateLight(light, lookOf(moodOf(state, status, importing != null), Visor.colors))
+    // Files on their way to this computer light the stage as an import does, while the glasses are simply ready.
+    val mood = moodOf(state, status, home).let { if (it == Mood.CONNECTED && importing != null) Mood.IMPORTING else it }
+    AnimateLight(light, lookOf(mood, Visor.colors))
 
     androidx.compose.runtime.CompositionLocalProvider(LocalLight provides light, LocalNotice provides notice) {
         Crossfade(state is LinkState.Unlinked, Modifier.background(Visor.colors.canvas).padding(top = Chrome.inset), animationSpec = tween(320)) { unlinked ->
@@ -86,22 +99,71 @@ fun Shell(app: App) {
 @Composable
 private fun Linked(app: App) {
     var page by remember { mutableStateOf(Page.HOME) }
+    // The picture the viewer shows, and the one it showed last: the gallery stands there when it closes.
+    var viewing by remember { mutableStateOf<String?>(null) }
+    var viewed by remember { mutableStateOf<String?>(null) }
+    val library by app.phone.library.collectAsState()
     val notice = LocalNotice.current
-    Row(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
-        Rail(app, page) { page = it }
-        Box(Modifier.fillMaxHeight().width(1.dp).background(Visor.colors.hairline))
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            Crossfade(page, animationSpec = tween(180)) { shown ->
-                when (shown) {
-                    Page.HOME -> Home(app) { page = it }
-                    Page.GALLERY -> Gallery(app)
-                    Page.SETTINGS -> SettingsPage(app)
-                    Page.GLASSES -> GlassesPage(app)
-                    Page.PREFERENCES -> Preferences(app)
-                }
+    val screen = LocalScreen.current
+    val scope = rememberCoroutineScope()
+    fun go(to: Page) {
+        viewing = null
+        page = to
+    }
+    // The window's own keys, wherever the focus is.
+    KeyLayer { event ->
+        if (event.type != KeyEventType.KeyDown) return@KeyLayer false
+        when {
+            event.key == Key.F11 || (Platform.os == Os.MAC && event.isMetaPressed && event.isCtrlPressed && event.key == Key.F) -> screen.toggle()
+            event.key == Key.Escape && screen.full -> screen.toggle()
+            !event.isCommand || event.isAltPressed -> return@KeyLayer false
+            event.key == Key.One -> go(Page.HOME)
+            event.key == Key.Two -> go(Page.GALLERY)
+            event.key == Key.Three -> go(Page.SETTINGS)
+            event.key == Key.Four -> go(Page.GLASSES)
+            event.key == Key.Comma -> go(Page.PREFERENCES)
+            event.key == Key.R -> {
+                app.link.retry()
+                scope.launch { app.phone.refresh() }
             }
-            if (page != Page.HOME) ImportTray(app, Modifier.align(Alignment.BottomEnd).padding(20.dp))
-            notice.Show(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
+            event.key == Key.W -> screen.close()
+            event.key == Key.Q -> screen.quit()
+            else -> return@KeyLayer false
+        }
+        true
+    }
+    Box(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
+            Rail(app, page, ::go)
+            Box(Modifier.fillMaxHeight().width(1.dp).background(Visor.colors.hairline))
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                Crossfade(page, animationSpec = tween(180)) { shown ->
+                    when (shown) {
+                        Page.HOME -> Home(app, ::go)
+                        Page.GALLERY -> Gallery(app, viewed, covered = viewing != null) {
+                            viewed = it
+                            viewing = it
+                        }
+                        Page.SETTINGS -> SettingsPage(app)
+                        Page.GLASSES -> GlassesPage(app)
+                        Page.PREFERENCES -> Preferences(app)
+                    }
+                }
+                if (page != Page.HOME) ImportTray(app, Modifier.align(Alignment.BottomEnd).padding(20.dp))
+                notice.Show(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
+            }
+        }
+        // Over the rail too: a picture gets the whole window.
+        AnimatedVisibility(viewing != null, enter = fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.985f), exit = fadeOut(tween(140))) {
+            val key = viewing ?: viewed ?: return@AnimatedVisibility
+            Viewer(
+                app, library.orEmpty(), key,
+                onKey = {
+                    viewed = it
+                    viewing = it
+                },
+                onClose = { viewing = null },
+            )
         }
     }
 }

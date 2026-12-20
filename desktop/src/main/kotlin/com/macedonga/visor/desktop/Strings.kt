@@ -94,6 +94,40 @@ data class Strings(
     val version: String = "Version",
     val updateTo: String = "Update to %1\$s",
 
+    val asleep: String = "Asleep",
+    val inCase: String = "In the case",
+    val importingNow: String = "Importing",
+    val glassesDefault: String = "Meta glasses",
+    val photo: String = "Photo",
+    val livePhoto: String = "Live photo",
+    val video: String = "Video",
+    val details: String = "Details",
+    val file: String = "File",
+    val camera: String = "Camera",
+    val resolution: String = "Resolution",
+    val length: String = "Length",
+    val size: String = "Size",
+    val where: String = "Where",
+    val exposure: String = "Exposure",
+    val optics: String = "Optics",
+    val onPhone: String = "On the phone",
+    val onComputer: String = "On this computer",
+    val play: String = "Play",
+    val pause: String = "Pause",
+    val mute: String = "Mute",
+    val unmute: String = "Unmute",
+    val previous: String = "Previous",
+    val next: String = "Next",
+    val showInFolder: String = "Show in folder",
+    val fullScreen: String = "Full screen",
+    val exitFullScreen: String = "Exit full screen",
+    val cantPlay: String = "This computer cannot play this video",
+    val openWith: String = "Open in another app",
+    val importToSee: String = "Import it to see it in full",
+    val megapixels: String = "MP",
+    val seconds: String = "s",
+    val millimetres: String = "mm",
+
     val openVisor: String = "Open Visor",
     val quit: String = "Quit",
 )
@@ -101,4 +135,13 @@ data class Strings(
 /** The words for this computer's language. */
 val T: Strings = TRANSLATIONS[Locale.getDefault().language] ?: Strings()
 
-fun String.fill(vararg values: Any): String = String.format(Locale.getDefault(), this, *values)
+/**
+ * How dates and numbers are written beside the words: in the words' language, the way this computer's region writes
+ * them. A system set to one language and another region's formats would else put an English date in an Italian screen.
+ */
+val WRITTEN: Locale = Locale.Builder()
+    .setLanguage(if (Locale.getDefault().language in TRANSLATIONS) Locale.getDefault().language else "en")
+    .setRegion(Locale.getDefault(Locale.Category.FORMAT).country)
+    .build()
+
+fun String.fill(vararg values: Any): String = String.format(WRITTEN, this, *values)

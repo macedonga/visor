@@ -28,6 +28,13 @@ object Platform {
         Os.LINUX -> File(System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() } ?: File(home, ".config").path, "visor")
     }
 
+    /** Files that can be made again: the photos and videos fetched to look at. The system may empty it. */
+    val cache: File = when (os) {
+        Os.WINDOWS -> File(System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() } ?: File(home, "AppData/Local").path, "Visor/Cache")
+        Os.MAC -> File(home, "Library/Caches/Visor")
+        Os.LINUX -> File(System.getenv("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() } ?: File(home, ".cache").path, "visor")
+    }
+
     /** The person's Pictures folder, wherever the system keeps it. */
     val pictures: File by lazy {
         val known = when (os) {
@@ -58,6 +65,22 @@ object Platform {
             folder.mkdirs()
             Desktop.getDesktop().open(folder)
         }
+    }
+
+    /** Opens [file] in its folder, with the file picked where the system can do that. */
+    fun reveal(file: File) {
+        runCatching {
+            when (os) {
+                Os.WINDOWS -> ProcessBuilder("explorer.exe", "/select,", file.absolutePath).start()
+                Os.MAC -> ProcessBuilder("open", "-R", file.absolutePath).start()
+                Os.LINUX -> Desktop.getDesktop().open(file.parentFile)
+            }
+        }
+    }
+
+    /** Opens [file] with whatever the system opens it with. */
+    fun open(file: File) {
+        runCatching { Desktop.getDesktop().open(file) }
     }
 
     fun browse(address: String) {

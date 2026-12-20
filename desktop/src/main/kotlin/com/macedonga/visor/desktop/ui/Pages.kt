@@ -43,17 +43,18 @@ fun GlassesPage(app: App) {
     val online = state is LinkState.Connected
     var switching by remember { mutableStateOf<String?>(null) }
 
-    Column(Modifier.fillMaxSize().background(Visor.colors.canvas).verticalScroll(rememberScrollState()).padding(horizontal = SIDE).padding(bottom = 96.dp)) {
+    PageColumn(680.dp) {
         PageTitle(T.glasses)
         LinkTrouble(app, Modifier.padding(bottom = 14.dp))
-        Column(Modifier.widthIn(max = 680.dp)) {
+        Column {
             val s = status
             if (s == null || !s.paired) {
                 Text(if (s == null) T.notConnected else T.noGlasses, style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 16.dp))
             } else {
                 val there = online && s.link == Link.CONNECTED
                 Rows(
-                    s.name?.let { { Fact(T.name, it) } },
+                    // The name the phone's Home gives the pair, its own or the frame's.
+                    { Fact(T.name, pairName(s.name, pairs.firstOrNull { it.serial == s.serial }?.look)) },
                     s.model?.let { { Fact(T.model, it) } },
                     s.serial?.let { { Fact(T.serial, it) } },
                     s.firmware?.let { { Fact(T.firmware, it) } },
@@ -66,7 +67,8 @@ fun GlassesPage(app: App) {
                 Card {
                     pairs.forEachIndexed { i, pair ->
                         if (i > 0) Hairline()
-                        RowFrame(pair.name ?: pair.serial, sub = listOfNotNull(pair.look?.styleName, pair.look?.colorName).joinToString(" · ").ifEmpty { null }) {
+                        // Named as on the phone; a pair with a name of its own says its frame under it.
+                        RowFrame(pairName(pair.name, pair.look), sub = listOfNotNull(pair.look?.styleName, pair.look?.colorName).joinToString(" · ").ifEmpty { null }?.takeIf { !pair.name.isNullOrBlank() } ?: pair.serial) {
                             if (pair.active) Text(T.inUse, style = Visor.type.label, color = Visor.colors.textSecondary)
                             else Pill(T.use, {
                                 switching = pair.serial
@@ -105,10 +107,10 @@ fun Preferences(app: App) {
         LinkState.Unlinked -> null
     }
 
-    Column(Modifier.fillMaxSize().background(Visor.colors.canvas).verticalScroll(rememberScrollState()).padding(horizontal = SIDE).padding(bottom = 96.dp)) {
+    PageColumn(680.dp) {
         PageTitle(T.preferences)
         LinkTrouble(app, Modifier.padding(bottom = 14.dp))
-        Column(Modifier.widthIn(max = 680.dp)) {
+        Column {
             Rows(
                 {
                     RowFrame(T.importTo, sub = app.prefs.folder.path) {

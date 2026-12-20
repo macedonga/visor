@@ -1,5 +1,7 @@
 package com.macedonga.visor.desktop.fake
 
+import com.macedonga.visor.core.link.Changed
+import com.macedonga.visor.core.link.HomeState
 import com.macedonga.visor.core.link.Library
 import com.macedonga.visor.core.link.LibraryFile
 import com.macedonga.visor.core.link.LibraryItem
@@ -13,11 +15,18 @@ import com.macedonga.visor.core.link.SettingsSection
 import com.macedonga.visor.core.link.SettingsTopic
 import com.macedonga.visor.core.link.SettingsTopics
 import com.macedonga.visor.kit.protocol.CaptureType
+import com.macedonga.visor.kit.protocol.Failure
+import com.macedonga.visor.kit.protocol.ImportRequest
+import com.macedonga.visor.kit.protocol.Methods
+import com.macedonga.visor.kit.server.Peer
 import com.macedonga.visor.kit.testing.FakeFiles
 import com.macedonga.visor.kit.testing.FakeVisor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import java.awt.Color
@@ -45,9 +54,19 @@ class FakePhone(dir: File) {
     private val store = LinkStore(File(dir, "phone"))
     private val server = LinkServer(
         store, visor.dispatcher, { visor.caller }, library,
-        mapOf(Link.SETTINGS_TOPICS to { _: JsonElement? -> Json.encodeToJsonElement(SettingsTopics.serializer(), TOPICS) }),
+        mapOf(
+            Link.SETTINGS_TOPICS to { _: JsonElement? -> Json.encodeToJsonElement(SettingsTopics.serializer(), TOPICS) },
+            Link.HOME to { _: JsonElement? -> Json.encodeToJsonElement(HomeState.serializer(), home) },
+        ),
         app = "fake", name = { "Fake phone" },
     )
+
+    /** What the fake phone's Home says of the glasses. Setting it tells the computers. */
+    var home = HomeState("connected", closed = false, battery = 82, case = 64, live = true)
+        set(value) {
+            field = value
+            server.changed(Changed.HOME)
+        }
 
     // Any free port the first time, then the same one: a real phone's door does not move either.
     private var port = 0
@@ -82,7 +101,7 @@ class FakePhone(dir: File) {
     }
 }
 
-/** Drawn pictures over a few days, two of them still on the fake glasses. */
+/** Drawn pictures over a few days, with videos and live photos that play, two of them still on the fake glasses. */
 class FakeLibrary(private val visor: FakeVisor) : Library {
     private class Entry(val item: LibraryItem, val hue: Float, val bytes: ByteArray)
 
@@ -102,6 +121,21 @@ class FakeLibrary(private val visor: FakeVisor) : Library {
         return LibraryFile(listed.file, if (part == Library.MAIN) entry.item.mime else "application/octet-stream", bytes.size.toLong(), entry.item.time) {
             bytes.inputStream()
         }
+    }
+
+    private val scope = CoroutineScope(Dispatchers.Default)
+
+    // As a real phone does it: all at once, and they land one after another.
+    override suspend fun fetch(captures: List<String>): List<String> {
+        val known = entries.mapNotNull { it.item.capture }.toSet()
+        scope.launch {
+            val glasses = visor.dispatcher.open(visor.caller, Nobody)
+            for ((n, capture) in captures.filter { it in known }.withIndex()) {
+                delay(LANDS_MS)
+                glasses.call(n + 1L, Methods.CAPTURES_IMPORT.name, Json.encodeToString(ImportRequest.serializer(), ImportRequest(capture)))
+            }
+        }
+        return captures.filter { it !in known }
     }
 
     // The fake glasses do not say when an import lands, so this looks.
@@ -132,7 +166,11 @@ class FakeLibrary(private val visor: FakeVisor) : Library {
             val live = index % 7 == 3 && !video
             val onGlasses = index < 2
             val name = "Visor_${stamp.format(taken)}"
-            val bytes = if (video) random.nextBytes(VIDEO_BYTES) else jpeg(picture(1600, 1200, hue))
+            val bytes = when {
+                video -> CLIP
+                live -> motionPhoto(jpeg(picture(1600, 1200, hue)), CLIP)
+                else -> jpeg(picture(1600, 1200, hue))
+            }
             val type = if (video) CaptureType.VIDEO else if (live) CaptureType.LIVE else CaptureType.PHOTO
             val capture = if (onGlasses) visor.glasses.add(type, bytes, if (video) "video/mp4" else "image/jpeg").id else "capture-$index"
             val parts = buildList {
@@ -142,16 +180,55 @@ class FakeLibrary(private val visor: FakeVisor) : Library {
             }
             val item = LibraryItem(
                 key = "fake-$index", type = type.id, time = time, name = parts.first().file,
-                mime = if (video) "video/mp4" else "image/jpeg", size = bytes.size.toLong(), width = 1600, height = 1200,
-                durationMs = if (video) 18_000 else 0, capture = capture, onPhone = !onGlasses, parts = parts,
+                mime = if (video) "video/mp4" else "image/jpeg", size = bytes.size.toLong(),
+                width = if (video) CLIP_WIDTH else 1600, height = if (video) CLIP_HEIGHT else 1200,
+                durationMs = if (video) CLIP_MS else 0, capture = capture, onPhone = !onGlasses, parts = parts,
             )
             Entry(item, hue, bytes)
         }.sortedByDescending { it.item.time }
     }
 
+    // The fake glasses answer to no one here: the gallery sees what landed.
+    private object Nobody : Peer {
+        override fun result(id: Long, result: String) = true
+        override fun failure(id: Long, failure: Failure) = true
+        override fun event(subscription: Long, event: String) = true
+        override fun ended(subscription: Long, failure: Failure?) = true
+        override fun closed() = Unit
+    }
+
     private companion object {
         const val COUNT = 44
-        const val VIDEO_BYTES = 6 * 1024 * 1024
+        const val LANDS_MS = 1_500L
+        // A few seconds of test pattern, small enough to keep with the app.
+        val CLIP: ByteArray by lazy { FakeLibrary::class.java.getResourceAsStream("/fake/clip.mp4")!!.use { it.readBytes() } }
+        const val CLIP_WIDTH = 640
+        const val CLIP_HEIGHT = 480
+        const val CLIP_MS = 5_000L
+
+        /** A Motion Photo as the phone keeps a live photo: the picture, a note of the clip's length, then the clip. */
+        fun motionPhoto(jpeg: ByteArray, clip: ByteArray): ByteArray {
+            val xmp = """<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">""" +
+                """<rdf:Description xmlns:GCamera="http://ns.google.com/photos/1.0/camera/" xmlns:Container="http://ns.google.com/photos/1.0/container/" """ +
+                """xmlns:Item="http://ns.google.com/photos/1.0/container/item/" GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion="1">""" +
+                """<Container:Directory><rdf:Seq>""" +
+                """<rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="image/jpeg" Item:Semantic="Primary" Item:Length="0" Item:Padding="0"/></rdf:li>""" +
+                """<rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="video/mp4" Item:Semantic="MotionPhoto" Item:Length="${clip.size}" Item:Padding="0"/></rdf:li>""" +
+                """</rdf:Seq></Container:Directory></rdf:Description></rdf:RDF></x:xmpmeta>"""
+            val note = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray(Charsets.ISO_8859_1) + xmp.toByteArray(Charsets.UTF_8)
+            val length = note.size + 2
+            return ByteArrayOutputStream(jpeg.size + note.size + clip.size + 4).apply {
+                // After the picture's first marker, before the rest of it.
+                write(jpeg, 0, 2)
+                write(0xFF)
+                write(0xE1)
+                write(length shr 8)
+                write(length and 0xFF)
+                write(note)
+                write(jpeg, 2, jpeg.size - 2)
+                write(clip)
+            }.toByteArray()
+        }
 
         // A soft sky over a dark ground, in one hue: enough to tell the pictures apart.
         fun picture(width: Int, height: Int, hue: Float): BufferedImage {

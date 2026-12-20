@@ -76,14 +76,14 @@ fun SettingsPage(app: App) {
     val notes = layout?.notes.orEmpty()
     val shown = chosen?.takeIf { id -> id == PINNED && pins.isNotEmpty() || topics.any { it.id == id } } ?: if (pins.isNotEmpty()) PINNED else topics.firstOrNull()?.id
 
-    Column(Modifier.fillMaxSize().background(Visor.colors.canvas).padding(horizontal = SIDE)) {
+    PageColumn(960.dp, scrolls = false) {
         PageTitle(T.settings)
         LinkTrouble(app, Modifier.padding(bottom = 14.dp))
         if (settings.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (state is LinkState.Connected) Spinner() else Text(T.settingsEmpty, style = Visor.type.body, color = Visor.colors.textSecondary)
             }
-            return@Column
+            return@PageColumn
         }
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.width(214.dp).fillMaxHeight()) {
@@ -96,7 +96,7 @@ fun SettingsPage(app: App) {
             }
             Box(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp)) {
                 val scroll = rememberScrollState()
-                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 96.dp, end = 12.dp).widthIn(max = 680.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 96.dp, end = 12.dp)) {
                     if (!ready) Text(T.settingsLocked, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 16.dp, bottom = 12.dp))
                     val words = query.trim()
                     when {

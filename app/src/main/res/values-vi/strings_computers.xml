@@ -3,6 +3,8 @@
     <string name="computers_title">Máy tính</string>
     <string name="computers_link">Kết nối máy tính</string>
     <string name="computers_get">Tải Visor cho máy tính của bạn tại visor.macedonga.com/desktop</string>
+    <string name="computers_empty_title">Visor trên máy tính</string>
+    <string name="computers_empty_text">Mở Visor trên máy tính rồi quét mã mà nó hiển thị.</string>
     <string name="computers_ask_title">Kết nối máy tính này?</string>
     <string name="computers_ask_text">Máy tính sẽ nhận ảnh và video của bạn, và có thể thay đổi cài đặt của kính.</string>
     <string name="computers_ask_confirm">Kết nối</string>

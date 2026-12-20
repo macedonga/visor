@@ -1,10 +1,12 @@
 package com.macedonga.visor.desktop
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -24,6 +26,10 @@ import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberWindowState
 import com.macedonga.visor.core.design.VisorTheme
 import com.macedonga.visor.core.design.VisorTypography
+import com.macedonga.visor.desktop.ui.Keys
+import com.macedonga.visor.desktop.ui.LocalKeys
+import com.macedonga.visor.desktop.ui.LocalScreen
+import com.macedonga.visor.desktop.ui.Screen
 import com.macedonga.visor.desktop.ui.Shell
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -79,7 +85,8 @@ fun main(args: Array<String>) {
         )
         LaunchedEffect(state) {
             snapshotFlow { Triple(state.size, state.placement, state.isMinimized) }.debounce(600).collect { (size, placement, hidden) ->
-                if (hidden) return@collect
+                // Full screen is for now: the next start is as the window was before it.
+                if (hidden || placement == WindowPlacement.Fullscreen) return@collect
                 app.prefs.change {
                     if (placement == WindowPlacement.Floating) it.copy(width = size.width.value.toInt(), height = size.height.value.toInt(), maximized = false)
                     else it.copy(maximized = placement == WindowPlacement.Maximized)
@@ -94,7 +101,28 @@ fun main(args: Array<String>) {
         }
         if (open) {
             // Closing leaves Visor in the tray only when the person asked for that and the system has a tray.
-            Window(onCloseRequest = { if (choices.background && isTraySupported) open = false else quit() }, state = state, title = "Visor", icon = icon) {
+            val close = { if (choices.background && isTraySupported) open = false else quit() }
+            val closing by rememberUpdatedState(close)
+            val keys = remember { Keys() }
+            // Full screen goes back to how the window was, maximized or not.
+            var before by remember { mutableStateOf(WindowPlacement.Floating) }
+            val full = state.placement == WindowPlacement.Fullscreen
+            // One object for as long as the window is the same way: everything under it is drawn again when it changes.
+            val screen = remember(full) {
+                Screen(
+                    full,
+                    toggle = {
+                        if (state.placement == WindowPlacement.Fullscreen) {
+                            state.placement = before
+                        } else {
+                            before = state.placement
+                            state.placement = WindowPlacement.Fullscreen
+                        }
+                    },
+                    close = { closing() }, quit = quit,
+                )
+            }
+            Window(onCloseRequest = close, state = state, title = "Visor", icon = icon, onPreviewKeyEvent = keys::press) {
                 LaunchedEffect(Unit) {
                     window.minimumSize = Dimension(940, 620)
                     Chrome.dress(window, window.windowHandle)
@@ -109,7 +137,9 @@ fun main(args: Array<String>) {
                         window.requestFocus()
                     }
                 }
-                VisorTheme(typography = type) { Shell(app) }
+                CompositionLocalProvider(LocalKeys provides keys, LocalScreen provides screen) {
+                    VisorTheme(typography = type) { Shell(app) }
+                }
             }
         }
     }

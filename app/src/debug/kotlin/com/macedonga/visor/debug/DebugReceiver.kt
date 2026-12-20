@@ -49,8 +49,10 @@ import com.macedonga.visor.core.connection.SVC_STATUS
 import com.macedonga.visor.core.connection.Teleprompter
 import com.macedonga.visor.core.connection.isDisplayBuild
 import com.macedonga.visor.core.identity.IdentityStore
+import com.macedonga.visor.core.link.LinkCode
 import com.macedonga.visor.core.identity.look.GlassesLook
 import com.macedonga.visor.core.media.AirshipReceiver
+import com.macedonga.visor.link.DesktopDoor
 import com.macedonga.visor.core.media.Albums
 import com.macedonga.visor.core.media.AppInstall
 import com.macedonga.visor.core.media.GlassesApp
@@ -176,6 +178,7 @@ class DebugReceiver : BroadcastReceiver() {
     @Inject lateinit var networkClients: NetworkClients
     @Inject lateinit var glassesMotion: GlassesMotion
     @Inject lateinit var briefing: BriefingCards
+    @Inject lateinit var computers: DesktopDoor
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action?.substringAfterLast('.').orEmpty()
@@ -188,9 +191,22 @@ class DebugReceiver : BroadcastReceiver() {
         }
     }
 
+    private fun computer(code: String?, unlink: String?): String {
+        if (unlink != null) computers.unlink(unlink)
+        if (code != null) {
+            val read = LinkCode.parse(code) ?: return "not a computer's code"
+            computers.accept(read)
+        }
+        return "linked ${computers.computers.value.map { "${it.name} (${it.id})" }}, connected ${computers.connected.value}, " +
+            "waiting ${computers.waiting.value}, blocked ${computers.blocked.value}"
+    }
+
     private fun handle(context: Context, intent: Intent, action: String) {
         when (action) {
             "STATUS" -> resultData = status()
+            // The door for computers: --es code links the computer that shows it, as the Link button does;
+            // --es unlink <id> removes one; alone it says how the door stands.
+            "COMPUTER" -> resultData = computer(intent.getStringExtra("code"), intent.getStringExtra("unlink"))
             // The phone's thread list as Visor reads it for the glasses' Messages: --ei count.
             "THREADS" -> resultData = texts.describeThreads(intent.getIntExtra("count", 15))
             // A second pair on the home, a black Skyler, never connected; --ez on false takes it away.

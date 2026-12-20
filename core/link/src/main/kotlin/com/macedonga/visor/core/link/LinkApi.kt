@@ -31,6 +31,7 @@ private fun SerialDescriptor.short(): String = serialName.substringAfterLast('.'
 private val WIRE: List<SerialDescriptor> = listOf(
     Greeting.serializer(), Answer.serializer(), Refusal.serializer(), Changed.serializer(),
     LibraryQuery.serializer(), LibraryPage.serializer(), LibraryItem.serializer(), LibraryPart.serializer(),
+    LibraryFetch.serializer(), LibraryFetching.serializer(),
     SettingsTopics.serializer(), SettingsTopic.serializer(), SettingsSection.serializer(), SettingNote.serializer(),
     BlobRequest.serializer(), BlobHeader.serializer(),
 ).map { it.descriptor }

@@ -3,6 +3,8 @@
     <string name="computers_title">Компьютеры</string>
     <string name="computers_link">Подключить компьютер</string>
     <string name="computers_get">Получите Visor для компьютера на visor.macedonga.com/desktop</string>
+    <string name="computers_empty_title">Visor на компьютере</string>
+    <string name="computers_empty_text">Откройте Visor на компьютере и считайте код, который он покажет.</string>
     <string name="computers_ask_title">Подключить этот компьютер?</string>
     <string name="computers_ask_text">Он получает ваши фото и видео и может менять настройки очков.</string>
     <string name="computers_ask_confirm">Подключить</string>

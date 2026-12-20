@@ -29,7 +29,9 @@ object Link {
     const val PING = "link.ping"
     const val FORGET = "link.forget"
     const val LIBRARY_LIST = "library.list"
+    const val LIBRARY_FETCH = "library.fetch"
     const val SETTINGS_TOPICS = "settings.topics"
+    const val HOME = "home.state"
 
     /** What the files channel serves. */
     const val LIBRARY_THUMB = "library.thumb"
@@ -40,7 +42,7 @@ object Link {
 
     /** Every link method this build has, with its version. A change that breaks one adds a version. */
     val METHODS: Map<String, Int> = mapOf(
-        PING to 1, FORGET to 1, LIBRARY_LIST to 1, SETTINGS_TOPICS to 1, LIBRARY_THUMB to 1, LIBRARY_OPEN to 1,
+        PING to 1, FORGET to 1, LIBRARY_LIST to 1, LIBRARY_FETCH to 1, SETTINGS_TOPICS to 1, HOME to 1, LIBRARY_THUMB to 1, LIBRARY_OPEN to 1,
     )
 
     /** How long the phone waits for the computer whose code it read. */
@@ -114,8 +116,26 @@ data class Changed(val what: String) {
     companion object {
         const val LIBRARY = "library"
         const val SETTINGS = "settings"
+        const val HOME = "home"
     }
 }
+
+/**
+ * The answer to [Link.HOME]: what the phone's Home says of the glasses now, so a computer says the same. The kit's
+ * status is what the glasses report; this is how the phone reads it, through an import that stops Bluetooth or a pair
+ * that went quiet in its case.
+ */
+@Serializable
+data class HomeState(
+    /** absent, far, searching, connected, charging, recording, low_battery, importing, asleep or in_case. */
+    val mood: String,
+    /** The pair shows folded. */
+    val closed: Boolean = true,
+    /** The batteries the Home shows, from 0 to 100: [live] now, else as last read. */
+    val battery: Int? = null,
+    val case: Int? = null,
+    val live: Boolean = false,
+)
 
 /** The phone turned the computer away. */
 class LinkRefused(val refusal: Refusal) : IOException(refusal.message) {

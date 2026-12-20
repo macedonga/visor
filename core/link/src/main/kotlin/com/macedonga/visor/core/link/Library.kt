@@ -15,6 +15,13 @@ interface Library {
     /** One part of [key], or null when it is gone. */
     fun open(key: String, part: String): LibraryFile?
 
+    /**
+     * Brings [captures], still on the glasses, to the phone in one import: the glasses send over Wi-Fi of their own
+     * and the phone's Bluetooth link to them stops meanwhile, so a run is asked for whole, not capture by capture.
+     * Returns at once, with those the glasses no longer list. The rest show in [items] as they land.
+     */
+    suspend fun fetch(captures: List<String>): List<String>
+
     /** Emits when [items] would answer differently. */
     val changes: Flow<Unit>
 
@@ -52,9 +59,9 @@ data class LibraryItem(
     val width: Int = 0,
     val height: Int = 0,
     val durationMs: Long = 0,
-    /** The glasses' handle of the capture, for the kit's `captures.import`. */
+    /** The glasses' handle of the capture, for [Link.LIBRARY_FETCH]. */
     val capture: String? = null,
-    /** False while it is only on the glasses: `captures.import` brings it to the phone first. */
+    /** False while it is only on the glasses: [Link.LIBRARY_FETCH] brings it to the phone first. */
     val onPhone: Boolean = true,
     val favorite: Boolean = false,
     val parts: List<LibraryPart> = emptyList(),
@@ -65,6 +72,14 @@ data class LibraryItem(
         const val VIDEO = "video"
     }
 }
+
+/** The params of [Link.LIBRARY_FETCH]: captures by their handle on the glasses, a [LibraryItem.capture]. */
+@Serializable
+data class LibraryFetch(val captures: List<String>)
+
+/** Its answer. [gone] are not coming: the glasses no longer list them. */
+@Serializable
+data class LibraryFetching(val gone: List<String> = emptyList())
 
 /** One file of an item: [name] is a [Library] part, [file] the name to save it under. */
 @Serializable

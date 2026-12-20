@@ -1,6 +1,8 @@
 link 1
 oldest 1
 port 7334
+method home.state 1
+method library.fetch 1
 method library.list 1
 method library.open 1
 method library.thumb 1
@@ -55,6 +57,10 @@ type LibraryPart
   name String
   file String
   size Long
+type LibraryFetch
+  captures ArrayList
+type LibraryFetching
+  gone ArrayList optional
 type SettingsTopics
   product Int? optional
   topics ArrayList optional

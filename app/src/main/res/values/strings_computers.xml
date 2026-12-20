@@ -3,6 +3,8 @@
     <string name="computers_title">Computers</string>
     <string name="computers_link">Link a computer</string>
     <string name="computers_get">Get Visor for your computer at visor.macedonga.com/desktop</string>
+    <string name="computers_empty_title">Visor on your computer</string>
+    <string name="computers_empty_text">Open Visor on the computer, then read the code it shows.</string>
     <string name="computers_ask_title">Link this computer?</string>
     <string name="computers_ask_text">It gets your photos and videos, and can change the glasses\' settings.</string>
     <string name="computers_ask_confirm">Link</string>

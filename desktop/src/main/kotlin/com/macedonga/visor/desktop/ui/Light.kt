@@ -22,25 +22,51 @@ import com.macedonga.visor.core.design.POOL_PERIOD
 import com.macedonga.visor.core.design.POOL_SHADER
 import com.macedonga.visor.core.design.flashedCore
 import com.macedonga.visor.core.design.poolLevel
+import com.macedonga.visor.core.link.HomeState
 import com.macedonga.visor.core.link.LinkState
+import com.macedonga.visor.desktop.T
+import com.macedonga.visor.kit.protocol.GlassesLook
 import com.macedonga.visor.kit.protocol.GlassesStatus
 import com.macedonga.visor.kit.protocol.Link
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 
-/** The light the stage shows for what the phone says of the glasses. */
-fun moodOf(state: LinkState, status: GlassesStatus?, importing: Boolean): Mood = when {
+/**
+ * The mood of the glasses: the one the phone's Home is in, when the phone says, so both say the same through an
+ * import that stops Bluetooth or a pair asleep in its case. An older phone gives only what the glasses report.
+ */
+fun moodOf(state: LinkState, status: GlassesStatus?, home: HomeState?): Mood = when {
     state is LinkState.Searching -> Mood.SEARCHING
     state !is LinkState.Connected -> Mood.FAR
+    home != null -> MOODS[home.mood] ?: Mood.FAR
     status == null || !status.paired -> Mood.ABSENT
     status.link == Link.CONNECTING -> Mood.SEARCHING
     status.link != Link.CONNECTED -> Mood.FAR
     status.recording == true -> Mood.RECORDING
-    importing -> Mood.IMPORTING
     status.charging == true -> Mood.CHARGING
     (status.battery ?: 100) <= CRITICAL_PERCENT -> Mood.LOW_BATTERY
     else -> Mood.CONNECTED
 }
+
+private val MOODS = Mood.entries.associateBy { it.name.lowercase() }
+
+/** The words under the pair, the phone's own for each mood. */
+fun moodWords(mood: Mood): String = when (mood) {
+    Mood.ABSENT -> T.noGlasses
+    Mood.FAR -> T.outOfReach
+    Mood.SEARCHING -> T.connecting
+    Mood.CONNECTED -> T.connected
+    Mood.CHARGING -> T.charging
+    Mood.RECORDING, Mood.GOING_LIVE -> T.recording
+    Mood.LOW_BATTERY -> T.batteryLow
+    Mood.IMPORTING -> T.importingNow
+    Mood.ASLEEP -> T.asleep
+    Mood.IN_CASE -> T.inCase
+}
+
+/** The name the phone shows for a pair: the one it was given, else its frame and colour, else the phone's own words. */
+fun pairName(name: String?, look: GlassesLook?): String =
+    name?.takeIf { it.isNotBlank() } ?: look?.styleName?.let { style -> look.colorName?.let { "$style, $it" } ?: style } ?: T.glassesDefault
 
 const val CRITICAL_PERCENT = 10
 

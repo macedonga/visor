@@ -61,6 +61,15 @@ class DesktopLibrary @Inject constructor(
         return next.values.map { it.described }
     }
 
+    override suspend fun fetch(captures: List<String>): List<String> {
+        val kept = media.index.entries.value
+        val listed = media.captures.value.associateBy { it.handle }
+        // One import for all of them. Asked for one at a time, each would be a Wi-Fi session of its own, and the
+        // Bluetooth link would stop and come back once per capture.
+        media.import(captures.mapNotNull { listed[it] }.filter { it.isMedia && (it.isNew || it.handle !in kept) })
+        return captures.filter { it !in listed && it !in kept }
+    }
+
     // A key the last list does not hold may be newer than it: list once more before saying it is gone.
     private suspend fun entry(key: String): Entry? = built[key] ?: run { items(); built[key] }
 
