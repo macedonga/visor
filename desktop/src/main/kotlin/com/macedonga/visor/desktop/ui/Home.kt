@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -47,10 +46,11 @@ fun Home(app: App, onPage: (Page) -> Unit) {
     val light = LocalLight.current
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
-        // The pair stands over its light a little above the middle of the room the words leave.
-        val pairWidth = min(maxWidth * 0.64f, 680.dp)
+        // The pair over its light and the words under it are one group, a little above the middle of the room the
+        // card leaves, however large the window is.
+        val pairWidth = min(maxWidth * 0.64f, 720.dp)
         val pairHeight = pairWidth / STILL_ASPECT
-        val top = ((maxHeight - WORDS_ROOM - pairHeight) * 0.45f).coerceAtLeast(16.dp)
+        val top = ((maxHeight - CARD_ROOM - pairHeight - WORDS_ROOM) * 0.42f).coerceAtLeast(16.dp)
         // The phone's pool, in metres on its stage, at the scale of the still.
         val metre = STILL_METRE * (pairWidth / maxWidth)
         LightPool(
@@ -60,39 +60,37 @@ fun Home(app: App, onPage: (Page) -> Unit) {
             contact = Size(CONTACT_METRES.width * metre, CONTACT_METRES.height * metre),
             modifier = Modifier.fillMaxSize(),
         )
-        PairStill(look, closed = !(there && status?.folded != true), light, Modifier.align(Alignment.TopCenter).padding(top = top).size(pairWidth, pairHeight))
-        Column(Modifier.fillMaxSize().padding(horizontal = SIDE), horizontalAlignment = Alignment.CenterHorizontally) {
-            LinkTrouble(app, Modifier.padding(top = 20.dp).widthIn(max = 560.dp))
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 26.dp)) {
-                    Text(status?.name ?: status?.model ?: T.glasses, style = Visor.type.title, color = Visor.colors.textPrimary)
-                    Text(
-                        words(online, status), style = Visor.type.body,
-                        color = if (status?.recording == true && there) Visor.colors.signal else Visor.colors.textSecondary,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    if (there) Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
-                        status?.battery?.let { Reading("$it%", T.glasses, low = it <= CRITICAL_PERCENT) }
-                        status?.caseBattery?.let { Reading("$it%", T.caseBattery, low = false) }
-                    }
-                }
+        Column(Modifier.align(Alignment.TopCenter).padding(top = top), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(pairWidth, pairHeight)) {
+                PairStill(look, closed = !(there && status?.folded != true), light, Modifier.fillMaxSize())
             }
-            Card(Modifier.widthIn(max = 560.dp).padding(bottom = 28.dp)) {
-                // An import is said here, where it was asked for.
-                if (now != null || missed.isNotEmpty()) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { ImportWords(app, now, missed) }
-                } else {
-                    RowFrame(
-                        when {
-                            fresh.isNotEmpty() -> T.newCount.fill(fresh.size)
-                            library == null -> T.gallery
-                            else -> T.allImported
-                        },
-                        onClick = { onPage(Page.GALLERY) },
-                    ) {
-                        Pill(T.openFolder, { Platform.show(app.prefs.folder) }, quiet = true, small = true)
-                        if (fresh.isNotEmpty()) Pill(T.importAll, { app.importer.add(fresh) }, Modifier.padding(start = 8.dp), small = true, enabled = online)
-                    }
+            Text(status?.name ?: status?.model ?: T.glasses, style = Visor.type.title, color = Visor.colors.textPrimary, modifier = Modifier.padding(top = 4.dp))
+            Text(
+                words(online, status), style = Visor.type.body,
+                color = if (status?.recording == true && there) Visor.colors.signal else Visor.colors.textSecondary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            if (there) Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
+                status?.battery?.let { Reading("$it%", T.glasses, low = it <= CRITICAL_PERCENT) }
+                status?.caseBattery?.let { Reading("$it%", T.caseBattery, low = false) }
+            }
+        }
+        LinkTrouble(app, Modifier.align(Alignment.TopCenter).padding(top = 20.dp).padding(horizontal = SIDE).widthIn(max = 560.dp))
+        Card(Modifier.align(Alignment.BottomCenter).padding(horizontal = SIDE).padding(bottom = 28.dp).widthIn(max = 560.dp)) {
+            // An import is said here, where it was asked for.
+            if (now != null || missed.isNotEmpty()) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { ImportWords(app, now, missed) }
+            } else {
+                RowFrame(
+                    when {
+                        fresh.isNotEmpty() -> T.newCount.fill(fresh.size)
+                        library == null -> T.gallery
+                        else -> T.allImported
+                    },
+                    onClick = { onPage(Page.GALLERY) },
+                ) {
+                    Pill(T.openFolder, { Platform.show(app.prefs.folder) }, quiet = true, small = true)
+                    if (fresh.isNotEmpty()) Pill(T.importAll, { app.importer.add(fresh) }, Modifier.padding(start = 8.dp), small = true, enabled = online)
                 }
             }
         }
@@ -102,7 +100,9 @@ fun Home(app: App, onPage: (Page) -> Unit) {
 // The phone's pool and the dip under the pair, in metres on its stage (0.21 x 0.058 and 0.17 x 0.02 of 0.256 m).
 private val POOL_METRES = Size(0.0538f, 0.0148f)
 private val CONTACT_METRES = Size(0.0435f, 0.0051f)
-private val WORDS_ROOM = 250.dp
+// The name, the state and the readings under the pair; the card at the foot with its margins.
+private val WORDS_ROOM = 150.dp
+private val CARD_ROOM = 110.dp
 
 @Composable
 private fun Reading(value: String, label: String, low: Boolean) {
