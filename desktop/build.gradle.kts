@@ -1,3 +1,5 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
 plugins {
     id("visor.jvm.library")
     alias(libs.plugins.compose.compiler)
@@ -44,5 +46,33 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "com.macedonga.visor.desktop.MainKt"
+        // An installer that carries its own Java runtime, built on the system it is for:
+        // packageExe on Windows, packageDmg on macOS, packageDeb on Linux.
+        nativeDistributions {
+            targetFormats(TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb)
+            packageName = "Visor"
+            // Installers take numbers only: 1.2.3-beta.1 installs as 1.2.3, and a build without a tag as 1.0.0.
+            packageVersion = appVersion.get().substringBefore('-').takeIf { it.firstOrNull()?.isDigit() == true } ?: "1.0.0"
+            description = "Visor for your computer"
+            vendor = "Visor"
+            // What the app reaches for outside the runtime's core, as suggestRuntimeModules lists it.
+            modules("java.instrument", "java.naming", "java.net.http", "java.sql", "jdk.unsupported")
+            windows {
+                iconFile = file("packaging/icon.ico")
+                perUserInstall = true
+                menu = true
+                // Never changes: it is how a newer installer finds the older Visor to replace.
+                upgradeUuid = "BC239C62-978A-4EDD-9AC4-953FD2DC2172"
+            }
+            macOS {
+                bundleID = "com.macedonga.visor.desktop"
+                iconFile = file("packaging/icon.icns")
+            }
+            linux {
+                packageName = "visor"
+                iconFile = file("packaging/icon.png")
+                appCategory = "utils"
+            }
+        }
     }
 }
