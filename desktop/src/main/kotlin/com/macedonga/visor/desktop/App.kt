@@ -1,0 +1,62 @@
+package com.macedonga.visor.desktop
+
+import com.macedonga.visor.core.link.Dialer
+import com.macedonga.visor.core.link.LinkCode
+import com.macedonga.visor.core.link.LinkStore
+import com.macedonga.visor.core.link.PhoneLink
+import com.macedonga.visor.desktop.fake.FakePhone
+import com.macedonga.visor.desktop.update.Updates
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.File
+
+/** Everything that lives as long as the app does. With [fake], the phone is one made of nothing on this computer. */
+class App(dir: File, fake: Boolean) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    internal val fakePhone = if (fake) FakePhone(dir).also { it.start() } else null
+    val store = LinkStore(dir)
+    val dialer = Dialer(store.identity, Platform.version, Platform.computerName, Platform.osName)
+    val link = if (fakePhone != null) {
+        PhoneLink(store, dialer, Platform.version, look = { listOf(fakePhone.address) }, networks = { "" })
+    } else {
+        PhoneLink(store, dialer, Platform.version)
+    }
+    // The fake phone's drawings stay out of the person's pictures.
+    val prefs = if (fake) Prefs(File(dir, "prefs.json"), File(dir, "Pictures")) else Prefs(File(dir, "prefs.json"))
+    val ledger = Ledger(File(dir, "imported.json"))
+    val phone = Phone(link, scope)
+    val importer = Importer(phone, dialer, prefs, ledger, scope)
+    val thumbs = Thumbs(phone, dialer, scope)
+    val updates = Updates(Platform.version, scope)
+
+    fun start() {
+        link.start(scope)
+        phone.start()
+        importer.start()
+        thumbs.start()
+        updates.start()
+    }
+
+    /** A new code for the pairing screen. The fake phone reads it by itself after a moment, as a person would. */
+    fun code(): LinkCode = LinkCode.fresh(store.identity).also { code ->
+        fakePhone?.let { phone ->
+            scope.launch {
+                delay(FAKE_READS_MS)
+                phone.read(code)
+            }
+        }
+    }
+
+    fun close() {
+        scope.cancel()
+        fakePhone?.stop()
+    }
+
+    private companion object {
+        const val FAKE_READS_MS = 2_500L
+    }
+}

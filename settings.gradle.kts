@@ -36,6 +36,7 @@ if (file("../visor-kit/settings.gradle.kts").exists()) includeBuild("../visor-ki
 apply(from = "gradle/pins.settings.gradle.kts")
 
 include(":app")
+include(":desktop")
 
 include(":core:protocol")
 include(":core:transport")

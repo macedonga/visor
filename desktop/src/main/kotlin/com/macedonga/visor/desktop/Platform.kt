@@ -1,0 +1,71 @@
+package com.macedonga.visor.desktop
+
+import com.sun.jna.platform.win32.KnownFolders
+import com.sun.jna.platform.win32.Shell32Util
+import java.awt.Desktop
+import java.io.File
+import java.net.InetAddress
+import java.net.URI
+
+enum class Os { WINDOWS, MAC, LINUX }
+
+/** What differs between the three systems: where things are kept and how a folder opens. */
+object Platform {
+    val os: Os = System.getProperty("os.name").orEmpty().lowercase().let {
+        when {
+            "win" in it -> Os.WINDOWS
+            "mac" in it || "darwin" in it -> Os.MAC
+            else -> Os.LINUX
+        }
+    }
+
+    private val home = File(System.getProperty("user.home"))
+
+    /** The link's key, the phone, the preferences and the list of what was imported. */
+    val data: File = when (os) {
+        Os.WINDOWS -> File(System.getenv("APPDATA")?.takeIf { it.isNotBlank() } ?: File(home, "AppData/Roaming").path, "Visor")
+        Os.MAC -> File(home, "Library/Application Support/Visor")
+        Os.LINUX -> File(System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() } ?: File(home, ".config").path, "visor")
+    }
+
+    /** The person's Pictures folder, wherever the system keeps it. */
+    val pictures: File by lazy {
+        val known = when (os) {
+            // OneDrive and the like move it.
+            Os.WINDOWS -> runCatching { Shell32Util.getKnownFolderPath(KnownFolders.FOLDERID_Pictures) }.getOrNull()
+            Os.LINUX -> runCatching {
+                ProcessBuilder("xdg-user-dir", "PICTURES").redirectErrorStream(true).start().inputStream.bufferedReader().readLine()
+            }.getOrNull()
+            Os.MAC -> null
+        }
+        known?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it != home } ?: File(home, "Pictures")
+    }
+
+    val computerName: String by lazy {
+        (System.getenv("COMPUTERNAME") ?: System.getenv("HOSTNAME") ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull())
+            ?.substringBefore('.')?.takeIf { it.isNotBlank() } ?: "Computer"
+    }
+
+    val osName: String = when (os) {
+        Os.WINDOWS -> "windows"
+        Os.MAC -> "macos"
+        Os.LINUX -> "linux"
+    }
+
+    /** Opens [folder] in the system's file manager. */
+    fun show(folder: File) {
+        runCatching {
+            folder.mkdirs()
+            Desktop.getDesktop().open(folder)
+        }
+    }
+
+    fun browse(address: String) {
+        runCatching { Desktop.getDesktop().browse(URI(address)) }
+    }
+
+    /** The app's version: the release tag's, or "dev". */
+    val version: String by lazy {
+        Platform::class.java.getResourceAsStream("/visor-version.txt")?.use { it.readBytes().decodeToString().trim() }.orEmpty().ifEmpty { "dev" }
+    }
+}

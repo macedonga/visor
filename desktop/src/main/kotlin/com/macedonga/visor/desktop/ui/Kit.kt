@@ -1,0 +1,322 @@
+package com.macedonga.visor.desktop.ui
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.macedonga.visor.core.design.Visor
+import com.macedonga.visor.desktop.T
+import kotlinx.coroutines.delay
+
+val SIDE = 28.dp
+val CARD_RADIUS = 14.dp
+val HOVER = Color.White.copy(alpha = 0.05f)
+
+/** The main answer on a screen: white, or grey when [quiet]. */
+@Composable
+fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, quiet: Boolean = false, enabled: Boolean = true, busy: Boolean = false, small: Boolean = false) {
+    val touch = remember { MutableInteractionSource() }
+    val pressed by touch.collectIsPressedAsState()
+    val hovered by touch.collectIsHoveredAsState()
+    val give by animateFloatAsState(if (pressed) 0.97f else 1f, spring(dampingRatio = 0.6f, stiffness = 700f))
+    val shown by animateFloatAsState(if (enabled || busy) 1f else 0.4f, tween(200))
+    val ink = if (quiet) Visor.colors.textPrimary else Visor.colors.canvas
+    val fill = when {
+        quiet -> if (hovered && enabled) Color(0xFF3D3D41) else Visor.colors.control
+        else -> if (hovered && enabled) Color(0xFFE6E6E8) else Visor.colors.textPrimary
+    }
+    Box(
+        modifier
+            .heightIn(min = if (small) 30.dp else 38.dp)
+            .graphicsLayer {
+                scaleX = give
+                scaleY = give
+                alpha = shown
+            }
+            .clip(RoundedCornerShape(50))
+            .background(fill)
+            .hoverable(touch)
+            .pointerHoverIcon(if (enabled && !busy) PointerIcon.Hand else PointerIcon.Default)
+            .clickable(interactionSource = touch, indication = null, enabled = enabled && !busy, role = Role.Button, onClick = onClick)
+            .padding(horizontal = if (small) 14.dp else 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (busy) Spinner(16.dp, ink) else Text(text, style = if (small) Visor.type.label else Visor.type.body, color = ink, maxLines = 1)
+    }
+}
+
+@Composable
+fun Spinner(size: Dp = 18.dp, color: Color = Visor.colors.textPrimary) {
+    CircularProgressIndicator(Modifier.size(size), color = color, strokeWidth = 2.dp, trackColor = Color.Transparent)
+}
+
+/** A round button holding one icon. */
+@Composable
+fun RoundIcon(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 34.dp, tint: Color = Visor.colors.textPrimary, fill: Color = Color.Transparent) {
+    val touch = remember { MutableInteractionSource() }
+    val hovered by touch.collectIsHoveredAsState()
+    Box(
+        modifier.size(size).clip(CircleShape).background(if (hovered) HOVER.compositeOver(fill) else fill)
+            .hoverable(touch).pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = touch, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, description, Modifier.size(size * 0.56f), tint = tint)
+    }
+}
+
+private fun Color.compositeOver(under: Color): Color {
+    val a = alpha + under.alpha * (1f - alpha)
+    if (a == 0f) return Color.Transparent
+    fun mix(over: Float, below: Float) = (over * alpha + below * under.alpha * (1f - alpha)) / a
+    return Color(mix(red, under.red), mix(green, under.green), mix(blue, under.blue), a)
+}
+
+@Composable
+fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(CARD_RADIUS)).background(Visor.colors.raised), content = content)
+}
+
+@Composable
+fun Hairline(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(Visor.colors.hairline))
+}
+
+/** Rows on one card, hairlines between them. */
+@Composable
+fun Rows(vararg rows: (@Composable () -> Unit)?) {
+    val shown = rows.filterNotNull()
+    if (shown.isEmpty()) return
+    Card {
+        shown.forEachIndexed { i, row ->
+            if (i > 0) Hairline()
+            row()
+        }
+    }
+}
+
+/** A small grey heading over a card. */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier, top: Dp = 22.dp) {
+    Text(text, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = modifier.padding(start = 16.dp, top = top, bottom = 8.dp))
+}
+
+/** A row: its title on the left, what it holds on the right. A locked row is dim and does nothing. */
+@Composable
+fun RowFrame(
+    title: String,
+    modifier: Modifier = Modifier,
+    sub: String? = null,
+    problem: String? = null,
+    locked: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    val touch = remember { MutableInteractionSource() }
+    val hovered by touch.collectIsHoveredAsState()
+    val active = onClick != null && !locked
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .background(if (hovered && active) HOVER else Color.Transparent)
+            .then(if (active) Modifier.hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null, onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).graphicsLayer { alpha = if (locked) 0.45f else 1f }) {
+            Text(title, style = Visor.type.body, color = Visor.colors.textPrimary)
+            if (sub != null) Text(sub, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(top = 2.dp))
+            if (problem != null) Text(problem, style = Visor.type.label, color = Visor.colors.signal, modifier = Modifier.padding(top = 2.dp))
+        }
+        Row(Modifier.padding(start = 16.dp).graphicsLayer { alpha = if (locked) 0.45f else 1f }, verticalAlignment = Alignment.CenterVertically, content = trailing)
+    }
+}
+
+/** The phone app's switch. */
+@Composable
+fun Toggle(on: Boolean, onChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier) {
+    val at by animateDpAsState(if (on) 18.dp else 2.dp, spring(dampingRatio = 0.75f, stiffness = 600f))
+    val track by animateFloatAsState(if (on) 1f else 0f, tween(160))
+    Box(
+        modifier.size(width = 40.dp, height = 24.dp).clip(RoundedCornerShape(50))
+            .background(lerpColor(Visor.colors.control, Visor.colors.textPrimary, track))
+            .then(if (onChange != null) Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(remember { MutableInteractionSource() }, null, role = Role.Switch) { onChange(!on) } else Modifier),
+    ) {
+        Box(Modifier.offset(x = at, y = 2.dp).size(20.dp).clip(CircleShape).background(lerpColor(Visor.colors.textSecondary, Visor.colors.canvas, track)))
+    }
+}
+
+private fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t)
+
+/** A choice among [options]: the one in use, and the rest in a menu under it. */
+@Composable
+fun <T> Choice(options: List<Pair<T, String>>, chosen: T?, enabled: Boolean, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val touch = remember { MutableInteractionSource() }
+    val hovered by touch.collectIsHoveredAsState()
+    Box {
+        Row(
+            Modifier.heightIn(min = 30.dp).widthIn(max = 260.dp).clip(RoundedCornerShape(50))
+                .background(if (hovered && enabled) Color(0xFF3D3D41) else Visor.colors.control)
+                .then(if (enabled) Modifier.hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null) { open = true } else Modifier)
+                .padding(start = 14.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                options.firstOrNull { it.first == chosen }?.second.orEmpty(), style = Visor.type.label, color = Visor.colors.textPrimary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(Icons.ChevronDown, null, Modifier.padding(start = 4.dp).size(16.dp), tint = Visor.colors.textSecondary)
+        }
+        DropdownMenu(open, { open = false }, containerColor = Visor.colors.control, shape = RoundedCornerShape(12.dp)) {
+            for ((value, label) in options) {
+                DropdownMenuItem(
+                    text = { Text(label, style = Visor.type.label, color = Visor.colors.textPrimary) },
+                    onClick = {
+                        open = false
+                        if (value != chosen) onPick(value)
+                    },
+                    trailingIcon = { if (value == chosen) Icon(Icons.Check, null, Modifier.size(16.dp), tint = Visor.colors.textPrimary) },
+                    modifier = Modifier.height(34.dp),
+                )
+            }
+        }
+    }
+}
+
+/** A number in a range, sent once the handle is let go. */
+@Composable
+fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, step: Float, enabled: Boolean, label: (Float) -> String, onDone: (Float) -> Unit) {
+    var at by remember(value) { mutableFloatStateOf(value) }
+    val steps = if (step > 0f) (((range.endInclusive - range.start) / step).toInt() - 1).coerceIn(0, 200) else 0
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label(at), style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(end = 12.dp))
+        Slider(
+            at, { at = it }, Modifier.width(180.dp).height(24.dp), enabled = enabled, valueRange = range, steps = steps,
+            onValueChangeFinished = { if (at != value) onDone(at) },
+            colors = SliderDefaults.colors(
+                thumbColor = Visor.colors.textPrimary, activeTrackColor = Visor.colors.textPrimary, inactiveTrackColor = Visor.colors.control,
+                activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+                disabledThumbColor = Visor.colors.textSecondary, disabledActiveTrackColor = Visor.colors.textSecondary,
+                disabledInactiveTrackColor = Visor.colors.control,
+            ),
+        )
+    }
+}
+
+@Composable
+fun SearchField(query: String, onQuery: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.height(36.dp).clip(RoundedCornerShape(50)).background(Visor.colors.raised).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Search, null, Modifier.size(16.dp), tint = Visor.colors.textSecondary)
+        Box(Modifier.weight(1f).padding(start = 8.dp)) {
+            if (query.isEmpty()) Text(hint, style = Visor.type.body, color = Visor.colors.textTertiary, maxLines = 1)
+            BasicTextField(
+                query, onQuery, Modifier.fillMaxWidth(), singleLine = true,
+                textStyle = Visor.type.body.copy(color = Visor.colors.textPrimary), cursorBrush = SolidColor(Visor.colors.textPrimary),
+            )
+        }
+        if (query.isNotEmpty()) RoundIcon(Icons.Close, T.clear, { onQuery("") }, size = 22.dp, tint = Visor.colors.textSecondary)
+    }
+}
+
+/** How far along, from nothing to all. */
+@Composable
+fun Bar(fraction: Float, modifier: Modifier = Modifier) {
+    val shown by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(240))
+    Box(modifier.height(3.dp).clip(RoundedCornerShape(50)).background(Visor.colors.control)) {
+        Box(Modifier.fillMaxWidth(shown).height(3.dp).background(Visor.colors.textPrimary))
+    }
+}
+
+/** One line at the foot of the window, for a moment. */
+class Notice {
+    var text by mutableStateOf<String?>(null)
+        private set
+    private var at by mutableStateOf(0L)
+
+    fun show(words: String) {
+        text = words
+        at = System.nanoTime()
+    }
+
+    @Composable
+    fun Show(modifier: Modifier = Modifier) {
+        LaunchedEffect(at) {
+            if (text == null) return@LaunchedEffect
+            delay(3_200)
+            text = null
+        }
+        val words = text ?: return
+        Text(
+            words, style = Visor.type.label, color = Visor.colors.canvas,
+            modifier = modifier.clip(RoundedCornerShape(50)).background(Visor.colors.textPrimary).padding(horizontal = 16.dp, vertical = 9.dp),
+        )
+    }
+}
+
+/** A page's title. */
+@Composable
+fun PageTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(modifier.fillMaxWidth().padding(top = 26.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = Visor.type.title, color = Visor.colors.textPrimary, modifier = Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = trailing)
+    }
+}
+
+@Composable
+fun Gap(height: Dp) = Spacer(Modifier.height(height))

@@ -1,0 +1,215 @@
+package com.macedonga.visor.desktop
+
+import com.macedonga.visor.core.link.Changed
+import com.macedonga.visor.core.link.LibraryItem
+import com.macedonga.visor.core.link.LibraryPage
+import com.macedonga.visor.core.link.LibraryQuery
+import com.macedonga.visor.core.link.Link
+import com.macedonga.visor.core.link.LinkSession
+import com.macedonga.visor.core.link.LinkState
+import com.macedonga.visor.core.link.PhoneLink
+import com.macedonga.visor.core.link.SettingsTopics
+import com.macedonga.visor.kit.KitException
+import com.macedonga.visor.kit.protocol.CaptureProgress
+import com.macedonga.visor.kit.protocol.GlassesPair
+import com.macedonga.visor.kit.protocol.GlassesSetting
+import com.macedonga.visor.kit.protocol.GlassesStatus
+import com.macedonga.visor.kit.protocol.Methods
+import com.macedonga.visor.kit.protocol.PairSelection
+import com.macedonga.visor.kit.protocol.SettingWrite
+import com.macedonga.visor.kit.protocol.SettingsQuery
+import com.macedonga.visor.kit.protocol.Topics
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import java.io.IOException
+
+/**
+ * What the phone says, kept for the screens. The phone holds the truth: every connection starts from a full read and
+ * then follows the phone's topics, and what was read stays on show, marked as old, while the phone is away.
+ */
+class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
+    val state: StateFlow<LinkState> = link.state
+
+    private val _status = MutableStateFlow<GlassesStatus?>(null)
+    val status: StateFlow<GlassesStatus?> = _status.asStateFlow()
+
+    private val _pairs = MutableStateFlow<List<GlassesPair>>(emptyList())
+    val pairs: StateFlow<List<GlassesPair>> = _pairs.asStateFlow()
+
+    private val _settings = MutableStateFlow<Map<String, GlassesSetting>>(emptyMap())
+    val settings: StateFlow<Map<String, GlassesSetting>> = _settings.asStateFlow()
+
+    private val _layout = MutableStateFlow<SettingsTopics?>(null)
+
+    /** How the phone lays the settings out. Null until the phone said. */
+    val layout: StateFlow<SettingsTopics?> = _layout.asStateFlow()
+
+    private val _library = MutableStateFlow<List<LibraryItem>?>(null)
+
+    /** The phone's gallery, newest first. Null until it was read once. */
+    val library: StateFlow<List<LibraryItem>?> = _library.asStateFlow()
+
+    private val _arriving = MutableStateFlow<Map<String, CaptureProgress>>(emptyMap())
+
+    /** Captures on their way from the glasses to the phone, by capture id. */
+    val arriving: StateFlow<Map<String, CaptureProgress>> = _arriving.asStateFlow()
+
+    private val _wanted = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** Settings the person just changed, until the glasses confirm or the change is given up. */
+    val wanted: StateFlow<Map<String, String>> = _wanted.asStateFlow()
+
+    val session: LinkSession? get() = (state.value as? LinkState.Connected)?.session
+
+    fun start() = scope.launch {
+        link.state.collectLatest { state ->
+            when (state) {
+                is LinkState.Connected -> follow(state.session)
+                // Unlinked: nothing of that phone stays, the next one starts from nothing.
+                LinkState.Unlinked -> {
+                    _status.value = null
+                    _pairs.value = emptyList()
+                    _settings.value = emptyMap()
+                    _layout.value = null
+                    _library.value = null
+                    _arriving.value = emptyMap()
+                    _wanted.value = emptyMap()
+                }
+                // Away: the last values stay; a write or a copy in flight has no one to confirm it.
+                else -> {
+                    _wanted.value = emptyMap()
+                    _arriving.value = emptyMap()
+                }
+            }
+        }
+    }
+
+    private suspend fun follow(session: LinkSession) = coroutineScope {
+        launch {
+            quietly { _status.value = session.call(Methods.GLASSES_STATUS) }
+            quietly { session.events(Topics.GLASSES_STATUS).collect { _status.value = it } }
+        }
+        launch {
+            quietly { _pairs.value = session.call(Methods.GLASSES_PAIRS) }
+            quietly { session.events(Topics.GLASSES_PAIRS).collect { _pairs.value = it } }
+        }
+        launch {
+            quietly {
+                session.events(Topics.SETTINGS_CHANGES, SettingsQuery()).collect { one -> _settings.update { it + (one.key to one) } }
+            }
+        }
+        launch {
+            // Twice: a change that fell between the first read and the topic's start is in the second.
+            repeat(2) {
+                quietly { _settings.value = session.call(Methods.SETTINGS_LIST, SettingsQuery()).associateBy { it.key } }
+                delay(SETTLE_MS)
+            }
+        }
+        launch { quietly { session.events(Topics.CAPTURES_PROGRESS).collect { p -> _arriving.update { it + (p.id to p) } } } }
+        launch { quietly { session.events(Topics.CAPTURES_IMPORTED).collect { c -> _arriving.update { it - c.id } } } }
+        launch { quietly { session.events(Topics.CAPTURES_FAILED).collect { f -> _arriving.update { it - f.id } } } }
+        launch { readLayout(session) }
+        launch { readLibrary(session) }
+        launch { session.changes.filter { it == Changed.SETTINGS }.conflate().collect { readLayout(session) } }
+        launch {
+            session.changes.filter { it == Changed.LIBRARY }.conflate().collect {
+                readLibrary(session)
+                delay(LIBRARY_PAUSE_MS)
+            }
+        }
+    }
+
+    private suspend fun readLayout(session: LinkSession) = quietly {
+        if (session.serves(Link.SETTINGS_TOPICS)) _layout.value = JSON.decodeFromJsonElement(SettingsTopics.serializer(), session.call(Link.SETTINGS_TOPICS))
+    }
+
+    private suspend fun readLibrary(session: LinkSession) = quietly {
+        val all = ArrayList<LibraryItem>()
+        var after: String? = null
+        do {
+            val query = JSON.encodeToJsonElement(LibraryQuery.serializer(), LibraryQuery(after, PAGE))
+            val page = JSON.decodeFromJsonElement(LibraryPage.serializer(), session.call(Link.LIBRARY_LIST, query, LIST_MS))
+            all += page.items
+            after = page.next
+        } while (after != null)
+        _library.value = all
+    }
+
+    /** Reads the gallery again now, for a screen that wants the latest. */
+    suspend fun refresh() {
+        session?.let { readLibrary(it) }
+    }
+
+    /**
+     * Changes a setting. True once the glasses hold the new value; false when they refuse or stay silent, and the
+     * row slides back.
+     */
+    suspend fun set(key: String, value: String): Boolean {
+        val session = session ?: return false
+        _wanted.update { it + (key to value) }
+        try {
+            val answer = try {
+                session.call(Methods.SETTINGS_SET, SettingWrite(key, value))
+            } catch (e: KitException) {
+                return false
+            } catch (e: IOException) {
+                return false
+            }
+            _settings.update { it + (key to answer) }
+            // Done only when the glasses say so: the phone's own echo still says "pending".
+            return withTimeoutOrNull(CONFIRM_MS) { _settings.first { it[key]?.let { now -> !now.pending && same(now.value, value) } == true } } != null
+        } finally {
+            _wanted.update { it - key }
+        }
+    }
+
+    /** Makes [serial] the pair in use. False when the phone refuses. */
+    suspend fun use(serial: String): Boolean {
+        val session = session ?: return false
+        return try {
+            session.call(Methods.GLASSES_SELECT, PairSelection(serial))
+            true
+        } catch (e: KitException) {
+            false
+        } catch (e: IOException) {
+            false
+        }
+    }
+
+    // The glasses may say a number their own way: "5" for "5.0".
+    private fun same(a: String?, b: String): Boolean = a == b || (a?.toDoubleOrNull()?.let { it == b.toDoubleOrNull() } ?: false)
+
+    // A call that fails here fails because the link is going: the next connection reads everything again.
+    private suspend fun quietly(work: suspend () -> Unit) {
+        try {
+            work()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: KitException) {
+        } catch (e: IOException) {
+        } catch (e: kotlinx.serialization.SerializationException) {
+        }
+    }
+
+    private companion object {
+        val JSON = Json { ignoreUnknownKeys = true }
+        const val PAGE = 400
+        const val LIST_MS = 30_000L
+        const val SETTLE_MS = 2_000L
+        const val LIBRARY_PAUSE_MS = 400L
+        const val CONFIRM_MS = 8_000L
+    }
+}

@@ -1,0 +1,181 @@
+package com.macedonga.visor.desktop.fake
+
+import com.macedonga.visor.core.link.Library
+import com.macedonga.visor.core.link.LibraryFile
+import com.macedonga.visor.core.link.LibraryItem
+import com.macedonga.visor.core.link.LibraryPart
+import com.macedonga.visor.core.link.Link
+import com.macedonga.visor.core.link.LinkCode
+import com.macedonga.visor.core.link.LinkServer
+import com.macedonga.visor.core.link.LinkStore
+import com.macedonga.visor.core.link.SettingNote
+import com.macedonga.visor.core.link.SettingsSection
+import com.macedonga.visor.core.link.SettingsTopic
+import com.macedonga.visor.core.link.SettingsTopics
+import com.macedonga.visor.kit.protocol.CaptureType
+import com.macedonga.visor.kit.testing.FakeFiles
+import com.macedonga.visor.kit.testing.FakeVisor
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import java.awt.Color
+import java.awt.GradientPaint
+import java.awt.RadialGradientPaint
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import javax.imageio.ImageIO
+import kotlin.random.Random
+
+/**
+ * A phone made of nothing, for working on the app without one: the kit's fake glasses behind a real door on this
+ * computer, and a gallery of drawn pictures. Started with `--fake`.
+ */
+class FakePhone(dir: File) {
+    val visor = FakeVisor()
+    val library = FakeLibrary(visor)
+    private val store = LinkStore(File(dir, "phone"))
+    private val server = LinkServer(
+        store, visor.dispatcher, { visor.caller }, library,
+        mapOf(Link.SETTINGS_TOPICS to { _: JsonElement? -> Json.encodeToJsonElement(SettingsTopics.serializer(), TOPICS) }),
+        app = "fake", name = { "Fake phone" },
+    )
+
+    // Any free port the first time, then the same one: a real phone's door does not move either.
+    private var port = 0
+
+    val address: InetSocketAddress get() = InetSocketAddress(InetAddress.getLoopbackAddress(), port)
+
+    fun start() {
+        server.start(port, InetAddress.getLoopbackAddress())
+        port = server.port
+    }
+
+    fun stop() = server.stop()
+
+    /** What the phone does when it reads the computer's code. */
+    fun read(code: LinkCode) = server.offer(code)
+
+    private companion object {
+        val TOPICS = SettingsTopics(
+            product = null,
+            topics = listOf(
+                SettingsTopic("META_AI", "Meta AI", listOf(SettingsSection(keys = listOf("wakeword_enabled")))),
+                SettingsTopic("CONTROLS", "Controls", listOf(SettingsSection(keys = listOf("head_nod_controls_enabled")))),
+                SettingsTopic("SOUND", "Sound", listOf(SettingsSection(keys = listOf("notification_volume")))),
+                SettingsTopic("CAMERA", "Camera", listOf(SettingsSection("Video", listOf("resolution_and_framerate")))),
+            ),
+            pins = listOf("wakeword_enabled", "head_nod_controls_enabled"),
+            notes = mapOf(
+                "wakeword_enabled" to SettingNote("\"Hey Meta\"", "The glasses listen for their wake word."),
+                "notification_volume" to SettingNote("Notification volume"),
+            ),
+        )
+    }
+}
+
+/** Drawn pictures over a few days, two of them still on the fake glasses. */
+class FakeLibrary(private val visor: FakeVisor) : Library {
+    private class Entry(val item: LibraryItem, val hue: Float, val bytes: ByteArray)
+
+    private val entries: List<Entry> = build()
+
+    override suspend fun items(): List<LibraryItem> = entries.map { entry ->
+        val capture = entry.item.capture
+        if (entry.item.onPhone || capture == null) entry.item else entry.item.copy(onPhone = FakeFiles.get("captures/$capture") != null)
+    }
+
+    override suspend fun thumb(key: String, px: Int): ByteArray? = entry(key)?.let { jpeg(picture(px, px * 3 / 4, it.hue)) }
+
+    override fun open(key: String, part: String): LibraryFile? {
+        val entry = entry(key) ?: return null
+        val listed = entry.item.parts.firstOrNull { it.name == part } ?: return null
+        val bytes = if (part == Library.MAIN) entry.bytes else ByteArray(listed.size.toInt()) { (it * 31).toByte() }
+        return LibraryFile(listed.file, if (part == Library.MAIN) entry.item.mime else "application/octet-stream", bytes.size.toLong(), entry.item.time) {
+            bytes.inputStream()
+        }
+    }
+
+    // The fake glasses do not say when an import lands, so this looks.
+    override val changes: Flow<Unit> = flow {
+        var landed = 0
+        while (true) {
+            delay(500)
+            val now = entries.count { it.item.capture != null && FakeFiles.get("captures/${it.item.capture}") != null }
+            if (now != landed) {
+                landed = now
+                emit(Unit)
+            }
+        }
+    }
+
+    private fun entry(key: String) = entries.firstOrNull { it.item.key == key }
+
+    private fun build(): List<Entry> {
+        val random = Random(7)
+        val zone = ZoneId.systemDefault()
+        val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
+        val now = LocalDateTime.now().withMinute(12).withSecond(30).withNano(0)
+        return (0 until COUNT).map { index ->
+            val taken = now.minusDays((index / 6).toLong()).minusHours((index % 6) * 2L).minusMinutes(random.nextLong(50))
+            val time = taken.atZone(zone).toInstant().toEpochMilli()
+            val hue = random.nextFloat()
+            val video = index % 9 == 4
+            val live = index % 7 == 3 && !video
+            val onGlasses = index < 2
+            val name = "Visor_${stamp.format(taken)}"
+            val bytes = if (video) random.nextBytes(VIDEO_BYTES) else jpeg(picture(1600, 1200, hue))
+            val type = if (video) CaptureType.VIDEO else if (live) CaptureType.LIVE else CaptureType.PHOTO
+            val capture = if (onGlasses) visor.glasses.add(type, bytes, if (video) "video/mp4" else "image/jpeg").id else "capture-$index"
+            val parts = buildList {
+                add(LibraryPart(Library.MAIN, "$name.${if (video) "mp4" else "jpg"}", bytes.size.toLong()))
+                if (!video && !live) add(LibraryPart(Library.STILL, "$name.heic", 48_000))
+                add(LibraryPart(Library.IMU, "$name.imu", 6_000))
+            }
+            val item = LibraryItem(
+                key = "fake-$index", type = type.id, time = time, name = parts.first().file,
+                mime = if (video) "video/mp4" else "image/jpeg", size = bytes.size.toLong(), width = 1600, height = 1200,
+                durationMs = if (video) 18_000 else 0, capture = capture, onPhone = !onGlasses, parts = parts,
+            )
+            Entry(item, hue, bytes)
+        }.sortedByDescending { it.item.time }
+    }
+
+    private companion object {
+        const val COUNT = 44
+        const val VIDEO_BYTES = 6 * 1024 * 1024
+
+        // A soft sky over a dark ground, in one hue: enough to tell the pictures apart.
+        fun picture(width: Int, height: Int, hue: Float): BufferedImage {
+            val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+            val g = image.createGraphics()
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g.paint = GradientPaint(0f, 0f, Color.getHSBColor(hue, 0.45f, 0.95f), 0f, height.toFloat(), Color.getHSBColor((hue + 0.08f) % 1f, 0.6f, 0.35f))
+            g.fillRect(0, 0, width, height)
+            val sun = width * 0.16f
+            g.paint = RadialGradientPaint(
+                width * (0.25f + hue * 0.5f), height * 0.38f, sun * 2.2f, floatArrayOf(0f, 0.25f, 1f),
+                arrayOf(Color(255, 250, 235, 255), Color(255, 240, 210, 150), Color(255, 240, 210, 0)),
+            )
+            g.fillRect(0, 0, width, height)
+            g.paint = Color.getHSBColor((hue + 0.55f) % 1f, 0.35f, 0.16f)
+            g.fillPolygon(
+                intArrayOf(0, width * 3 / 10, width * 11 / 20, width * 8 / 10, width, width, 0),
+                intArrayOf(height * 7 / 10, height * 11 / 20, height * 13 / 20, height / 2, height * 6 / 10, height, height),
+                7,
+            )
+            g.dispose()
+            return image
+        }
+
+        fun jpeg(image: BufferedImage): ByteArray = ByteArrayOutputStream().also { ImageIO.write(image, "jpg", it) }.toByteArray()
+    }
+}
