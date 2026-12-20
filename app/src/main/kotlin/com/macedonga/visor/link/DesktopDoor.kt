@@ -24,6 +24,7 @@ import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.outside.KitHost
 import com.macedonga.visor.settings.Pins
+import com.macedonga.visor.stage.StagePose
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -69,7 +70,7 @@ class DesktopDoor @Inject constructor(
             Link.SETTINGS_TOPICS to { _: JsonElement? -> Json.encodeToJsonElement(SettingsTopics.serializer(), settings.topics()) },
             Link.HOME to { _: JsonElement? -> Json.encodeToJsonElement(HomeState.serializer(), home.state.value) },
         ),
-        app = BuildConfig.VERSION_NAME, name = ::phoneName, log = { log.add("Computers: $it") },
+        app = BuildConfig.VERSION_NAME, name = ::phoneName, log = { log.add("Computers: $it") }, poses = true,
     )
 
     /** The linked computers. */
@@ -139,6 +140,8 @@ class DesktopDoor @Inject constructor(
         // Pins moved on the phone: the computer lays its settings out again.
         scope.launch { pins.ids.drop(1).collect { server.changed(Changed.SETTINGS) } }
         scope.launch { home.state.drop(1).collect { server.changed(Changed.HOME) } }
+        // The Home's pair, frame by frame, only while a computer shows it.
+        scope.launch { server.following.collect { StagePose.listener = if (it) server::pose else null } }
     }
 
     /** Takes a scanned code or an opened link. False when it is not a computer's code. */

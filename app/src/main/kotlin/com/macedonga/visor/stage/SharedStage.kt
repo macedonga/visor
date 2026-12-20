@@ -94,6 +94,9 @@ class Spot internal constructor(internal val place: StagePlace.() -> Unit) {
     /** The pair stands here as a see-through ghost: a place for glasses not set up yet. */
     var ghost by mutableStateOf(false)
         internal set
+    /** The Home's own pair stands here: a computer that shows it may stand its own the same way. */
+    var followed by mutableStateOf(false)
+        internal set
 }
 
 /** A screen's wish for the light while it is composed. */
@@ -104,14 +107,15 @@ class LookRequest internal constructor(look: LightLook) {
 
 /** Puts the pair on this screen, placed by [place] every frame; the newest ask has it, and [StageHolder.shown] follows its trip. */
 @Composable
-fun stageSpot(closed: Boolean, liveliness: Float, ghost: Boolean = false, place: StagePlace.() -> Unit): Spot {
+fun stageSpot(closed: Boolean, liveliness: Float, ghost: Boolean = false, followed: Boolean = false, place: StagePlace.() -> Unit): Spot {
     val stage = LocalStage.current
     val current = rememberUpdatedState(place)
-    val spot = remember { Spot { current.value(this) }.also { it.closed = closed; it.liveliness = liveliness; it.ghost = ghost } }
+    val spot = remember { Spot { current.value(this) }.also { it.closed = closed; it.liveliness = liveliness; it.ghost = ghost; it.followed = followed } }
     SideEffect {
         spot.closed = closed
         spot.liveliness = liveliness
         spot.ghost = ghost
+        spot.followed = followed
     }
     DisposableEffect(spot) {
         stage.arrive(spot)
@@ -262,6 +266,7 @@ fun SharedStage(stage: StageHolder, shown: Boolean) {
                         alpha = p.alpha
                         // Nothing is drawn while the model is out of sight: behind another screen, under the Live's picture or Meta's picture.
                         stage.renderer.paused = curtain == 0f || p.alpha <= 0f || hidden
+                        stage.renderer.followed = newest?.followed == true
                     },
             ) {
                 LightPool(stage.light, Offset(0.5f, POOL_Y), Size(0.21f, 0.058f), Size(0.17f, 0.02f), Modifier.fillMaxSize())

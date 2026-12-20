@@ -30,6 +30,7 @@ import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
 import com.macedonga.visor.core.design.LightFrame
 import com.macedonga.visor.core.design.flashedCore
+import com.macedonga.visor.core.link.HomePose
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -221,6 +222,10 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
             }
         }
 
+    /** The pair on show is the Home's own: each frame's pose goes to [StagePose], for a computer that shows it too. */
+    var followed = false
+    private var posedAt = 0L
+
     /** Ask for a frame; cheap to call every vsync, it draws only if something changed. */
     fun invalidate() {
         if (pending || destroyed) return
@@ -265,6 +270,18 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
         fold(asset)
         place(asset)
         shine()
+        if (followed && frameTimeNanos - posedAt >= POSE_NANOS) StagePose.listener?.let { tell ->
+            posedAt = frameTimeNanos
+            // The sums place() makes, so the computer stands its pair as this one stands.
+            tell(
+                HomePose(
+                    at = frameTimeNanos / 1_000_000, left = pose.foldLeft, right = pose.foldRight, framing = pose.framing,
+                    yaw = pose.yawDegrees + pose.tiltYawDegrees + pose.idleYaw + pose.gestureYaw + pose.viewYaw,
+                    pitch = pose.pitchDegrees + pose.tiltPitchDegrees + pose.idlePitch + pose.viewPitch,
+                    roll = pose.idleRoll, x = pose.shiftX, y = pose.shiftY + pose.idleLift, slide = pose.slide, led = pose.led,
+                ),
+            )
+        }
         if (!t.helper.isReadyToRender || t.width == 0) return
         val size = t.width.toLong() shl 32 or t.height.toLong()
         if (size != framedFor) frame(t.width, t.height)
@@ -519,6 +536,8 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
         const val FILL_LUX = 2.7f
         const val IBL = 2.6f
         const val LED_STRENGTH = 40f
+        // A pose goes to a computer at most this often: every frame at 60 Hz, every other at 120.
+        const val POSE_NANOS = 15_000_000L
         val INNER_LED_COLOR = floatArrayOf(0.12f, 0.42f, 1f)
         val BUTTON_COLOR = floatArrayOf(0.82f, 0.88f, 1f)
         const val INNER_LED_STRENGTH = 60f

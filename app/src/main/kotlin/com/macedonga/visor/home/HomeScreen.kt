@@ -441,6 +441,8 @@ fun HomeScreen(
             },
             liveliness = if (adding) GHOST_LIVELINESS else liveliness(mood),
             ghost = adding,
+            // The pair in use, as a computer shows it too.
+            followed = !adding && !elsewhere,
         ) {
             folding(fullPx, stripPx, fold, HOME_STRIP_SCALE, topPx + (stripPx - topPx) / 2)
             alpha = entranceAlpha(entrance, STAGE_FADE_FROM_MS, STAGE_FADE_MS)

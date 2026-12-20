@@ -1,6 +1,7 @@
 link 1
 oldest 1
 port 7334
+method home.follow 1
 method home.state 1
 method library.fetch 1
 method library.list 1
@@ -96,6 +97,20 @@ type SeenPair
   freeMb Long? optional
   volume Int? optional
   temperature Double? optional
+type HomeFollow
+  on Boolean
+type HomePose
+  at Long
+  left Float
+  right Float
+  framing Float
+  yaw Float
+  pitch Float
+  roll Float
+  x Float optional
+  y Float optional
+  slide Float optional
+  led Float optional
 type BlobRequest
   id Long
   get String

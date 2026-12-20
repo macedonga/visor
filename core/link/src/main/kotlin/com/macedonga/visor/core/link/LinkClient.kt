@@ -18,6 +18,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -135,6 +136,11 @@ class LinkSession internal constructor(private val wire: Wire, val answer: Answe
     /** What the phone says changed: a [Changed.what]. */
     val changes: SharedFlow<String> = _changes
 
+    private val _poses = MutableSharedFlow<HomePose>(extraBufferCapacity = 32, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** The pair on the phone's Home, frame by frame, once [Link.HOME_FOLLOW] asked for it. */
+    val poses: SharedFlow<HomePose> = _poses
+
     /** Completes when the link is gone, whoever ended it. */
     val closed: Job get() = ended
 
@@ -244,6 +250,7 @@ class LinkSession internal constructor(private val wire: Wire, val answer: Answe
                     streams.remove(it.subscription)?.close(it.failure?.toException())
                 }
                 Link.CHANGED -> _changes.tryEmit(LinkJson.decodeFromJsonElement(Changed.serializer(), params).what)
+                Link.HOME_POSE -> _poses.tryEmit(LinkJson.decodeFromJsonElement(HomePose.serializer(), params))
             }
         } catch (e: IllegalArgumentException) {
             // A message this build cannot read, from a newer phone: skipped, the link stays.
