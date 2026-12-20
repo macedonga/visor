@@ -39,7 +39,6 @@ data class Strings(
     val noGlasses: String = "No glasses yet",
     val caseBattery: String = "Case",
 
-    val newCount: String = "%1\$d new",
     val importAll: String = "Import",
     val importCount: String = "Import %1\$d",
     val importing: String = "Importing %1\$d of %2\$d",
@@ -76,7 +75,6 @@ data class Strings(
     val firmware: String = "Firmware",
     val battery: String = "Battery",
     val pairs: String = "Your glasses",
-    val use: String = "Use",
     val inUse: String = "In use",
 
     val importTo: String = "Import to",
@@ -140,6 +138,18 @@ data class Strings(
     val thisComputer: String = "This computer",
     val phoneLinked: String = "Connected",
     val phoneLooking: String = "Looking for the phone",
+
+    val newItems: String = "%1\$d new",
+    val managePairs: String = "Manage glasses…",
+    val unreachable: String = "Not reachable",
+    val reconnect: String = "Reconnect",
+    val live: String = "Live",
+    val automations: String = "Automations",
+    val api: String = "API",
+    val copied: String = "Copied",
+    val copy: String = "Copy",
+    val connectThese: String = "Connect these glasses to change their settings.",
+
 
     val openVisor: String = "Open Visor",
     val quit: String = "Quit",

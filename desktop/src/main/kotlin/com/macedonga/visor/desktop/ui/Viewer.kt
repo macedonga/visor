@@ -710,6 +710,9 @@ private fun timeWords(time: Long): String =
 /** The key that goes with a letter for the window's own commands. */
 val MOD: String = if (Platform.os == Os.MAC) "⌘" else "Ctrl"
 
+/** A shortcut as the system writes it: ⌘1 on a Mac, Ctrl+1 elsewhere. */
+fun chord(key: String): String = if (Platform.os == Os.MAC) "⌘$key" else "Ctrl+$key"
+
 private val ROOM = Color(0xFF050505)
 private val GLASS = Color.Black.copy(alpha = 0.38f)
 private val PANEL = 320.dp

@@ -109,6 +109,6 @@ fun ago(at: Long): String {
 
 /** A temperature the way this computer's country writes it. */
 fun temperatureWords(celsius: Double): String =
-    if (WRITTEN.country in FAHRENHEIT) "%.0f°F".format(WRITTEN, celsius * 9 / 5 + 32) else "%.0f°C".format(WRITTEN, celsius)
+    if (WRITTEN.country in FAHRENHEIT) "%.0f°F".format(WRITTEN, celsius * 9 / 5 + 32) else "%.0f\u00A0°C".format(WRITTEN, celsius)
 
 private val FAHRENHEIT = setOf("US", "BS", "BZ", "KY", "PW", "LR")

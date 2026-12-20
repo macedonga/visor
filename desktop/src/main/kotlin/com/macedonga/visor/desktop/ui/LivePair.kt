@@ -3,6 +3,7 @@ package com.macedonga.visor.desktop.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -57,13 +59,19 @@ import kotlin.math.sqrt
  * exactly as the pair on the phone's Home does, the tilt of the phone in the hand included. Where OpenGL is missing
  * it is shown from its pictures ([Pair]).
  *
- * The box is the one the stills have, so the light under the pair stays where it is; the picture reaches out of it.
+ * The box is as large as the stills are, and the picture reaches out of it. The middle of the box is the bridge of
+ * the pair, open or folded: what the eye takes for the middle of a pair of glasses, with the temple reaching out
+ * to one side. The phone turns the pair about the middle of its volume, and so does this.
  */
 @Composable
 fun LivePair(look: GlassesLook?, closed: Boolean, mood: Mood, light: LightFrame, follow: Follower?, modifier: Modifier = Modifier) {
     if (!modelled(look)) return
     val stage by LiveStage.state.collectAsState()
-    if (stage == LiveStage.State.GONE) return Pair(look, closed, mood, light, modifier)
+    if (stage == LiveStage.State.GONE) {
+        // From its pictures: the same place, as near as a picture that does not know its own framing can be put.
+        val folded by animateFloatAsState(if (closed) 1f else 0f, tween(FRAMING_MS))
+        return Pair(look, closed, mood, light, modifier.graphicsLayer { translationX = size.width * (0.5f - STILL_POOL_X + bridge(folded) * STILL_METRE) })
+    }
     val variants = remember(look) { variantsOf(look) }
 
     // The temples, the right first closing and the left first opening, and the framing behind them: the phone's Hinge.
@@ -188,7 +196,7 @@ fun LivePair(look: GlassesLook?, closed: Boolean, mood: Mood, light: LightFrame,
         val ppm = size.width * STILL_METRE
         val w = picture.frame.across * ppm
         val h = picture.frame.down * ppm
-        val x = size.width * STILL_POOL_X - w / 2
+        val x = size.width / 2 + bridge(picture.frame.framing) * ppm - w / 2
         val y = size.height * VIEW_Y - h / 2
         ink.alpha = (picture.frame.alpha * 255).roundToInt().coerceIn(0, 255)
         drawIntoCanvas { canvas ->
@@ -198,6 +206,9 @@ fun LivePair(look: GlassesLook?, closed: Boolean, mood: Mood, light: LightFrame,
         }
     }
 }
+
+/** How far the spot the pair turns about is from its bridge, in metres on the picture: open, the front stands forward of it. */
+private fun bridge(framing: Float) = BRIDGE_OPEN + (BRIDGE_SHUT - BRIDGE_OPEN) * framing
 
 private fun wave(t: Float, periodSeconds: Float, phase: Float = 0f) = sin(2 * PI.toFloat() * t / periodSeconds + phase)
 
@@ -222,6 +233,10 @@ private const val STUDIO = 2.6f
 /** The phone turns the pair 0.32 degrees a pixel, on a stage 1080 of them wide and 0.256 m across. */
 private const val TURN_DEGREES = 345.6f
 private const val STAGE_METRES = 0.256f
+
+// Read off the model as the phone's camera sees it at rest.
+private const val BRIDGE_OPEN = 0.0285f
+private const val BRIDGE_SHUT = 0.004f
 
 private const val ENTER_MS = 700f
 // The phone's frames take the pair over, and give it back, over this long.

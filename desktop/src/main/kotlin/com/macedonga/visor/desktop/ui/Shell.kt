@@ -8,12 +8,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +33,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -73,7 +76,10 @@ import com.macedonga.visor.desktop.fill
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-enum class Page(val icon: ImageVector) { HOME(Icons.Home), GALLERY(Icons.Gallery), SETTINGS(Icons.Settings), GLASSES(Icons.Glasses), PREFERENCES(Icons.Phone) }
+enum class Page { HOME, GALLERY, SETTINGS, GLASSES, PREFERENCES }
+
+/** How wide the rail is, for a page that centres on the window rather than on its own room. */
+val LocalRail = staticCompositionLocalOf { 264.dp }
 
 /** The one light of the window, and the line at its foot, for every screen under the shell. */
 val LocalLight = staticCompositionLocalOf<LightFrame> { error("no shell") }
@@ -95,7 +101,7 @@ fun Shell(app: App) {
     val mood = shown(app, serial).mood.let { if (it == Mood.CONNECTED && importing != null) Mood.IMPORTING else it }
     AnimateLight(light, lookOf(mood, Visor.colors))
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalLight provides light, LocalNotice provides notice) {
+    CompositionLocalProvider(LocalLight provides light, LocalNotice provides notice) {
         Crossfade(state is LinkState.Unlinked, Modifier.background(Visor.colors.canvas).padding(top = Chrome.inset), animationSpec = tween(320)) { unlinked ->
             if (unlinked) Pairing(app) else Linked(app, serial) { serial = it }
         }
@@ -138,25 +144,30 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
         }
         true
     }
-    Box(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
-            Rail(app, page, serial, onSerial, ::go)
-            Box(Modifier.fillMaxHeight().width(1.dp).background(Visor.colors.hairline))
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                Crossfade(page, animationSpec = tween(180)) { shown ->
-                    when (shown) {
-                        Page.HOME -> Home(app, serial, ::go)
-                        Page.GALLERY -> Gallery(app, viewed, covered = viewing != null) {
-                            viewed = it
-                            viewing = it
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // A narrow window gives the page the room: a slimmer rail, less air beside the page.
+        val narrow = maxWidth < NARROW
+        val rail = if (narrow) 240.dp else 264.dp
+        CompositionLocalProvider(LocalRail provides rail, LocalGutter provides if (narrow) 40.dp else 56.dp) {
+            Row(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
+                Rail(app, page, serial, onSerial, ::go)
+                Box(Modifier.fillMaxHeight().width(1.dp).background(Visor.colors.hairline))
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    Crossfade(page, animationSpec = tween(180)) { shown ->
+                        when (shown) {
+                            Page.HOME -> Home(app, serial, ::go)
+                            Page.GALLERY -> Gallery(app, viewed, covered = viewing != null) {
+                                viewed = it
+                                viewing = it
+                            }
+                            Page.SETTINGS -> SettingsPage(app, serial)
+                            Page.GLASSES -> GlassesPage(app, serial, onSerial)
+                            Page.PREFERENCES -> Preferences(app)
                         }
-                        Page.SETTINGS -> SettingsPage(app)
-                        Page.GLASSES -> GlassesPage(app)
-                        Page.PREFERENCES -> Preferences(app)
                     }
+                    if (page != Page.HOME) ImportTray(app, Modifier.align(Alignment.BottomEnd).padding(20.dp))
+                    notice.Show(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
                 }
-                if (page != Page.HOME) ImportTray(app, Modifier.align(Alignment.BottomEnd).padding(20.dp))
-                notice.Show(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
             }
         }
         // Over the rail too: a picture gets the whole window.
@@ -178,18 +189,18 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
 @Composable
 private fun Rail(app: App, page: Page, serial: String?, onSerial: (String?) -> Unit, onPage: (Page) -> Unit) {
     val fresh by app.importer.fresh.collectAsState()
-    Column(Modifier.width(RAIL).fillMaxHeight().background(RAIL_FILL).padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 12.dp)) {
-        PairHead(app, serial, onSerial) { onPage(Page.HOME) }
-        Gap(16.dp)
-        RailItem(Icons.Home, T.home, page == Page.HOME, keys = "$MOD 1") { onPage(Page.HOME) }
-        RailItem(Icons.Gallery, T.gallery, page == Page.GALLERY, count = fresh.size, keys = "$MOD 2") { onPage(Page.GALLERY) }
+    Column(Modifier.width(LocalRail.current).fillMaxHeight().background(RAIL_FILL).padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 12.dp)) {
+        PairHead(app, serial, onSerial, onPage)
+        Gap(12.dp)
+        RailItem(Icons.Home, T.home, page == Page.HOME, keys = chord("1")) { onPage(Page.HOME) }
+        RailItem(Icons.Gallery, T.gallery, page == Page.GALLERY, count = fresh.size, keys = chord("2")) { onPage(Page.GALLERY) }
         RailLabel(T.glasses)
-        RailItem(Icons.Settings, T.settings, page == Page.SETTINGS, keys = "$MOD 3") { onPage(Page.SETTINGS) }
-        RailItem(Icons.Info, T.about, page == Page.GLASSES, keys = "$MOD 4") { onPage(Page.GLASSES) }
+        RailItem(Icons.Settings, T.settings, page == Page.SETTINGS, keys = chord("3")) { onPage(Page.SETTINGS) }
+        RailItem(Icons.Info, T.about, page == Page.GLASSES, keys = chord("4")) { onPage(Page.GLASSES) }
         Spacer(Modifier.weight(1f))
-        RailItem(Icons.Computer, T.preferences, page == Page.PREFERENCES, keys = "$MOD ,") { onPage(Page.PREFERENCES) }
-        Hairline(Modifier.padding(top = 8.dp, bottom = 10.dp))
-        PhoneFoot(app)
+        RailItem(Icons.Computer, T.preferences, page == Page.PREFERENCES, keys = chord(",")) { onPage(Page.PREFERENCES) }
+        Hairline(Modifier.padding(top = 8.dp, bottom = 6.dp))
+        PhoneFoot(app) { onPage(Page.PREFERENCES) }
     }
 }
 
@@ -198,7 +209,7 @@ private fun Rail(app: App, page: Page, serial: String?, onSerial: (String?) -> U
  * list of them, and picking one puts it on show.
  */
 @Composable
-private fun PairHead(app: App, serial: String?, onSerial: (String?) -> Unit, onHome: () -> Unit) {
+private fun PairHead(app: App, serial: String?, onSerial: (String?) -> Unit, onPage: (Page) -> Unit) {
     val pairs by app.phone.pairs.collectAsState()
     val state by app.phone.state.collectAsState()
     val pair = shown(app, serial)
@@ -207,21 +218,28 @@ private fun PairHead(app: App, serial: String?, onSerial: (String?) -> Unit, onH
     val touch = remember { MutableInteractionSource() }
     val hovered by touch.collectIsHoveredAsState()
     Box {
+        // The name of what the window is about, not a button: only with several pairs is there something to open.
         Row(
-            Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(12.dp))
-                .background(if (hovered || open) Visor.colors.raised else Visor.colors.surface)
-                .hoverable(touch).pointerHoverIcon(PointerIcon.Hand)
-                .clickable(touch, null) { if (several) open = true else onHome() }
-                .padding(start = 14.dp, end = 10.dp),
+            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(10.dp))
+                .background(if (open) CHOSEN else if (hovered && several) HOVER else Color.Transparent)
+                .then(if (several) Modifier.hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null) { open = true } else Modifier)
+                .padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(pair.name, style = Visor.type.body, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(pairWords(pair, state is LinkState.Connected), style = Visor.type.label, color = if (pair.mood == Mood.RECORDING) Visor.colors.signal else Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(pair.name, style = Visor.type.heading, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    pairWords(pair, state is LinkState.Connected), style = Visor.type.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (pair.mood == Mood.RECORDING && !pair.other) Visor.colors.signal else Visor.colors.textSecondary, modifier = Modifier.padding(top = 1.dp),
+                )
             }
             if (several) Icon(Icons.UpDown, null, Modifier.padding(start = 6.dp).size(18.dp), tint = Visor.colors.textSecondary)
         }
-        DropdownMenu(open, { open = false }, offset = DpOffset(0.dp, 6.dp), containerColor = Visor.colors.control, shape = RoundedCornerShape(12.dp)) {
+        DropdownMenu(
+            open, { open = false }, offset = DpOffset(0.dp, 6.dp), containerColor = Visor.colors.raised, shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, Visor.colors.hairline),
+        ) {
+            val wide = Modifier.width(LocalRail.current - 24.dp)
             for (other in pairs) {
                 val one = shown(app, other.serial)
                 DropdownMenuItem(
@@ -234,19 +252,28 @@ private fun PairHead(app: App, serial: String?, onSerial: (String?) -> Unit, onH
                     onClick = {
                         open = false
                         onSerial(other.serial.takeIf { !other.active })
-                        onHome()
+                        onPage(Page.HOME)
                     },
                     trailingIcon = { if (other.serial == pair.pair?.serial) Icon(Icons.Check, null, Modifier.size(16.dp), tint = Visor.colors.textPrimary) },
-                    modifier = Modifier.width(RAIL - 24.dp).height(52.dp),
+                    modifier = wide.height(52.dp),
                 )
             }
+            Hairline(Modifier.padding(vertical = 4.dp))
+            DropdownMenuItem(
+                text = { Text(T.managePairs, style = Visor.type.body, color = Visor.colors.textSecondary) },
+                onClick = {
+                    open = false
+                    onPage(Page.GLASSES)
+                },
+                modifier = wide.height(40.dp),
+            )
         }
     }
 }
 
 /** How a pair is, in a few words: its state and its battery, or when it was last seen. */
 @Composable
-private fun pairWords(pair: Shown, online: Boolean): String = when {
+fun pairWords(pair: Shown, online: Boolean): String = when {
     pair.other -> pair.seen?.takeIf { it > 0 }?.let { T.seenAgo.fill(ago(it)) } ?: T.notConnected
     !online -> T.notConnected
     else -> listOfNotNull(moodWords(pair.mood), pair.battery?.takeIf { pair.live }?.let { "$it%" }).joinToString(" · ")
@@ -254,39 +281,37 @@ private fun pairWords(pair: Shown, online: Boolean): String = when {
 
 @Composable
 private fun RailLabel(text: String) {
-    Text(text, style = Visor.type.label, color = Visor.colors.textTertiary, modifier = Modifier.padding(start = 12.dp, top = 20.dp, bottom = 6.dp))
+    Text(text, style = Visor.type.label, color = Visor.colors.textTertiary, modifier = Modifier.padding(start = 14.dp, top = 20.dp, bottom = 6.dp))
 }
 
 @Composable
 private fun RailItem(icon: ImageVector, label: String, chosen: Boolean, count: Int = 0, keys: String? = null, onClick: () -> Unit) {
     val touch = remember { MutableInteractionSource() }
     val hovered by touch.collectIsHoveredAsState()
-    Row(
-        Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(9.dp))
-            .background(if (chosen) Visor.colors.raised else if (hovered) HOVER else Color.Transparent)
-            .hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, Modifier.size(18.dp), tint = if (chosen) Visor.colors.textPrimary else Visor.colors.textSecondary)
-        Text(
-            label, style = Visor.type.body, color = if (chosen || hovered) Visor.colors.textPrimary else Visor.colors.textSecondary,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp),
-        )
-        when {
-            // What is new to bring over, on the page that brings it.
-            count > 0 -> Box(Modifier.clip(RoundedCornerShape(50)).background(Visor.colors.control).padding(horizontal = 7.dp, vertical = 1.dp)) {
-                Text("$count", style = Visor.type.label, color = Visor.colors.textPrimary)
-            }
-            hovered && keys != null -> Text(keys, style = Visor.type.label, color = Visor.colors.textTertiary)
+    // The keys that go there are said to a pointer that rests, never in the row itself.
+    Hint(null, keys, beside = true) {
+        Row(
+            Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(9.dp))
+                .background(if (chosen) CHOSEN else if (hovered) HOVER else Color.Transparent)
+                .hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null, onClick = onClick)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, Modifier.size(18.dp), tint = if (chosen) Visor.colors.textPrimary else Visor.colors.textSecondary)
+            Text(
+                label, style = Visor.type.body, color = if (chosen) Visor.colors.textPrimary else Visor.colors.textSecondary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp),
+            )
+            // What is new to bring over, on the page that brings it: a number, not a badge asking to be cleared.
+            if (count > 0) Text("$count", style = Visor.type.label, color = Visor.colors.textTertiary)
         }
     }
     Spacer(Modifier.height(2.dp))
 }
 
-/** The phone at the foot of the rail: its name, and whether it answers. */
+/** The phone at the foot of the rail: its name, and whether it answers. A click asks again, or goes to where it is unlinked. */
 @Composable
-private fun PhoneFoot(app: App) {
+private fun PhoneFoot(app: App, onOpen: () -> Unit) {
     val state by app.phone.state.collectAsState()
     val name = when (val s = state) {
         is LinkState.Connected -> s.phone.name
@@ -294,22 +319,40 @@ private fun PhoneFoot(app: App) {
         is LinkState.Refused -> s.phone.name
         LinkState.Unlinked -> ""
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    // A phone that has not answered for a while is said plainly, and the row asks again.
+    var late by remember { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        late = false
+        val searching = state as? LinkState.Searching ?: return@LaunchedEffect
+        delay((searching.since + PATIENCE_MS - System.currentTimeMillis()).coerceAtLeast(0))
+        late = true
+    }
+    val lost = late || state is LinkState.Refused
+    val touch = remember { MutableInteractionSource() }
+    val hovered by touch.collectIsHoveredAsState()
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(9.dp)).background(if (hovered) HOVER else Color.Transparent)
+            .hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null) { if (lost) app.link.retry() else onOpen() }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Icon(Icons.Phone, null, Modifier.size(18.dp), tint = Visor.colors.textSecondary)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(name, style = Visor.type.label, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                when (state) {
-                    is LinkState.Connected -> T.phoneLinked
-                    is LinkState.Refused -> T.refused
+                when {
+                    state is LinkState.Connected -> T.phoneLinked
+                    lost && hovered -> T.reconnect
+                    state is LinkState.Refused -> T.refused
+                    late -> T.unreachable
                     else -> T.phoneLooking
                 },
-                style = Visor.type.label, color = if (state is LinkState.Refused) Visor.colors.signal else Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = Visor.type.label, color = if (lost && !hovered) Visor.colors.signal else Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        when (state) {
-            is LinkState.Connected -> Box(Modifier.size(7.dp).clip(CircleShape).background(Visor.colors.textPrimary))
-            is LinkState.Refused -> Box(Modifier.size(7.dp).clip(CircleShape).background(Visor.colors.signal))
+        when {
+            state is LinkState.Connected -> Unit
+            lost -> Box(Modifier.size(7.dp).clip(CircleShape).background(Visor.colors.signal))
             else -> Spinner(13.dp, Visor.colors.textSecondary)
         }
     }
@@ -408,7 +451,7 @@ private fun why(why: Missed.Why) = when (why) {
 }
 
 private const val PATIENCE_MS = 8_000L
-private val RAIL = 264.dp
+private val NARROW = 1280.dp
 // A step up from the canvas, so the rail reads as the window's own and the page beside it as the stage.
 private val RAIL_FILL = Color(0xFF0A0A0B)
 const val DOWNLOAD = "https://visor.macedonga.com/desktop/"

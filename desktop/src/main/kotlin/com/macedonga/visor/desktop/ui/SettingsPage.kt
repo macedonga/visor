@@ -55,7 +55,7 @@ import kotlin.math.roundToLong
  * and a search over every one. While the glasses are away the last values stay on show, locked.
  */
 @Composable
-fun SettingsPage(app: App) {
+fun SettingsPage(app: App, serial: String?) {
     val state by app.phone.state.collectAsState()
     val status by app.phone.status.collectAsState()
     val settings by app.phone.settings.collectAsState()
@@ -76,9 +76,29 @@ fun SettingsPage(app: App) {
     val notes = layout?.notes.orEmpty()
     val shown = chosen?.takeIf { id -> id == PINNED && pins.isNotEmpty() || topics.any { it.id == id } } ?: if (pins.isNotEmpty()) PINNED else topics.firstOrNull()?.id
 
-    PageColumn(960.dp, scrolls = false) {
-        PageTitle(T.settings)
+    val pair = shown(app, serial)
+    PageColumn(1000.dp, scrolls = false) {
+        PageTitle(T.settings, sub = pair.name)
         LinkTrouble(app, Modifier.padding(bottom = 14.dp))
+        // Settings are the connected pair's. Another pair says so, with the one thing that gets to its own.
+        if (pair.other) {
+            val scope = rememberCoroutineScope()
+            val notice = LocalNotice.current
+            var connecting by remember { mutableStateOf(false) }
+            Card {
+                RowFrame(T.connectThese) {
+                    Pill(T.connect, {
+                        val wanted = pair.pair?.serial ?: return@Pill
+                        connecting = true
+                        scope.launch {
+                            if (!app.phone.use(wanted)) notice.show(T.noAnswer)
+                            connecting = false
+                        }
+                    }, small = true, enabled = state is LinkState.Connected, busy = connecting)
+                }
+            }
+            return@PageColumn
+        }
         if (settings.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (state is LinkState.Connected) Spinner() else Text(T.settingsEmpty, style = Visor.type.body, color = Visor.colors.textSecondary)
@@ -86,7 +106,7 @@ fun SettingsPage(app: App) {
             return@PageColumn
         }
         Row(Modifier.fillMaxSize()) {
-            Column(Modifier.width(214.dp).fillMaxHeight()) {
+            Column(Modifier.width(240.dp).fillMaxHeight()) {
                 SearchField(query, { query = it }, T.search, Modifier.fillMaxWidth())
                 Gap(12.dp)
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -94,10 +114,14 @@ fun SettingsPage(app: App) {
                     for (topic in topics) TopicLine(topic.title, shown == topic.id && query.isBlank()) { chosen = topic.id; query = "" }
                 }
             }
-            Box(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp)) {
+            Box(Modifier.weight(1f).fillMaxHeight().padding(start = 40.dp)) {
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 96.dp, end = 12.dp)) {
-                    if (!ready) Text(T.settingsLocked, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 16.dp, bottom = 12.dp))
+                    // Why nothing answers a click, where the eye starts.
+                    if (!ready) {
+                        Card { RowFrame(T.settingsLocked, sub = pairWords(pair, state is LinkState.Connected)) }
+                        Gap(14.dp)
+                    }
                     val words = query.trim()
                     when {
                         words.isNotEmpty() -> {
@@ -125,7 +149,7 @@ private fun TopicLine(title: String, chosen: Boolean, onClick: () -> Unit) {
     val hovered by touch.collectIsHoveredAsState()
     Box(
         Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp))
-            .background(if (chosen) Visor.colors.raised else if (hovered) HOVER else Color.Transparent)
+            .background(if (chosen) CHOSEN else if (hovered) HOVER else Color.Transparent)
             .hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null, onClick = onClick)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
@@ -167,7 +191,7 @@ private fun SettingRow(app: App, setting: GlassesSetting, note: SettingNote?, wa
             setting.kind == SettingKind.BOOL -> {
                 val invert = note?.invert == true
                 val on = (value == "true") != invert
-                Toggle(on, if (open) { now -> write((now != invert).toString()) } else null)
+                Toggle(on, if (open) { now -> write((now != invert).toString()) } else null, locked = !open)
             }
             range?.min != null && range.max != null && value?.toDoubleOrNull() != null -> {
                 val whole = setting.kind == SettingKind.INT

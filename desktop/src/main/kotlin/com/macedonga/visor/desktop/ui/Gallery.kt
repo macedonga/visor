@@ -184,14 +184,14 @@ fun Gallery(app: App, shown: String?, covered: Boolean, onOpen: (String) -> Unit
         Column(Modifier.fillMaxSize()) {
             PageTitle(if (picked.isEmpty()) T.gallery else T.selected.fill(picked.size), Modifier.padding(horizontal = SIDE)) {
                 if (picked.isNotEmpty()) {
-                    Pill(T.clear, { picked = emptySet() }, quiet = true, small = true)
+                    Pill(T.clear, { picked = emptySet() }, quiet = true)
                     val chosen = items.filter { it.key in picked && !app.ledger.has(it, marks) }
                     Pill(T.importCount.fill(chosen.size), {
                         app.importer.add(chosen)
                         picked = emptySet()
-                    }, small = true, enabled = online && chosen.isNotEmpty())
+                    }, enabled = online && chosen.isNotEmpty())
                 } else if (fresh.isNotEmpty() && now == null) {
-                    Pill(T.importCount.fill(fresh.size), { app.importer.add(fresh) }, small = true, enabled = online)
+                    Pill(T.importCount.fill(fresh.size), { app.importer.add(fresh) }, enabled = online)
                 }
             }
             LinkTrouble(app, Modifier.padding(horizontal = SIDE).padding(bottom = 14.dp))
@@ -219,9 +219,10 @@ fun Gallery(app: App, shown: String?, covered: Boolean, onOpen: (String) -> Unit
                                     if (band.head) {
                                         // A day that runs on from the row before is named again, quietly: no picture is without its day.
                                         Text(
-                                            dayWords(run.day, short = run.width < NAME_ROOM), style = Visor.type.heading, maxLines = 1,
-                                            color = if (run.named) Visor.colors.textPrimary else Visor.colors.textSecondary,
-                                            overflow = TextOverflow.Ellipsis, modifier = Modifier.width(run.width),
+                                            dayWords(run.day, short = run.width < NAME_ROOM), maxLines = 1,
+                                            style = if (run.named) Visor.type.heading else Visor.type.label,
+                                            color = if (run.named) Visor.colors.textPrimary else Visor.colors.textTertiary,
+                                            overflow = TextOverflow.Ellipsis, modifier = Modifier.width(run.width).alignByBaseline(),
                                         )
                                     } else Row(Modifier.width(run.width), horizontalArrangement = Arrangement.spacedBy(GAP)) {
                                         for (item in run.items) key(item.key) {
