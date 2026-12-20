@@ -36,7 +36,10 @@ import com.macedonga.visor.core.assistant.HearingMode
 import com.macedonga.visor.core.assistant.HearingRefusal
 import com.macedonga.visor.core.assistant.HearingRun
 import com.macedonga.visor.core.assistant.Thresholds
+import com.macedonga.visor.core.design.LightLook
+import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.design.Visor
+import com.macedonga.visor.core.design.lookOf
 import com.macedonga.visor.settings.ChoicePill
 import com.macedonga.visor.settings.LocalBack
 import com.macedonga.visor.settings.LocalHost
@@ -44,12 +47,9 @@ import com.macedonga.visor.settings.RoundIcon
 import com.macedonga.visor.settings.SettingsHost
 import com.macedonga.visor.settings.StoryWords
 import com.macedonga.visor.settings.WidePill
-import com.macedonga.visor.stage.LightLook
 import com.macedonga.visor.stage.LocalStage
-import com.macedonga.visor.stage.Mood
 import com.macedonga.visor.stage.StageCue
 import com.macedonga.visor.stage.StoryPage
-import com.macedonga.visor.stage.lookOf
 import com.macedonga.visor.stage.nod
 import com.macedonga.visor.stage.shake
 import com.macedonga.visor.ui.VisorIcons

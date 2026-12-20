@@ -2,22 +2,15 @@ package com.macedonga.visor.core.design
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /** Inter 4, the OFL variable file: weight plus an optical size axis that turns it into Inter Display at 32. */
-@OptIn(ExperimentalTextApi::class)
-private fun inter(weight: Int, opticalSize: Float) = Font(
-    resId = R.font.inter,
-    weight = FontWeight(weight),
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.Setting("opsz", opticalSize)),
-)
+internal expect fun inter(weight: Int, opticalSize: Float): Font
 
 private fun family(weight: Int, opticalSize: Float) = FontFamily(inter(weight, opticalSize))
 

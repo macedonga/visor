@@ -14,6 +14,8 @@ import androidx.compose.runtime.snapshotFlow
 import com.macedonga.visor.core.connection.CAMERA_PHOTO_STARTED
 import com.macedonga.visor.core.connection.GlassesState
 import com.macedonga.visor.core.connection.HINGE_CLOSED
+import com.macedonga.visor.core.design.LightFrame
+import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.session.LinkState
 import kotlin.math.PI
 import kotlin.math.sin

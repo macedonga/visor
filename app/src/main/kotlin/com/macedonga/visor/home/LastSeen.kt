@@ -12,11 +12,11 @@ import com.macedonga.visor.core.connection.GlassesLink
 import com.macedonga.visor.core.connection.GlassesState
 import com.macedonga.visor.core.connection.HINGE_CLOSED
 import com.macedonga.visor.core.connection.productId
+import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.media.LivePhase
 import com.macedonga.visor.core.media.LiveStream
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.GlassesSettings
-import com.macedonga.visor.stage.Mood
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton

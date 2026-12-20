@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.macedonga.visor.core.design.LightFrame
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.exp

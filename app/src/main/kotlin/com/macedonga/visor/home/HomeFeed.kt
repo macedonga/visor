@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.macedonga.visor.R
 import com.macedonga.visor.core.connection.GlassesLink
 import com.macedonga.visor.core.connection.GlassesState
+import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.identity.Diagnosis
 import com.macedonga.visor.core.identity.look.GlassesLook
@@ -89,7 +90,6 @@ import com.macedonga.visor.settings.WidePill
 import com.macedonga.visor.settings.openAppPage
 import com.macedonga.visor.stage.CRITICAL_PERCENT
 import com.macedonga.visor.stage.LocalStage
-import com.macedonga.visor.stage.Mood
 import com.macedonga.visor.stage.SETTLE_EASE
 import com.macedonga.visor.ui.VisorIcons
 import com.macedonga.visor.ui.sizeWords

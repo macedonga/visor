@@ -21,13 +21,13 @@ import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
+import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.design.VisorColors
+import com.macedonga.visor.core.design.lookOf
 import com.macedonga.visor.home.PhoneShot
 import com.macedonga.visor.home.countWords
 import com.macedonga.visor.home.momentDay
 import com.macedonga.visor.home.moodWords
-import com.macedonga.visor.stage.Mood
-import com.macedonga.visor.stage.lookOf
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject

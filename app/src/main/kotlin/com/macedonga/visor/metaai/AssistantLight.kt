@@ -19,9 +19,9 @@ import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.LiveAiPhase
 import com.macedonga.visor.core.assistant.TurnRecord
 import com.macedonga.visor.core.assistant.TurnSource
+import com.macedonga.visor.core.design.LightFrame
+import com.macedonga.visor.core.design.LightLook
 import com.macedonga.visor.core.design.VisorColors
-import com.macedonga.visor.stage.LightFrame
-import com.macedonga.visor.stage.LightLook
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random

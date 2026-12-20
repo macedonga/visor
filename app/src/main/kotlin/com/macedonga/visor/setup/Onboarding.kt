@@ -95,8 +95,11 @@ import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesTarget
 import com.macedonga.visor.core.connection.isDisplayBuild
+import com.macedonga.visor.core.design.LightLook
+import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.design.VisorColors
+import com.macedonga.visor.core.design.lookOf
 import com.macedonga.visor.core.identity.IdentityStore
 import com.macedonga.visor.core.identity.provision.ProvisionStep
 import com.macedonga.visor.core.session.LinkState
@@ -113,14 +116,11 @@ import com.macedonga.visor.settings.errandProblem
 import com.macedonga.visor.settings.openAppPage
 import com.macedonga.visor.settings.openListenerPage
 import com.macedonga.visor.settings.pairWords
-import com.macedonga.visor.stage.LightLook
 import com.macedonga.visor.stage.LocalStage
-import com.macedonga.visor.stage.Mood
 import com.macedonga.visor.stage.SETTLE_EASE
 import com.macedonga.visor.stage.STAGE_ASPECT
 import com.macedonga.visor.stage.StageDebug
 import com.macedonga.visor.stage.StageLight
-import com.macedonga.visor.stage.lookOf
 import com.macedonga.visor.stage.nod
 import com.macedonga.visor.stage.shake
 import com.macedonga.visor.stage.stageSpot

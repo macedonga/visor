@@ -131,6 +131,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.design.Visor
+import com.macedonga.visor.core.design.lookOf
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.GlassesSettings
 import com.macedonga.visor.core.settings.SettingsState
@@ -142,7 +143,6 @@ import com.macedonga.visor.stage.SETTLE_EASE
 import com.macedonga.visor.stage.SHEET_RADIUS
 import com.macedonga.visor.stage.StageHolder
 import com.macedonga.visor.stage.StageLight
-import com.macedonga.visor.stage.lookOf
 import com.macedonga.visor.stage.moodAway
 import com.macedonga.visor.stage.nod
 import com.macedonga.visor.stage.shake

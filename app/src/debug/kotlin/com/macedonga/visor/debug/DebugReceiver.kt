@@ -106,7 +106,7 @@ import com.macedonga.visor.pairs.Pairs
 import com.macedonga.visor.phone.PhoneActions
 import com.macedonga.visor.phone.PhoneLine
 import com.macedonga.visor.setup.Provisioner
-import com.macedonga.visor.stage.Mood
+import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.stage.StageDebug
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File

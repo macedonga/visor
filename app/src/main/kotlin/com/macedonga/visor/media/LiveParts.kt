@@ -99,7 +99,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.TurnSource
+import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.design.Visor
+import com.macedonga.visor.core.design.lookOf
 import com.macedonga.visor.core.media.BroadcastCodec
 import com.macedonga.visor.core.media.BroadcastPhase
 import com.macedonga.visor.core.media.LiveOverlay
@@ -124,9 +126,7 @@ import com.macedonga.visor.settings.SheetField
 import com.macedonga.visor.settings.SheetTitle
 import com.macedonga.visor.settings.Spinner
 import com.macedonga.visor.settings.VisorSheet
-import com.macedonga.visor.stage.Mood
 import com.macedonga.visor.stage.StageLight
-import com.macedonga.visor.stage.lookOf
 import com.macedonga.visor.stage.turnsThePair
 import com.macedonga.visor.ui.VisorIcons
 import com.macedonga.visor.ui.animationsOff

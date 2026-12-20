@@ -28,6 +28,8 @@ import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
+import com.macedonga.visor.core.design.LightFrame
+import com.macedonga.visor.core.design.flashedCore
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
