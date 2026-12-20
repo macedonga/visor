@@ -18,8 +18,12 @@ object AirShieldCipher {
     /** The 4-byte little-endian word ahead of the seq in the MAC: 02 02 00, then the link's quirks. */
     const val COUNTER_PREFIX: Int = 0x00000202
 
-    /** Modified PKCS#7. An aligned input gets a whole block, so there is always a pad. */
+    /**
+     * Modified PKCS#7, as the glasses pad: aligned data gets none. A Gen 1 on firmware 109 drops the link after a
+     * whole block of 0xD0. Aligned data that ends like a pad must be split first, see [endsLikePad].
+     */
     fun pad(data: ByteArray): ByteArray {
+        if (data.isNotEmpty() && data.size % BLOCK == 0) return data
         val padLen = BLOCK - (data.size % BLOCK)
         val marker = ((padLen + PAD_OFFSET) and 0xFF).toByte()
         return data + ByteArray(padLen) { marker }
@@ -36,6 +40,9 @@ object AirShieldCipher {
         }
         return data.copyOfRange(0, data.size - padLen)
     }
+
+    /** True when [data] fills its blocks and its own tail reads as a pad, which the peer would strip. */
+    fun endsLikePad(data: ByteArray): Boolean = data.size % BLOCK == 0 && stripPad(data).size != data.size
 
     internal fun le32(value: Int): ByteArray =
         byteArrayOf(value.toByte(), (value shr 8).toByte(), (value shr 16).toByte(), (value shr 24).toByte())

@@ -19,7 +19,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -154,7 +154,9 @@ internal class LiveModelSession(
     /** Opens the WebSocket and waits for the session handshake (`setupComplete`, `session.started`, or `session.updated`). */
     suspend fun start() {
         connect(resuming = false)
-        withTimeout(HANDSHAKE_TIMEOUT_MS) { readyDeferred.await() }
+        // A plain error, not a cancellation: the caller falls back to speech recognition on it.
+        withTimeoutOrNull(HANDSHAKE_TIMEOUT_MS) { readyDeferred.await() }
+            ?: throw IllegalStateException("no handshake in ${HANDSHAKE_TIMEOUT_MS / 1000} s")
         if (vision) {
             videoJob = scope.launch { refreshFrames() }
         }
