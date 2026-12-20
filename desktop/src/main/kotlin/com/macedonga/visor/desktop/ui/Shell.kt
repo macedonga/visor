@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +54,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.core.design.LightFrame
 import com.macedonga.visor.core.design.Mood
@@ -80,24 +83,27 @@ val LocalNotice = staticCompositionLocalOf<Notice> { error("no shell") }
 @Composable
 fun Shell(app: App) {
     val state by app.phone.state.collectAsState()
-    val status by app.phone.status.collectAsState()
-    val home by app.phone.home.collectAsState()
+    val pairs by app.phone.pairs.collectAsState()
     val importing by app.importer.now.collectAsState()
     val light = remember { LightFrame() }
     val notice = remember { Notice() }
+    // The pair on show: the one in use, until another is picked in the rail. Picked and then connected, or gone from
+    // the phone, it is the pair in use again.
+    var serial by remember { mutableStateOf<String?>(null) }
+    if (serial != null && pairs.isNotEmpty() && pairs.none { it.serial == serial && !it.active }) serial = null
     // Files on their way to this computer light the stage as an import does, while the glasses are simply ready.
-    val mood = moodOf(state, status, home).let { if (it == Mood.CONNECTED && importing != null) Mood.IMPORTING else it }
+    val mood = shown(app, serial).mood.let { if (it == Mood.CONNECTED && importing != null) Mood.IMPORTING else it }
     AnimateLight(light, lookOf(mood, Visor.colors))
 
     androidx.compose.runtime.CompositionLocalProvider(LocalLight provides light, LocalNotice provides notice) {
         Crossfade(state is LinkState.Unlinked, Modifier.background(Visor.colors.canvas).padding(top = Chrome.inset), animationSpec = tween(320)) { unlinked ->
-            if (unlinked) Pairing(app) else Linked(app)
+            if (unlinked) Pairing(app) else Linked(app, serial) { serial = it }
         }
     }
 }
 
 @Composable
-private fun Linked(app: App) {
+private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
     var page by remember { mutableStateOf(Page.HOME) }
     // The picture the viewer shows, and the one it showed last: the gallery stands there when it closes.
     var viewing by remember { mutableStateOf<String?>(null) }
@@ -134,12 +140,12 @@ private fun Linked(app: App) {
     }
     Box(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
-            Rail(app, page, ::go)
+            Rail(app, page, serial, onSerial, ::go)
             Box(Modifier.fillMaxHeight().width(1.dp).background(Visor.colors.hairline))
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 Crossfade(page, animationSpec = tween(180)) { shown ->
                     when (shown) {
-                        Page.HOME -> Home(app, ::go)
+                        Page.HOME -> Home(app, serial, ::go)
                         Page.GALLERY -> Gallery(app, viewed, covered = viewing != null) {
                             viewed = it
                             viewing = it
@@ -168,64 +174,140 @@ private fun Linked(app: App) {
     }
 }
 
+/** The rail: the pair on show at its head, the pages under it, this computer and the phone at its foot. */
 @Composable
-private fun Rail(app: App, page: Page, onPage: (Page) -> Unit) {
+private fun Rail(app: App, page: Page, serial: String?, onSerial: (String?) -> Unit, onPage: (Page) -> Unit) {
     val fresh by app.importer.fresh.collectAsState()
-    Column(Modifier.width(212.dp).fillMaxHeight().padding(horizontal = 10.dp, vertical = 14.dp)) {
-        RailItem(Icons.Home, T.home, page == Page.HOME) { onPage(Page.HOME) }
-        RailItem(Icons.Gallery, T.gallery, page == Page.GALLERY, count = fresh.size) { onPage(Page.GALLERY) }
-        RailItem(Icons.Settings, T.settings, page == Page.SETTINGS) { onPage(Page.SETTINGS) }
-        RailItem(Icons.Glasses, T.glasses, page == Page.GLASSES) { onPage(Page.GLASSES) }
+    Column(Modifier.width(RAIL).fillMaxHeight().background(RAIL_FILL).padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 12.dp)) {
+        PairHead(app, serial, onSerial) { onPage(Page.HOME) }
+        Gap(16.dp)
+        RailItem(Icons.Home, T.home, page == Page.HOME, keys = "$MOD 1") { onPage(Page.HOME) }
+        RailItem(Icons.Gallery, T.gallery, page == Page.GALLERY, count = fresh.size, keys = "$MOD 2") { onPage(Page.GALLERY) }
+        RailLabel(T.glasses)
+        RailItem(Icons.Settings, T.settings, page == Page.SETTINGS, keys = "$MOD 3") { onPage(Page.SETTINGS) }
+        RailItem(Icons.Info, T.about, page == Page.GLASSES, keys = "$MOD 4") { onPage(Page.GLASSES) }
         Spacer(Modifier.weight(1f))
-        PhoneLine(app, page == Page.PREFERENCES) { onPage(Page.PREFERENCES) }
+        RailItem(Icons.Computer, T.preferences, page == Page.PREFERENCES, keys = "$MOD ,") { onPage(Page.PREFERENCES) }
+        Hairline(Modifier.padding(top = 8.dp, bottom = 10.dp))
+        PhoneFoot(app)
     }
 }
 
+/**
+ * The pair on show, at the head of the rail: its picture, its name and how it is. With more than one pair it opens the
+ * list of them, and picking one puts it on show.
+ */
 @Composable
-private fun RailItem(icon: ImageVector, label: String, chosen: Boolean, count: Int = 0, onClick: () -> Unit) {
+private fun PairHead(app: App, serial: String?, onSerial: (String?) -> Unit, onHome: () -> Unit) {
+    val pairs by app.phone.pairs.collectAsState()
+    val state by app.phone.state.collectAsState()
+    val pair = shown(app, serial)
+    val several = pairs.size > 1
+    var open by remember { mutableStateOf(false) }
+    val touch = remember { MutableInteractionSource() }
+    val hovered by touch.collectIsHoveredAsState()
+    Box {
+        Row(
+            Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(12.dp))
+                .background(if (hovered || open) Visor.colors.raised else Visor.colors.surface)
+                .hoverable(touch).pointerHoverIcon(PointerIcon.Hand)
+                .clickable(touch, null) { if (several) open = true else onHome() }
+                .padding(start = 10.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PairPicture(pair.pair?.look, Modifier.size(62.dp, 27.dp))
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(pair.name, style = Visor.type.body, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(pairWords(pair, state is LinkState.Connected), style = Visor.type.label, color = if (pair.mood == Mood.RECORDING) Visor.colors.signal else Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (several) Icon(Icons.UpDown, null, Modifier.padding(start = 6.dp).size(18.dp), tint = Visor.colors.textSecondary)
+        }
+        DropdownMenu(open, { open = false }, offset = DpOffset(0.dp, 6.dp), containerColor = Visor.colors.control, shape = RoundedCornerShape(12.dp)) {
+            for (other in pairs) {
+                val one = shown(app, other.serial)
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(one.name, style = Visor.type.body, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(pairWords(one, state is LinkState.Connected), style = Visor.type.label, color = Visor.colors.textSecondary, maxLines = 1)
+                        }
+                    },
+                    onClick = {
+                        open = false
+                        onSerial(other.serial.takeIf { !other.active })
+                        onHome()
+                    },
+                    trailingIcon = { if (other.serial == pair.pair?.serial) Icon(Icons.Check, null, Modifier.size(16.dp), tint = Visor.colors.textPrimary) },
+                    modifier = Modifier.width(RAIL - 24.dp).height(52.dp),
+                )
+            }
+        }
+    }
+}
+
+/** How a pair is, in a few words: its state and its battery, or when it was last seen. */
+@Composable
+private fun pairWords(pair: Shown, online: Boolean): String = when {
+    pair.other -> pair.seen?.takeIf { it > 0 }?.let { T.seenAgo.fill(ago(it)) } ?: T.notConnected
+    !online -> T.notConnected
+    else -> listOfNotNull(moodWords(pair.mood), pair.battery?.takeIf { pair.live }?.let { "$it%" }).joinToString(" · ")
+}
+
+@Composable
+private fun RailLabel(text: String) {
+    Text(text, style = Visor.type.label, color = Visor.colors.textTertiary, modifier = Modifier.padding(start = 12.dp, top = 20.dp, bottom = 6.dp))
+}
+
+@Composable
+private fun RailItem(icon: ImageVector, label: String, chosen: Boolean, count: Int = 0, keys: String? = null, onClick: () -> Unit) {
     val touch = remember { MutableInteractionSource() }
     val hovered by touch.collectIsHoveredAsState()
     Row(
-        Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(10.dp))
+        Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(9.dp))
             .background(if (chosen) Visor.colors.raised else if (hovered) HOVER else Color.Transparent)
             .hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(19.dp), tint = if (chosen) Visor.colors.textPrimary else Visor.colors.textSecondary)
+        Icon(icon, null, Modifier.size(18.dp), tint = if (chosen) Visor.colors.textPrimary else Visor.colors.textSecondary)
         Text(
-            label, style = Visor.type.body, color = if (chosen) Visor.colors.textPrimary else Visor.colors.textSecondary,
+            label, style = Visor.type.body, color = if (chosen || hovered) Visor.colors.textPrimary else Visor.colors.textSecondary,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp),
         )
-        if (count > 0) Text("$count", style = Visor.type.label, color = Visor.colors.textSecondary)
+        when {
+            // What is new to bring over, on the page that brings it.
+            count > 0 -> Box(Modifier.clip(RoundedCornerShape(50)).background(Visor.colors.control).padding(horizontal = 7.dp, vertical = 1.dp)) {
+                Text("$count", style = Visor.type.label, color = Visor.colors.textPrimary)
+            }
+            hovered && keys != null -> Text(keys, style = Visor.type.label, color = Visor.colors.textTertiary)
+        }
     }
     Spacer(Modifier.height(2.dp))
 }
 
-/** The phone at the foot of the rail: its name, and a dot that says whether it answers. It opens the preferences. */
+/** The phone at the foot of the rail: its name, and whether it answers. */
 @Composable
-private fun PhoneLine(app: App, chosen: Boolean, onClick: () -> Unit) {
+private fun PhoneFoot(app: App) {
     val state by app.phone.state.collectAsState()
-    val touch = remember { MutableInteractionSource() }
-    val hovered by touch.collectIsHoveredAsState()
     val name = when (val s = state) {
         is LinkState.Connected -> s.phone.name
         is LinkState.Searching -> s.phone.name
         is LinkState.Refused -> s.phone.name
         LinkState.Unlinked -> ""
     }
-    Row(
-        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp))
-            .background(if (chosen) Visor.colors.raised else if (hovered) HOVER else Color.Transparent)
-            .hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Phone, null, Modifier.size(19.dp), tint = Visor.colors.textSecondary)
-        Text(
-            name, style = Visor.type.body, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
-        )
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Phone, null, Modifier.size(18.dp), tint = Visor.colors.textSecondary)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(name, style = Visor.type.label, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                when (state) {
+                    is LinkState.Connected -> T.phoneLinked
+                    is LinkState.Refused -> T.refused
+                    else -> T.phoneLooking
+                },
+                style = Visor.type.label, color = if (state is LinkState.Refused) Visor.colors.signal else Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
         when (state) {
             is LinkState.Connected -> Box(Modifier.size(7.dp).clip(CircleShape).background(Visor.colors.textPrimary))
             is LinkState.Refused -> Box(Modifier.size(7.dp).clip(CircleShape).background(Visor.colors.signal))
@@ -241,7 +323,6 @@ private fun PhoneLine(app: App, chosen: Boolean, onClick: () -> Unit) {
 @Composable
 fun LinkTrouble(app: App, modifier: Modifier = Modifier) {
     val state by app.phone.state.collectAsState()
-    val scope = rememberCoroutineScope()
     var late by remember { mutableStateOf(false) }
     LaunchedEffect(state) {
         late = false
@@ -252,7 +333,6 @@ fun LinkTrouble(app: App, modifier: Modifier = Modifier) {
     val words: Triple<String, String?, Pair<String, () -> Unit>?>? = when (val s = state) {
         is LinkState.Searching -> if (!late) null else Triple(T.phoneNotFound.fill(s.phone.name), T.phoneNotFoundFix, T.tryAgain to { app.link.retry() })
         is LinkState.Refused -> when (s.refusal.code) {
-            Refusal.NOT_LINKED -> Triple(T.unlinkedOnPhone, null, T.linkAgain to { scope.launch { app.link.unlink() } })
             Refusal.DESKTOP_TOO_OLD -> Triple(T.updateThis, null, T.updateThisFix to { Platform.browse(DOWNLOAD) })
             Refusal.PHONE_TOO_OLD -> Triple(T.updatePhone, T.updatePhoneFix, null)
             else -> Triple(T.refused, s.refusal.message, T.tryAgain to { app.link.retry() })
@@ -329,4 +409,7 @@ private fun why(why: Missed.Why) = when (why) {
 }
 
 private const val PATIENCE_MS = 8_000L
+private val RAIL = 264.dp
+// A step up from the canvas, so the rail reads as the window's own and the page beside it as the stage.
+private val RAIL_FILL = Color(0xFF0A0A0B)
 const val DOWNLOAD = "https://visor.macedonga.com/desktop/"

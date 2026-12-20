@@ -2,6 +2,7 @@ package com.macedonga.visor.desktop.fake
 
 import com.macedonga.visor.core.link.Changed
 import com.macedonga.visor.core.link.HomeState
+import com.macedonga.visor.core.link.SeenPair
 import com.macedonga.visor.core.link.Library
 import com.macedonga.visor.core.link.LibraryFile
 import com.macedonga.visor.core.link.LibraryItem
@@ -62,11 +63,19 @@ class FakePhone(dir: File) {
     )
 
     /** What the fake phone's Home says of the glasses. Setting it tells the computers. */
-    var home = HomeState("connected", closed = false, battery = 82, case = 64, live = true)
+    var home = HomeState(
+        "connected", closed = false, battery = 82, case = 64, live = true, freeMb = 24_310, volume = 60, temperature = 31.4,
+        pairs = listOf(SeenPair(SECOND, folded = true, inCase = true, freeMb = 11_020, volume = 35, temperature = 24.0)),
+    )
         set(value) {
             field = value
             server.changed(Changed.HOME)
         }
+
+    // A second pair, away in its case, so the list of pairs has something to pick.
+    init {
+        visor.pairs.add(SECOND, "Sunglasses")
+    }
 
     // Any free port the first time, then the same one: a real phone's door does not move either.
     private var port = 0
@@ -84,6 +93,7 @@ class FakePhone(dir: File) {
     fun read(code: LinkCode) = server.offer(code)
 
     private companion object {
+        const val SECOND = "FAKE-SECOND-PAIR"
         val TOPICS = SettingsTopics(
             product = null,
             topics = listOf(

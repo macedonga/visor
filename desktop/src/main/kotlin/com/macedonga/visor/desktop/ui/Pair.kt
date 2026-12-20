@@ -6,6 +6,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -34,6 +39,9 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.design.LightFrame
 import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.design.flashedCore
@@ -446,6 +454,16 @@ private fun still(variant: String, closed: Boolean): ImageBitmap? {
 }
 
 private object Pictures
+
+/** A pair's picture, small and open, in its colours; the glyph for a frame there is no picture of. */
+@Composable
+fun PairPicture(look: GlassesLook?, modifier: Modifier = Modifier) {
+    val picture = remember(look) { if (modelled(look)) still(variantsOf(look).firstOrNull { it in VARIANTS } ?: VARIANTS.first(), closed = false) else null }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (picture != null) androidx.compose.foundation.Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium)
+        else Icon(Icons.Glasses, null, Modifier.size(22.dp), tint = Visor.colors.textSecondary)
+    }
+}
 
 /** Whether there is a model of [look]'s frame; an unknown look gets the one there is. The phone's rule (stage/Frames.kt). */
 fun modelled(look: GlassesLook?): Boolean = look?.style?.lowercase()?.let { it in STYLES } ?: true
