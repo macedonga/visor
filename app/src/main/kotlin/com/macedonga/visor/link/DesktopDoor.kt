@@ -140,9 +140,8 @@ class DesktopDoor @Inject constructor(
         return true
     }
 
-    /** The person said yes: the computer may link for the next two minutes. */
-    fun accept() {
-        val code = _asked.value ?: return
+    /** The person said yes to [code]: its computer may link for the next two minutes. */
+    fun accept(code: LinkCode) {
         _asked.value = null
         server.offer(code)
     }
@@ -168,11 +167,13 @@ class DesktopDoor @Inject constructor(
             _blocked.value = true
             return false
         }
+        log.add("Computers: the door is open on port ${server.port}")
         announce()
         return true
     }
 
     private fun close() {
+        if (server.running) log.add("Computers: the door is closed")
         server.stop()
         _blocked.value = false
         announced?.let { runCatching { nsd?.unregisterService(it) } }

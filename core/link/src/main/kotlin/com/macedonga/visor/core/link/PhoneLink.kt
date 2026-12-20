@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.net.InetSocketAddress
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 import kotlin.random.Random
 
@@ -52,11 +53,34 @@ class PhoneLink(
     /** Where the phone may be when its last addresses are silent. A fake gives its own door. */
     private val look: suspend (Peer?) -> List<InetSocketAddress> = Discovery::look,
     private val networks: () -> String = Discovery::networks,
+    /** A line for the computer's own log: what was found, what failed and why. Never the code. */
+    private val log: (String) -> Unit = {},
 ) {
     private val _state = MutableStateFlow<LinkState>(LinkState.Unlinked)
     val state: StateFlow<LinkState> = _state
 
     private val kicks = Channel<Unit>(Channel.CONFLATED)
+
+    // What was already said since the link last stood, so a dial that fails every few seconds is one line.
+    private val said = ConcurrentHashMap.newKeySet<String>()
+
+    private fun once(line: String) {
+        if (said.add(line)) log(line)
+    }
+
+    private fun set(state: LinkState) {
+        val before = _state.value
+        _state.value = state
+        if (before::class == state::class) return
+        log(
+            when (state) {
+                LinkState.Unlinked -> "Link: no phone is linked"
+                is LinkState.Searching -> "Link: looking for ${state.phone.name}"
+                is LinkState.Connected -> "Link: connected to ${state.phone.name} at ${state.session.address.text()}"
+                is LinkState.Refused -> "Link: ${state.phone.name} turned this computer away: ${state.refusal.code}"
+            },
+        )
+    }
 
     val phone: Peer? get() = store.peers.value.firstOrNull()
 
@@ -74,7 +98,7 @@ class PhoneLink(
             }
         }
         store.peers.map { it.firstOrNull() }.distinctUntilChanged { a, b -> a?.id == b?.id && a?.key == b?.key }.collectLatest { phone ->
-            if (phone == null) _state.value = LinkState.Unlinked else keep(phone)
+            if (phone == null) set(LinkState.Unlinked) else keep(phone)
         }
     }
 
@@ -88,16 +112,22 @@ class PhoneLink(
      * on its own. Runs until cancelled: the screen with the code decides how long.
      */
     suspend fun pair(code: LinkCode): Peer {
+        said.clear()
+        log("Pairing: showing a code, looking for the phone that reads it")
         while (true) {
-            for (address in look(null)) {
+            val doors = look(null)
+            once(if (doors.isEmpty()) "Pairing: no door answers on this network yet" else "Pairing: a door at ${doors.joinToString { it.text() }}")
+            for (address in doors) {
                 coroutineContext.ensureActive()
                 // Not cancellable: a phone that just linked must not be dropped half way.
                 val phone = try {
                     withContext(NonCancellable) { dialer.pair(address, code) }
                 } catch (e: IOException) {
                     // Another phone, a phone that has not read the code yet, or nothing of ours at all.
+                    once("Pairing: ${address.text()}: ${e.words()}")
                     continue
                 }
+                log("Pairing: linked with ${phone.name} at ${address.text()}")
                 store.peers.value.filter { it.id != phone.id }.forEach { store.remove(it.id) }
                 store.put(phone)
                 return phone
@@ -128,18 +158,19 @@ class PhoneLink(
         var lookPause = FIRST_PAUSE_MS
         var lookAt = 0L
         var since = System.currentTimeMillis()
-        _state.value = LinkState.Searching(phone, since)
+        said.clear()
+        set(LinkState.Searching(phone, since))
         while (true) {
             val around = System.currentTimeMillis() >= lookAt
             val session = try {
                 dial(phone, around)
             } catch (e: LinkRefused) {
-                _state.value = LinkState.Refused(phone, e.refusal)
+                set(LinkState.Refused(phone, e.refusal))
                 withTimeoutOrNull(REFUSED_PAUSE_MS) { kicks.receive() }
                 continue
             }
             if (session == null) {
-                if (_state.value is LinkState.Refused) _state.value = LinkState.Searching(phone, since)
+                if (_state.value is LinkState.Refused) set(LinkState.Searching(phone, since))
                 if (around) {
                     lookAt = System.currentTimeMillis() + lookPause
                     lookPause = (lookPause * 2).coerceAtMost(LONGEST_PAUSE_MS)
@@ -164,7 +195,8 @@ class PhoneLink(
                 }
                 if (kit != null) {
                     store.seen(phone.id, name = session.answer.name, app = session.answer.app, address = session.address.text())
-                    _state.value = LinkState.Connected(store.peer(phone.id) ?: phone, session, kit)
+                    said.clear()
+                    set(LinkState.Connected(store.peer(phone.id) ?: phone, session, kit))
                     pause = FIRST_PAUSE_MS
                     lookPause = FIRST_PAUSE_MS
                     lookAt = 0L
@@ -174,7 +206,7 @@ class PhoneLink(
                 session.close()
             }
             since = System.currentTimeMillis()
-            _state.value = LinkState.Searching(phone, since)
+            set(LinkState.Searching(phone, since))
         }
     }
 
@@ -202,6 +234,7 @@ class PhoneLink(
                     } catch (e: LinkRefused) {
                         e
                     } catch (e: IOException) {
+                        once("Link: ${address.text()}: ${e.words()}")
                         null
                     },
                 )
@@ -217,6 +250,8 @@ class PhoneLink(
         }
         session ?: refused?.let { throw it }
     }
+
+    private fun Exception.words(): String = "${javaClass.simpleName}: $message"
 
     private companion object {
         const val NETWORK_MS = 2_000L

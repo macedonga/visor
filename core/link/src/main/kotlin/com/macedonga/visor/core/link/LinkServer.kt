@@ -61,6 +61,11 @@ class LinkServer(
     private val pool = Executors.newCachedThreadPool { Thread(it, "visor-door").apply { isDaemon = true } }
     private val open = ConcurrentHashMap.newKeySet<Connection>()
     private val misses = AtomicInteger()
+
+    // The last connection that ended before a greeting. Most are a computer knocking to find its phone, so it is
+    // said once, when a wait ends with nobody linked.
+    @Volatile
+    private var failed: String? = null
     private var watch: Job? = null
 
     @Volatile
@@ -107,6 +112,9 @@ class LinkServer(
             while (true) {
                 delay(WATCH_MS)
                 val now = System.currentTimeMillis()
+                if (_offer.value?.let { it.until <= now } == true) {
+                    log("no computer came for the code" + (failed?.let { ". The last connection ended with $it" } ?: ""))
+                }
                 _offer.update { offer -> offer?.takeIf { it.until > now } }
                 open.filter { it.sending && now - it.wire.moved > STALL_MS }.forEach { it.close() }
             }
@@ -125,10 +133,13 @@ class LinkServer(
     /** The phone read [code]: its computer may link until the window closes. */
     fun offer(code: LinkCode) {
         misses.set(0)
+        failed = null
         _offer.value = Offer(code, System.currentTimeMillis() + Link.PAIR_WINDOW_MS)
+        log("waiting for the computer whose code was read")
     }
 
     fun withdraw() {
+        if (_offer.value != null) log("stopped waiting for the computer")
         _offer.value = null
     }
 
@@ -164,6 +175,7 @@ class LinkServer(
         val wire = try {
             Wire.over(plain, context, server = true)
         } catch (e: Exception) {
+            failed = "${e.javaClass.simpleName}: ${e.message}"
             return
         }
         val connection = Connection(wire)
@@ -179,6 +191,7 @@ class LinkServer(
             }
         } catch (e: Exception) {
             // A broken line, a timeout, a closed socket: this connection is over, the computer dials again.
+            if (connection.peer == null) failed = "${e.javaClass.simpleName}: ${e.message}"
         } finally {
             open -= connection
             connection.close()
@@ -197,6 +210,7 @@ class LinkServer(
         )
 
         fun refuse(code: String, message: String): Peer? {
+            log("turned ${clean(greeting.name)} away: $code")
             answer(refusal = Refusal(code, message))
             return null
         }
@@ -224,7 +238,7 @@ class LinkServer(
         store.put(peer)
         _offer.value = null
         answer(proof = Pairing.phone(offer.code.secret, theirs, identity.keyHash))
-        log("Computers: linked ${peer.name}")
+        log("linked ${peer.name}")
         _linked.tryEmit(peer)
         return peer
     }
@@ -252,7 +266,7 @@ class LinkServer(
         writer.start()
         connection.send = send
         refresh()
-        log("Computers: ${peer.name} connected")
+        log("${peer.name} connected")
         try {
             // The computer pings: a quiet line is a dead one.
             wire.timeout((Link.DEAD_MS + Link.PING_MS).toInt())
@@ -265,7 +279,7 @@ class LinkServer(
             connection.send = null
             session.end()
             writer.interrupt()
-            log("Computers: ${peer.name} disconnected")
+            log("${peer.name} disconnected")
         }
     }
 
@@ -309,7 +323,7 @@ class LinkServer(
     // The computer unlinked itself. Its answer goes out before its connections close.
     private fun forget(peer: Peer): JsonElement {
         store.remove(peer.id)
-        log("Computers: ${peer.name} unlinked itself")
+        log("${peer.name} unlinked itself")
         scope.launch {
             delay(FORGET_MS)
             drop(peer.id)

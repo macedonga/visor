@@ -18,12 +18,13 @@ import java.io.File
 class App(dir: File, fake: Boolean) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val fakePhone = if (fake) FakePhone(dir).also { it.start() } else null
+    val journal = Journal(File(dir, "visor.log"))
     val store = LinkStore(dir)
     val dialer = Dialer(store.identity, Platform.version, Platform.computerName, Platform.osName)
     val link = if (fakePhone != null) {
-        PhoneLink(store, dialer, Platform.version, look = { listOf(fakePhone.address) }, networks = { "" })
+        PhoneLink(store, dialer, Platform.version, look = { listOf(fakePhone.address) }, networks = { "" }, log = journal::add)
     } else {
-        PhoneLink(store, dialer, Platform.version)
+        PhoneLink(store, dialer, Platform.version, log = journal::add)
     }
     // The fake phone's drawings stay out of the person's pictures.
     val prefs = if (fake) Prefs(File(dir, "prefs.json"), File(dir, "Pictures")) else Prefs(File(dir, "prefs.json"))
@@ -34,6 +35,9 @@ class App(dir: File, fake: Boolean) {
     val updates = Updates(Platform.version, scope)
 
     fun start() {
+        journal.add("Visor ${Platform.version} on ${System.getProperty("os.name")}, as ${Platform.computerName}")
+        // A window that dies with nothing said is the worst kind of failure: whatever kills a thread is written down.
+        Thread.setDefaultUncaughtExceptionHandler { thread, error -> journal.add("Uncaught on ${thread.name}", error) }
         link.start(scope)
         phone.start()
         importer.start()

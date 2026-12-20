@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.core.design.Visor
+import com.macedonga.visor.core.link.LinkCode
 import com.macedonga.visor.core.link.Peer
 import com.macedonga.visor.core.media.localNetworkAllowed
 import com.macedonga.visor.core.media.localNetworkPermissions
@@ -55,6 +56,9 @@ class ComputersModel @Inject constructor(val door: DesktopDoor) : ViewModel() {
 
     private var expected: String? = null
 
+    // The code the person said yes to, kept while Android asks for the local network.
+    private var held: LinkCode? = null
+
     init {
         viewModelScope.launch {
             var was = false
@@ -68,10 +72,20 @@ class ComputersModel @Inject constructor(val door: DesktopDoor) : ViewModel() {
         }
     }
 
-    fun accept() {
-        expected = door.asked.value?.computer
+    fun accept(code: LinkCode) {
+        held = null
+        expected = code.computer
         _problem.value = null
-        door.accept()
+        door.accept(code)
+    }
+
+    /** Keeps [code] for [acceptHeld]: its sheet is gone by the time Android answers. */
+    fun hold(code: LinkCode) {
+        held = code
+    }
+
+    fun acceptHeld() {
+        held?.let(::accept)
     }
 
     fun stopWaiting() {
@@ -111,7 +125,7 @@ fun ComputersScreen(model: ComputersModel = hiltViewModel()) {
     }
     val askNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         when {
-            localNetworkAllowed(context) -> model.accept()
+            localNetworkAllowed(context) -> model.acceptHeld()
             localNetworkPermissions.all { activity?.shouldShowRequestPermissionRationale(it) == false } -> openAppPage(context)
             else -> model.say(R.string.computers_network_denied)
         }
@@ -121,10 +135,18 @@ fun ComputersScreen(model: ComputersModel = hiltViewModel()) {
         stringResource(R.string.computers_title),
         light = 0f,
         sheet = {
-            if (asked != null) {
+            asked?.let { code ->
                 ConfirmSheet(
                     stringResource(R.string.computers_ask_title), stringResource(R.string.computers_ask_text), stringResource(R.string.computers_ask_confirm),
-                    onConfirm = { if (localNetworkAllowed(context)) model.accept() else askNetwork.launch(localNetworkPermissions) },
+                    // The sheet dismisses before it confirms, so the answer carries the code itself.
+                    onConfirm = {
+                        if (localNetworkAllowed(context)) {
+                            model.accept(code)
+                        } else {
+                            model.hold(code)
+                            askNetwork.launch(localNetworkPermissions)
+                        }
+                    },
                     onDismiss = { model.door.decline() },
                 )
             }
