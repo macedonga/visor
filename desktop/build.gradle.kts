@@ -25,6 +25,24 @@ val versionFile = tasks.register("versionFile") {
 }
 sourceSets.main { resources.srcDir(versionFile) }
 
+// One copy of the model: the computer draws the phone's.
+val glassesModel = tasks.register<Sync>("glassesModel") {
+    from(rootProject.layout.projectDirectory.file("app/src/main/assets/glasses.glb"))
+    into(layout.buildDirectory.dir("generated/model"))
+}
+sourceSets.main { resources.srcDir(glassesModel) }
+
+// OpenGL draws the pair off screen. Its native part is the one of the system the build runs on.
+val lwjglNatives = run {
+    val os = System.getProperty("os.name").lowercase()
+    val arm = System.getProperty("os.arch").let { it == "aarch64" || it.startsWith("arm") }
+    when {
+        "win" in os -> if (arm) "natives-windows-arm64" else "natives-windows"
+        "mac" in os -> if (arm) "natives-macos-arm64" else "natives-macos"
+        else -> if (arm) "natives-linux-arm64" else "natives-linux"
+    }
+}
+
 dependencies {
     implementation(project(":core:design"))
     implementation(project(":core:link"))
@@ -41,6 +59,11 @@ dependencies {
     implementation(libs.compose.media.player)
     implementation(libs.jna)
     implementation(libs.jna.platform)
+    // The pair, drawn live.
+    for (library in listOf(libs.lwjgl.core, libs.lwjgl.glfw, libs.lwjgl.opengl)) {
+        implementation(library)
+        runtimeOnly(variantOf(library) { classifier(lwjglNatives) })
+    }
     // A phone made of nothing, for working on the app without one.
     implementation(libs.visor.kit.fake)
 }

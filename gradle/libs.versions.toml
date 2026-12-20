@@ -24,6 +24,7 @@ composeMaterial3 = "1.9.0"
 zxing = "3.6.0"
 composeMediaPlayer = "0.11.4"
 jna = "5.19.1"
+lwjgl = "3.3.6"
 
 # :app only: the camera that reads a computer's code, and the reader. zxing-cpp runs on the phone and reports nothing.
 camerax = "1.7.0"
@@ -126,6 +127,9 @@ jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 compose-media-player = { module = "io.github.kdroidfilter:composemediaplayer", version.ref = "composeMediaPlayer" }
+lwjgl-core = { module = "org.lwjgl:lwjgl", version.ref = "lwjgl" }
+lwjgl-glfw = { module = "org.lwjgl:lwjgl-glfw", version.ref = "lwjgl" }
+lwjgl-opengl = { module = "org.lwjgl:lwjgl-opengl", version.ref = "lwjgl" }
 visor-kit-fake = { module = "com.macedonga.visor:kit-fake", version.ref = "visorKit" }
 ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 ktor-server-websockets = { module = "io.ktor:ktor-server-websockets", version.ref = "ktor" }

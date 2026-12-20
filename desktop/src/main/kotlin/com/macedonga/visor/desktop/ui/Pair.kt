@@ -431,7 +431,7 @@ private fun filmsOf(variant: String, closing: Boolean): Films? {
 }
 
 /** How much the pair drifts on its own: asleep out of reach, restless while searching, calm when ready. The phone's. */
-private fun liveliness(mood: Mood): Float = when (mood) {
+internal fun liveliness(mood: Mood): Float = when (mood) {
     Mood.ABSENT, Mood.FAR -> 0.25f
     Mood.SEARCHING -> 1.3f
     Mood.CHARGING -> 0.45f
@@ -459,7 +459,7 @@ private object Pictures
 fun modelled(look: GlassesLook?): Boolean = look?.style?.lowercase()?.let { it in STYLES } ?: true
 
 /** [look]'s stills, best first: colour and lens, colour and tint, then the finish and tint every model has. */
-private fun variantsOf(look: GlassesLook?): List<String> {
+internal fun variantsOf(look: GlassesLook?): List<String> {
     val color = look?.color?.lowercase()
     val tint = lensTint(look?.lens)
     val finish = if (color?.startsWith("matte") == true) "matte" else "shiny"

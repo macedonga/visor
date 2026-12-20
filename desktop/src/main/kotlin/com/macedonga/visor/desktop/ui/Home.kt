@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,7 +91,13 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
         )
         Column(Modifier.align(Alignment.TopCenter).padding(top = top), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(pairWidth, pairHeight)) {
-                Pair(pair.pair?.look, pair.closed, pair.mood, light, Modifier.fillMaxSize())
+                // The pair in use stands as it does on the phone's Home, for as long as it is on show here.
+                val inUse = !pair.other && online
+                DisposableEffect(inUse) {
+                    if (inUse) app.phone.watch(true)
+                    onDispose { if (inUse) app.phone.watch(false) }
+                }
+                LivePair(pair.pair?.look, pair.closed, pair.mood, light, app.phone.poses.takeIf { inUse }, Modifier.fillMaxSize())
             }
             Column(Modifier.height(WORDS_ROOM + if (readings) READINGS_ROOM else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(pair.name, style = Visor.type.title, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = PAIR_GAP).padding(horizontal = SIDE))
