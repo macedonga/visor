@@ -40,12 +40,46 @@ class LinkStore(private val dir: File) {
     private val _peers = MutableStateFlow(read())
     val peers: StateFlow<List<Peer>> = _peers
 
+    // Peers removed on this end that have not heard it yet, each with the time it was removed as its [Peer.seen].
+    private val _gone = MutableStateFlow(readGone())
+
+    /** Peers removed here that are still to be told. Whoever answers them stays reachable until they have asked. */
+    val gone: StateFlow<List<Peer>> = _gone
+
     fun peer(id: String): Peer? = _peers.value.firstOrNull { it.id == id }
 
     /** Adds [peer], in place of the one with its id. */
-    fun put(peer: Peer) = change { all -> all.filter { it.id != peer.id } + peer }
+    fun put(peer: Peer) {
+        told(peer.id)
+        change { all -> all.filter { it.id != peer.id } + peer }
+    }
 
     fun remove(id: String) = change { all -> all.filter { it.id != id } }
+
+    /** Removes [id] and keeps it as [gone], so that it hears it is no longer linked the next time it asks. */
+    fun dismiss(id: String) {
+        val peer = peer(id) ?: return
+        // Gone first: whoever watches both never sees a moment with neither.
+        gone { all -> all.filter { it.id != id } + peer.copy(seen = System.currentTimeMillis()) }
+        remove(id)
+    }
+
+    /** [id] heard that it is gone: nothing more is kept of it. */
+    fun told(id: String) = gone { all -> all.filter { it.id != id } }
+
+    @Synchronized
+    private fun gone(edit: (List<Peer>) -> List<Peer>) {
+        val next = edit(_gone.value)
+        if (next == _gone.value) return
+        _gone.value = next
+        save(File(dir, GONE), LinkJson.encodeToString(LIST, next))
+    }
+
+    // A peer that never comes back is not waited for longer than this.
+    private fun readGone(): List<Peer> = File(dir, GONE).takeIf { it.isFile }
+        ?.let { runCatching { LinkJson.decodeFromString(LIST, it.readText()) }.getOrNull() }
+        .orEmpty()
+        .filter { System.currentTimeMillis() - it.seen < GONE_MS }
 
     /** Notes that [id] was just there, with what it said of itself and where it answered. */
     fun seen(id: String, name: String? = null, app: String? = null, os: String? = null, address: String? = null) = change { all ->
@@ -89,6 +123,8 @@ class LinkStore(private val dir: File) {
     private companion object {
         const val IDENTITY = "identity.json"
         const val PEERS = "peers.json"
+        const val GONE = "gone.json"
+        const val GONE_MS = 14L * 24 * 60 * 60 * 1000
         const val ADDRESSES = 4
         val LIST = ListSerializer(Peer.serializer())
     }

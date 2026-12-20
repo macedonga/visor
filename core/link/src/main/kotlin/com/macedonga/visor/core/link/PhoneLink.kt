@@ -59,6 +59,11 @@ class PhoneLink(
     private val _state = MutableStateFlow<LinkState>(LinkState.Unlinked)
     val state: StateFlow<LinkState> = _state
 
+    private val _left = MutableStateFlow<String?>(null)
+
+    /** The phone that removed this computer from its list, until another one links. */
+    val left: StateFlow<String?> = _left
+
     private val kicks = Channel<Unit>(Channel.CONFLATED)
 
     // What was already said since the link last stood, so a dial that fails every few seconds is one line.
@@ -128,6 +133,7 @@ class PhoneLink(
                     continue
                 }
                 log("Pairing: linked with ${phone.name} at ${address.text()}")
+                _left.value = null
                 store.peers.value.filter { it.id != phone.id }.forEach { store.remove(it.id) }
                 store.put(phone)
                 return phone
@@ -165,6 +171,13 @@ class PhoneLink(
             val session = try {
                 dial(phone, around)
             } catch (e: LinkRefused) {
+                if (e.refusal.code == Refusal.NOT_LINKED) {
+                    // Only the linked phone gets as far as refusing: it removed this computer, so the code comes back.
+                    log("Link: ${phone.name} unlinked this computer")
+                    _left.value = phone.name
+                    store.remove(phone.id)
+                    return
+                }
                 set(LinkState.Refused(phone, e.refusal))
                 withTimeoutOrNull(REFUSED_PAUSE_MS) { kicks.receive() }
                 continue

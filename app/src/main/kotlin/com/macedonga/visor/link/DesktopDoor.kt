@@ -116,7 +116,8 @@ class DesktopDoor @Inject constructor(
     /** For the app's start: follows the linked computers for as long as the process lives. */
     fun start() {
         scope.launch {
-            combine(store.peers, server.offer) { peers, offer -> peers.isNotEmpty() || offer != null }.distinctUntilChanged().collectLatest { wanted ->
+            // A computer removed here keeps the door open until it has asked and heard it.
+            combine(store.peers, server.offer, store.gone) { peers, offer, gone -> peers.isNotEmpty() || offer != null || gone.isNotEmpty() }.distinctUntilChanged().collectLatest { wanted ->
                 if (!wanted) return@collectLatest close()
                 // A busy port is tried again: whatever held it may be gone by then.
                 while (!open()) delay(REOPEN_MS)
@@ -159,7 +160,7 @@ class DesktopDoor @Inject constructor(
     fun stopWaiting() = server.withdraw()
 
     fun unlink(id: String) {
-        store.remove(id)
+        store.dismiss(id)
         server.drop(id)
     }
 

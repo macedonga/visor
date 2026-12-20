@@ -220,7 +220,11 @@ class LinkServer(
         val proof = greeting.proof
         if (proof == null) {
             val known = store.peer(greeting.id)?.takeIf { it.holds(theirs) }
-                ?: return refuse(Refusal.NOT_LINKED, "This computer is not linked with the phone.")
+            if (known == null) {
+                // A computer removed on the phone hears it here, once.
+                if (store.gone.value.any { it.id == greeting.id && it.holds(theirs) }) store.told(greeting.id)
+                return refuse(Refusal.NOT_LINKED, "This computer is not linked with the phone.")
+            }
             answer()
             store.seen(known.id, name = clean(greeting.name), app = greeting.app.take(32), os = greeting.os.take(16))
             return store.peer(known.id)
