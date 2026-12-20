@@ -33,6 +33,7 @@ private val WIRE: List<SerialDescriptor> = listOf(
     LibraryQuery.serializer(), LibraryPage.serializer(), LibraryItem.serializer(), LibraryPart.serializer(),
     LibraryFetch.serializer(), LibraryFetching.serializer(),
     SettingsTopics.serializer(), SettingsTopic.serializer(), SettingsSection.serializer(), SettingNote.serializer(),
+    HomeState.serializer(), SeenPair.serializer(),
     BlobRequest.serializer(), BlobHeader.serializer(),
 ).map { it.descriptor }
 

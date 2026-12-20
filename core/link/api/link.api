@@ -77,6 +77,25 @@ type SettingNote
   label String? optional
   note String? optional
   invert Boolean optional
+type HomeState
+  mood String
+  closed Boolean optional
+  battery Int? optional
+  case Int? optional
+  live Boolean optional
+  charging Boolean optional
+  caseCharging Boolean optional
+  freeMb Long? optional
+  volume Int? optional
+  temperature Double? optional
+  pairs ArrayList optional
+type SeenPair
+  serial String
+  folded Boolean optional
+  inCase Boolean optional
+  freeMb Long? optional
+  volume Int? optional
+  temperature Double? optional
 type BlobRequest
   id Long
   get String

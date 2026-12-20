@@ -135,6 +135,25 @@ data class HomeState(
     val battery: Int? = null,
     val case: Int? = null,
     val live: Boolean = false,
+    val charging: Boolean = false,
+    val caseCharging: Boolean = false,
+    /** The Home's numbers for the pair in use, as last read: megabytes free, volume from 0 to 100, degrees Celsius. */
+    val freeMb: Long? = null,
+    val volume: Int? = null,
+    val temperature: Double? = null,
+    /** How every pair sat when the phone last heard from it. */
+    val pairs: List<SeenPair> = emptyList(),
+)
+
+/** One pair as the phone last heard from it: what the kit's list of pairs does not say. */
+@Serializable
+data class SeenPair(
+    val serial: String,
+    val folded: Boolean = false,
+    val inCase: Boolean = false,
+    val freeMb: Long? = null,
+    val volume: Int? = null,
+    val temperature: Double? = null,
 )
 
 /** The phone turned the computer away. */
