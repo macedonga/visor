@@ -7,9 +7,7 @@ import com.macedonga.visor.core.link.Library
 import com.macedonga.visor.core.link.LibraryItem
 import com.macedonga.visor.core.link.LinkRefused
 import com.macedonga.visor.core.link.LinkState
-import com.macedonga.visor.kit.KitException
-import com.macedonga.visor.kit.protocol.ImportRequest
-import com.macedonga.visor.kit.protocol.Methods
+import com.macedonga.visor.kit.protocol.CaptureProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -25,7 +23,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -60,7 +57,8 @@ data class Missed(val item: LibraryItem, val why: Why) {
 /**
  * Brings photos and videos from the phone to this computer, one at a time, on a connection of its own. A file is
  * written beside its place and moved in only when its hash matches; a copy that was cut short goes on from where it
- * stopped; what arrived is noted, so it never comes twice.
+ * stopped; what arrived is noted, so it never comes twice. What is still on the glasses is asked for in one request,
+ * so the phone brings it in one go, and is copied as it lands.
  */
 class Importer(
     private val phone: Phone,
@@ -74,6 +72,9 @@ class Importer(
     private var done = 0
     private var blob: BlobChannel? = null
     private var worker: Job? = null
+
+    // Captures of this run the phone was asked to bring from the glasses.
+    private val asked = HashSet<String>()
 
     private val _now = MutableStateFlow<Importing?>(null)
     val now: StateFlow<Importing?> = _now.asStateFlow()
@@ -115,6 +116,7 @@ class Importer(
         worker?.cancel()
         worker = null
         queue.value = emptyList()
+        asked.clear()
         total = 0
         done = 0
         _now.value = null
@@ -127,10 +129,11 @@ class Importer(
     }
 
     private suspend fun work() {
+        val wait = Wait()
         while (true) {
             currentCoroutineContext().ensureActive()
             // The end of the run and a new item asked for at that moment never cross: both hold the lock.
-            val item = synchronized(this) {
+            val head = synchronized(this) {
                 queue.value.firstOrNull() ?: run {
                     total = 0
                     done = 0
@@ -138,30 +141,46 @@ class Importer(
                     blob?.close()
                     blob = null
                     worker = null
+                    asked.clear()
                     null
                 }
             } ?: return
-            val why = try {
-                one(item)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Missed.Why.LINK
+            // What the phone has goes first: the glasses send in their own order, and nothing waits behind one of theirs.
+            val listed = phone.library.value.orEmpty()
+            val ready = queue.value.firstNotNullOfOrNull { waiting -> (onPhone(waiting, listed) ?: waiting.takeIf { it.onPhone })?.let { waiting to it } }
+            val (item, why) = if (ready != null) {
+                wait.reset()
+                val why = try {
+                    one(ready.second)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Missed.Why.LINK
+                }
+                ready.first to why
+            } else {
+                // Still coming: look again.
+                head to (fromGlasses(head, wait) ?: continue)
             }
             if (why != null) _missed.update { it + Missed(item, why) }
             synchronized(this) {
+                // "Try again" asks the phone for it once more.
+                if (why != null) item.capture?.let { asked -= it }
                 // Stopped meanwhile: the counts are no longer this run's.
-                if (queue.value.firstOrNull()?.key == item.key) {
+                if (queue.value.any { it.key == item.key }) {
                     done++
-                    queue.update { it.drop(1) }
+                    queue.update { all -> all.filter { it.key != item.key } }
                 }
             }
         }
     }
 
-    /** Brings [asked] over. Null when it is here; else why not. */
-    private suspend fun one(asked: LibraryItem): Missed.Why? {
-        var item = asked
+    /** [item] as the phone lists it now, once the phone has it. */
+    private fun onPhone(item: LibraryItem, listed: List<LibraryItem>): LibraryItem? =
+        listed.firstOrNull { (it.key == item.key || (item.capture != null && it.capture == item.capture)) && it.onPhone }
+
+    /** Copies [item], which the phone has, to this computer. Null when it is here; else why not. */
+    private suspend fun one(item: LibraryItem): Missed.Why? {
         var tries = 0
         var part: File? = null
         var had = 0L
@@ -169,10 +188,6 @@ class Importer(
             say(item, Importing.Step.WAITING)
             val connected = phone.state.first { it is LinkState.Connected } as LinkState.Connected
             try {
-                if (!item.onPhone) {
-                    say(item, Importing.Step.FROM_GLASSES)
-                    item = fromGlasses(connected, item) ?: return Missed.Why.GLASSES
-                }
                 val main = item.parts.firstOrNull { it.name == Library.MAIN } ?: return Missed.Why.GONE
                 val day = DAY.format(Instant.ofEpochMilli(item.time).atZone(ZoneId.systemDefault()))
                 val folder = File(prefs.folder, day)
@@ -222,29 +237,60 @@ class Importer(
         }
     }
 
-    /** Has the phone fetch [item] from the glasses, and returns it as the phone then lists it. */
-    private suspend fun fromGlasses(connected: LinkState.Connected, item: LibraryItem): LibraryItem? {
-        val capture = item.capture ?: return null
-        // How far the glasses are, as the phone tells it.
-        val progress = scope.launch {
-            phone.arriving.collect { all -> all[capture]?.let { say(item, Importing.Step.FROM_GLASSES, it.received, it.size) } }
+    /** How a wait for the glasses is going: what was last on its way, and for how long nothing moved. */
+    private class Wait {
+        var seen: Map<String, CaptureProgress>? = null
+        var quiet = 0L
+        var refused = 0
+
+        fun reset() {
+            seen = null
+            quiet = 0
+            refused = 0
         }
-        try {
-            connected.session.call(Methods.CAPTURES_IMPORT, ImportRequest(capture), GLASSES_MS)
-        } catch (e: KitException) {
+    }
+
+    /**
+     * One look at [item], which only the glasses have. Null while it may still come; else why it will not. The phone is
+     * asked once for everything the run still needs from the glasses: asked capture by capture, it would start a Wi-Fi
+     * session and stop its Bluetooth link for each.
+     */
+    private suspend fun fromGlasses(item: LibraryItem, wait: Wait): Missed.Why? {
+        val capture = item.capture ?: return Missed.Why.GONE
+        if (phone.state.value !is LinkState.Connected) {
+            // The phone goes on bringing them while it is away; this only waits to hear of it.
+            say(item, Importing.Step.WAITING)
+            phone.state.first { it is LinkState.Connected }
+            wait.reset()
             return null
-        } finally {
-            progress.cancel()
         }
-        return withTimeoutOrNull(LISTED_MS) {
-            var listed: LibraryItem? = null
-            while (listed == null) {
-                phone.refresh()
-                listed = phone.library.value?.firstOrNull { (it.key == item.key || it.capture == capture) && it.onPhone }
-                if (listed == null) delay(LISTED_PAUSE_MS)
+        val want = synchronized(this) { queue.value.filter { !it.onPhone }.mapNotNull { it.capture }.filter { it !in asked } }
+        if (want.isNotEmpty()) {
+            if (!phone.fetch(want)) {
+                if (++wait.refused >= TRIES) return Missed.Why.LINK
+                delay(RETRY_MS)
+                return null
             }
-            listed
+            synchronized(this) { asked += want }
+            wait.reset()
         }
+        if (capture in phone.failed.value) return Missed.Why.GLASSES
+        // The one on its way now is the one to name, whichever the glasses chose to send first.
+        val arriving = phone.arriving.value
+        val coming = queue.value.firstOrNull { it.capture in arriving } ?: item
+        val progress = arriving[coming.capture]
+        say(coming, Importing.Step.FROM_GLASSES, progress?.received ?: 0, progress?.size ?: 0)
+        // Anything that moves is life: a long video ahead of this one takes minutes, and so does steadying it.
+        if (arriving != wait.seen) {
+            wait.seen = arriving
+            wait.quiet = 0
+        }
+        if (wait.quiet >= GLASSES_MS) return Missed.Why.GLASSES
+        // The phone says when its gallery changes. This is for a change that was not heard.
+        if (wait.quiet > 0 && wait.quiet % LOOK_MS < GLASSES_PAUSE_MS) phone.refresh()
+        delay(GLASSES_PAUSE_MS)
+        wait.quiet += GLASSES_PAUSE_MS
+        return null
     }
 
     @Synchronized
@@ -275,9 +321,9 @@ class Importer(
         const val RETRY_MS = 1_500L
         const val SPARE = 64L * 1024 * 1024
 
-        // A long video over the glasses' own Wi-Fi takes minutes.
+        // How long nothing may move before what the glasses hold is given up.
         const val GLASSES_MS = 15 * 60_000L
-        const val LISTED_MS = 20_000L
-        const val LISTED_PAUSE_MS = 700L
+        const val GLASSES_PAUSE_MS = 500L
+        const val LOOK_MS = 5_000L
     }
 }

@@ -1,6 +1,8 @@
 package com.macedonga.visor.desktop
 
 import com.macedonga.visor.core.link.Changed
+import com.macedonga.visor.core.link.LibraryFetch
+import com.macedonga.visor.core.link.LibraryFetching
 import com.macedonga.visor.core.link.LibraryItem
 import com.macedonga.visor.core.link.LibraryPage
 import com.macedonga.visor.core.link.LibraryQuery
@@ -67,6 +69,11 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
     /** Captures on their way from the glasses to the phone, by capture id. */
     val arriving: StateFlow<Map<String, CaptureProgress>> = _arriving.asStateFlow()
 
+    private val _failed = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Captures the phone could not bring from the glasses, by capture id, until they are asked for again. */
+    val failed: StateFlow<Set<String>> = _failed.asStateFlow()
+
     private val _wanted = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /** Settings the person just changed, until the glasses confirm or the change is given up. */
@@ -86,6 +93,7 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
                     _layout.value = null
                     _library.value = null
                     _arriving.value = emptyMap()
+                    _failed.value = emptySet()
                     _wanted.value = emptyMap()
                 }
                 // Away: the last values stay; a write or a copy in flight has no one to confirm it.
@@ -120,7 +128,14 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
         }
         launch { quietly { session.events(Topics.CAPTURES_PROGRESS).collect { p -> _arriving.update { it + (p.id to p) } } } }
         launch { quietly { session.events(Topics.CAPTURES_IMPORTED).collect { c -> _arriving.update { it - c.id } } } }
-        launch { quietly { session.events(Topics.CAPTURES_FAILED).collect { f -> _arriving.update { it - f.id } } } }
+        launch {
+            quietly {
+                session.events(Topics.CAPTURES_FAILED).collect { f ->
+                    _arriving.update { it - f.id }
+                    _failed.update { it + f.id }
+                }
+            }
+        }
         launch { readLayout(session) }
         launch { readLibrary(session) }
         launch { session.changes.filter { it == Changed.SETTINGS }.conflate().collect { readLayout(session) } }
@@ -151,6 +166,26 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
     /** Reads the gallery again now, for a screen that wants the latest. */
     suspend fun refresh() {
         session?.let { readLibrary(it) }
+    }
+
+    /**
+     * Has the phone bring [captures] from the glasses, all in one import: asked for one at a time, each would stop the
+     * phone's Bluetooth link to the glasses and start it again. False when the phone could not be asked.
+     */
+    suspend fun fetch(captures: List<String>): Boolean {
+        val session = session ?: return false
+        _failed.update { it - captures.toSet() }
+        return try {
+            val answer = session.call(Link.LIBRARY_FETCH, JSON.encodeToJsonElement(LibraryFetch.serializer(), LibraryFetch(captures)))
+            _failed.update { it + JSON.decodeFromJsonElement(LibraryFetching.serializer(), answer).gone }
+            true
+        } catch (e: KitException) {
+            false
+        } catch (e: IOException) {
+            false
+        } catch (e: kotlinx.serialization.SerializationException) {
+            false
+        }
     }
 
     /**

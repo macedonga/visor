@@ -29,6 +29,7 @@ object Link {
     const val PING = "link.ping"
     const val FORGET = "link.forget"
     const val LIBRARY_LIST = "library.list"
+    const val LIBRARY_FETCH = "library.fetch"
     const val SETTINGS_TOPICS = "settings.topics"
 
     /** What the files channel serves. */
@@ -40,7 +41,7 @@ object Link {
 
     /** Every link method this build has, with its version. A change that breaks one adds a version. */
     val METHODS: Map<String, Int> = mapOf(
-        PING to 1, FORGET to 1, LIBRARY_LIST to 1, SETTINGS_TOPICS to 1, LIBRARY_THUMB to 1, LIBRARY_OPEN to 1,
+        PING to 1, FORGET to 1, LIBRARY_LIST to 1, LIBRARY_FETCH to 1, SETTINGS_TOPICS to 1, LIBRARY_THUMB to 1, LIBRARY_OPEN to 1,
     )
 
     /** How long the phone waits for the computer whose code it read. */

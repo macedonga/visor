@@ -295,6 +295,7 @@ class LinkServer(
             Link.PING -> { _ -> EMPTY }
             Link.FORGET -> { _ -> forget(peer) }
             Link.LIBRARY_LIST -> ::list
+            Link.LIBRARY_FETCH -> ::fetch
             else -> answers[method] ?: return false
         }
         val id = (request["id"] as? JsonPrimitive)?.longOrNull ?: return true
@@ -318,6 +319,11 @@ class LinkServer(
     private suspend fun list(params: JsonElement?): JsonElement {
         val query = params?.let { LinkJson.decodeFromJsonElement(LibraryQuery.serializer(), it) } ?: LibraryQuery()
         return LinkJson.encodeToJsonElement(LibraryPage.serializer(), page(library.items(), query))
+    }
+
+    private suspend fun fetch(params: JsonElement?): JsonElement {
+        val asked = params?.let { LinkJson.decodeFromJsonElement(LibraryFetch.serializer(), it) }?.captures.orEmpty()
+        return LinkJson.encodeToJsonElement(LibraryFetching.serializer(), LibraryFetching(library.fetch(asked)))
     }
 
     // The computer unlinked itself. Its answer goes out before its connections close.

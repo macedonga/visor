@@ -13,11 +13,18 @@ import com.macedonga.visor.core.link.SettingsSection
 import com.macedonga.visor.core.link.SettingsTopic
 import com.macedonga.visor.core.link.SettingsTopics
 import com.macedonga.visor.kit.protocol.CaptureType
+import com.macedonga.visor.kit.protocol.Failure
+import com.macedonga.visor.kit.protocol.ImportRequest
+import com.macedonga.visor.kit.protocol.Methods
+import com.macedonga.visor.kit.server.Peer
 import com.macedonga.visor.kit.testing.FakeFiles
 import com.macedonga.visor.kit.testing.FakeVisor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import java.awt.Color
@@ -104,6 +111,21 @@ class FakeLibrary(private val visor: FakeVisor) : Library {
         }
     }
 
+    private val scope = CoroutineScope(Dispatchers.Default)
+
+    // As a real phone does it: all at once, and they land one after another.
+    override suspend fun fetch(captures: List<String>): List<String> {
+        val known = entries.mapNotNull { it.item.capture }.toSet()
+        scope.launch {
+            val glasses = visor.dispatcher.open(visor.caller, Nobody)
+            for ((n, capture) in captures.filter { it in known }.withIndex()) {
+                delay(LANDS_MS)
+                glasses.call(n + 1L, Methods.CAPTURES_IMPORT.name, Json.encodeToString(ImportRequest.serializer(), ImportRequest(capture)))
+            }
+        }
+        return captures.filter { it !in known }
+    }
+
     // The fake glasses do not say when an import lands, so this looks.
     override val changes: Flow<Unit> = flow {
         var landed = 0
@@ -149,8 +171,18 @@ class FakeLibrary(private val visor: FakeVisor) : Library {
         }.sortedByDescending { it.item.time }
     }
 
+    // The fake glasses answer to no one here: the gallery sees what landed.
+    private object Nobody : Peer {
+        override fun result(id: Long, result: String) = true
+        override fun failure(id: Long, failure: Failure) = true
+        override fun event(subscription: Long, event: String) = true
+        override fun ended(subscription: Long, failure: Failure?) = true
+        override fun closed() = Unit
+    }
+
     private companion object {
         const val COUNT = 44
+        const val LANDS_MS = 1_500L
         const val VIDEO_BYTES = 6 * 1024 * 1024
 
         // A soft sky over a dark ground, in one hue: enough to tell the pictures apart.
