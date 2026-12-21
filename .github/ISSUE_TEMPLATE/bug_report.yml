@@ -44,9 +44,19 @@ body:
       placeholder: Pixel 9, Android 16
     validations:
       required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: Visor on the computer
+      description: Its version, from Preferences. Leave empty when no computer is involved.
   - type: textarea
     id: log
     attributes:
       label: Event log
       description: Settings, Advanced, Event log, Share. Paste the part around the problem.
       render: text
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file
+      description: On the computer, Preferences, Diagnostics, Save. Drag the file here. Names, serial numbers and tokens are already taken out of it.

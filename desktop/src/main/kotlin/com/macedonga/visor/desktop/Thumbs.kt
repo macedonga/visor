@@ -31,13 +31,17 @@ import java.security.MessageDigest
  * Of those asked of the phone, the one asked for last is fetched first, and one nobody waits for any more is not
  * fetched at all, so a fast scroll does not queue up a screenful of pictures that already left.
  */
-class Thumbs(private val phone: Phone, private val dialer: Dialer, private val ledger: Ledger, private val dir: File, private val scope: CoroutineScope) {
+class Thumbs(
+    private val phone: Phone, private val dialer: Dialer, private val ledger: Ledger, private val dir: File, private val scope: CoroutineScope,
+    private val log: Log.Area,
+) {
     private class Ask(val key: String, val px: Int, val file: File?, val answer: CompletableDeferred<ImageBitmap?>, var waiting: Int, var tries: Int = 0)
 
     private val kept = object : LinkedHashMap<String, ImageBitmap>(128, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > KEPT
     }
     private val asked = LinkedHashMap<String, Ask>()
+    private val uncut = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
     // A whole photo is decoded to cut a small one from it: a few at a time.
@@ -73,12 +77,20 @@ class Thumbs(private val phone: Phone, private val dialer: Dialer, private val l
     /** What this computer has of [item] without the phone: the picture kept in [file], or one cut from the imported file. */
     private suspend fun here(item: LibraryItem, px: Int, file: File?): ImageBitmap? {
         if (file != null) {
-            withContext(Dispatchers.IO) { file.takeIf { it.isFile }?.let { runCatching { Image.makeFromEncoded(it.readBytes()).toComposeImageBitmap() }.getOrNull() } }?.let { return it }
+            withContext(Dispatchers.IO) { file.takeIf { it.isFile }?.let { runCatching { Image.makeFromEncoded(it.readBytes()).toComposeImageBitmap() }.getOrNull() } }?.let {
+                log.d { "${item.key.take(8)}@$px from the kept picture" }
+                return it
+            }
         }
         val source = ledger.fileOf(item)?.takeIf { it.isFile } ?: return null
         return cutting.withPermit {
             withContext(Dispatchers.IO) {
-                Frames.of(source, video = item.type == LibraryItem.VIDEO, px)?.use { made ->
+                val began = System.currentTimeMillis()
+                val made = Frames.of(source, video = item.type == LibraryItem.VIDEO, px)
+                // Once an item: a grid asks again every time the tile comes back on screen.
+                if (made == null && uncut.add(item.key)) log.w("${item.key.take(8)}@$px: no picture could be cut from the ${item.type} .${source.extension.lowercase()}, ${source.length()} bytes")
+                else log.d { "${item.key.take(8)}@$px cut from the file in ${System.currentTimeMillis() - began} ms" }
+                made?.use {
                     if (file != null) made.encodeToData(EncodedImageFormat.JPEG, QUALITY)?.use { keep(file, it.bytes) }
                     made.toComposeImageBitmap()
                 }
@@ -115,8 +127,10 @@ class Thumbs(private val phone: Phone, private val dialer: Dialer, private val l
                         withContext(Dispatchers.Default) { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.also { ask.file?.let { keep(it, bytes) } }
                     }
                 } catch (e: LinkRefused) {
+                    log.w("${ask.key.take(8)}@${ask.px}: the phone said ${e.code}")
                     null
                 } catch (e: IOException) {
+                    log.w("${ask.key.take(8)}@${ask.px}: ${e.javaClass.simpleName}: ${e.message}, try ${ask.tries + 1} of $TRIES")
                     channel?.close()
                     channel = null
                     // The link dropped under it: asked again once the phone is back, while someone still waits for it.
@@ -131,6 +145,7 @@ class Thumbs(private val phone: Phone, private val dialer: Dialer, private val l
                     null
                 } catch (e: IllegalArgumentException) {
                     // Bytes that are no picture.
+                    log.w("${ask.key.take(8)}@${ask.px}: what the phone sent is no picture")
                     null
                 }
                 if (picture != null && ask.px == SMALL) synchronized(kept) { kept["${ask.key}@${ask.px}"] = picture }

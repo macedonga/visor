@@ -56,6 +56,7 @@ import java.io.IOException
 class Phone(
     private val link: PhoneLink, private val scope: CoroutineScope, private val file: File? = null,
     here: () -> List<LibraryItem> = { emptyList() },
+    private val log: (String) -> Unit = {},
 ) {
     val state: StateFlow<LinkState> = link.state
 
@@ -162,6 +163,19 @@ class Phone(
 
     private suspend fun follow(session: LinkSession) = coroutineScope {
         launch {
+            // What the phone says of the pair in use, each time it is no longer what was last written down.
+            var told = ""
+            _status.collect { now ->
+                val line = now?.let {
+                    "pair ${it.serial ?: "none"} ${it.model.orEmpty()} link=${it.link.id} firmware=${it.firmware ?: "?"}" +
+                        " battery=${it.battery?.let { level -> level / 10 * 10 } ?: "?"}%" + (if (it.charging == true) " charging" else "") +
+                        (if (it.worn == true) " worn" else "") + (if (it.folded == true) " folded" else "")
+                } ?: "no pair"
+                if (line != told) log(line)
+                told = line
+            }
+        }
+        launch {
             quietly { _status.value = session.call(Methods.GLASSES_STATUS) }
             quietly { session.events(Topics.GLASSES_STATUS).collect { _status.value = it } }
         }
@@ -249,13 +263,18 @@ class Phone(
         _failed.update { it - captures.toSet() }
         return try {
             val answer = session.call(Link.LIBRARY_FETCH, JSON.encodeToJsonElement(LibraryFetch.serializer(), LibraryFetch(captures)))
-            _failed.update { it + JSON.decodeFromJsonElement(LibraryFetching.serializer(), answer).gone }
+            val gone = JSON.decodeFromJsonElement(LibraryFetching.serializer(), answer).gone
+            if (gone.isNotEmpty()) log("the phone says ${gone.size} of ${captures.size} captures are gone from the glasses")
+            _failed.update { it + gone }
             true
         } catch (e: KitException) {
+            log("fetch of ${captures.size} captures refused: ${e.code} ${e.message}")
             false
         } catch (e: IOException) {
+            log("fetch of ${captures.size} captures failed: ${e.javaClass.simpleName}: ${e.message}")
             false
         } catch (e: kotlinx.serialization.SerializationException) {
+            log("fetch of ${captures.size} captures: the answer could not be read")
             false
         }
     }
@@ -271,13 +290,18 @@ class Phone(
             val answer = try {
                 session.call(Methods.SETTINGS_SET, SettingWrite(key, value))
             } catch (e: KitException) {
+                log("setting $key refused: ${e.code} ${e.message}")
                 return false
             } catch (e: IOException) {
+                log("setting $key failed: ${e.javaClass.simpleName}: ${e.message}")
                 return false
             }
             _settings.update { it + (key to answer) }
             // Done only when the glasses say so: the phone's own echo still says "pending".
-            return withTimeoutOrNull(CONFIRM_MS) { _settings.first { it[key]?.let { now -> !now.pending && same(now.value, value) } == true } } != null
+            val done = withTimeoutOrNull(CONFIRM_MS) { _settings.first { it[key]?.let { now -> !now.pending && same(now.value, value) } == true } } != null
+            // The key and not the value: a value may be the person's own words.
+            log(if (done) "setting $key written" else "setting $key: the glasses did not confirm in ${CONFIRM_MS / 1000} s")
+            return done
         } finally {
             _wanted.update { it - key }
         }
@@ -292,10 +316,13 @@ class Phone(
         try {
             session.call(Methods.GLASSES_SELECT, PairSelection(serial))
         } catch (e: KitException) {
+            log("switch to pair $serial refused: ${e.code} ${e.message}")
             return false
         } catch (e: IOException) {
+            log("switch to pair $serial failed: ${e.javaClass.simpleName}: ${e.message}")
             return false
         }
+        log("switching to pair $serial")
         return withTimeoutOrNull(USE_MS) {
             combine(_pairs, _status, state) { pairs, status, link ->
                 link is LinkState.Connected && pairs.any { it.serial == serial && it.active } && status?.serial == serial &&
@@ -314,8 +341,11 @@ class Phone(
         } catch (e: CancellationException) {
             throw e
         } catch (e: KitException) {
+            log("a read was refused: ${e.code} ${e.message}")
         } catch (e: IOException) {
+            log("a read failed: ${e.javaClass.simpleName}: ${e.message}")
         } catch (e: kotlinx.serialization.SerializationException) {
+            log("a read could not be understood: ${e.message?.lineSequence()?.firstOrNull()}")
         }
     }
 

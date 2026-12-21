@@ -1,5 +1,6 @@
 package com.macedonga.visor.desktop
 
+import androidx.compose.runtime.mutableStateOf
 import java.util.Locale
 
 /**
@@ -458,19 +459,77 @@ class Strings {
     var otherModels: String = "Other models"
     var changedSettings: String = "Changed"
 
+    var language: String = "Language"
+    var systemLanguage: String = "System (%1\$s)"
+    var notAvailable: String = "Not available"
+    var visorOnPhone: String = "Visor on the phone"
+    var address: String = "Address"
+    var linkedSince: String = "Linked since"
+    var computerNameRow: String = "Name"
+    var dataFolder: String = "Data folder"
+    var cache: String = "Cache"
+    var clearCache: String = "Clear"
+    var notCleared: String = "Not cleared"
+    var autoCheck: String = "Check automatically"
+    var website: String = "Website"
+    var sourceCode: String = "Source code"
+    var releaseNotes: String = "Release notes"
+    var notOpened: String = "Not opened"
+    var shortcuts: String = "Keyboard shortcuts"
+    var licences: String = "Open-source licences"
+    var diagnostics: String = "Diagnostics"
+    var detailedLog: String = "Detailed logging"
+    var untilTime: String = "until %1\$s"
+    var untilTomorrow: String = "until tomorrow %1\$s"
+    var diagnosticsFile: String = "Diagnostics file"
+    var savedAt: String = "Saved %1\$s"
+    var reportProblem: String = "Report a problem"
+    var report: String = "Report"
+    var browserNotOpened: String = "Browser not opened"
+    var copyLink: String = "Copy link"
+    var pagesGroup: String = "Pages"
+    var windowGroup: String = "Window"
+    var closeWindow: String = "Close window"
+    var refreshAll: String = "Refresh"
+    var selectAll: String = "Select all"
+    var larger: String = "Larger"
+    var smaller: String = "Smaller"
+    var redo: String = "Redo"
+
     var openVisor: String = "Open Visor"
 }
 
-/** The words for this computer's language. */
-val T: Strings = TRANSLATIONS[Locale.getDefault().language] ?: Strings()
+private val ENGLISH = Strings()
+
+// The language whose words the app has: the one asked for, else the system's, else English.
+private fun tongue(language: String?): String = (language ?: Locale.getDefault().language).takeIf { it in TRANSLATIONS } ?: "en"
+
+private val spoken = mutableStateOf(tongue(null))
+
+/** The app's words in the language on show. A screen that reads them is drawn again when the language changes. */
+val T: Strings get() = TRANSLATIONS[spoken.value] ?: ENGLISH
+
+/** Changes the words to [language]'s, or to the system's with null. */
+fun speak(language: String?) {
+    spoken.value = tongue(language)
+}
+
+/** The system's language, by its own name, when the app speaks it: English when it does not. */
+val SYSTEM_LANGUAGE: String get() = LANGUAGES.first { it.first == tongue(null) }.second
+
+/** Every language the app speaks, by its own name. */
+val LANGUAGES: List<Pair<String, String>> = listOf(
+    "en" to "English", "es" to "Español", "it" to "Italiano", "ko" to "한국어", "ru" to "Русский", "vi" to "Tiếng Việt", "zh" to "中文",
+)
 
 /**
  * How dates and numbers are written beside the words: in the words' language, the way this computer's region writes
  * them. A system set to one language and another region's formats would else put an English date in an Italian screen.
  */
-val WRITTEN: Locale = Locale.Builder()
-    .setLanguage(if (Locale.getDefault().language in TRANSLATIONS) Locale.getDefault().language else "en")
-    .setRegion(Locale.getDefault(Locale.Category.FORMAT).country)
-    .build()
+val WRITTEN: Locale get() = written.getOrPut(spoken.value) {
+    Locale.Builder().setLanguage(spoken.value).setRegion(Locale.getDefault(Locale.Category.FORMAT).country).build()
+}
+
+private val written = java.util.concurrent.ConcurrentHashMap<String, Locale>()
 
 fun String.fill(vararg values: Any): String = String.format(WRITTEN, this, *values)

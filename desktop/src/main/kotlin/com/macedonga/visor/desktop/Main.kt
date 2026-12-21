@@ -78,7 +78,7 @@ fun main(args: Array<String>) {
     val app = App(dir, fake)
     app.start()
     // The pair is drawn live: its model is read while the window comes up.
-    LiveStage.start(app.journal::add)
+    LiveStage.start(app.log.area("app"))
     val icon = BitmapPainter(Image.makeFromEncoded(App::class.java.getResourceAsStream("/icon.png")!!.use { it.readBytes() }).toComposeImageBitmap())
     val type = deskType()
 

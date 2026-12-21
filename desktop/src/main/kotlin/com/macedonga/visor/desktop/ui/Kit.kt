@@ -22,6 +22,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.TooltipPlacement
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -637,11 +638,11 @@ fun Page(
     // With this the title is written in place, and [unnamed] stands grey where nothing is written yet.
     rename: ((String) -> Unit)? = null,
     unnamed: String = "",
+    // Each place starts at its top, unless the one that opens it keeps where it was.
+    scroll: ScrollState = androidx.compose.runtime.key(place) { rememberScrollState() },
     trailing: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // Each place starts at its top.
-    val scroll = androidx.compose.runtime.key(place) { rememberScrollState() }
     if (back != null) KeyLayer { event ->
         if (event.type == KeyEventType.KeyDown && event.isAltPressed && event.key == Key.DirectionLeft) {
             back()

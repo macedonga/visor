@@ -743,6 +743,7 @@ class Automations(
         left[one.id] = going.values
         val run = Run(at, by, if (error == null) Mark.OK else Mark.FAILED, System.currentTimeMillis() - at, error, step, going.done, facts.filterKeys { it !in Auto.SECRET })
         record(one.id, run)
+        if (error == null) log("Automations: ${one.id} by $by ran in ${run.ms} ms")
         if (error != null) {
             // Never a program's words or an address: they may hold a key.
             log("Automations: ${one.id} by $by failed" + (step?.let { " at step $it" } ?: "") + ": $error")

@@ -40,6 +40,12 @@ data class Choices(
     val liveAudio: Boolean = false,
     /** The glasses' live picture is listed among this computer's cameras. */
     val camera: Boolean = false,
+    /** The language of the app's words; null is the system's. */
+    val language: String? = null,
+    /** Visor asks by itself whether there is a newer one. */
+    val autoCheck: Boolean = true,
+    /** The log holds the details until then: a day from when the person asked for them. */
+    val detailedUntil: Long = 0,
 )
 
 internal val Files_ = Json {

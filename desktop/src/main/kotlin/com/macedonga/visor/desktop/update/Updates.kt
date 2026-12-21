@@ -23,7 +23,12 @@ import kotlinx.serialization.json.Json
 data class Release(val version: String, val page: String, val notes: String)
 
 /** Asks GitHub for the latest release of Visor, every six hours while [scope] lives. */
-class Updates(private val current: String, private val scope: CoroutineScope) {
+class Updates(
+    private val current: String, private val scope: CoroutineScope,
+    /** Whether Visor asks by itself. Off, only the person's own check asks. */
+    private val auto: () -> Boolean = { true },
+    private val log: (String) -> Unit = {},
+) {
     private val client: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
     private val _available = MutableStateFlow<Release?>(null)
 
@@ -37,7 +42,7 @@ class Updates(private val current: String, private val scope: CoroutineScope) {
         if (loop != null) return
         loop = scope.launch {
             while (true) {
-                check()
+                if (auto()) check()
                 delay(EVERY_MS)
             }
         }
@@ -55,10 +60,12 @@ class Updates(private val current: String, private val scope: CoroutineScope) {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
+            log("asked check failed: ${e.javaClass.simpleName}: ${e.message}")
             null
         } ?: return Checked.FAILED
         val newer = latest.takeIf { newerThan(it.version, current) }
         _available.value = newer
+        log("asked check: latest is ${latest.version}, this is $current")
         return if (newer != null) Checked.NEWER else Checked.CURRENT
     }
 
@@ -71,10 +78,12 @@ class Updates(private val current: String, private val scope: CoroutineScope) {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
+            log("check failed: ${e.javaClass.simpleName}: ${e.message}")
             null
         } ?: return null
         val newer = latest.takeIf { newerThan(it.version, current) }
         _available.value = newer
+        log("check: latest is ${latest.version}, this is $current")
         return newer
     }
 
@@ -86,7 +95,10 @@ class Updates(private val current: String, private val scope: CoroutineScope) {
             .GET()
             .build()
         val response = client.send(request, HttpResponse.BodyHandlers.ofString())
-        if (response.statusCode() != 200) return null
+        if (response.statusCode() != 200) {
+            log("the releases answered ${response.statusCode()}")
+            return null
+        }
         val latest = json.decodeFromString(Latest.serializer(), response.body())
         if (latest.draft || latest.prerelease) return null
         val tag = latest.tagName ?: return null

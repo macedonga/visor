@@ -118,10 +118,14 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
     val library by app.phone.library.collectAsState()
     val screen = LocalScreen.current
     val scope = rememberCoroutineScope()
-    fun go(to: Page) {
+    // Which place of Preferences is on show: the page itself, whenever it is come to from elsewhere.
+    var corner by remember { mutableStateOf(Corner.MAIN) }
+    fun go(to: Page, at: Corner = Corner.MAIN) {
         val move = {
             viewing = null
+            if (to != page) app.log.area("ui").d { "page ${to.name.lowercase()}" }
             page = to
+            corner = at
         }
         if (to == page || app.leave.ask?.invoke(move) != true) move()
     }
@@ -130,6 +134,7 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
         if (event.type != KeyEventType.KeyDown) return@KeyLayer false
         when {
             event.key == Key.F11 || (Platform.os == Os.MAC && event.isMetaPressed && event.isCtrlPressed && event.key == Key.F) -> screen.toggle()
+            event.key == Key.F1 -> go(Page.PREFERENCES, Corner.SHORTCUTS)
             event.key == Key.Escape && screen.full -> screen.toggle()
             !event.isCommand || event.isAltPressed -> return@KeyLayer false
             event.key == Key.One -> go(Page.HOME)
@@ -140,6 +145,7 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
             event.key == Key.Six -> go(Page.AUTOMATIONS)
             event.key == Key.Seven -> go(Page.API)
             event.key == Key.Comma -> go(Page.PREFERENCES)
+            event.key == Key.Slash -> go(Page.PREFERENCES, Corner.SHORTCUTS)
             event.key == Key.R -> {
                 app.link.ask()
                 scope.launch { app.phone.refresh() }
@@ -171,7 +177,7 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
                             Page.GLASSES -> GlassesPage(app, serial, onSerial)
                             Page.AUTOMATIONS -> AutomationsPage(app)
                             Page.API -> ApiPage(app)
-                            Page.PREFERENCES -> Preferences(app)
+                            Page.PREFERENCES -> Preferences(app, corner) { corner = it }
                         }
                     }
                     if (page != Page.HOME) ImportTray(app, Modifier.align(Alignment.BottomEnd).padding(20.dp))

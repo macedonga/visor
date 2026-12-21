@@ -14,11 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,14 +30,10 @@ import androidx.compose.ui.unit.sp
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.link.LinkState
 import com.macedonga.visor.desktop.App
-import com.macedonga.visor.desktop.Autostart
 import com.macedonga.visor.desktop.Os
 import com.macedonga.visor.desktop.Platform
 import com.macedonga.visor.desktop.T
 import com.macedonga.visor.desktop.WRITTEN
-import com.macedonga.visor.desktop.fill
-import com.macedonga.visor.desktop.update.Release
-import com.macedonga.visor.desktop.update.Updates
 import kotlinx.coroutines.delay
 import java.awt.FileDialog
 
@@ -177,85 +169,6 @@ private fun RowScope.Number(label: String, value: String, live: Boolean, low: Bo
 
 // Room on the glasses, to a tenth: the hundredths change with every photo and say nothing.
 private fun roomWords(bytes: Long): String = if (bytes >= 1L shl 30) "%.1f GB".format(WRITTEN, bytes / 1073741824.0) else sizeWords(bytes)
-
-/** This computer's side: how Visor lives on it, where imports go, the phone it is linked with, the version. */
-@Composable
-fun Preferences(app: App) {
-    val choices by app.prefs.value.collectAsState()
-    val state by app.phone.state.collectAsState()
-    val release by app.updates.available.collectAsState()
-    var unlinking by remember { mutableStateOf(false) }
-    val unlink = rememberPending()
-    val phone = when (val s = state) {
-        is LinkState.Connected -> s.phone
-        is LinkState.Searching -> s.phone
-        is LinkState.Refused -> s.phone
-        LinkState.Unlinked -> null
-    }
-    // The system's own list says whether Visor opens when the person signs in: read each time this page is opened.
-    var start by remember { mutableStateOf(Autostart.read()) }
-    var startMissed by remember { mutableStateOf(false) }
-    fun starts(on: Boolean, hidden: Boolean) {
-        startMissed = !Autostart.write(on, hidden)
-        start = Autostart.read()
-    }
-
-    Page(T.preferences) {
-        Rows(
-            if (Autostart.possible) {
-                { RowFrame(T.openAtLogin, problem = T.notSaved.takeIf { startMissed }) { Toggle(start.on, { on -> starts(on, start.hidden) }) } }
-            } else null,
-            if (Autostart.possible && start.on) {
-                { RowFrame(T.noWindow) { Toggle(start.hidden, { hidden -> starts(true, hidden) }) } }
-            } else null,
-            { RowFrame(T.background) { Toggle(choices.stays, { on -> app.prefs.change { it.copy(stays = on) } }) } },
-        )
-        SectionLabel(T.importSection)
-        Rows(
-            {
-                // The folder's own name is what tells it; the whole of where it is comes to a pointer that rests.
-                Hint(app.prefs.folder.path) {
-                    RowFrame(T.folder, value = app.prefs.folder.name.ifEmpty { app.prefs.folder.path }) {
-                        Pill(T.open, { Platform.show(app.prefs.folder) }, Modifier.padding(start = 12.dp), quiet = true, small = true)
-                        Pill(T.choose, { pickFolder(app.prefs.folder)?.let { picked -> app.prefs.change { it.copy(folder = picked.path) } } }, Modifier.padding(start = 8.dp), quiet = true, small = true)
-                    }
-                }
-            },
-            { RowFrame(T.autoImport) { Toggle(choices.autoImport, { on -> app.prefs.change { it.copy(autoImport = on) } }) } },
-            { RowFrame(T.originals) { Toggle(choices.originals, { on -> app.prefs.change { it.copy(originals = on) } }) } },
-        )
-        if (phone != null) {
-            SectionLabel(T.phone)
-            Rows(
-                {
-                    RowFrame(if (unlinking) T.unlinkAsk.fill(phone.name) else phone.name) {
-                        if (unlinking) {
-                            Pill(T.cancel, { unlinking = false }, quiet = true, small = true, enabled = !unlink.busy)
-                            Pill(T.unlink, { unlink.run { app.link.unlink() } }, Modifier.padding(start = 8.dp), small = true, busy = unlink.busy)
-                        } else {
-                            Pill(T.unlink, { unlinking = true }, quiet = true, small = true)
-                        }
-                    }
-                },
-            )
-        }
-        SectionLabel("Visor")
-        Rows({ Version(app, release) })
-    }
-}
-
-/** The version, the way to ask for a newer one, and what that came to. */
-@Composable
-private fun Version(app: App, release: Release?) {
-    val checking = rememberPending()
-    var checked by remember { mutableStateOf<Updates.Checked?>(null) }
-    RowFrame(T.version, problem = T.checkFailed.takeIf { checked == Updates.Checked.FAILED }, value = if (checked == Updates.Checked.CURRENT) T.upToDate else Platform.version) {
-        when {
-            release != null -> Pill(T.updateTo.fill(release.version), { Platform.browse(release.page) }, Modifier.padding(start = 12.dp), small = true)
-            app.updates.checks -> Pill(T.check, { checking.run { checked = app.updates.ask() } }, Modifier.padding(start = 12.dp), quiet = true, small = true, busy = checking.busy)
-        }
-    }
-}
 
 /** [path] with its middle left out when it is longer than [most]: the drive and the last folders are what tell it apart. */
 internal fun middle(path: String, most: Int): String {
