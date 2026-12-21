@@ -98,6 +98,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -130,6 +132,43 @@ val FOOT: Dp
     @Composable @ReadOnlyComposable get() = LocalCorner.current.let { if (it > 0.dp) maxOf(Frame.BOTTOM, it + 44.dp) else Frame.BOTTOM }
 val SIDE: Dp
     @Composable @ReadOnlyComposable get() = LocalGutter.current
+
+/** What a control that cannot answer says when it is pressed: a few words at the foot of the page, gone by themselves. */
+class PageNotice {
+    var words by mutableStateOf("")
+        private set
+    var shown by mutableStateOf(false)
+        private set
+
+    // Each saying: one said again stays its whole time.
+    var at by mutableStateOf(0L)
+        private set
+
+    // Each time they come up from nothing.
+    var came by mutableStateOf(0)
+        private set
+
+    fun say(words: String) {
+        if (!shown) came++
+        this.words = words
+        shown = true
+        at = System.nanoTime()
+    }
+
+    fun clear() {
+        shown = false
+    }
+}
+
+val LocalNotice = compositionLocalOf<PageNotice?> { null }
+
+/** A press says [why]. Nothing answers the pointer: it is not a thing to press. */
+@Composable
+fun Modifier.says(why: String?): Modifier {
+    val notice = LocalNotice.current
+    if (why == null || notice == null) return this
+    return semantics { disabled() }.clickable(remember { MutableInteractionSource() }, indication = null) { notice.say(why) }
+}
 val CARD_RADIUS = 12.dp
 
 /**
@@ -200,14 +239,13 @@ val CHOSEN = Color.White.copy(alpha = 0.09f)
 /**
  * The main answer on a screen: white, or grey when [quiet]. [busy] it keeps its width and its colour and shows the
  * wait where its word was. [other] is a word it may say later: it is as wide as the longer one, so it never moves.
- * [why] is what keeps it from being pressed, said under the pointer: a faint button alone does not say.
+ * [why] is what keeps it from being pressed. Pressed all the same, it says so: a faint button alone does not.
  */
 @Composable
 fun Pill(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, quiet: Boolean = false, enabled: Boolean = true, busy: Boolean = false,
     small: Boolean = false, other: String? = null, why: String? = null,
 ) {
-    if (why != null && !enabled && !busy) return Hint(why, modifier = modifier) { Pill(text, onClick, Modifier, quiet, enabled, busy, small, other) }
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     val hovered by touch.collectIsHoveredAsState()
@@ -231,7 +269,10 @@ fun Pill(
             .background(fill)
             .hoverable(touch)
             .pointerHoverIcon(if (enabled && !busy) PointerIcon.Hand else PointerIcon.Default)
-            .clickable(interactionSource = touch, indication = null, enabled = enabled && !busy, role = Role.Button, onClick = onClick)
+            .then(
+                if (why != null && !enabled && !busy) Modifier.says(why)
+                else Modifier.clickable(interactionSource = touch, indication = null, enabled = enabled && !busy, role = Role.Button, onClick = onClick),
+            )
             .padding(horizontal = if (small) 14.dp else 18.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -422,7 +463,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, top: Dp = Frame.SE
 
 /**
  * A row: its title on the left, what it holds on the right. There is no second line to explain it: only [problem],
- * a few words for something that just failed. A locked row is dim and does nothing.
+ * a few words for something that just failed. A locked row is dim and does nothing; pressed, it says [why].
  */
 @Composable
 fun RowFrame(
@@ -430,6 +471,7 @@ fun RowFrame(
     modifier: Modifier = Modifier,
     problem: String? = null,
     locked: Boolean = false,
+    why: String? = null,
     onClick: (() -> Unit)? = null,
     // What the row holds, when that is words: they end the row, grey.
     value: String? = null,
@@ -444,7 +486,13 @@ fun RowFrame(
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .background(if (hovered && active) HOVER else Color.Transparent)
-            .then(if (active) Modifier.hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null, onClick = onClick) else Modifier)
+            .then(
+                when {
+                    active -> Modifier.hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null, onClick = onClick)
+                    locked -> Modifier.says(why)
+                    else -> Modifier
+                },
+            )
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

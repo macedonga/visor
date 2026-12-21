@@ -494,6 +494,7 @@ internal val TRANSLATIONS: Map<String, Strings> = mapOf(
         didRead = "Portapapeles leído"
         agoHour = "hace 1 hora"
         agoDay = "hace 1 día"
+        glassesNotReady = "Gafas aún no listas"
         openVisor = "Abrir Visor"
     },
     "it" to Strings().apply {
@@ -988,6 +989,7 @@ internal val TRANSLATIONS: Map<String, Strings> = mapOf(
         didRead = "Appunti letti"
         agoHour = "1 ora fa"
         agoDay = "1 giorno fa"
+        glassesNotReady = "Occhiali non ancora pronti"
         openVisor = "Apri Visor"
     },
     "ko" to Strings().apply {
@@ -1483,6 +1485,7 @@ internal val TRANSLATIONS: Map<String, Strings> = mapOf(
         didRead = "클립보드 읽음"
         agoHour = "1시간 전"
         agoDay = "1일 전"
+        glassesNotReady = "안경이 아직 준비되지 않음"
         openVisor = "Visor 열기"
     },
     "ru" to Strings().apply {
@@ -1980,6 +1983,7 @@ internal val TRANSLATIONS: Map<String, Strings> = mapOf(
         didRead = "Прочитан буфер обмена"
         agoHour = "1 ч назад"
         agoDay = "1 дн. назад"
+        glassesNotReady = "Очки ещё не готовы"
         openVisor = "Открыть Visor"
     },
     "vi" to Strings().apply {
@@ -2474,6 +2478,7 @@ internal val TRANSLATIONS: Map<String, Strings> = mapOf(
         didRead = "Đã đọc bộ nhớ tạm"
         agoHour = "1 giờ trước"
         agoDay = "1 ngày trước"
+        glassesNotReady = "Kính chưa sẵn sàng"
         openVisor = "Mở Visor"
     },
     "zh" to Strings().apply {
@@ -2968,6 +2973,7 @@ internal val TRANSLATIONS: Map<String, Strings> = mapOf(
         didRead = "已读取剪贴板"
         agoHour = "1 小时前"
         agoDay = "1 天前"
+        glassesNotReady = "眼镜尚未就绪"
         openVisor = "打开 Visor"
     },
 )
