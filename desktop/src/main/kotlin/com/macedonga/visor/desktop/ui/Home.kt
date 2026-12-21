@@ -1,12 +1,8 @@
 package com.macedonga.visor.desktop.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -154,10 +150,7 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
                 pair.pair?.serial?.let { wanted -> SwitchPill(switching, wanted, online, small = false, Modifier.padding(top = 28.dp)) }
             }
         }
-        AnimatedVisibility(
-            importing, Modifier.align(Alignment.BottomCenter).padding(bottom = SHELF_FOOT).padding(horizontal = SIDE),
-            enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 3 }, exit = fadeOut(tween(160)),
-        ) {
+        Fades(importing, Modifier.align(Alignment.BottomCenter).padding(bottom = SHELF_FOOT).padding(horizontal = SIDE)) {
             // An import is said here, where it was asked for.
             if (now != null || missed.isNotEmpty()) {
                 Column(Modifier.widthIn(max = Frame.COLUMN)) { ImportWords(app, now, missed) }

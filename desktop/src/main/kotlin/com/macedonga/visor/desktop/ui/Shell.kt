@@ -3,13 +3,9 @@ package com.macedonga.visor.desktop.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -341,12 +337,15 @@ private fun RailItem(
 @Composable
 fun away(state: LinkState): Boolean {
     val opened = LocalOpened.current
-    var late by remember { mutableStateOf(false) }
+    fun left() = (state as? LinkState.Searching)?.let { maxOf(it.since, opened) + PATIENCE_MS - System.currentTimeMillis() }
+    // Known from the first frame: a page that opens on a phone long away says so at once, with nothing moving in.
+    var late by remember(state) { mutableStateOf(left()?.let { it <= 0 } == true) }
     LaunchedEffect(state) {
-        late = false
-        val searching = state as? LinkState.Searching ?: return@LaunchedEffect
-        delay((maxOf(searching.since, opened) + PATIENCE_MS - System.currentTimeMillis()).coerceAtLeast(0))
-        late = true
+        val wait = left() ?: return@LaunchedEffect
+        if (wait > 0) {
+            delay(wait)
+            late = true
+        }
     }
     return late
 }
@@ -424,8 +423,8 @@ fun LinkBanner(app: App) {
     // The card leaves with its last words on.
     val kept = remember { Held(words) }
     if (words != null) kept.value = words
-    AnimatedVisibility(words != null, enter = expandVertically(tween(200)) + fadeIn(tween(200)), exit = shrinkVertically(tween(200)) + fadeOut(tween(120))) {
-        val now = kept.value ?: return@AnimatedVisibility
+    Fades(words != null) {
+        val now = kept.value ?: return@Fades
         Column {
             Card {
                 RowFrame(now.title, ink = if (now.signal) Visor.colors.signal else Visor.colors.textPrimary) {
@@ -456,7 +455,7 @@ private fun ImportTray(app: App, modifier: Modifier) {
     // The tray leaves with its last words on: while it goes there is no import and nothing missed to read them from.
     val kept = remember { Held(Triple(now, missed, brought)) }
     if (shown) kept.value = Triple(now, missed, brought)
-    AnimatedVisibility(shown, modifier, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
+    Fades(shown, modifier) {
         Column(Modifier.width(300.dp).clip(RoundedCornerShape(CARD_RADIUS)).background(Visor.colors.control).padding(14.dp)) {
             ImportWords(app, kept.value.first, kept.value.second, kept.value.third)
         }

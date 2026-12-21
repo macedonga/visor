@@ -1,5 +1,10 @@
 package com.macedonga.visor.desktop.ui
 
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -130,6 +135,29 @@ object Frame {
 
     // Where the way back hangs, left of the title, so the title stays where every title is.
     val HANG = 40.dp
+}
+
+/**
+ * A page's title. Its line is as tall as the type asks, whatever the row gives it: held to the row's height, the
+ * tails of g and y were cut.
+ */
+@Composable
+fun TitleText(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, style = Visor.type.display, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true),
+    )
+}
+
+/**
+ * Something that comes and goes with a fade and nothing else. It is simply there when a page opens with it: only a
+ * change while the page is on show is drawn as one.
+ */
+@Composable
+fun Fades(visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val state = remember { MutableTransitionState(visible) }
+    state.targetState = visible
+    AnimatedVisibility(state, modifier, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) { content() }
 }
 
 /** How long a wait goes unshown, and the least a wait that shows is on show: one number, so nothing flashes. */
@@ -594,7 +622,7 @@ fun Page(
                     Box(Modifier.width(Frame.HANG)) {
                         if (back != null) RoundIcon(Icons.Back, T.back, back, size = 30.dp, tint = Visor.colors.textSecondary, keys = "Alt ←")
                     }
-                    Text(title, style = Visor.type.display, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    TitleText(title, Modifier.weight(1f))
                     Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = trailing)
                 }
                 Column(Modifier.padding(start = Frame.HANG).then(if (scrolls) Modifier else Modifier.fillMaxHeight())) {

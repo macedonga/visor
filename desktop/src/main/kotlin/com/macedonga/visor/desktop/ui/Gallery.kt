@@ -198,10 +198,7 @@ fun Gallery(app: App, shown: String?, covered: Boolean, onOpen: (String) -> Unit
                 Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(top = Frame.TOP, bottom = Frame.TITLE_GAP).height(38.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    if (picked.isEmpty()) T.gallery else T.selected.fill(picked.size), style = Visor.type.display, color = Visor.colors.textPrimary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                )
+                TitleText(if (picked.isEmpty()) T.gallery else T.selected.fill(picked.size), Modifier.weight(1f))
                 if (picked.isNotEmpty()) {
                     Pill(T.clear, { picked = emptySet() }, quiet = true)
                     val chosen = items.filter { it.key in picked && !app.ledger.has(it, marks) }
