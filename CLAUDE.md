@@ -6,11 +6,13 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
 
 ## Modules
 
-- `core/protocol`: wire format, ciphers, handshake messages. Plain JVM.
-- `core/transport`: LE L2CAP, RFCOMM and TCP byte pipes, and the wire log.
-- `core/session`: the link: handshake, channel mux, reconnect ladder.
-- `core/identity`: owner key store, svc36 trust, Meta login (`token/`), change owner (`provision/`).
-- `core/connection`: `GlassesConnection` and `GlassesState`, svc100 canary, svc28 device status.
+- `core/protocol`: wire format, ciphers, handshake messages, `PhoneOs`. Kotlin Multiplatform: all in `commonMain`, on
+  SHA-256, HMAC, AES-CBC and P-256 from JCA (`jvmMain`) or CommonCrypto and Security (`iosMain`).
+- `core/transport`: Android's LE L2CAP, RFCOMM and TCP byte pipes, and the wire log file.
+- `core/session`: the link: the `Transport` interface, handshake, channel mux, reconnect ladder. Multiplatform.
+- `core/identity`: owner key store, svc36 trust, Meta login (`token/`), change owner (`provision/`). Multiplatform:
+  bundles, trust and the store in common code; Meta login and provisioning are JVM only so far.
+- `core/connection`: `GlassesConnection` and `GlassesState`, svc100 canary, svc28 device status. Multiplatform.
 - `core/media`: airship (svc20) file receiver, the svc18 capture list, and `GlassesConfig` (MobileConfig flags
   read from a bug report, written back as mctables on airship `mobileconfig`).
 - `core/settings`: glasses settings over svc31 and RLDrive (svc33), the catalogue `settings_ui.json`, contacts.
@@ -20,6 +22,9 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
   computer's dialer. Plain JVM. Its wire surface is kept in `core/link/api/link.api`.
 - `app`: `GlassesService`, the screens (`VisorNav`), the event log, setup, media import, the door for computers (`link/`).
 - `desktop`: Visor for Windows, macOS and Linux (Compose Multiplatform). A client of the phone, which keeps the glasses.
+- `shared`: the iPhone app's framework, `VisorCore`: `VisorClient` over the multiplatform modules, and the iPhone's
+  CoreBluetooth link.
+- `iosApp`: the SwiftUI app. Its Xcode project is generated from `project.yml`.
 
 ## Working on it
 
@@ -72,6 +77,12 @@ JDK from Android Studio, SDK `platforms/android-37.0`. Versions only in `gradle/
 
     ./gradlew :app:assembleDebug
     adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+iPhone: the Kotlin compiles on any host (`./gradlew :shared:compileKotlinIosArm64`). The app needs a Mac:
+
+    cd iosApp && xcodegen && open Visor.xcodeproj
+
+Xcode's build runs `:shared:embedAndSignAppleFrameworkForXcode` for `VisorCore`. CI builds it for the simulator.
 
 Desktop: `./gradlew :desktop:run`, with `--args="--fake"` for a phone made of nothing. `:desktop:packageExe`
 (`packageDmg`, `packageDeb`) builds an unsigned installer on the system it is for. After a change to the link that is

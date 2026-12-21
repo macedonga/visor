@@ -49,3 +49,5 @@ include(":core:assistant")
 include(":core:design")
 include(":core:link")
 
+include(":shared")
+
