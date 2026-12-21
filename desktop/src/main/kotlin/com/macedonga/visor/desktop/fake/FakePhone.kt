@@ -12,6 +12,7 @@ import com.macedonga.visor.core.link.Link
 import com.macedonga.visor.core.link.LinkCode
 import com.macedonga.visor.core.link.LinkServer
 import com.macedonga.visor.core.link.LinkStore
+import com.macedonga.visor.core.link.PhoneReport
 import com.macedonga.visor.core.link.SettingNote
 import com.macedonga.visor.core.link.SettingsSection
 import com.macedonga.visor.core.link.SettingsTopic
@@ -61,6 +62,12 @@ class FakePhone(dir: File) {
         mapOf(
             Link.SETTINGS_TOPICS to { _: JsonElement? -> Json.encodeToJsonElement(SettingsTopics.serializer(), TOPICS) },
             Link.HOME to { _: JsonElement? -> Json.encodeToJsonElement(HomeState.serializer(), home) },
+            Link.REPORT to { _: JsonElement? ->
+                Json.encodeToJsonElement(
+                    PhoneReport.serializer(),
+                    PhoneReport(mapOf("app" to "fake", "system" to "none", "device" to "A phone made of nothing"), listOf("12:00:00.000  Computers: a fake phone has no log")),
+                )
+            },
         ),
         app = "fake", name = { "Fake phone" }, poses = true,
     )

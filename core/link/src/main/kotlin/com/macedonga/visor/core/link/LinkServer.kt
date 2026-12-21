@@ -486,7 +486,7 @@ class LinkServer(
         const val FORGET_MS = 300L
 
         // Answered by the app, when it gave an answer for them.
-        val FROM_APP = setOf(Link.SETTINGS_TOPICS, Link.HOME)
+        val FROM_APP = setOf(Link.SETTINGS_TOPICS, Link.HOME, Link.REPORT)
         val EMPTY = JsonObject(emptyMap())
 
         // A name comes from the other machine: one line, no control characters, not too long.

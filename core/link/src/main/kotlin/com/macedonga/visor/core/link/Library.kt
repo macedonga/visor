@@ -94,6 +94,14 @@ fun page(all: List<LibraryItem>, query: LibraryQuery): LibraryPage {
     return LibraryPage(items, next, all.size)
 }
 
+/**
+ * The answer to [Link.REPORT]: what the phone says of itself by name ([facts]: its Visor, its system), and the last
+ * [lines] of its event log about the glasses' link, their media and settings, and its door. What was said to the
+ * assistant, a call or a message never leaves the phone this way.
+ */
+@Serializable
+data class PhoneReport(val facts: Map<String, String> = emptyMap(), val lines: List<String> = emptyList())
+
 /** The answer to [Link.SETTINGS_TOPICS]: how the phone lays the glasses' settings out, in its own language. */
 @Serializable
 data class SettingsTopics(

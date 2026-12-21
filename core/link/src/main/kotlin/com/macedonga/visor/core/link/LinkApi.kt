@@ -34,7 +34,7 @@ private val WIRE: List<SerialDescriptor> = listOf(
     LibraryFetch.serializer(), LibraryFetching.serializer(),
     SettingsTopics.serializer(), SettingsTopic.serializer(), SettingsSection.serializer(), SettingNote.serializer(),
     HomeState.serializer(), SeenPair.serializer(), HomeFollow.serializer(), HomePose.serializer(),
-    BlobRequest.serializer(), BlobHeader.serializer(),
+    BlobRequest.serializer(), BlobHeader.serializer(), PhoneReport.serializer(),
 ).map { it.descriptor }
 
 /** `dump <file>` writes the text; `check <file>` fails when the file says something else. */

@@ -9,6 +9,7 @@ method library.open 1
 method library.thumb 1
 method link.forget 1
 method link.ping 1
+method link.report 1
 method settings.topics 1
 type Greeting
   link Int
@@ -126,3 +127,6 @@ type BlobHeader
   mime String optional
   modified Long optional
   refusal Refusal? optional
+type PhoneReport
+  facts LinkedHashMap optional
+  lines ArrayList optional

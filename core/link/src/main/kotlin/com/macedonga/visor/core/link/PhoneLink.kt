@@ -105,6 +105,7 @@ class PhoneLink(
                 val now = networks()
                 if (now != last) {
                     last = now
+                    if (phone != null) log("Link: the network changed, asking again")
                     retry()
                 }
             }
@@ -122,7 +123,10 @@ class PhoneLink(
     /** [retry], by a person who is watching: [asking] says when that dial, with its look around, is over. */
     fun ask() {
         val now = _state.value
-        if (now is LinkState.Searching || now is LinkState.Refused) _asking.value = true
+        if (now is LinkState.Searching || now is LinkState.Refused) {
+            _asking.value = true
+            log("Link: asked for again by the person")
+        }
         kicks.trySend(Unit)
     }
 
@@ -222,8 +226,10 @@ class PhoneLink(
                 val kit = try {
                     session.call(Methods.HELLO, Hello(KitProtocol.VERSION, "desktop $app"))
                 } catch (e: KitException) {
+                    once("Link: ${phone.name} answered and refused the greeting: ${e.code}")
                     null
                 } catch (e: IOException) {
+                    once("Link: ${phone.name} answered and went before the greeting: ${e.javaClass.simpleName}")
                     null
                 }
                 if (kit != null) {
