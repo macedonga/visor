@@ -11,7 +11,8 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
 - `core/transport`: Android's LE L2CAP, RFCOMM and TCP byte pipes, and the wire log file.
 - `core/session`: the link: the `Transport` interface, handshake, channel mux, reconnect ladder. Multiplatform.
 - `core/identity`: owner key store, svc36 trust, Meta login (`token/`), change owner (`provision/`). Multiplatform:
-  bundles, trust and the store in common code; Meta login and provisioning are JVM only so far.
+  bundles, trust, the store, the web login and change owner in common code; the Bloks login, the look, language
+  packs and the app catalogue are JVM only.
 - `core/connection`: `GlassesConnection` and `GlassesState`, svc100 canary, svc28 device status. Multiplatform.
 - `core/media`: airship (svc20) file receiver, the svc18 capture list, and `GlassesConfig` (MobileConfig flags
   read from a bug report, written back as mctables on airship `mobileconfig`).
