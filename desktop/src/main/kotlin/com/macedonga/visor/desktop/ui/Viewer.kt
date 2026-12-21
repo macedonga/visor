@@ -206,7 +206,7 @@ fun Viewer(app: App, items: List<LibraryItem>, key: String, onKey: (String) -> U
                             imported -> RoundIcon(Icons.Folder, T.showInFolder, { app.ledger.fileOf(item)?.let(Platform::reveal) }, fill = GLASS)
                             else -> Pill(
                                 T.importAll, { app.importer.add(listOf(item)) }, small = true,
-                                enabled = online, busy = now?.name == item.name,
+                                enabled = online, busy = now?.name == item.name, why = stopWords(app, glasses = false),
                             )
                         }
                         RoundIcon(Icons.Info, T.details, { app.prefs.change { it.copy(details = !it.details) } }, fill = if (choices.details) Color.White.copy(alpha = 0.22f) else GLASS, keys = "I")
@@ -624,7 +624,8 @@ private fun Details(app: App, item: LibraryItem, imported: Boolean) {
                 },
                 style = Visor.type.label, color = Visor.colors.textSecondary,
             )
-            Text(dateWords(item.time, FormatStyle.FULL), style = Visor.type.heading, color = Visor.colors.textPrimary, modifier = Modifier.padding(top = 4.dp))
+            // Some languages write the day of the week small: a heading starts with a capital.
+            Text(dateWords(item.time, FormatStyle.FULL).replaceFirstChar { it.titlecase(WRITTEN) }, style = Visor.type.heading, color = Visor.colors.textPrimary, modifier = Modifier.padding(top = 4.dp))
             Text(timeWords(item.time), style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(top = 2.dp))
 
             SectionLabel(T.file, top = 26.dp)
@@ -636,7 +637,7 @@ private fun Details(app: App, item: LibraryItem, imported: Boolean) {
                     }
                     if (item.durationMs > 0) add(T.length to clock(item.durationMs))
                     if (item.size > 0) add(T.size to sizeWords(item.size))
-                    add(T.where to listOfNotNull(if (item.onPhone) T.onPhone else T.onGlasses, T.onComputer.takeIf { imported }).joinToString("\n"))
+                    add(T.where to listOfNotNull(if (item.onPhone) T.onPhoneWhere else T.onGlasses, T.onComputer.takeIf { imported }).joinToString("\n"))
                 }
                 // A file's name has no place to break: whole on one line, its middle giving way.
                 SelectionContainer {
@@ -706,7 +707,7 @@ private fun dateWords(time: Long, style: FormatStyle = FormatStyle.LONG): String
     Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(style).withLocale(WRITTEN))
 
 private fun timeWords(time: Long): String =
-    Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+    Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(WRITTEN))
 
 /** The key that goes with a letter for the window's own commands. */
 val MOD: String = if (Platform.os == Os.MAC) "⌘" else "Ctrl"

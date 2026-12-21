@@ -109,7 +109,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.macedonga.visor.core.design.Visor
-import com.macedonga.visor.desktop.App
 import com.macedonga.visor.desktop.T
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -122,6 +121,13 @@ val LocalGutter = compositionLocalOf { 56.dp }
 
 /** The bare ground left of a page's column, for the one page that hangs something there. */
 val LocalMargin = compositionLocalOf { 0.dp }
+
+/** How much of a page's foot the corner's cards stand over. */
+val LocalCorner = compositionLocalOf { 0.dp }
+
+/** The room under a page's last row: more while the corner holds a card, so the row scrolls clear of it. */
+val FOOT: Dp
+    @Composable @ReadOnlyComposable get() = LocalCorner.current.let { if (it > 0.dp) maxOf(Frame.BOTTOM, it + 44.dp) else Frame.BOTTOM }
 val SIDE: Dp
     @Composable @ReadOnlyComposable get() = LocalGutter.current
 val CARD_RADIUS = 12.dp
@@ -194,12 +200,14 @@ val CHOSEN = Color.White.copy(alpha = 0.09f)
 /**
  * The main answer on a screen: white, or grey when [quiet]. [busy] it keeps its width and its colour and shows the
  * wait where its word was. [other] is a word it may say later: it is as wide as the longer one, so it never moves.
+ * [why] is what keeps it from being pressed, said under the pointer: a faint button alone does not say.
  */
 @Composable
 fun Pill(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, quiet: Boolean = false, enabled: Boolean = true, busy: Boolean = false,
-    small: Boolean = false, other: String? = null,
+    small: Boolean = false, other: String? = null, why: String? = null,
 ) {
+    if (why != null && !enabled && !busy) return Hint(why, modifier = modifier) { Pill(text, onClick, Modifier, quiet, enabled, busy, small, other) }
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     val hovered by touch.collectIsHoveredAsState()
@@ -623,14 +631,13 @@ fun Bar(fraction: Float, modifier: Modifier = Modifier) {
 }
 
 /**
- * A page that is read: its title, the phone's trouble under it when the page needs the phone ([phone]), and its
- * blocks, in one column in the middle of the page. Every page is this, so none can stand somewhere else. With [back]
- * the page is a place inside another, and the way out hangs left of its title.
+ * A page that is read: its title and its blocks, in one column in the middle of the page. Every page is this, so
+ * none can stand somewhere else. With [back] the page is a place inside another, and the way out hangs left of its
+ * title.
  */
 @Composable
 fun Page(
     title: String,
-    phone: App? = null,
     back: (() -> Unit)? = null,
     scrolls: Boolean = true,
     // What tells this place from another, when its title is not it: a page whose title is being written.
@@ -667,7 +674,7 @@ fun Page(
         val width = min(Frame.COLUMN, maxWidth - SIDE * 2)
         val start = (maxWidth - width) / 2
         Box(Modifier.fillMaxSize().then(if (scrolls) Modifier.verticalScroll(scroll) else Modifier)) {
-            Column(Modifier.padding(start = start - Frame.HANG).width(width + Frame.HANG).then(if (scrolls) Modifier.padding(bottom = Frame.BOTTOM) else Modifier.fillMaxHeight())) {
+            Column(Modifier.padding(start = start - Frame.HANG).width(width + Frame.HANG).then(if (scrolls) Modifier.padding(bottom = FOOT) else Modifier.fillMaxHeight())) {
                 Row(Modifier.fillMaxWidth().padding(top = Frame.TOP, bottom = Frame.TITLE_GAP).height(TITLE_LINE), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(Frame.HANG)) {
                         if (back != null) RoundIcon(Icons.Back, T.back, back, size = 30.dp, tint = Visor.colors.textSecondary, keys = "Alt ←")
@@ -676,7 +683,6 @@ fun Page(
                     Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = trailing)
                 }
                 Column(Modifier.padding(start = Frame.HANG).then(if (scrolls) Modifier else Modifier.fillMaxHeight())) {
-                    if (phone != null) LinkBanner(phone)
                     CompositionLocalProvider(LocalMargin provides start) { content() }
                 }
             }

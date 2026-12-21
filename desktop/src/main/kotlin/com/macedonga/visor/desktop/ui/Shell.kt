@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,6 +45,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -54,7 +57,13 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.core.design.LightFrame
@@ -72,6 +81,8 @@ import com.macedonga.visor.desktop.Os
 import com.macedonga.visor.desktop.Platform
 import com.macedonga.visor.desktop.T
 import com.macedonga.visor.desktop.fill
+import com.macedonga.visor.kit.protocol.Link
+import kotlin.reflect.KClass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -165,22 +176,25 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
                 Rail(app, page, serial, onSerial, ::go)
                 Box(Modifier.fillMaxHeight().width(1.dp).background(Visor.colors.hairline))
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    Crossfade(page, animationSpec = tween(180)) { shown ->
-                        when (shown) {
-                            Page.HOME -> Home(app, serial, ::go)
-                            Page.GALLERY -> Gallery(app, viewed, covered = viewing != null) {
-                                viewed = it
-                                viewing = it
+                    var covered by remember { mutableStateOf(0.dp) }
+                    CompositionLocalProvider(LocalCorner provides covered) {
+                        Crossfade(page, animationSpec = tween(180)) { shown ->
+                            when (shown) {
+                                Page.HOME -> Home(app, serial, ::go)
+                                Page.GALLERY -> Gallery(app, viewed, covered = viewing != null) {
+                                    viewed = it
+                                    viewing = it
+                                }
+                                Page.LIVE -> LivePage(app)
+                                Page.SETTINGS -> SettingsPage(app, serial)
+                                Page.GLASSES -> GlassesPage(app, serial, onSerial)
+                                Page.AUTOMATIONS -> AutomationsPage(app)
+                                Page.API -> ApiPage(app)
+                                Page.PREFERENCES -> Preferences(app, corner) { corner = it }
                             }
-                            Page.LIVE -> LivePage(app)
-                            Page.SETTINGS -> SettingsPage(app, serial)
-                            Page.GLASSES -> GlassesPage(app, serial, onSerial)
-                            Page.AUTOMATIONS -> AutomationsPage(app)
-                            Page.API -> ApiPage(app)
-                            Page.PREFERENCES -> Preferences(app, corner) { corner = it }
                         }
                     }
-                    if (page != Page.HOME) ImportTray(app, Modifier.align(Alignment.BottomEnd).padding(20.dp))
+                    Corner(app, page, serial, Modifier.align(Alignment.BottomEnd).padding(20.dp)) { covered = it }
                 }
             }
         }
@@ -410,46 +424,184 @@ private fun PhoneFoot(app: App, onOpen: () -> Unit) {
     }
 }
 
+/** Why the pair in use answers nothing, as the corner says it; null while it is here, or busy with the phone. */
+fun glassesWords(mood: Mood): String? = when (mood) {
+    Mood.IN_CASE -> T.glassesInCase
+    Mood.ASLEEP -> T.glassesAsleep
+    Mood.FAR -> T.glassesFar
+    Mood.SEARCHING -> T.connecting
+    else -> null
+}
+
+/** Why a control that needs the phone, and with [glasses] the pair too, answers nothing now: the corner's words, for its hint. */
+@Composable
+fun stopWords(app: App, glasses: Boolean = true): String? = when (val s = app.phone.state.collectAsState().value) {
+    is LinkState.Searching -> T.phoneGone
+    is LinkState.Refused -> when (s.refusal.code) {
+        Refusal.DESKTOP_TOO_OLD -> T.updateThis
+        Refusal.PHONE_TOO_OLD -> T.updatePhone
+        else -> T.refusedByPhone
+    }
+    is LinkState.Connected -> if (!glasses) null else shown(app, null).mood.let { glassesWords(it) ?: T.importingNow.takeIf { _ -> it == Mood.IMPORTING } }
+    LinkState.Unlinked -> null
+}
+
 /**
- * The phone's trouble, under the title of a page that needs the phone: one line and the one thing to do. Every such
- * page has it at the same place, because [Page] puts it there. Nothing while the phone answers.
+ * The corner: what stops this page, the phone before the glasses, and over it an import under way. It stands on no
+ * page that says the same in its own place or works without the phone, and never in front of a page's middle.
  */
 @Composable
-fun LinkBanner(app: App) {
-    val state by app.phone.state.collectAsState()
-    val asking = held(app.link.asking.collectAsState().value)
-    val late = away(state)
-    // Its words, whether they are in the signal colour, and what the button says and does.
-    val words: Banner? = when (val s = state) {
-        is LinkState.Searching -> if (!late) null else Banner(T.phoneAway.fill(s.phone.name), false, T.tryAgain) { app.link.ask() }
-        is LinkState.Refused -> when (s.refusal.code) {
-            Refusal.DESKTOP_TOO_OLD -> Banner(T.updateThis, true, T.updateThisFix) { Platform.browse(DOWNLOAD) }
-            Refusal.PHONE_TOO_OLD -> Banner(T.updatePhone, true, null) {}
-            else -> Banner(T.refused, true, T.tryAgain) { app.link.ask() }
+private fun Corner(app: App, page: Page, serial: String?, modifier: Modifier, onHeight: (Dp) -> Unit) {
+    val density = LocalDensity.current
+    // How tall the notice is: the tray stands on it.
+    var under by remember { mutableStateOf(0) }
+    // The tray never travels. When the notice under it comes or goes, it fades out where it was and in where it belongs.
+    var lift by remember { mutableStateOf(0) }
+    LaunchedEffect(under) {
+        if (lift != under) {
+            delay(LEAVE_MS)
+            lift = under
         }
-        else -> null
+    }
+    Box(modifier.width(360.dp).onSizeChanged { onHeight(with(density) { it.height.toDp() }) }, contentAlignment = Alignment.BottomEnd) {
+        if (page != Page.HOME) ImportTray(app, lift == under, Modifier.padding(bottom = with(density) { lift.toDp() } + if (lift > 0) Frame.GROUP else 0.dp))
+        // Measured from outside: a card that has gone leaves nothing to say that it is no longer there.
+        Box(Modifier.onSizeChanged { under = it.height }) { LinkNotice(app, page, serial) }
+    }
+}
+
+/** The corner's one line: what is away, how grave that is, and the one thing to do about it. */
+private data class Notice(val words: String, val icon: ImageVector, val tone: Tone, val act: Act? = null)
+private enum class Tone { QUIET, PLAIN, SIGNAL }
+private enum class Act { ASK, UPDATE }
+
+/**
+ * What is away, where it stops the page: the gallery, the Live, the settings and the pair's own page for the phone,
+ * the last three for the glasses. Glasses that are away are an ordinary thing, grey and with nothing to press: the
+ * phone gets them back by itself. Only a phone that refuses, or a Visor to update, is in the signal colour.
+ */
+@Composable
+private fun LinkNotice(app: App, page: Page, serial: String?) {
+    val state by app.phone.state.collectAsState()
+    val status by app.phone.status.collectAsState()
+    val dialing by app.link.asking.collectAsState()
+    val asking = held(dialing)
+    val pressing = rememberPending()
+    val late = away(state)
+    // A person's try, from here or from the rail: once it has ended, a phone still away is said to be, and one it
+    // reached is said for a moment. Counted from the press, since a dial can fail before a frame shows it.
+    var asked by remember { mutableStateOf(0L) }
+    var tried by remember { mutableStateOf<KClass<*>?>(null) }
+    var reached by remember { mutableStateOf(false) }
+    val kind = state::class
+    LaunchedEffect(dialing) { if (dialing && asked == 0L) asked = System.nanoTime() }
+    LaunchedEffect(asked, dialing, kind) {
+        if (asked == 0L) {
+            if (tried != kind) tried = null
+            return@LaunchedEffect
+        }
+        if (dialing) return@LaunchedEffect
+        // No sooner than the button is itself again, and with a moment for the state to follow the dial.
+        delay(maxOf(SETTLE_MS, PENDING_MS - (System.nanoTime() - asked) / 1_000_000))
+        asked = 0L
+        if (kind == LinkState.Connected::class) {
+            tried = null
+            reached = true
+        } else tried = kind
+    }
+    LaunchedEffect(reached) {
+        if (reached) {
+            delay(REACHED_MS)
+            reached = false
+        }
+    }
+    val online = state is LinkState.Connected
+    // The pair the page is about: the Live is always the one in use.
+    val pair = shown(app, serial.takeIf { page != Page.LIVE })
+    // As each page locks itself: the settings by the glasses' own link, the others by what the phone's Home reads.
+    val gone = online && !pair.other && when (page) {
+        Page.SETTINGS -> status?.link != Link.CONNECTED
+        Page.LIVE, Page.GLASSES -> !pair.live
+        else -> false
+    }
+    val glasses = glassesWords(pair.mood)
+    // A drop that mends itself says nothing.
+    val lasting = lasting(online && glasses != null, GLASSES_PATIENCE_MS)
+    val now: Notice? = if (page != Page.GALLERY && page != Page.LIVE && page != Page.SETTINGS && page != Page.GLASSES) null else when (val s = state) {
+        is LinkState.Searching -> if (!late) null else Notice(if (tried == s::class) T.phoneStillGone else T.phoneGone, Icons.Phone, Tone.PLAIN, Act.ASK)
+        is LinkState.Refused -> when (s.refusal.code) {
+            Refusal.DESKTOP_TOO_OLD -> Notice(T.updateThis, Icons.Phone, Tone.SIGNAL, Act.UPDATE)
+            Refusal.PHONE_TOO_OLD -> Notice(T.updatePhone, Icons.Phone, Tone.SIGNAL)
+            else -> Notice(if (tried == s::class) T.stillRefused else T.refusedByPhone, Icons.Phone, Tone.SIGNAL, Act.ASK)
+        }
+        is LinkState.Connected -> when {
+            reached -> Notice(T.phoneBack, Icons.Check, Tone.PLAIN)
+            gone && lasting && glasses != null -> Notice(glasses, Icons.Glasses, Tone.QUIET)
+            else -> null
+        }
+        LinkState.Unlinked -> null
     }
     // The card leaves with its last words on.
-    val kept = remember { Held(words) }
-    if (words != null) kept.value = words
-    Fades(words != null) {
-        val now = kept.value ?: return@Fades
-        Column {
-            Card {
-                RowFrame(now.title, ink = if (now.signal) Visor.colors.signal else Visor.colors.textPrimary) {
-                    if (now.action != null) Pill(now.action, now.act, quiet = true, small = true, busy = asking && now.action == T.tryAgain)
+    val kept = remember { Held(now) }
+    if (now != null) kept.value = now
+    Fades(now != null) {
+        Box(Modifier.floating()) {
+            // Other words take their place where they stand: the card does not leave and come back.
+            Crossfade(kept.value, animationSpec = tween(150)) { said ->
+                if (said != null) Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = if (said.act != null) 11.dp else 16.dp, top = 11.dp, bottom = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(said.icon, null, Modifier.size(16.dp), tint = if (said.tone == Tone.SIGNAL) Visor.colors.signal else Visor.colors.textSecondary)
+                    Text(
+                        said.words, style = Visor.type.body, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        color = when (said.tone) {
+                            Tone.QUIET -> Visor.colors.textSecondary
+                            Tone.PLAIN -> Visor.colors.textPrimary
+                            Tone.SIGNAL -> Visor.colors.signal
+                        },
+                        // Read out when it comes and when it changes, without taking the focus.
+                        modifier = Modifier.weight(1f).padding(start = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    when (said.act) {
+                        Act.ASK -> Hint(null, chord("R"), Modifier.padding(start = 12.dp)) {
+                            Pill(T.tryAgain, {
+                                asked = System.nanoTime()
+                                pressing.run { app.link.ask() }
+                            }, quiet = true, small = true, busy = asking || pressing.busy)
+                        }
+                        Act.UPDATE -> Pill(T.updateThisFix, { Platform.browse(DOWNLOAD) }, Modifier.padding(start = 12.dp), quiet = true, small = true)
+                        null -> {}
+                    }
                 }
             }
-            Gap(Frame.BLOCK)
         }
     }
 }
 
-private class Banner(val title: String, val signal: Boolean, val action: String?, val act: () -> Unit)
-
-/** An import under way, in the corner: it never stands in front of the page. The Home says it in its own place. */
+/** [on], once it has held for [ms]. */
 @Composable
-private fun ImportTray(app: App, modifier: Modifier) {
+private fun lasting(on: Boolean, ms: Long): Boolean {
+    var held by remember(on) { mutableStateOf(false) }
+    LaunchedEffect(on) {
+        if (on) {
+            delay(ms)
+            held = true
+        }
+    }
+    return on && held
+}
+
+// A card of the corner. On the canvas its line tells it from the ground, over a page's own cards its shadow does.
+@Composable
+private fun Modifier.floating(): Modifier {
+    val shape = RoundedCornerShape(CARD_RADIUS)
+    return fillMaxWidth().shadow(12.dp, shape).background(Visor.colors.raised, shape).border(1.dp, Visor.colors.hairline, shape)
+}
+
+/** An import under way, over the notice: it never stands in front of the page. The Home says it in its own place. */
+@Composable
+private fun ImportTray(app: App, steady: Boolean, modifier: Modifier) {
     val now by app.importer.now.collectAsState()
     val missed by app.importer.missed.collectAsState()
     val brought by app.importer.brought.collectAsState()
@@ -464,8 +616,8 @@ private fun ImportTray(app: App, modifier: Modifier) {
     // The tray leaves with its last words on: while it goes there is no import and nothing missed to read them from.
     val kept = remember { Held(Triple(now, missed, brought)) }
     if (shown) kept.value = Triple(now, missed, brought)
-    Fades(shown, modifier) {
-        Column(Modifier.width(300.dp).clip(RoundedCornerShape(CARD_RADIUS)).background(Visor.colors.control).padding(14.dp)) {
+    Fades(shown && steady, modifier) {
+        Column(Modifier.floating().padding(14.dp)) {
             ImportWords(app, kept.value.first, kept.value.second, kept.value.third)
         }
     }
@@ -519,6 +671,11 @@ private fun why(why: Missed.Why) = when (why) {
 }
 
 private const val PATIENCE_MS = 8_000L
+private const val GLASSES_PATIENCE_MS = 1_500L
+private const val REACHED_MS = 1_500L
+private const val SETTLE_MS = 250L
+// As long as a card takes to fade out.
+private const val LEAVE_MS = 120L
 private const val BROUGHT_MS = 3_000L
 private val NARROW = 1280.dp
 // A step up from the canvas, so the rail reads as the window's own and the page beside it as the stage.

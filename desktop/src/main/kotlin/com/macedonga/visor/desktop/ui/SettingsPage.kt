@@ -211,15 +211,16 @@ fun SettingsPage(app: App, serial: String?) {
         // The arrows work on arrival, before anything is clicked.
         LaunchedEffect(Unit) { runCatching { list.requestFocus() } }
     }
-    Page(T.settings, phone = app, scrolls = false) {
-        // Settings are the connected pair's. Another pair says so, with the one thing that gets to its own.
+    val switching = rememberSwitch(app)
+    // Why a row answers nothing, under the pointer: the corner says it for the page, far from the row.
+    val why = stopWords(app).takeIf { !ready }
+    Page(T.settings, scrolls = false, trailing = {
+        // Settings are the connected pair's: another pair has the one thing that gets to its own, as on its own page.
+        if (pair.other) pair.pair?.serial?.let { SwitchPill(switching, it, online, small = false) }
+    }) {
         if (pair.other) {
-            val switching = rememberSwitch(app)
-            val wants = pair.pair?.serial
-            Card {
-                RowFrame(T.glassesAway, problem = T.notConnected.takeIf { wants != null && switching.missed == wants }) {
-                    if (wants != null) SwitchPill(switching, wants, online, small = true)
-                }
+            Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = Frame.BOTTOM), contentAlignment = Alignment.Center) {
+                Text(T.notConnected, style = Visor.type.body, color = if (switching.missed == pair.pair?.serial) Visor.colors.signal else Visor.colors.textSecondary)
             }
             return@Page
         }
@@ -268,8 +269,6 @@ fun SettingsPage(app: App, serial: String?) {
                         if (at == SEARCH) LaunchedEffect(words) { rows.scrollToItem(0) }
                         val lines = lines(
                             shown,
-                            // Why nothing answers a click, where the eye starts. A phone that is away says so itself, above.
-                            away = T.glassesAway.takeIf { online && !ready },
                             none = when {
                                 shown.isNotEmpty() -> null
                                 at == SEARCH -> T.noResults
@@ -277,16 +276,13 @@ fun SettingsPage(app: App, serial: String?) {
                                 else -> null
                             },
                         )
-                        LazyColumn(Modifier.fillMaxSize(), rows, contentPadding = PaddingValues(bottom = Frame.BOTTOM)) {
+                        LazyColumn(Modifier.fillMaxSize(), rows, contentPadding = PaddingValues(bottom = FOOT)) {
                             items(lines, key = { it.id }, contentType = { it::class }) { line ->
                                 when (line) {
                                     is Head -> Box(Modifier.graphicsLayer { alpha = if (line.dim) OTHER_MODEL else 1f }) {
                                         if (line.text != null) SectionLabel(line.text, top = if (line.first) 0.dp else Frame.SECTION) else Gap(Frame.BLOCK)
                                     }
-                                    is Words -> Column {
-                                        Card { RowFrame(line.text, ink = if (line.quiet) Visor.colors.textSecondary else Visor.colors.textPrimary) }
-                                        if (!line.quiet) Gap(Frame.BLOCK)
-                                    }
+                                    is Words -> Card { RowFrame(line.text, ink = Visor.colors.textSecondary) }
                                     is One -> {
                                         val up = if (line.top) CARD_RADIUS else 0.dp
                                         val down = if (line.bottom) CARD_RADIUS else 0.dp
@@ -295,7 +291,7 @@ fun SettingsPage(app: App, serial: String?) {
                                                 .clip(RoundedCornerShape(up, up, down, down)).background(Visor.colors.raised),
                                         ) {
                                             if (!line.top) Hairline()
-                                            SettingRow(app, line.setting, notes[line.setting.key], wanted[line.setting.key], ready, line.raw)
+                                            SettingRow(app, line.setting, notes[line.setting.key], wanted[line.setting.key], ready, why, line.raw)
                                         }
                                     }
                                 }
@@ -339,11 +335,10 @@ private class Part(val title: String?, val rows: List<GlassesSetting>, val raw: 
 private sealed class Line(val id: String)
 private class Head(id: String, val text: String?, val first: Boolean, val dim: Boolean) : Line(id)
 private class One(id: String, val setting: GlassesSetting, val raw: Boolean, val dim: Boolean, val top: Boolean, val bottom: Boolean) : Line(id)
-private class Words(id: String, val text: String, val quiet: Boolean) : Line(id)
+private class Words(id: String, val text: String) : Line(id)
 
-private fun lines(parts: List<Part>, away: String?, none: String?): List<Line> = buildList {
-    if (away != null) add(Words("away", away, quiet = false))
-    if (none != null) add(Words("none", none, quiet = true))
+private fun lines(parts: List<Part>, none: String?): List<Line> = buildList {
+    if (none != null) add(Words("none", none))
     parts.forEachIndexed { i, part ->
         if (part.title != null || i > 0) add(Head("head $i", part.title, i == 0, part.dim))
         part.rows.forEachIndexed { j, setting -> add(One("$i ${setting.key}", setting, part.raw, part.dim, j == 0, j == part.rows.lastIndex)) }
@@ -503,7 +498,7 @@ private const val OTHER_MODEL = 0.55f
  * read-only one as plain words with a lock.
  */
 @Composable
-private fun SettingRow(app: App, setting: GlassesSetting, note: SettingNote?, wanted: String?, ready: Boolean, raw: Boolean = false) {
+private fun SettingRow(app: App, setting: GlassesSetting, note: SettingNote?, wanted: String?, ready: Boolean, why: String?, raw: Boolean = false) {
     val scope = rememberCoroutineScope()
     val value = wanted ?: setting.value ?: setting.default
     val open = ready && setting.writable
@@ -516,7 +511,9 @@ private fun SettingRow(app: App, setting: GlassesSetting, note: SettingNote?, wa
     val typing = remember(setting.key) { Typing() }
     val trouble = typing.problem ?: T.notSaved.takeIf { typing.failed || missed }
     if (!raw) {
-        RowFrame(labelOf(setting, note), problem = trouble, locked = !open) { Control(app, setting, note, value, wanted, open, typing, ::write) }
+        Hint(why.takeIf { setting.writable }) {
+            RowFrame(labelOf(setting, note), problem = trouble, locked = !open) { Control(app, setting, note, value, wanted, open, typing, ::write) }
+        }
         return
     }
     val clipboard = LocalClipboardManager.current

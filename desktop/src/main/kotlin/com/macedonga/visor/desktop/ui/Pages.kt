@@ -59,11 +59,12 @@ fun GlassesPage(app: App, serial: String?, onSerial: (String?) -> Unit) {
     // The phone's gallery lists what is still on the glasses too: its newest picture is the last one taken.
     val lastCapture = library?.maxOfOrNull { it.time }?.takeIf { !pair.other }
 
-    Page(pair.name, phone = app, trailing = {
+    Page(pair.name, trailing = {
         if (pair.other) pair.pair?.serial?.let { wanted -> SwitchPill(switching, wanted, online, small = false) }
     }) {
         if (pair.pair == null && s == null) {
-            Text(if (status == null) T.notConnected else T.noGlasses, style = Visor.type.body, color = Visor.colors.textSecondary)
+            // Said once the phone has answered that it has none: a phone that is away is the corner's to say.
+            if (status != null) Text(T.noGlasses, style = Visor.type.body, color = Visor.colors.textSecondary)
             return@Page
         }
         // Only the numbers there are: an empty tile says nothing.
