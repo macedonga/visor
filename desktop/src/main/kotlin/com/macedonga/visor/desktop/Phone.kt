@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -40,38 +42,62 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.File
 import java.io.IOException
 
 /**
  * What the phone says, kept for the screens. The phone holds the truth: every connection starts from a full read and
- * then follows the phone's topics, and what was read stays on show, marked as old, while the phone is away.
+ * then follows the phone's topics, and what was read stays on show, marked as old, while the phone is away. It is
+ * kept in [file] too, so a start without the phone shows what it last said and not nothing. With nothing kept, the
+ * gallery starts from [here]: what this computer already holds.
  */
-class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
+class Phone(
+    private val link: PhoneLink, private val scope: CoroutineScope, private val file: File? = null,
+    here: () -> List<LibraryItem> = { emptyList() },
+    private val log: (String) -> Unit = {},
+) {
     val state: StateFlow<LinkState> = link.state
 
-    private val _status = MutableStateFlow<GlassesStatus?>(null)
+    @Serializable
+    private data class Last(
+        val phone: String = "",
+        val status: GlassesStatus? = null,
+        val pairs: List<GlassesPair> = emptyList(),
+        val home: HomeState? = null,
+        val library: List<LibraryItem>? = null,
+        val settings: List<GlassesSetting> = emptyList(),
+        val layout: SettingsTopics? = null,
+    )
+
+    // Only of the phone that is linked now: another phone starts from nothing.
+    private val last: Last? = file?.takeIf { it.isFile }
+        ?.let { runCatching { JSON.decodeFromString(Last.serializer(), it.readText()) }.getOrNull() }
+        ?.takeIf { it.phone == link.phone?.id }
+
+    private val _status = MutableStateFlow(last?.status)
     val status: StateFlow<GlassesStatus?> = _status.asStateFlow()
 
-    private val _pairs = MutableStateFlow<List<GlassesPair>>(emptyList())
+    private val _pairs = MutableStateFlow(last?.pairs.orEmpty())
     val pairs: StateFlow<List<GlassesPair>> = _pairs.asStateFlow()
 
-    private val _settings = MutableStateFlow<Map<String, GlassesSetting>>(emptyMap())
+    private val _settings = MutableStateFlow(last?.settings.orEmpty().associateBy { it.key })
     val settings: StateFlow<Map<String, GlassesSetting>> = _settings.asStateFlow()
 
-    private val _layout = MutableStateFlow<SettingsTopics?>(null)
+    private val _layout = MutableStateFlow(last?.layout)
 
     /** How the phone lays the settings out. Null until the phone said. */
     val layout: StateFlow<SettingsTopics?> = _layout.asStateFlow()
 
-    private val _home = MutableStateFlow<HomeState?>(null)
+    private val _home = MutableStateFlow(last?.home)
 
     /** What the phone's Home says of the glasses. Null for a phone that does not say. */
     val home: StateFlow<HomeState?> = _home.asStateFlow()
 
-    private val _library = MutableStateFlow<List<LibraryItem>?>(null)
+    private val _library = MutableStateFlow(last?.library ?: here().takeIf { it.isNotEmpty() && link.phone != null })
 
-    /** The phone's gallery, newest first. Null until it was read once. */
+    /** The phone's gallery, newest first. Null until it was read once and this computer holds nothing. */
     val library: StateFlow<List<LibraryItem>?> = _library.asStateFlow()
 
     private val _arriving = MutableStateFlow<Map<String, CaptureProgress>>(emptyMap())
@@ -99,6 +125,7 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
     val session: LinkSession? get() = (state.value as? LinkState.Connected)?.session
 
     fun start() = scope.launch {
+        if (file != null) launch { keep(file) }
         link.state.collectLatest { state ->
             when (state) {
                 is LinkState.Connected -> follow(state.session)
@@ -113,6 +140,7 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
                     _arriving.value = emptyMap()
                     _failed.value = emptySet()
                     _wanted.value = emptyMap()
+                    file?.delete()
                 }
                 // Away: the last values stay; a write or a copy in flight has no one to confirm it.
                 else -> {
@@ -123,7 +151,30 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
         }
     }
 
+    /** Writes what the phone said once it has been quiet for a moment, while the phone is there to say it. */
+    private suspend fun keep(file: File) {
+        merge(_status, _pairs, _home, _library, _settings, _layout).collectLatest {
+            delay(KEEP_MS)
+            val phone = (state.value as? LinkState.Connected)?.phone?.id ?: return@collectLatest
+            val now = Last(phone, _status.value, _pairs.value, _home.value, _library.value, _settings.value.values.toList(), _layout.value)
+            runCatching { save(file, JSON.encodeToString(Last.serializer(), now)) }
+        }
+    }
+
     private suspend fun follow(session: LinkSession) = coroutineScope {
+        launch {
+            // What the phone says of the pair in use, each time it is no longer what was last written down.
+            var told = ""
+            _status.collect { now ->
+                val line = now?.let {
+                    "pair ${it.serial ?: "none"} ${it.model.orEmpty()} link=${it.link.id} firmware=${it.firmware ?: "?"}" +
+                        " battery=${it.battery?.let { level -> level / 10 * 10 } ?: "?"}%" + (if (it.charging == true) " charging" else "") +
+                        (if (it.worn == true) " worn" else "") + (if (it.folded == true) " folded" else "")
+                } ?: "no pair"
+                if (line != told) log(line)
+                told = line
+            }
+        }
         launch {
             quietly { _status.value = session.call(Methods.GLASSES_STATUS) }
             quietly { session.events(Topics.GLASSES_STATUS).collect { _status.value = it } }
@@ -212,13 +263,18 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
         _failed.update { it - captures.toSet() }
         return try {
             val answer = session.call(Link.LIBRARY_FETCH, JSON.encodeToJsonElement(LibraryFetch.serializer(), LibraryFetch(captures)))
-            _failed.update { it + JSON.decodeFromJsonElement(LibraryFetching.serializer(), answer).gone }
+            val gone = JSON.decodeFromJsonElement(LibraryFetching.serializer(), answer).gone
+            if (gone.isNotEmpty()) log("the phone says ${gone.size} of ${captures.size} captures are gone from the glasses")
+            _failed.update { it + gone }
             true
         } catch (e: KitException) {
+            log("fetch of ${captures.size} captures refused: ${e.code} ${e.message}")
             false
         } catch (e: IOException) {
+            log("fetch of ${captures.size} captures failed: ${e.javaClass.simpleName}: ${e.message}")
             false
         } catch (e: kotlinx.serialization.SerializationException) {
+            log("fetch of ${captures.size} captures: the answer could not be read")
             false
         }
     }
@@ -234,29 +290,45 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
             val answer = try {
                 session.call(Methods.SETTINGS_SET, SettingWrite(key, value))
             } catch (e: KitException) {
+                log("setting $key refused: ${e.code} ${e.message}")
                 return false
             } catch (e: IOException) {
+                log("setting $key failed: ${e.javaClass.simpleName}: ${e.message}")
                 return false
             }
             _settings.update { it + (key to answer) }
             // Done only when the glasses say so: the phone's own echo still says "pending".
-            return withTimeoutOrNull(CONFIRM_MS) { _settings.first { it[key]?.let { now -> !now.pending && same(now.value, value) } == true } } != null
+            val done = withTimeoutOrNull(CONFIRM_MS) { _settings.first { it[key]?.let { now -> !now.pending && same(now.value, value) } == true } } != null
+            // The key and not the value: a value may be the person's own words.
+            log(if (done) "setting $key written" else "setting $key: the glasses did not confirm in ${CONFIRM_MS / 1000} s")
+            return done
         } finally {
             _wanted.update { it - key }
         }
     }
 
-    /** Makes [serial] the pair in use. False when the phone refuses. */
+    /**
+     * Makes [serial] the pair in use. True once the phone has that pair connected: it leaves one pair and looks for
+     * the other, which takes a while. False when the phone refuses, or the pair does not come.
+     */
     suspend fun use(serial: String): Boolean {
         val session = session ?: return false
-        return try {
+        try {
             session.call(Methods.GLASSES_SELECT, PairSelection(serial))
-            true
         } catch (e: KitException) {
-            false
+            log("switch to pair $serial refused: ${e.code} ${e.message}")
+            return false
         } catch (e: IOException) {
-            false
+            log("switch to pair $serial failed: ${e.javaClass.simpleName}: ${e.message}")
+            return false
         }
+        log("switching to pair $serial")
+        return withTimeoutOrNull(USE_MS) {
+            combine(_pairs, _status, state) { pairs, status, link ->
+                link is LinkState.Connected && pairs.any { it.serial == serial && it.active } && status?.serial == serial &&
+                    status.link == com.macedonga.visor.kit.protocol.Link.CONNECTED
+            }.first { it }
+        } != null
     }
 
     // The glasses may say a number their own way: "5" for "5.0".
@@ -269,8 +341,11 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: KitException) {
+            log("a read was refused: ${e.code} ${e.message}")
         } catch (e: IOException) {
+            log("a read failed: ${e.javaClass.simpleName}: ${e.message}")
         } catch (e: kotlinx.serialization.SerializationException) {
+            log("a read could not be understood: ${e.message?.lineSequence()?.firstOrNull()}")
         }
     }
 
@@ -281,5 +356,7 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
         const val SETTLE_MS = 2_000L
         const val LIBRARY_PAUSE_MS = 400L
         const val CONFIRM_MS = 8_000L
+        const val USE_MS = 45_000L
+        const val KEEP_MS = 3_000L
     }
 }

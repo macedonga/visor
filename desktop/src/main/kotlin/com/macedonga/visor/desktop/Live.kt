@@ -41,10 +41,10 @@ sealed interface LiveState {
 }
 
 /**
- * The glasses' camera, live, as one stream any program on this computer can open: the phone sends the pictures as the
- * glasses encoded them, and they go out as they came, in a transport stream. Nothing is decoded here.
+ * The glasses' camera, live, for other programs on this computer. The phone sends the pictures as the glasses encoded
+ * them. They go out as they came in a transport stream any program can open, and to the [camera] that programs list.
  */
-class LiveCamera(private val phone: Phone, private val scope: CoroutineScope, private val log: (String) -> Unit) {
+class LiveCamera(private val phone: Phone, private val camera: Camera, private val scope: CoroutineScope, private val log: (String) -> Unit) {
     private class Chunk(val bytes: ByteArray, val key: Boolean)
 
     private val _state = MutableStateFlow<LiveState>(LiveState.Off)
@@ -118,6 +118,7 @@ class LiveCamera(private val phone: Phone, private val scope: CoroutineScope, pr
                     sets = bytes.takeIf(Ts::startCoded)
                     codec = header.codec
                     size = header.width to header.height
+                    camera.begin(hevc, header.width, header.height)
                     (_state.value as? LiveState.On)?.let { _state.value = it.copy(codec = codec, width = size.first, height = size.second) }
                 }
                 header.config -> asc = bytes
@@ -128,8 +129,10 @@ class LiveCamera(private val phone: Phone, private val scope: CoroutineScope, pr
                         ts.sound = asc != null
                         ts.tables(out)
                     }
-                    ts.video(out, Ts.unit(bytes, header.key, sets, ts.hevc), Ts.ticks(header.ptsUs), header.key)
+                    val unit = Ts.unit(bytes, header.key, sets, ts.hevc)
+                    ts.video(out, unit, Ts.ticks(header.ptsUs), header.key)
                     send(Chunk(out.toByteArray(), header.key))
+                    camera.picture(unit, header.ptsUs, header.key)
                     if (_state.value is LiveState.Starting) {
                         patience.cancel()
                         log("Live: $codec ${size.first}x${size.second}")
@@ -154,6 +157,7 @@ class LiveCamera(private val phone: Phone, private val scope: CoroutineScope, pr
 
     private fun end() {
         for (reader in open) reader.offer(Stream.END)
+        camera.end()
     }
 
     /**

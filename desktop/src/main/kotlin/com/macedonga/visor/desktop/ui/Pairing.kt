@@ -53,9 +53,8 @@ fun Pairing(app: App) {
                 Code(code.url(), Modifier.size(248.dp))
             }
             Column(Modifier.width(340.dp)) {
-                // Sent back here by the phone: said, so the code is not a surprise.
-                if (left != null) Text(T.unlinkedOnPhone, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(bottom = 10.dp))
-                Text(T.pairTitle, style = Visor.type.display, color = Visor.colors.textPrimary)
+                // Sent back here by the phone: the title says so, and the code is not a surprise.
+                Text(if (left != null) T.pairAgain else T.pairTitle, style = Visor.type.display, color = Visor.colors.textPrimary)
                 Gap(28.dp)
                 for ((i, step) in listOf(T.pairStep1, T.pairStep2, T.pairStep3).withIndex()) {
                     Row(Modifier.padding(bottom = 14.dp)) {
@@ -63,8 +62,11 @@ fun Pairing(app: App) {
                         Text(step, style = Visor.type.body, color = Visor.colors.textPrimary)
                     }
                 }
-                Gap(10.dp)
-                Text(T.pairSameWifi, style = Visor.type.label, color = Visor.colors.textSecondary)
+                // The code is looked for from the moment it shows: said, so the screen is not taken for a still one.
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spinner(14.dp, Visor.colors.textSecondary)
+                    Text(T.looking, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 10.dp))
+                }
             }
         }
     }

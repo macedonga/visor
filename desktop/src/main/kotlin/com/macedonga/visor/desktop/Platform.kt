@@ -51,6 +51,24 @@ object Platform {
         known?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it != home } ?: File(home, "Pictures")
     }
 
+    /** Where a file the person asked for is put, to be found again. */
+    val downloads: File by lazy { known(KnownFolders.FOLDERID_Downloads, "DOWNLOAD", "Downloads") }
+
+    val desktop: File by lazy { known(KnownFolders.FOLDERID_Desktop, "DESKTOP", "Desktop") }
+
+    val documents: File by lazy { known(KnownFolders.FOLDERID_Documents, "DOCUMENTS", "Documents") }
+
+    private fun known(windows: com.sun.jna.platform.win32.Guid.GUID, linux: String, plain: String): File {
+        val path = when (os) {
+            Os.WINDOWS -> runCatching { Shell32Util.getKnownFolderPath(windows) }.getOrNull()
+            Os.LINUX -> runCatching {
+                ProcessBuilder("xdg-user-dir", linux).redirectErrorStream(true).start().inputStream.bufferedReader().readLine()
+            }.getOrNull()
+            Os.MAC -> null
+        }
+        return path?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it != home } ?: File(home, plain)
+    }
+
     val computerName: String by lazy {
         (System.getenv("COMPUTERNAME") ?: System.getenv("HOSTNAME") ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull())
             ?.substringBefore('.')?.takeIf { it.isNotBlank() } ?: "Computer"
@@ -86,9 +104,8 @@ object Platform {
         runCatching { Desktop.getDesktop().open(file) }
     }
 
-    fun browse(address: String) {
-        runCatching { Desktop.getDesktop().browse(URI(address)) }
-    }
+    /** Opens [address] in the browser. False when this system has no way to. */
+    fun browse(address: String): Boolean = runCatching { Desktop.getDesktop().browse(URI(address)) }.isSuccess
 
     /** A notice from the system, signed Visor. Best effort: a system without a way to show one shows none. */
     fun notify(text: String) {

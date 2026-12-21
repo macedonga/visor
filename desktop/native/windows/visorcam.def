@@ -1,0 +1,12 @@
+LIBRARY visorcam
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE
+    visorcam_register
+    visorcam_unregister
+    visorcam_registered
+    visorcam_open
+    visorcam_feed
+    visorcam_close
+    visorcam_watched
+    visorcam_why

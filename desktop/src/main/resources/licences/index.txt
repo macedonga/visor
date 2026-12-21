@@ -1,0 +1,19 @@
+Compose Multiplatform|Apache-2.0|apache-2.0.txt
+Jetpack|Apache-2.0|apache-2.0.txt
+Kotlin|Apache-2.0|apache-2.0.txt
+kotlinx.coroutines|Apache-2.0|apache-2.0.txt
+kotlinx.serialization|Apache-2.0|apache-2.0.txt
+kotlinx-datetime|Apache-2.0|apache-2.0.txt
+kotlinx-io|Apache-2.0|apache-2.0.txt
+Skiko|Apache-2.0|apache-2.0.txt
+Skia|BSD-3-Clause|skia.txt
+ZXing|Apache-2.0|apache-2.0.txt
+Java Native Access|Apache-2.0 OR LGPL-2.1-or-later|jna.txt
+LWJGL|BSD-3-Clause|lwjgl.txt
+GLFW|Zlib|glfw.txt
+Bouncy Castle|MIT|bouncycastle.txt
+FileKit|MIT|filekit.txt
+Compose Media Player|MIT|mediaplayer.txt
+JSpecify|Apache-2.0|apache-2.0.txt
+Poko|Apache-2.0|apache-2.0.txt
+OpenJDK|GPL-2.0 WITH Classpath-exception-2.0|openjdk.txt

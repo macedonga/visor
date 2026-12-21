@@ -32,6 +32,25 @@ val glassesModel = tasks.register<Sync>("glassesModel") {
 }
 sourceSets.main { resources.srcDir(glassesModel) }
 
+// The camera other programs list, on Windows: a small library, built where g++ (MinGW-w64) is on the path. Without
+// it the app builds all the same and offers no camera.
+val cameraLibrary = tasks.register<Exec>("cameraLibrary") {
+    val compiler = System.getenv("PATH").orEmpty().split(File.pathSeparator).map { File(it, "g++.exe") }.firstOrNull { it.isFile }?.path
+    val source = layout.projectDirectory.dir("native/windows")
+    val out = layout.buildDirectory.dir("generated/camera")
+    inputs.dir(source)
+    outputs.dir(out)
+    onlyIf { compiler != null && "win" in System.getProperty("os.name").lowercase() }
+    workingDir(source)
+    val library = out.map { it.file("native/visorcam.dll").asFile }
+    doFirst { library.get().parentFile.mkdirs() }
+    commandLine(
+        compiler ?: "g++", "-O2", "-std=c++17", "-fno-exceptions", "-fno-rtti", "-shared", "-static",
+        "-o", library.get().path, "visorcam.cpp", "visorcam.def", "-lole32", "-loleaut32", "-ladvapi32", "-luuid",
+    )
+}
+sourceSets.main { resources.srcDir(cameraLibrary) }
+
 // OpenGL draws the pair off screen. Its native part is the one of the system the build runs on.
 val lwjglNatives = run {
     val os = System.getProperty("os.name").lowercase()

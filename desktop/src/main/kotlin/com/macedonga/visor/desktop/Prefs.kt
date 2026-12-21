@@ -19,8 +19,10 @@ data class Choices(
     val autoImport: Boolean = false,
     /** Also keep what the glasses sent: the full photo, the motion log, the clip. */
     val originals: Boolean = false,
-    /** Closing the window leaves Visor in the tray. */
-    val background: Boolean = false,
+    /** Closing the window leaves Visor running: it keeps the link, the imports, the camera and the local server. */
+    val stays: Boolean = true,
+    /** The person was told once that a closed Visor is still running. */
+    val told: Boolean = false,
     /** The viewer shows the details beside the picture. */
     val details: Boolean = false,
     /** How wide a picture is in the gallery, in dp. */
@@ -36,6 +38,17 @@ data class Choices(
     val liveQuality: String = "high",
     val liveRate: Int = 30,
     val liveAudio: Boolean = false,
+    /** The glasses' live picture is listed among this computer's cameras. */
+    val camera: Boolean = false,
+    /** The language of the app's words; null is the system's. */
+    val language: String? = null,
+    /** Visor asks by itself whether there is a newer one. */
+    val autoCheck: Boolean = true,
+    /** The log holds the details until then: a day from when the person asked for them. */
+    val detailedUntil: Long = 0,
+    /** The glasses' assistant may use this computer, but for the kinds of things in [assistantOff]. */
+    val assistant: Boolean = true,
+    val assistantOff: Set<String> = setOf(Assist.READ),
 )
 
 internal val Files_ = Json {
@@ -99,5 +112,36 @@ class Ledger(private val file: File) {
         runCatching { save(file, Files_.encodeToString(Kept.serializer(), Kept(_marks.value))) }
     }
 
+    /** A file that was imported went from [from] to [to]: its marks follow it. */
+    @Synchronized
+    fun moved(from: File, to: File) {
+        if (_marks.value.none { it.value == from.path }) return
+        _marks.update { marks -> marks.mapValues { if (it.value == from.path) to.path else it.value } }
+        runCatching { save(file, Files_.encodeToString(Kept.serializer(), Kept(_marks.value))) }
+    }
+
+    /**
+     * What this computer holds, as the items they were, newest first: a gallery for before the phone has said
+     * anything. A mark says a file's name, size and time, and no more: a live photo comes back as a photo.
+     */
+    fun local(): List<LibraryItem> {
+        val keys = HashMap<String, String>()
+        val prints = HashMap<String, MatchResult>()
+        for ((mark, path) in _marks.value) PRINT.matchEntire(mark)?.let { prints[path] = it } ?: run { keys[path] = mark }
+        return prints.map { (path, print) ->
+            val (name, size, time) = print.destructured
+            val kind = name.substringAfterLast('.', "").lowercase()
+            LibraryItem(
+                keys[path] ?: print.value, if (kind in VIDEOS) LibraryItem.VIDEO else LibraryItem.PHOTO, time.toLong(), name,
+                if (kind in VIDEOS) "video/mp4" else if (kind == "heic") "image/heic" else "image/jpeg", size.toLong(),
+            )
+        }.sortedByDescending { it.time }
+    }
+
     private fun print(item: LibraryItem) = "${item.name}|${item.size}|${item.time}"
+
+    private companion object {
+        val PRINT = Regex("""(.*)\|(\d+)\|(-?\d+)""")
+        val VIDEOS = setOf("mp4", "mov", "m4v")
+    }
 }

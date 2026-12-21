@@ -33,6 +33,9 @@ object Link {
     const val SETTINGS_TOPICS = "settings.topics"
     const val HOME = "home.state"
 
+    /** What the phone is and what it lately did, for a computer's diagnostics file: the answer is a [PhoneReport]. */
+    const val REPORT = "link.report"
+
     /** Asks for the pose of the pair on the phone's Home, or says it is no longer wanted: its params are a [HomeFollow]. */
     const val HOME_FOLLOW = "home.follow"
 
@@ -49,6 +52,7 @@ object Link {
     /** Every link method this build has, with its version. A change that breaks one adds a version. */
     val METHODS: Map<String, Int> = mapOf(
         PING to 1, FORGET to 1, LIBRARY_LIST to 1, LIBRARY_FETCH to 1, SETTINGS_TOPICS to 1, HOME to 1, HOME_FOLLOW to 1, LIBRARY_THUMB to 1, LIBRARY_OPEN to 1,
+        REPORT to 1,
     )
 
     /** How long the phone waits for the computer whose code it read. */

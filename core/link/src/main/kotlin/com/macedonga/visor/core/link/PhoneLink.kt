@@ -56,7 +56,8 @@ class PhoneLink(
     /** A line for the computer's own log: what was found, what failed and why. Never the code. */
     private val log: (String) -> Unit = {},
 ) {
-    private val _state = MutableStateFlow<LinkState>(LinkState.Unlinked)
+    // A phone that is kept is looked for from the first moment: nobody sees "unlinked" on the way to it.
+    private val _state = MutableStateFlow<LinkState>(store.peers.value.firstOrNull()?.let { LinkState.Searching(it, System.currentTimeMillis()) } ?: LinkState.Unlinked)
     val state: StateFlow<LinkState> = _state
 
     private val _left = MutableStateFlow<String?>(null)
@@ -65,6 +66,11 @@ class PhoneLink(
     val left: StateFlow<String?> = _left
 
     private val kicks = Channel<Unit>(Channel.CONFLATED)
+
+    private val _asking = MutableStateFlow(false)
+
+    /** True from [ask] until the dial it asked for has ended, with the phone or without it. */
+    val asking: StateFlow<Boolean> = _asking
 
     // What was already said since the link last stood, so a dial that fails every few seconds is one line.
     private val said = ConcurrentHashMap.newKeySet<String>()
@@ -76,6 +82,7 @@ class PhoneLink(
     private fun set(state: LinkState) {
         val before = _state.value
         _state.value = state
+        if (state is LinkState.Connected || state is LinkState.Unlinked) _asking.value = false
         if (before::class == state::class) return
         log(
             when (state) {
@@ -98,6 +105,7 @@ class PhoneLink(
                 val now = networks()
                 if (now != last) {
                     last = now
+                    if (phone != null) log("Link: the network changed, asking again")
                     retry()
                 }
             }
@@ -109,6 +117,16 @@ class PhoneLink(
 
     /** Dials now instead of waiting out the pause. */
     fun retry() {
+        kicks.trySend(Unit)
+    }
+
+    /** [retry], by a person who is watching: [asking] says when that dial, with its look around, is over. */
+    fun ask() {
+        val now = _state.value
+        if (now is LinkState.Searching || now is LinkState.Refused) {
+            _asking.value = true
+            log("Link: asked for again by the person")
+        }
         kicks.trySend(Unit)
     }
 
@@ -165,12 +183,17 @@ class PhoneLink(
         var lookAt = 0L
         var since = System.currentTimeMillis()
         said.clear()
+        // Already searching from the first moment, or for another phone: the change of state would say nothing.
+        if (_state.value is LinkState.Searching) log("Link: looking for ${phone.name}")
         set(LinkState.Searching(phone, since))
         while (true) {
             val around = System.currentTimeMillis() >= lookAt
+            // An ask that came before this dial is answered by it; one that comes during it waits for the next.
+            val answering = _asking.value
             val session = try {
                 dial(phone, around)
             } catch (e: LinkRefused) {
+                if (answering) _asking.value = false
                 if (e.refusal.code == Refusal.NOT_LINKED) {
                     // Only the linked phone gets as far as refusing: it removed this computer, so the code comes back.
                     log("Link: ${phone.name} unlinked this computer")
@@ -183,6 +206,7 @@ class PhoneLink(
                 continue
             }
             if (session == null) {
+                if (answering && around) _asking.value = false
                 if (_state.value is LinkState.Refused) set(LinkState.Searching(phone, since))
                 if (around) {
                     lookAt = System.currentTimeMillis() + lookPause
@@ -202,8 +226,10 @@ class PhoneLink(
                 val kit = try {
                     session.call(Methods.HELLO, Hello(KitProtocol.VERSION, "desktop $app"))
                 } catch (e: KitException) {
+                    once("Link: ${phone.name} answered and refused the greeting: ${e.code}")
                     null
                 } catch (e: IOException) {
+                    once("Link: ${phone.name} answered and went before the greeting: ${e.javaClass.simpleName}")
                     null
                 }
                 if (kit != null) {
@@ -213,7 +239,9 @@ class PhoneLink(
                     pause = FIRST_PAUSE_MS
                     lookPause = FIRST_PAUSE_MS
                     lookAt = 0L
+                    val began = System.currentTimeMillis()
                     session.closed.join()
+                    log("Link: the link to ${phone.name} ended after ${(System.currentTimeMillis() - began) / 1000} s: ${session.why ?: "the phone closed it"}")
                 }
             } finally {
                 session.close()

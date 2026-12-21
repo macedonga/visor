@@ -17,6 +17,7 @@ import com.macedonga.visor.core.link.LinkCode
 import com.macedonga.visor.core.link.LinkServer
 import com.macedonga.visor.core.link.LinkStore
 import com.macedonga.visor.core.link.Peer
+import com.macedonga.visor.core.link.PhoneReport
 import com.macedonga.visor.core.link.SettingsTopics
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
@@ -69,6 +70,7 @@ class DesktopDoor @Inject constructor(
         mapOf(
             Link.SETTINGS_TOPICS to { _: JsonElement? -> Json.encodeToJsonElement(SettingsTopics.serializer(), settings.topics()) },
             Link.HOME to { _: JsonElement? -> Json.encodeToJsonElement(HomeState.serializer(), home.state.value) },
+            Link.REPORT to { _: JsonElement? -> Json.encodeToJsonElement(PhoneReport.serializer(), report()) },
         ),
         app = BuildConfig.VERSION_NAME, name = ::phoneName, log = { log.add("Computers: $it") }, poses = true,
     )
@@ -76,8 +78,38 @@ class DesktopDoor @Inject constructor(
     /** The linked computers. */
     val computers: StateFlow<List<Peer>> = store.peers
 
+    // For a computer's diagnostics file: this phone, and the event log's lines about the glasses' link, their media
+    // and settings, and this door. A line about anything else stays here: what the assistant heard, a call, a message.
+    private fun report() = PhoneReport(
+        facts = mapOf(
+            "app" to "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})" + if (BuildConfig.DEBUG) " debug" else "",
+            "system" to "Android ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})",
+            "device" to "${Build.MANUFACTURER} ${Build.MODEL}",
+            "computers" to "${store.peers.value.size} linked, ${connected.value.size} connected",
+        ),
+        lines = log.lines.value.filter { line -> REPORTED.any { line.startsWith(it, STAMP) } }.takeLast(REPORT_LINES),
+    )
+
     /** The ids of the ones connected now. */
     val connected: StateFlow<Set<String>> = server.connected
+
+    /**
+     * What the assistant's model is told about the computers while none can be asked: nothing while one offers its
+     * tools. [offering] names the ones that do.
+     */
+    fun note(offering: Set<String>): String {
+        val linked = store.peers.value
+        val here = linked.filter { it.id in connected.value }
+        fun named(peers: List<Peer>, between: String) = peers.joinToString(between) { it.name }
+        return when {
+            linked.isEmpty() -> " No computer is connected to Visor. If the wearer asks for something on a computer, say that none is connected."
+            here.isEmpty() -> " The wearer's computer ${named(linked, " or ")} is not connected now: it is off, asleep, on another network, or " +
+                "Visor is closed on it. If they ask for something on it, say so briefly."
+            here.none { it.name in offering } -> " The wearer's computer ${named(here, " and ")} is connected but offers the assistant nothing: " +
+                "the assistant may be switched off in Visor's preferences on it. If they ask for something on it, say so briefly."
+            else -> ""
+        }
+    }
 
     /** A computer that just linked. */
     val linked: SharedFlow<Peer> = server.linked
@@ -227,7 +259,19 @@ class DesktopDoor @Inject constructor(
         private const val MOVING_LIMIT_MS = 60 * 60_000L
         private const val REOPEN_MS = 20_000L
 
-        /** What a linked computer may do: see the glasses, switch pairs, bring captures over and change settings. */
-        val SCOPES: Set<Scope> = setOf(Scope.STATE, Scope.PAIRS, Scope.CAMERA, Scope.SETTINGS)
+        // A line of the event log opens with its time, "12:34:56.789  ", and then says what it is about.
+        private const val STAMP = 14
+        private const val REPORT_LINES = 1000
+        private val REPORTED = listOf(
+            "Computers: ", "Kit: ", "Glasses: ", "Glasses build: ", "No glasses", "Link: ", "Link handshake: ", "Reason: ", "Connect failed: ",
+            "Verdict: ", "Device status", "Hinge: ", "Charging: ", "Power: ", "Warning: ", "LE: ", "Wi-Fi link: ", "Media: ", "Albums: ",
+            "Pictures: ", "Fetch: ", "Settings: ", "Live: ", "Capture: ", "Camera: ",
+        )
+
+        /**
+         * What a linked computer may do: see the glasses, switch pairs, bring captures over, change settings, and
+         * offer the assistant its tools.
+         */
+        val SCOPES: Set<Scope> = setOf(Scope.STATE, Scope.PAIRS, Scope.CAMERA, Scope.SETTINGS, Scope.ASSISTANT)
     }
 }

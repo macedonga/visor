@@ -10,28 +10,38 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.isTraySupported
+import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
+import com.macedonga.visor.core.design.VisorColors
 import com.macedonga.visor.core.design.VisorTheme
 import com.macedonga.visor.core.design.VisorTypography
+import com.macedonga.visor.core.link.LinkState
 import com.macedonga.visor.desktop.stage.LiveStage
 import com.macedonga.visor.desktop.ui.Keys
 import com.macedonga.visor.desktop.ui.LocalKeys
 import com.macedonga.visor.desktop.ui.LocalScreen
 import com.macedonga.visor.desktop.ui.Screen
 import com.macedonga.visor.desktop.ui.Shell
+import com.macedonga.visor.desktop.ui.shown
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import org.jetbrains.skia.Image
@@ -56,6 +66,8 @@ internal fun deskType(): VisorTypography = VisorTypography().let { phone ->
 fun main(args: Array<String>) {
     // `--fake` runs against a phone made of nothing, with its own files, so the real link is never touched.
     val fake = "--fake" in args
+    // Opened by the system when the person signs in, and asked to keep out of the way: no window until it is asked for.
+    val hidden = Autostart.HIDDEN in args
     val dir = if (fake) File(Platform.data, "fake") else Platform.data
     if ("--fresh" in args && fake) dir.deleteRecursively()
     var show: () -> Unit = {}
@@ -66,13 +78,14 @@ fun main(args: Array<String>) {
     val app = App(dir, fake)
     app.start()
     // The pair is drawn live: its model is read while the window comes up.
-    LiveStage.start(app.journal::add)
+    LiveStage.start(app.log.area("app"))
     val icon = BitmapPainter(Image.makeFromEncoded(App::class.java.getResourceAsStream("/icon.png")!!.use { it.readBytes() }).toComposeImageBitmap())
     val type = deskType()
 
     application {
         val choices by app.prefs.value.collectAsState()
-        var open by remember { mutableStateOf(true) }
+        // Without a tray there would be no way back to a window that never came up.
+        var open by remember { mutableStateOf(!hidden || !isTraySupported) }
         var front by remember { mutableStateOf(0) }
         show = {
             open = true
@@ -96,15 +109,49 @@ fun main(args: Array<String>) {
                 }
             }
         }
-        if (choices.background && isTraySupported) {
-            Tray(icon, tooltip = "Visor", onAction = show, menu = {
+        // In the tray for as long as it runs, window or no window: the way back in, and how the phone and the glasses are.
+        val tray = rememberTrayState()
+        if (isTraySupported) {
+            val link by app.phone.state.collectAsState()
+            val live by app.live.state.collectAsState()
+            val fresh by app.importer.fresh.collectAsState()
+            val pair = shown(app, null)
+            val phone = when (val s = link) {
+                is LinkState.Connected -> s.phone.name + " · " + T.phoneLinked
+                is LinkState.Searching -> s.phone.name + " · " + T.unreachable
+                is LinkState.Refused -> s.phone.name + " · " + T.refusedShort
+                LinkState.Unlinked -> null
+            }
+            // The signal's dot only for a camera that is on, or a phone that turned this computer away.
+            val marked = remember(live is LiveState.On, link is LinkState.Refused) {
+                if (live is LiveState.On || link is LinkState.Refused) Marked(icon, VisorColors().signal) else icon
+            }
+            Tray(marked, state = tray, tooltip = listOfNotNull("Visor", phone).joinToString(" · "), onAction = show, menu = {
+                if (phone != null) Item(phone, enabled = false, onClick = {})
+                if (link is LinkState.Connected && pair.pair != null) Item(listOfNotNull(pair.name, pair.battery?.let { "$it%" }).joinToString(" · "), enabled = false, onClick = {})
+                if (phone != null) Separator()
                 Item(T.openVisor, onClick = show)
+                if (fresh.isNotEmpty() && !choices.autoImport && link is LinkState.Connected) Item(T.importCount.fill(fresh.size)) { app.importer.add(fresh) }
+                if (live is LiveState.On || live is LiveState.Starting) Item(T.stopLive) { app.live.stop() }
+                Separator()
                 Item(T.quit, onClick = quit)
             })
         }
         if (open) {
-            // Closing leaves Visor in the tray only when the person asked for that and the system has a tray.
-            val close = { if (choices.background && isTraySupported) open = false else quit() }
+            // Closing leaves Visor running when the person keeps it so: it goes on linking, importing and serving.
+            // Without a tray, opening Visor again brings the window back.
+            val shut = {
+                if (choices.stays) {
+                    open = false
+                    // Said once, the first time ever: a new icon in the tray is easily not seen.
+                    if (!choices.told) {
+                        app.prefs.change { it.copy(told = true) }
+                        if (isTraySupported) tray.sendNotification(Notification("Visor", T.stillRunning)) else Platform.notify(T.stillRunning)
+                    }
+                } else quit()
+            }
+            // Work not kept is asked about first.
+            val close = { if (app.leave.ask?.invoke(shut) != true) shut() }
             val closing by rememberUpdatedState(close)
             val keys = remember { Keys() }
             // Full screen goes back to how the window was, maximized or not.
@@ -130,7 +177,9 @@ fun main(args: Array<String>) {
                     window.minimumSize = Dimension(940, 620)
                     Chrome.dress(window, window.windowHandle)
                 }
-                // Coming back to the window asks again at once: nobody waits out a pause while looking at it.
+                // A window that comes up looks for the phone at once and says so; coming back to it asks again
+                // quietly: nobody waits out a pause while looking at it.
+                LaunchedEffect(Unit) { app.link.ask() }
                 val focused = LocalWindowInfo.current.isWindowFocused
                 LaunchedEffect(focused) { if (focused) app.link.retry() }
                 LaunchedEffect(front) {
@@ -145,5 +194,16 @@ fun main(args: Array<String>) {
                 }
             }
         }
+    }
+}
+
+/** The tray's icon with the signal's dot in its corner. */
+private class Marked(private val icon: Painter, private val dot: Color) : Painter() {
+    override val intrinsicSize: Size get() = icon.intrinsicSize
+
+    override fun DrawScope.onDraw() {
+        with(icon) { draw(size) }
+        val r = size.minDimension * 0.22f
+        drawCircle(dot, r, Offset(size.width - r, size.height - r))
     }
 }

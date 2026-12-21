@@ -14,18 +14,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,10 +34,9 @@ import com.macedonga.visor.desktop.Os
 import com.macedonga.visor.desktop.Platform
 import com.macedonga.visor.desktop.T
 import com.macedonga.visor.desktop.WRITTEN
-import com.macedonga.visor.desktop.fill
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.awt.FileDialog
-import java.awt.Frame
+
 import java.io.File
 import javax.swing.JFileChooser
 
@@ -55,59 +50,38 @@ fun GlassesPage(app: App, serial: String?, onSerial: (String?) -> Unit) {
     val status by app.phone.status.collectAsState()
     val pairs by app.phone.pairs.collectAsState()
     val library by app.phone.library.collectAsState()
-    val scope = rememberCoroutineScope()
-    val notice = LocalNotice.current
-    val clipboard = LocalClipboardManager.current
     val online = state is LinkState.Connected
-    var switching by remember { mutableStateOf<String?>(null) }
+    val switching = rememberSwitch(app)
     val pair = shown(app, serial)
     // What the glasses report is of the pair in use; another pair has what the phone kept of it.
     val s = status?.takeIf { !pair.other && it.paired }
     val number = pair.pair?.serial ?: s?.serial
     // The phone's gallery lists what is still on the glasses too: its newest picture is the last one taken.
     val lastCapture = library?.maxOfOrNull { it.time }?.takeIf { !pair.other }
-    fun use(wanted: String) {
-        switching = wanted
-        scope.launch {
-            if (!app.phone.use(wanted)) notice.show(T.noAnswer)
-            switching = null
-        }
-    }
 
-    PageColumn(720.dp) {
-        // The model for the pair in use: how it is stands in the rail and in the numbers under. Another pair says how it is.
-        PageTitle(pair.name, sub = if (pair.other) pairWords(pair, online) else s?.model ?: pairWords(pair, online)) {
-            if (pair.other) pair.pair?.serial?.let { wanted -> Pill(T.connect, { use(wanted) }, enabled = online && switching == null, busy = switching == wanted) }
-        }
-        LinkTrouble(app, Modifier.padding(bottom = 14.dp))
+    Page(pair.name, phone = app, trailing = {
+        if (pair.other) pair.pair?.serial?.let { wanted -> SwitchPill(switching, wanted, online, small = false) }
+    }) {
         if (pair.pair == null && s == null) {
             Text(if (status == null) T.notConnected else T.noGlasses, style = Visor.type.body, color = Visor.colors.textSecondary)
-            return@PageColumn
+            return@Page
         }
         // Only the numbers there are: an empty tile says nothing.
         val numbers = listOfNotNull<@Composable RowScope.() -> Unit>(
-            pair.battery?.let { { Number(T.battery, "$it%", pair.live, low = pair.live && it <= CRITICAL_PERCENT && !pair.charging, charging = pair.charging) } },
-            pair.case?.let { { Number(T.caseBattery, "$it%", pair.live, charging = pair.caseCharging) } },
+            pair.lastBattery?.let { { Number(T.battery, "$it%", pair.live, low = pair.live && it <= CRITICAL_PERCENT && !pair.charging, charging = pair.charging) } },
+            pair.lastCase?.let { { Number(T.caseBattery, "$it%", pair.live, charging = pair.caseCharging) } },
             pair.freeMb?.let { { Number(T.factFree, roomWords(it * 1_048_576L), pair.live) } },
             pair.temperature?.let { { Number(T.factTemperature, temperatureWords(it), pair.live) } },
         )
         if (numbers.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { numbers.forEach { it() } }
-            Gap(32.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(Frame.GROUP)) { numbers.forEach { it() } }
+            Gap(Frame.BLOCK)
         }
         Rows(
-            s?.firmware?.let { { Fact(T.firmware, it) } },
-            number?.let {
-                {
-                    // A number that is asked for: a click takes it.
-                    RowFrame(T.serial, onClick = {
-                        clipboard.setText(AnnotatedString(it))
-                        notice.show(T.copied)
-                    }) { Text(it, style = Visor.type.body, color = Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-            },
-            pair.volume?.let { { Fact(T.factVolume, "$it%") } },
-            lastCapture?.let { { Fact(T.factLastCapture, ago(it)) } },
+            s?.firmware?.let { { RowFrame(T.firmware, value = it) } },
+            number?.let { { Copied(T.serial, it) } },
+            pair.volume?.let { { RowFrame(T.factVolume, value = "$it%") } },
+            lastCapture?.let { { RowFrame(T.factLastCapture, value = ago(it)) } },
         )
         if (pairs.size > 1) {
             SectionLabel(T.pairs)
@@ -115,15 +89,68 @@ fun GlassesPage(app: App, serial: String?, onSerial: (String?) -> Unit) {
                 pairs.forEachIndexed { i, other ->
                     if (i > 0) Hairline()
                     val one = shown(app, other.serial)
-                    // Named as on the phone, with how it is; a click puts it on show.
-                    RowFrame(one.name, sub = pairWords(one, online), onClick = { onSerial(other.serial.takeIf { !other.active }) }) {
-                        if (other.active) Icon(Icons.Check, T.inUse, Modifier.size(18.dp), tint = Visor.colors.textSecondary)
-                        else Pill(T.connect, { use(other.serial) }, quiet = true, small = true, enabled = online && switching == null, busy = switching == other.serial)
+                    // Named as on the phone, with how it is where a row's value goes; a click puts it on show.
+                    RowFrame(
+                        one.name, problem = T.notConnected.takeIf { switching.missed == other.serial },
+                        value = if (other.active) T.inUse else pairWords(one, online).takeIf { switching.missed != other.serial },
+                        onClick = { onSerial(other.serial.takeIf { !other.active }) },
+                    ) {
+                        if (!other.active) SwitchPill(switching, other.serial, online, small = true, Modifier.padding(start = 12.dp))
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * A pair being made the one in use. The phone leaves one pair and looks for the other, so it takes a while: the
+ * button that asked is busy until that pair is connected or did not come.
+ */
+class Switch(val pending: Pending, private val app: App) {
+    var wanted by mutableStateOf<String?>(null)
+        private set
+    var missed by mutableStateOf<String?>(null)
+        private set
+
+    fun use(serial: String) {
+        missed = null
+        wanted = serial
+        pending.run { if (!app.phone.use(serial)) missed = serial }
+    }
+}
+
+@Composable
+fun rememberSwitch(app: App): Switch {
+    val pending = rememberPending()
+    return remember { Switch(pending, app) }
+}
+
+/** The button that makes [serial] the pair in use: busy while it is asked for, and the way to try again after. */
+@Composable
+fun SwitchPill(switching: Switch, serial: String, online: Boolean, small: Boolean, modifier: Modifier = Modifier) {
+    val busy = switching.pending.busy && switching.wanted == serial
+    Pill(
+        if (switching.missed == serial) T.tryAgain else T.connect, { switching.use(serial) }, modifier, quiet = small, small = small,
+        enabled = online && !switching.pending.busy, busy = busy, other = T.tryAgain,
+    )
+}
+
+/** A value that is asked for: a click takes it, and the row says it did. */
+@Composable
+private fun Copied(title: String, value: String) {
+    val clipboard = LocalClipboardManager.current
+    var taken by remember { mutableStateOf(0) }
+    LaunchedEffect(taken) {
+        if (taken > 0) {
+            delay(1_500)
+            taken = 0
+        }
+    }
+    RowFrame(title, value = if (taken > 0) T.copied else value, onClick = {
+        clipboard.setText(AnnotatedString(value))
+        taken++
+    })
 }
 
 /** One of a pair's numbers, in the Home's own light figures: as last read while the pair is away, and then quieter. */
@@ -143,74 +170,6 @@ private fun RowScope.Number(label: String, value: String, live: Boolean, low: Bo
 // Room on the glasses, to a tenth: the hundredths change with every photo and say nothing.
 private fun roomWords(bytes: Long): String = if (bytes >= 1L shl 30) "%.1f GB".format(WRITTEN, bytes / 1073741824.0) else sizeWords(bytes)
 
-@Composable
-private fun Fact(title: String, value: String) {
-    RowFrame(title) {
-        Text(value, style = Visor.type.body, color = Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** This computer's side: where imports go, what comes on its own, the phone it is linked with, the version. */
-@Composable
-fun Preferences(app: App) {
-    val choices by app.prefs.value.collectAsState()
-    val state by app.phone.state.collectAsState()
-    val release by app.updates.available.collectAsState()
-    val scope = rememberCoroutineScope()
-    var unlinking by remember { mutableStateOf(false) }
-    val phone = when (val s = state) {
-        is LinkState.Connected -> s.phone
-        is LinkState.Searching -> s.phone
-        is LinkState.Refused -> s.phone
-        LinkState.Unlinked -> null
-    }
-
-    PageColumn(720.dp) {
-        PageTitle(T.preferences)
-        LinkTrouble(app, Modifier.padding(bottom = 14.dp))
-        Column {
-            Rows(
-                {
-                    // One line whatever the folder: its ends say which it is, and the whole of it comes to a pointer that rests.
-                    Hint(app.prefs.folder.path) {
-                        RowFrame(T.importTo, sub = middle(app.prefs.folder.path, 56)) {
-                            Pill(T.openFolder, { Platform.show(app.prefs.folder) }, quiet = true, small = true)
-                            Pill(T.choose, { pickFolder(app.prefs.folder)?.let { picked -> app.prefs.change { it.copy(folder = picked.path) } } }, Modifier.padding(start = 8.dp), quiet = true, small = true)
-                        }
-                    }
-                },
-                { RowFrame(T.autoImport) { Toggle(choices.autoImport, { on -> app.prefs.change { it.copy(autoImport = on) } }) } },
-                { RowFrame(T.originals, sub = T.originalsNote) { Toggle(choices.originals, { on -> app.prefs.change { it.copy(originals = on) } }) } },
-                { RowFrame(T.background) { Toggle(choices.background, { on -> app.prefs.change { it.copy(background = on) } }) } },
-            )
-            if (phone != null) {
-                SectionLabel(T.phone)
-                Rows(
-                    {
-                        RowFrame(if (unlinking) T.unlinkAsk.fill(phone.name) else phone.name) {
-                            if (unlinking) {
-                                Pill(T.cancel, { unlinking = false }, quiet = true, small = true)
-                                Pill(T.unlink, { scope.launch { app.link.unlink() } }, Modifier.padding(start = 8.dp), small = true)
-                            } else {
-                                Pill(T.unlink, { unlinking = true }, quiet = true, small = true)
-                            }
-                        }
-                    },
-                )
-            }
-            SectionLabel("Visor")
-            Rows(
-                {
-                    RowFrame(T.version) {
-                        Text(Platform.version, style = Visor.type.body, color = Visor.colors.textSecondary)
-                        release?.let { new -> Pill(T.updateTo.fill(new.version), { Platform.browse(new.page) }, Modifier.padding(start = 12.dp), small = true) }
-                    }
-                },
-            )
-        }
-    }
-}
-
 /** [path] with its middle left out when it is longer than [most]: the drive and the last folders are what tell it apart. */
 internal fun middle(path: String, most: Int): String {
     if (path.length <= most) return path
@@ -220,11 +179,11 @@ internal fun middle(path: String, most: Int): String {
 }
 
 /** The system's own folder dialog where Java has one, else Swing's. Blocks until the person answers. */
-private fun pickFolder(from: File): File? {
+internal fun pickFolder(from: File): File? {
     if (Platform.os == Os.MAC) {
         System.setProperty("apple.awt.fileDialogForDirectories", "true")
         try {
-            val dialog = FileDialog(null as Frame?).apply {
+            val dialog = FileDialog(null as java.awt.Frame?).apply {
                 directory = from.parent
                 isVisible = true
             }
