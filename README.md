@@ -122,6 +122,19 @@ You need JDK 21 (the one bundled with Android Studio works) and the Android SDK 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+### iOS
+
+Building the iPhone app requires macOS, Xcode, JDK 21+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+
+1. Generate and open the Xcode project (generated from `iosApp/project.yml` and gitignored):
+   ```
+   cd iosApp && xcodegen && open Visor.xcodeproj
+   ```
+2. In Xcode, open the **Visor** target → **Signing & Capabilities**, enable **Automatically manage signing**, select your **Team**, and change the **Bundle Identifier** to a unique string (for example `com.<yourname>.visor`) if `com.macedonga.visor` is unavailable on your team.
+3. Connect your iPhone, enable **Settings → Privacy & Security → Developer Mode**, select your device in Xcode and press **⌘R**. Xcode's `VisorCore` build phase runs `./gradlew :shared:embedAndSignAppleFrameworkForXcode` automatically.
+4. If iOS blocks launch on a Personal Team, trust the developer profile under **Settings → General → VPN & Device Management**.
+5. In the app, either **Sign in with Meta** to claim nearby glasses (requires `VISOR_META_AR_TOKEN` and `VISOR_META_HW_TOKEN` in `local.properties`) or tap **Import identity bundle** to load an existing owner key JSON from Visor on Android or `lensbreak`.
+
 > [!WARNING]
 > Setup logs in to Meta with the Meta AI app's own client tokens, and they are not in this repository. Without them Visor builds and runs, but the Meta login and the ownership step of setup fail.
 
