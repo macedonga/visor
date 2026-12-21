@@ -36,6 +36,8 @@ data class Choices(
     val liveQuality: String = "high",
     val liveRate: Int = 30,
     val liveAudio: Boolean = false,
+    /** The glasses' live picture is listed among this computer's cameras. */
+    val camera: Boolean = false,
 )
 
 internal val Files_ = Json {

@@ -34,7 +34,8 @@ class App(dir: File, fake: Boolean) {
     val thumbs = Thumbs(phone, dialer, ledger, if (fake) File(dir, "thumbs") else File(Platform.cache, "thumbs"), scope)
     val views = Views(phone, dialer, ledger, if (fake) File(dir, "cache") else File(Platform.cache, "view"))
     val player = Player(scope)
-    val live = LiveCamera(phone, scope, journal::add)
+    val camera = Camera(prefs, dir, scope, journal::add)
+    val live = LiveCamera(phone, camera, scope, journal::add)
     val local = Local(prefs, phone, importer, ledger, live, scope, journal::add)
     val automations = Automations(File(dir, "automations.json"), phone, importer, prefs, ledger, scope, journal::add)
     val updates = Updates(Platform.version, scope)
@@ -47,6 +48,7 @@ class App(dir: File, fake: Boolean) {
         phone.start()
         importer.start()
         thumbs.start()
+        camera.start()
         automations.start()
         local.start()
         updates.start()
@@ -65,6 +67,7 @@ class App(dir: File, fake: Boolean) {
     fun close() {
         // The glasses' camera does not stay on for a program that is gone.
         live.stop()
+        camera.close()
         local.close()
         player.close()
         scope.cancel()
