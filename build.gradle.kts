@@ -11,3 +11,12 @@ plugins {
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.hilt) apply false
 }
+
+// The Kotlin plugin's Swift export worker, which this build never runs, asks for an OpenTelemetry with known holes.
+subprojects {
+    configurations.matching { it.name.startsWith("swiftExportClasspath") }.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "io.opentelemetry") useVersion(libs.versions.opentelemetry.get())
+        }
+    }
+}
