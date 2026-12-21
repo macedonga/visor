@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>An Android app for Meta glasses that replaces the Meta AI app.</b><br>
-  Your photos stay on your phone, "Hey Meta" answers with the model you choose, and your apps use the glasses too.
+  Your photos stay on your phone, "Hey Meta" answers with the model you choose, and your apps and your computer use the glasses too.
 </p>
 
 <p align="center">
@@ -14,13 +14,14 @@
 </p>
 
 <p align="center">
-  <a href="https://visor.macedonga.com">Website</a> |
-  <a href="#what-it-does">Features</a> |
-  <a href="#apps-for-your-glasses">Apps</a> |
-  <a href="#install">Install</a> |
-  <a href="#what-it-sends-and-where">Privacy</a> |
-  <a href="#good-to-know">Good to know</a> |
-  <a href="#build-from-source">Build</a> |
+  <a href="https://visor.macedonga.com">Website</a> ·
+  <a href="#what-it-does">Features</a> ·
+  <a href="#visor-for-your-computer">Desktop</a> ·
+  <a href="#apps-for-your-glasses">Apps</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#what-it-sends-and-where">Privacy</a> ·
+  <a href="#good-to-know">Good to know</a> ·
+  <a href="#build-from-source">Build</a> ·
   <a href="#get-involved">Get involved</a>
 </p>
 
@@ -36,7 +37,7 @@ Visor works with Ray-Ban Meta, Oakley Meta and the other Meta glasses. It speaks
 | **Home** | A 3D model of your pair, lit by a light that shows their state: connected, charging, asleep, recording, out of reach. Under it: both batteries, free space, volume, temperature and your latest photos. |
 | **Gallery** | Imports photos and videos over Wi-Fi Direct, on its own while the glasses charge or when you ask. Live photos become Motion Photos. Files go to `Pictures/Visor` and `Movies/Visor`. |
 | **Live view** | The glasses' camera on your phone, with recording, an instant replay of the last minutes, snapshots, RTMP broadcast and Live AI. |
-| **Assistant** | "Hey Meta" goes to your own model: Claude, or any OpenAI-compatible endpoint. The glasses read the answer in their own voice. A diary on the phone keeps every conversation, and you can continue one from the app. |
+| **Assistant** | "Hey Meta" goes to your own model: Claude, ChatGPT, Gemini, Grok, or any OpenAI-compatible endpoint. The glasses read the answer in their own voice. A diary on the phone keeps every conversation, and you can continue one from the app. |
 | **Notifications** | Message notifications go to the glasses, which announce the sender by the name in your contacts. |
 | **Settings** | Every setting the glasses have, the way the Meta app shows them. Advanced holds the rest, assistant language packs and the firmware's feature flags. |
 | **Outside the app** | A home screen widget, a Quick Settings tile, launcher shortcuts, and a Live Update notification while the Live view runs. |
@@ -44,7 +45,44 @@ Visor works with Ray-Ban Meta, Oakley Meta and the other Meta glasses. It speaks
 | **Meta Ray-Ban Display** | A teleprompter, live captions and translation, the Neural Band's gestures, the Briefing panel with your apps' own cards, and saved Wi-Fi networks. The glasses' own apps reach the internet through the phone, with Instagram's Reels and messages among them. Web apps get the phone's location, motion sensors and nearby Bluetooth devices, and can give your assistant tools. |
 | **Neural Band** | Set up from the Display's settings, with its battery on Home and its wrist in Settings. Share it with the phone, and apps buzz it at once and read its gestures and motion while the Display keeps using it. |
 
+<p align="center">
+  <img src="docs/screenshots/phone-home.webp" alt="Home: the pair lit from below, the glasses at 82% and the case at 64%, today's photos, and free space, volume, last capture and temperature" width="24%">
+  <img src="docs/screenshots/phone-gallery.webp" alt="Gallery: a sunset photo above the days, Today and Yesterday, four to a row" width="24%">
+  <img src="docs/screenshots/phone-live.webp" alt="Live view: a canal at dusk from the glasses' camera, with Broadcast, Listen, replay, record and photo" width="24%">
+  <img src="docs/screenshots/phone-assistant.webp" alt="Assistant: today's diary, with a question about a photo of a curry and its answer" width="24%">
+</p>
+
+## Visor for your computer
+
+<p align="center">
+  <a href="https://visor.macedonga.com/desktop/"><img src="docs/banner-desktop.png" alt="Visor for your computer: its Home, with the glasses ready" width="100%"></a>
+</p>
+
+Visor for Windows, macOS and Linux links to Visor on your phone. The phone keeps the glasses, and the computer reaches them through it.
+
+| Feature | What it does |
+|---|---|
+| **Gallery and import** | Every photo and video on the phone, by day. Import copies them into `Pictures/Visor`, a folder per day, each file once, by hand or as you take them. |
+| **Live** | The glasses' camera as a stream any player or recorder opens, up to 1080 × 1920 at 30 fps. On Windows, also a webcam named Visor for video calls. |
+| **Settings** | The glasses' settings, laid out as on the phone, with a search over all of them. |
+| **Automations** | When a photo arrives, the glasses come off, the battery runs low or it is a time of day: import, run a program, show a notification, send a web request, and more. |
+| **Assistant** | "Hey Meta" opens links, apps and files on the computer, plays and pauses, types, shows your photos and locks the screen. Each kind has its own switch. |
+| **API** | JSON-RPC, events and MCP on `127.0.0.1`, for your scripts and AI agents. |
+
+<p align="center">
+  <img src="docs/screenshots/desktop-automations.png" alt="The Automations page: new photo or video to import, saved on this computer to run a program, battery below 20% to a notification" width="49%">
+  <img src="docs/screenshots/desktop-api.png" alt="The API page: the local address, the token, and the MCP configuration for an AI agent" width="49%">
+</p>
+
+To link it, open Visor on the computer, then on the phone go to **Settings, Computers, Link a computer** and point the camera at the code. Both must be on the same Wi-Fi.
+
+Download it from the [latest release](https://github.com/macedonga/visor/releases/latest), or [build it from source](#build-from-source). The installers are not signed yet, so Windows and macOS warn before opening Visor. More at [visor.macedonga.com/desktop](https://visor.macedonga.com/desktop/).
+
 ## Apps for your glasses
+
+<p align="center">
+  <a href="https://visor.macedonga.com/developers/"><img src="docs/banner-vdk.png" alt="Visor Development Kit: a Kotlin card for a kitchen timer, and the card on the Display's Briefing" width="100%"></a>
+</p>
 
 Visor is also where your apps meet the glasses. Through the [Visor Development Kit](https://visor.macedonga.com/developers/)
 (VDK), apps on your phone, programs and AI agents on your computer, and web apps on the Display use the camera and
@@ -54,16 +92,17 @@ tools and the glasses' settings. No Meta account, no Meta AI app, no developer r
 | To | Do this |
 |---|---|
 | **Use an app** | It asks for what it needs the first time, on Visor's consent screen. **Settings, Apps** lists every app, program and web app with access, and takes any of it back. |
-| **Connect a program or an AI agent** | In **Settings, Apps**, turn on **Let programs connect** and add the program, with its own token. Agents get the glasses over MCP. |
+| **Connect a program or an AI agent** | In **Settings, Apps**, turn on **Let programs connect** and add the program, with its own token. Agents get the glasses over MCP. With Visor for your computer, they can use [its API](https://visor.macedonga.com/developers/docs/desktop/) on the computer instead. |
 | **Build your own** | For Android, Python, TypeScript, or a web app on the Display: start with the [getting started guide](https://visor.macedonga.com/developers/docs/getting-started/). `visor fake` stands in for the glasses while you build. |
-| **Automate** | Automation apps such as Tasker take photos and videos and hear about new captures through [Developer mode](https://visor.macedonga.com/developers/docs/developer-mode/)'s intents. |
+| **Automate** | Automation apps such as Tasker take photos and videos and hear about new captures through [Developer mode](https://visor.macedonga.com/developers/docs/developer-mode/)'s intents. On a computer, Visor's own automations do it. |
 
 ## Requirements
 
 - **Glasses:** a pair of Meta glasses, such as Ray-Ban Meta, Oakley Meta or the Meta Ray-Ban Display. Support for the Display and its Neural Band is newer and does not yet cover everything the Meta AI app does.
 - **Phone:** Android 12 or later.
 - **Meta account**, for setup. Log in with a password or an email code. Passkeys do not work.
-- **For the assistant:** an API key from Anthropic or from an OpenAI-compatible service.
+- **For the assistant:** an API key from your model's provider, or your ChatGPT plan.
+- **For Visor for your computer:** Windows, macOS or Linux, on the same Wi-Fi as the phone.
 
 ## Install
 
@@ -94,13 +133,24 @@ Visor has no server of its own, no analytics and no crash reporting. It connects
 | Meta (`accounts.meta.com`, `api.accounts.meta.com`, `meta.graph.meta.com`, `ar.graph.meta.com`, `graph.facebook-hardware.com`) | During setup | The login, and the ownership receipt that makes Visor the owner app of your glasses |
 | Meta (`ar-genai.graph.meta.com`) | When it needs to | Your pair's frame style and lens colour, assistant language packs, and the Display's weather, sports and stocks |
 | Meta (`ar.graph.meta.com`, `graph.facebook.com`, `i.instagram.com`) | When you link a Facebook, Instagram or Threads account to the glasses | That account's tokens and ids, which Visor hands to the glasses |
-| Your model provider | When you ask the assistant | Your question, with your own API key |
+| Your model provider | When you ask the assistant | Your question, with your own API key or ChatGPT plan |
+| OpenAI (`auth.openai.com`) | When you sign in with ChatGPT | The sign-in, and the tokens that let your plan pay for answers |
 | Your RTMP server | When you broadcast from the Live view | The broadcast |
 | OpenStreetMap (`nominatim.openstreetmap.org`, `routing.openstreetmap.de`) | When Maps on the Display searches or plans a route | The search with your position, and the route's start and end |
 | Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`) | When you ask the assistant about the weather | Your position rounded to about a kilometre, or the town you named |
 | GitHub (`api.github.com`) | Twice a day | The latest release, to tell you about a new version. Turn it off in Settings, About. |
 
-Everything else stays between the phone and the glasses.
+Visor for your computer connects only to these:
+
+| To | When | What for |
+|---|---|---|
+| Your phone (TLS 1.3, port 7334) | While it is linked | Photos, videos, the camera live, the glasses' state and settings, each end pinned to the other's key |
+| Your network | When it looks for the phone | A multicast DNS question, and a knock on port 7334 at the addresses next to the computer's and at your Android devices on a private network it has joined |
+| GitHub (`api.github.com`) | Every six hours | The latest release. Turn it off in Preferences. |
+| The addresses you choose | When an automation sends a web request | What the automation sends |
+| This computer (`127.0.0.1`) | While the API or Live is on | Your scripts, agents and players. Nothing outside the computer reaches it. |
+
+Everything else stays between the phone, the glasses and your computer.
 
 ## Good to know
 
@@ -112,6 +162,7 @@ Everything else stays between the phone and the glasses.
 - **The first "Hey Meta" can go unheard.** For English answers in the glasses' own voice, Visor sometimes turns off a Meta setting and restarts the glasses' assistant when it connects.
 - **The assistant is as good as your model.** Visor sends it the question, the recent conversation and, when you ask about what you see, the photo the glasses take. In a partner language, questions about what you see need a model with tool calls and images.
 - **Partner-language camera commands** take a photo, record a video or hyperlapse, and stop recording. Photos need "Voice photos" on.
+- **A computer goes through the phone.** It reaches the glasses only while the phone does, on the same Wi-Fi. To take its access back, unlink it on the phone under Settings, Computers.
 
 ## Build from source
 
@@ -120,6 +171,16 @@ You need JDK 21 (the one bundled with Android Studio works) and the Android SDK 
 ```
 ./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Visor for your computer builds from the same clone, with the same tools:
+
+```
+./gradlew :desktop:run                   # with your phone
+./gradlew :desktop:run --args="--fake"   # with a phone made of nothing
+./gradlew :desktop:packageExe            # an installer, on Windows
+./gradlew :desktop:packageDmg            # on macOS
+./gradlew :desktop:packageDeb            # on Linux
 ```
 
 ### iOS
@@ -181,8 +242,10 @@ A tag like `v1.2.3` builds the signed release APK in CI and publishes it as a Gi
 | `core/media` | Media import, the Live view, the glasses' MobileConfig. |
 | `core/settings` | Glasses settings and contacts. |
 | `core/assistant` | Plays Meta's assistant server on the glasses' side, with your model. |
-| `core/design` | Colours and type. |
-| `app` | The service, the screens, setup, the widget and the tile. |
+| `core/design` | Colours, type and the light, shared with the desktop. |
+| `core/link` | The link between the phone and a computer: pairing by a code, the phone's door, the computer's dialer. Plain JVM. |
+| `app` | The service, the screens, setup, the widget and the tile, and the door for computers. |
+| `desktop` | Visor for your computer, in Compose Multiplatform. |
 
 [CLAUDE.md](CLAUDE.md) lists the protocol traps that cost the most time to find. The protocol itself, down to the bytes, is documented at
 [visor.macedonga.com/protocol](https://visor.macedonga.com/protocol/).
@@ -194,7 +257,7 @@ A tag like `v1.2.3` builds the signed release APK in CI and publishes it as a Gi
 | You have | Go to |
 |---|---|
 | A question, an idea, or a report of how Visor works on your pair | [Discussions](https://github.com/macedonga/visor/discussions) |
-| A bug | [Issues](https://github.com/macedonga/visor/issues/new/choose), with the event log from Settings, Advanced, Event log |
+| A bug | [Issues](https://github.com/macedonga/visor/issues/new/choose), with the event log from Settings, Advanced, Event log. On a computer, Preferences, Report a problem opens the form with the versions filled in. |
 | An accessibility problem | The accessibility form in [Issues](https://github.com/macedonga/visor/issues/new/choose). [ACCESSIBILITY.md](ACCESSIBILITY.md) says what works and what does not yet. |
 | A security problem | A private report, as [SECURITY.md](SECURITY.md) explains. Never a public issue. |
 | Code to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) first. There are no test suites: changes are tried on real glasses, and a pull request says what was tried. |
