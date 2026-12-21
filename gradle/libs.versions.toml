@@ -35,7 +35,7 @@ bouncycastle = "1.86"
 kotlinxSerialization = "1.11.0"
 
 # :core:connection only, compile only: Android ships org.json itself.
-orgJson = "20180813"
+orgJson = "20260719"
 
 # :core:settings only: the glasses' contact objects are FlexBuffers maps, as the Meta app writes them.
 flatbuffers = "25.2.10"
