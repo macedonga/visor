@@ -185,7 +185,6 @@ class Strings {
     var useThisPort: String = "Use this port"
     var tplConnected: String = "Notify when the glasses connect"
     var connectedNotice: String = "Glasses connected"
-    var deleteConfirm: String = "Confirm delete"
     var apiForAgents: String = "For an AI agent (MCP)"
     var apiChangePort: String = "Change port…"
     var agoSeconds: String = "%1\$d s ago"
