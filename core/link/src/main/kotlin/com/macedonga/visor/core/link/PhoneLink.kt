@@ -66,6 +66,11 @@ class PhoneLink(
 
     private val kicks = Channel<Unit>(Channel.CONFLATED)
 
+    private val _asking = MutableStateFlow(false)
+
+    /** True from [ask] until the dial it asked for has ended, with the phone or without it. */
+    val asking: StateFlow<Boolean> = _asking
+
     // What was already said since the link last stood, so a dial that fails every few seconds is one line.
     private val said = ConcurrentHashMap.newKeySet<String>()
 
@@ -76,6 +81,7 @@ class PhoneLink(
     private fun set(state: LinkState) {
         val before = _state.value
         _state.value = state
+        if (state is LinkState.Connected || state is LinkState.Unlinked) _asking.value = false
         if (before::class == state::class) return
         log(
             when (state) {
@@ -109,6 +115,13 @@ class PhoneLink(
 
     /** Dials now instead of waiting out the pause. */
     fun retry() {
+        kicks.trySend(Unit)
+    }
+
+    /** [retry], by a person who is watching: [asking] says when that dial, with its look around, is over. */
+    fun ask() {
+        val now = _state.value
+        if (now is LinkState.Searching || now is LinkState.Refused) _asking.value = true
         kicks.trySend(Unit)
     }
 
@@ -168,9 +181,12 @@ class PhoneLink(
         set(LinkState.Searching(phone, since))
         while (true) {
             val around = System.currentTimeMillis() >= lookAt
+            // An ask that came before this dial is answered by it; one that comes during it waits for the next.
+            val answering = _asking.value
             val session = try {
                 dial(phone, around)
             } catch (e: LinkRefused) {
+                if (answering) _asking.value = false
                 if (e.refusal.code == Refusal.NOT_LINKED) {
                     // Only the linked phone gets as far as refusing: it removed this computer, so the code comes back.
                     log("Link: ${phone.name} unlinked this computer")
@@ -183,6 +199,7 @@ class PhoneLink(
                 continue
             }
             if (session == null) {
+                if (answering && around) _asking.value = false
                 if (_state.value is LinkState.Refused) set(LinkState.Searching(phone, since))
                 if (around) {
                     lookAt = System.currentTimeMillis() + lookPause
@@ -213,7 +230,9 @@ class PhoneLink(
                     pause = FIRST_PAUSE_MS
                     lookPause = FIRST_PAUSE_MS
                     lookAt = 0L
+                    val began = System.currentTimeMillis()
                     session.closed.join()
+                    log("Link: the link to ${phone.name} ended after ${(System.currentTimeMillis() - began) / 1000} s: ${session.why ?: "the phone closed it"}")
                 }
             } finally {
                 session.close()

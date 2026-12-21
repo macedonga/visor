@@ -147,6 +147,11 @@ class LinkSession internal constructor(private val wire: Wire, val answer: Answe
     /** Completes when the link is gone, whoever ended it. */
     val closed: Job get() = ended
 
+    /** Why the link went, once it has. Null when the phone closed it. */
+    @Volatile
+    var why: String? = null
+        private set
+
     init {
         Thread(::read, "visor-link-in").apply { isDaemon = true }.start()
         pings = TIMER.scheduleWithFixedDelay({ runCatching { write(Link.PING, null, ids.incrementAndGet()) } }, Link.PING_MS, Link.PING_MS, TimeUnit.MILLISECONDS)
@@ -240,6 +245,7 @@ class LinkSession internal constructor(private val wire: Wire, val answer: Answe
         } finally {
             wire.close()
             pings.cancel(false)
+            why = cause?.let { "${it.javaClass.simpleName}: ${it.message}" }
             val lost = LinkLost(cause)
             calls.values.forEach { it.completeExceptionally(lost) }
             streams.values.forEach { it.close(lost) }
