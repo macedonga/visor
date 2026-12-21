@@ -143,9 +143,12 @@ object Auto {
     const val LIVE = "live"
     const val LIVE_ENDED = "live_ended"
 
+    /** The glasses' assistant asks for it, with what the wearer said: the trigger's text tells the model what it does. */
+    const val ASSISTANT = "assistant"
+
     val GLASSES = listOf(
         CAPTURED, ON_PHONE, IMPORTED, IMPORT_FAILED, CONNECTED, DISCONNECTED, WORN, TAKEN_OFF, BATTERY, BATTERY_ABOVE, CHARGING, UNPLUGGED,
-        FOLDED, OPENED, RECORDING, RECORDED, SETTING, PAIR,
+        FOLDED, OPENED, RECORDING, RECORDED, SETTING, PAIR, ASSISTANT,
     )
     val COMPUTER = listOf(PHONE, PHONE_LOST, LIVE, LIVE_ENDED, STARTED)
     val TIMES = listOf(DAILY, EVERY)
@@ -207,13 +210,14 @@ object Auto {
     const val WEB = "web"
     const val IF = "if"
     const val WAIT = "wait"
+    const val REPLY = "reply"
     const val END = "end"
 
     val ON_GLASSES = listOf(PHOTO, VIDEO_START, VIDEO_STOP, IMPORT, LIVE_START, LIVE_STOP, LIVE_PHOTO, SET, USE)
     val ON_FILES = listOf(MOVE, COPY, RENAME, LINE)
     val ON_COMPUTER = listOf(RUN, OPEN, NOTIFY, CLIPBOARD, SOUND)
     val ON_WEB = listOf(WEB)
-    val FLOW = listOf(IF, WAIT, END)
+    val FLOW = listOf(IF, WAIT, REPLY, END)
 
     /** Steps that ask the phone, so they wait for it. */
     val ASKS = setOf(PHOTO, VIDEO_START, VIDEO_STOP, IMPORT, LIVE_START, LIVE_PHOTO, SET, USE)
@@ -250,6 +254,7 @@ object Auto {
         PAIR -> listOf("serial")
         PHONE, PHONE_LOST -> listOf("phone")
         LIVE -> listOf("address")
+        ASSISTANT -> listOf("text")
         else -> emptyList()
     } + COMMON
 
@@ -626,6 +631,7 @@ class Automations(
             Auto.PAIR -> mapOf("serial" to phone.status.value?.serial.orEmpty())
             Auto.PHONE, Auto.PHONE_LOST -> mapOf("phone" to named(phone.state.value))
             Auto.LIVE -> mapOf("address" to liveAddress())
+            Auto.ASSISTANT -> mapOf("text" to "")
             else -> emptyMap()
         }
     }
@@ -689,6 +695,15 @@ class Automations(
     suspend fun test(one: Automation, facts: Map<String, String>, force: Boolean = false): Run =
         turns.getOrPut(one.id) { Mutex() }.withLock { go(one, Auto.TEST, facts, force) }
 
+    /**
+     * The glasses' assistant asks for [one] with what the wearer said: the run, in its turn, and what it answers the
+     * assistant with when a step says so.
+     */
+    suspend fun asked(one: Automation, text: String): Pair<Run, String?> = turns.getOrPut(one.id) { Mutex() }.withLock {
+        val run = go(one, Auto.ASSISTANT, common(Auto.ASSISTANT) + ("text" to text), force = false)
+        run to left[one.id]?.get(Auto.REPLY)?.takeIf { run.state != Run.UNMET }
+    }
+
     /** Runs the one step [step] of [one], with [facts] and what the last run's steps left. */
     suspend fun testStep(one: Automation, step: Step, facts: Map<String, String>): Mark = turns.getOrPut(one.id) { Mutex() }.withLock {
         val going = Going(one, HashMap(left[one.id].orEmpty()).apply { for ((name, value) in facts) put("trigger.$name", value) })
@@ -710,7 +725,7 @@ class Automations(
     private val left = ConcurrentHashMap<String, Map<String, String>>()
 
     /** The values the steps of [id]'s last run left, by `step.name`. */
-    fun left(id: String): Map<String, String> = left[id].orEmpty().filterKeys { !it.startsWith("trigger.") }
+    fun left(id: String): Map<String, String> = left[id].orEmpty().filterKeys { !it.startsWith("trigger.") && it != Auto.REPLY }
 
     private class Going(val one: Automation, val values: MutableMap<String, String>) {
         val numbers: Map<String, Int> = Auto.flat(one.steps).withIndex().associate { (i, step) -> step.id to i + 1 }
@@ -910,6 +925,10 @@ class Automations(
             Auto.IF -> Done(mapOf("then" to if (holds(step.all, step.conditions, going.values)) Auto.YES else Auto.NO))
             Auto.WAIT -> {
                 delay(((filled("seconds", "5").replace(',', '.').toDoubleOrNull() ?: 5.0).coerceIn(0.0, 86_400.0) * 1000).toLong())
+                Done()
+            }
+            Auto.REPLY -> {
+                going.values[Auto.REPLY] = filled("text")
                 Done()
             }
             Auto.END -> throw Ended(field("as", Auto.OK) != Auto.FAILED)

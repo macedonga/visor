@@ -39,8 +39,12 @@ import com.macedonga.visor.core.link.LinkState
 import com.macedonga.visor.core.link.Peer
 import com.macedonga.visor.core.link.Refusal
 import com.macedonga.visor.desktop.App
+import com.macedonga.visor.desktop.Assist
+import com.macedonga.visor.desktop.Auto
+import com.macedonga.visor.desktop.Automation
 import com.macedonga.visor.desktop.Autostart
 import com.macedonga.visor.desktop.Choices
+import com.macedonga.visor.desktop.Did
 import com.macedonga.visor.desktop.LANGUAGES
 import com.macedonga.visor.desktop.Os
 import com.macedonga.visor.desktop.Platform
@@ -49,6 +53,7 @@ import com.macedonga.visor.desktop.T
 import com.macedonga.visor.desktop.WRITTEN
 import com.macedonga.visor.desktop.fill
 import com.macedonga.visor.desktop.speak
+import com.macedonga.visor.desktop.title
 import com.macedonga.visor.desktop.update.Release
 import com.macedonga.visor.desktop.update.Updates
 import kotlinx.coroutines.delay
@@ -85,6 +90,8 @@ private fun Main(app: App, scroll: ScrollState, onCorner: (Corner) -> Unit) {
         Living(app, choices)
         SectionLabel(T.importSection)
         Importing(app, choices)
+        SectionLabel(T.assistantGroup)
+        Assisting(app, choices)
         PhoneRows(app)
         SectionLabel(T.thisComputer)
         Computer(app)
@@ -153,6 +160,75 @@ private fun Importing(app: App, choices: Choices) {
 }
 
 /** The phone this computer is linked with: how the link is, which Visor runs there, where it answered, since when. */
+/** What the glasses' assistant may do on this computer, each kind with its switch, and what it did. */
+@Composable
+private fun Assisting(app: App, choices: Choices) {
+    val state by app.assist.state.collectAsState()
+    val done by app.assist.done.collectAsState()
+    val list by app.automations.list.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    val off = !choices.assistant
+    fun kind(key: String, title: String): @Composable () -> Unit = {
+        RowFrame(title, locked = off) {
+            Toggle(key !in choices.assistantOff, { on -> app.prefs.change { it.copy(assistantOff = if (on) it.assistantOff - key else it.assistantOff + key) } }, locked = off)
+        }
+    }
+    val asked = list.filter { one -> one.triggers.any { it.kind == Auto.ASSISTANT } }
+    Rows(
+        {
+            val problem = when (state) {
+                Assist.State.Old -> T.updatePhone
+                is Assist.State.Refused -> T.notDone
+                else -> null
+            }
+            RowFrame(T.assistantMaster, problem = problem.takeIf { !off }) { Toggle(choices.assistant, { on -> app.prefs.change { it.copy(assistant = on) } }) }
+        },
+        kind(Assist.GROUP_OPEN, T.toolOpen),
+        kind(Assist.GROUP_MEDIA, T.toolMedia),
+        kind(Assist.GROUP_TEXT, T.toolText),
+        kind(Assist.GROUP_CAPTURES, T.toolCaptures),
+        kind(Assist.GROUP_LIVE, T.toolLive),
+        kind(Assist.GROUP_POWER, T.toolPower),
+        kind(Assist.READ, T.toolRead),
+        // The person's automations that the assistant may ask for: the switch is the automation's own.
+        *asked.map<Automation, @Composable () -> Unit> { one ->
+            { RowFrame(title(one), locked = off) { Toggle(one.on, { on -> app.automations.put(one.copy(on = on, paused = false)) }, locked = off) } }
+        }.toTypedArray(),
+        {
+            RowFrame(T.lastActions, onClick = ({ open = !open }).takeIf { done.isNotEmpty() }, value = done.firstOrNull()?.let { ago(it.at) }) {
+                if (done.isNotEmpty()) {
+                    Icon(Icons.ChevronDown, null, Modifier.padding(start = 8.dp).size(16.dp).graphicsLayer { rotationZ = if (open) 180f else 0f }, tint = Visor.colors.textTertiary)
+                }
+            }
+        },
+        *(if (open) done else emptyList()).map<Did, @Composable () -> Unit> { did ->
+            {
+                val said = when {
+                    did.tool.startsWith(Assist.RUN) -> T.didAutomation
+                    else -> when (did.tool) {
+                        Assist.LINK -> T.didLink
+                        Assist.APP -> T.didApp
+                        Assist.FIND -> T.didFind
+                        Assist.FILE -> T.didFile
+                        Assist.SHOW -> T.didShow
+                        Assist.BRING -> T.didImport
+                        Assist.MEDIA -> T.toolMedia
+                        Assist.COPY -> T.didCopy
+                        Assist.TYPE -> T.didType
+                        Assist.NOTICE -> T.didNotify
+                        Assist.LOCK -> T.didLock
+                        Assist.SLEEP -> T.didSleep
+                        Assist.LIVE -> T.toolLive
+                        Assist.READ_CLIPBOARD -> T.toolRead
+                        else -> did.tool
+                    }
+                }
+                RowFrame(said, problem = T.notDone.takeIf { !did.ok }, value = listOf(did.about, ago(did.at)).filter { it.isNotEmpty() }.joinToString(" · "))
+            }
+        }.toTypedArray(),
+    )
+}
+
 @Composable
 private fun PhoneRows(app: App) {
     val state by app.phone.state.collectAsState()

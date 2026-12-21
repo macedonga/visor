@@ -250,7 +250,7 @@ class Local(
         own(method, params as? JsonObject ?: JsonObject(emptyMap()))?.let { return it }
         val connected = phone.state.value as? LinkState.Connected
             ?: throw KitException(ErrorCode.NOT_CONNECTED, "The phone is not reachable.", reason = "phone")
-        if (method !in connected.kit.methods) throw KitException(ErrorCode.UNKNOWN_METHOD, "No method $method for this computer.")
+        if (method !in connected.kit.methods || method.startsWith(ASSISTANT)) throw KitException(ErrorCode.UNKNOWN_METHOD, "No method $method for this computer.")
         return try {
             connected.session.call(method, params, CALL_MS)
         } catch (e: IOException) {
@@ -417,7 +417,7 @@ class Local(
                             if (wanted(EVENT_PHONE)) say(EVENT_PHONE, """{"connected":${connected != null}}""")
                             if (connected == null) return@collectLatest
                             coroutineScope {
-                                for (topic in connected.kit.topics) if (wanted(topic)) launch {
+                                for (topic in connected.kit.topics) if (!topic.startsWith(ASSISTANT) && wanted(topic)) launch {
                                     try {
                                         connected.session.stream(topic, null).collect { say(topic, it.toString()) }
                                     } catch (e: KitException) {
@@ -545,6 +545,9 @@ class Local(
 
     companion object {
         const val DEFAULT_PORT = 7335
+
+        // What the wearer and their assistant say to each other, and the tools Visor offers it: handed to no program here.
+        private const val ASSISTANT = "assistant."
 
         private const val STATUS = "desktop.status"
         private const val LIBRARY = "desktop.library"

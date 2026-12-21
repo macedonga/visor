@@ -206,6 +206,8 @@ class Diagnostics(private val app: App, private val folders: List<File> = listOf
         // On or off and where, never the token.
         line("local api", if (c.api) "on, port ${c.port}" else "off")
         line("live", "quality=${c.liveQuality} rate=${c.liveRate} sound=${c.liveAudio} listed as a camera=${c.camera}")
+        // Which kinds of things the assistant may do here and how it stands; what it did is in the log, by tool and never by what it was asked with.
+        line("assistant", (if (c.assistant) "on" else "off") + " without=${c.assistantOff.sorted().joinToString(",").ifEmpty { "nothing" }} state=${app.assist.state.value}")
         val runs = app.automations.runs.value
         val list = app.automations.list.value
         line("automations", list.size)

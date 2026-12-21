@@ -56,6 +56,8 @@ object Platform {
 
     val desktop: File by lazy { known(KnownFolders.FOLDERID_Desktop, "DESKTOP", "Desktop") }
 
+    val documents: File by lazy { known(KnownFolders.FOLDERID_Documents, "DOCUMENTS", "Documents") }
+
     private fun known(windows: com.sun.jna.platform.win32.Guid.GUID, linux: String, plain: String): File {
         val path = when (os) {
             Os.WINDOWS -> runCatching { Shell32Util.getKnownFolderPath(windows) }.getOrNull()

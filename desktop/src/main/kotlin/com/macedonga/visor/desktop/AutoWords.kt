@@ -31,6 +31,7 @@ object AutoWords {
         Auto.LIVE -> T.onLive
         Auto.LIVE_ENDED -> T.onLiveEnded
         Auto.STARTED -> T.onStarted
+        Auto.ASSISTANT -> T.onAssistant
         Auto.DAILY -> T.onDaily
         Auto.EVERY -> T.onEvery
         Auto.MANUAL -> T.byHand
@@ -74,6 +75,7 @@ object AutoWords {
         Auto.WEB -> T.doWeb
         Auto.IF -> T.doIf
         Auto.WAIT -> T.doWait
+        Auto.REPLY -> T.doReply
         Auto.END -> T.doEnd
         else -> kind
     }
@@ -112,6 +114,7 @@ object AutoWords {
     /** A value by the last part of its name: `file`, `battery`, `code`. */
     fun value(name: String): String = when (name) {
         "file" -> T.file
+        "text" -> T.fText
         "name" -> T.fName
         "folder" -> T.folder
         "type" -> T.fKind

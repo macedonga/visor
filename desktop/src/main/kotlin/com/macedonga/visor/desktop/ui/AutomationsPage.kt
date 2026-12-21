@@ -305,7 +305,7 @@ private fun problems(one: Automation, programs: MutableMap<String, Boolean>): Ma
             Auto.LINE -> if (field("file").isEmpty() || field("text").isEmpty()) T.needed else null
             Auto.SET -> if (field("key").isEmpty()) T.autoNoSetting else null
             Auto.USE -> if (field("serial").isEmpty()) T.needed else null
-            Auto.CLIPBOARD, Auto.NOTIFY -> if (field("text").isEmpty()) T.needed else null
+            Auto.CLIPBOARD, Auto.NOTIFY, Auto.REPLY -> if (field("text").isEmpty()) T.needed else null
             else -> null
         } ?: step.fields.values.firstNotNullOfOrNull { text ->
             Auto.TOKEN.findAll(text).firstNotNullOfOrNull { match ->
@@ -321,6 +321,8 @@ private fun problems(one: Automation, programs: MutableMap<String, Boolean>): Ma
         if (why != null) out[step.id] = why
     }
     for (trigger in one.triggers) if (trigger.kind == Auto.DAILY && runCatching { LocalTime.parse(trigger.text) }.isFailure) out[trigger.id] = T.needed
+    // The model goes by these words to know when to ask for it.
+    for (trigger in one.triggers) if (trigger.kind == Auto.ASSISTANT && trigger.text.isBlank()) out[trigger.id] = T.needed
     return out
 }
 
@@ -626,6 +628,7 @@ private fun TriggerRow(d: Draft, trigger: Trigger, wrong: Boolean, onChange: (Tr
                 Entry(trigger.text, { onChange(trigger.copy(text = it.trim())) }, "22:00", Modifier.padding(start = 12.dp).width(68.dp), wrong = wrong)
             }
             Auto.EVERY -> Choice(SPANS.map { it to AutoWords.span(it) }, trigger.number, true) { onChange(trigger.copy(number = it)) }
+            Auto.ASSISTANT -> Entry(trigger.text, { onChange(trigger.copy(text = it)) }, T.whatItDoes, Modifier.width(380.dp), wrong = wrong)
             Auto.SETTING -> PickPill(
                 trigger.text.takeIf { it.isNotEmpty() }?.let { d.settings[it]?.label ?: it } ?: T.anySetting,
                 listOf(null to (listOf(Pick("", T.anySetting)) + d.settingPicks(false))),
@@ -760,6 +763,7 @@ private fun icon(kind: String): ImageVector = when (kind) {
     Auto.WEB -> Icons.Globe
     Auto.IF -> Icons.Branch
     Auto.WAIT -> Icons.Clock
+    Auto.REPLY -> Icons.Glasses
     Auto.END -> Icons.Halt
     else -> Icons.Computer
 }
@@ -973,7 +977,7 @@ private fun summary(d: Draft, step: Step): String {
         Auto.LINE -> File(shown(field("file"))).name
         Auto.RUN -> File(field("program")).name
         Auto.OPEN -> middle(shown(field("target")), 40)
-        Auto.NOTIFY, Auto.CLIPBOARD -> shown(field("text"))
+        Auto.NOTIFY, Auto.CLIPBOARD, Auto.REPLY -> shown(field("text"))
         Auto.WEB -> field("method").ifEmpty { "POST" } + " " + (runCatching { java.net.URI(field("address").trim()).host }.getOrNull() ?: "")
         Auto.WAIT -> field("seconds").ifEmpty { "5" } + " " + T.seconds
         Auto.END -> if (field("as") == Auto.FAILED) T.autoFailedShort else ""
@@ -1044,7 +1048,7 @@ private fun ColumnScope.Fields(d: Draft, step: Step, depth: Int, onStep: (Step) 
             Setting(T.fTimeout) { Choice(LIMITS.map { it.toString() to limit(it) }, field("timeout", "60"), true) { set("timeout", it) } }
         }
         Auto.OPEN -> Value("target", T.fTarget, mono = true, must = true) { Browse("target", false) }
-        Auto.NOTIFY, Auto.CLIPBOARD -> Value("text", T.fText, must = true)
+        Auto.NOTIFY, Auto.CLIPBOARD, Auto.REPLY -> Value("text", T.fText, must = true)
         Auto.SOUND -> Value("file", T.file, hint = T.systemSound, mono = true) { Browse("file", false) }
         Auto.WEB -> {
             var more by remember(step.id) { mutableStateOf(false) }

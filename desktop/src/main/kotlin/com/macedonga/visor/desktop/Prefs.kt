@@ -46,6 +46,9 @@ data class Choices(
     val autoCheck: Boolean = true,
     /** The log holds the details until then: a day from when the person asked for them. */
     val detailedUntil: Long = 0,
+    /** The glasses' assistant may use this computer, but for the kinds of things in [assistantOff]. */
+    val assistant: Boolean = true,
+    val assistantOff: Set<String> = setOf(Assist.READ),
 )
 
 internal val Files_ = Json {

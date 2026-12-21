@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /** Everything that lives as long as the app does. With [fake], the phone is one made of nothing on this computer. */
-class App(val dir: File, fake: Boolean) {
+class App(val dir: File, fake: Boolean, desk: Desk = Desk.own) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val fakePhone = if (fake) FakePhone(dir).also { it.start() } else null
     val log = Log(File(dir, "logs"))
@@ -46,6 +46,7 @@ class App(val dir: File, fake: Boolean) {
     val live = LiveCamera(phone, camera, scope, log.area("live"))
     val local = Local(prefs, phone, importer, ledger, live, scope, log.area("api"))
     val automations = Automations(File(dir, "automations.json"), phone, importer, prefs, ledger, live, { local.liveAddress }, scope, log.area("auto"))
+    val assist = Assist(prefs, phone, importer, ledger, live, automations, scope, log.area("assist"), desk)
     val updates = Updates(Platform.version, scope, { prefs.value.value.autoCheck }, log.area("update"))
     val diagnostics = Diagnostics(this)
 
@@ -92,6 +93,7 @@ class App(val dir: File, fake: Boolean) {
             }
         }
         automations.start()
+        assist.start()
         local.start()
         updates.start()
     }
