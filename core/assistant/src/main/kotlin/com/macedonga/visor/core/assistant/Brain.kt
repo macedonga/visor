@@ -127,6 +127,8 @@ enum class CameraAction(val tool: String, val title: String, val help: String, v
 class Brain(
     private val store: AssistantConfigStore, private val diary: Diary, private val hub: McpHub, phone: Phone, private val appTools: AppTools,
     private val chatGpt: ChatGptPlan, handset: Handset,
+    /** What the model is told about the wearer's computers while none can be asked; empty while one can. */
+    private val computers: () -> String = { "" },
 ) {
     private val phoneTools = PhoneTools(phone)
     private val handsetTools = HandsetTools(handset) { messaging }
@@ -194,7 +196,7 @@ class Brain(
             " It is ${ZonedDateTime.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH))}." +
             (if (audience == Audience.GLASSES) " The glasses are set to ${locale.getDisplayLanguage(Locale.ENGLISH)}." else "") +
             memoryPrompt() +
-            phoneTools.prompt + handsetTools.prompt +
+            phoneTools.prompt + handsetTools.prompt + computers() +
             (if (canEnd) END_PROMPT else "") +
             turn.box.prompt +
             (if ((image != null || capturePhoto != null) && turn.box.tools.isNotEmpty()) PHOTO_PROMPT else "")
@@ -277,7 +279,7 @@ class Brain(
             " It is ${ZonedDateTime.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH))}." +
             " The glasses are set to ${locale.getDisplayLanguage(Locale.ENGLISH)}." +
             memoryPrompt() +
-            phoneTools.prompt + handsetTools.prompt +
+            phoneTools.prompt + handsetTools.prompt + computers() +
             box.prompt +
             (if ((hasCamera || capturePhoto != null) && box.tools.isNotEmpty()) PHOTO_PROMPT else "") +
             (if (note.isNotBlank()) " $note" else "") +

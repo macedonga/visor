@@ -78,6 +78,7 @@ import com.macedonga.visor.kit.protocol.VideoKind
 import com.macedonga.visor.kit.protocol.problem
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Routes
+import com.macedonga.visor.link.DesktopDoor
 import com.macedonga.visor.pairs.KnownPair
 import com.macedonga.visor.pairs.Looks
 import com.macedonga.visor.pairs.Pairs
@@ -263,7 +264,7 @@ class KitRoutes @Inject constructor(
             ready()
             motion.say(text)
         }
-        stream(Topics.ASSISTANT_TOOLS) { caller, offer -> tools.offer(caller.packageName, offer.tools) }
+        stream(Topics.ASSISTANT_TOOLS) { caller, offer -> tools.offer(caller.packageName, offer.tools, caller.uid == DesktopDoor.UID) }
         answer(Methods.ASSISTANT_TOOLS_ANSWER) { caller, answer -> tools.answer(caller.packageName, answer) }
         answer(Methods.ASSISTANT_HISTORY) { _, query -> conversations.history(query) }
         stream(Topics.ASSISTANT_TURNS) { _, _ -> conversations.turns() }

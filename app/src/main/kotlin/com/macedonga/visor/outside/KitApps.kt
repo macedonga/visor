@@ -171,15 +171,15 @@ class KitVoices @Inject constructor(
 /** The tools VDK apps offer the assistant's model, while they offer them, and the answers to their calls. */
 @Singleton
 class KitTools @Inject constructor(private val grants: KitGrants) : AppTools {
-    private class Offer(val app: String, val label: String, val tools: List<ToolSpec>, val calls: SendChannel<ToolCall>)
+    private class Offer(val app: String, val label: String, val tools: List<ToolSpec>, val calls: SendChannel<ToolCall>, val computer: Boolean)
 
     private class Waiting(val app: String, val answer: CompletableDeferred<ToolAnswer>)
 
     private val offers = CopyOnWriteArrayList<Offer>()
     private val waiting = ConcurrentHashMap<String, Waiting>()
 
-    /** [app]'s [tools] for as long as it collects their calls. */
-    fun offer(app: String, tools: List<ToolSpec>): Flow<ToolCall> = channelFlow {
+    /** [app]'s [tools] for as long as it collects their calls. A linked [computer] is named as the person named it. */
+    fun offer(app: String, tools: List<ToolSpec>, computer: Boolean = false): Flow<ToolCall> = channelFlow {
         for (tool in tools) {
             if (!NAME.matches(tool.name)) throw KitException(ErrorCode.INVALID_PARAMS, "The tool name \"${tool.name}\" does not fit $NAME.")
             if ((tool.schema as? JsonObject)?.get("type")?.jsonPrimitive?.contentOrNull != "object") {
@@ -187,10 +187,13 @@ class KitTools @Inject constructor(private val grants: KitGrants) : AppTools {
             }
         }
         if (tools.map { it.name }.toSet().size != tools.size) throw KitException(ErrorCode.INVALID_PARAMS, "Two tools share a name.")
-        val offer = Offer(app, grants.labelOf(app), tools, channel)
+        val offer = Offer(app, if (computer) app else grants.labelOf(app), tools, channel, computer)
         offers += offer
         awaitClose { offers -= offer }
     }
+
+    /** The names of the linked computers that offer tools now. */
+    fun computers(): Set<String> = offers.filter { it.computer && it.tools.isNotEmpty() }.mapTo(HashSet()) { it.app }
 
     fun answer(app: String, answer: ToolAnswer) {
         val call = waiting[answer.call]?.takeIf { it.app == app } ?: throw expired("call", answer.call)

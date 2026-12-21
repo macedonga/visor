@@ -93,6 +93,24 @@ class DesktopDoor @Inject constructor(
     /** The ids of the ones connected now. */
     val connected: StateFlow<Set<String>> = server.connected
 
+    /**
+     * What the assistant's model is told about the computers while none can be asked: nothing while one offers its
+     * tools. [offering] names the ones that do.
+     */
+    fun note(offering: Set<String>): String {
+        val linked = store.peers.value
+        val here = linked.filter { it.id in connected.value }
+        fun named(peers: List<Peer>, between: String) = peers.joinToString(between) { it.name }
+        return when {
+            linked.isEmpty() -> " No computer is connected to Visor. If the wearer asks for something on a computer, say that none is connected."
+            here.isEmpty() -> " The wearer's computer ${named(linked, " or ")} is not connected now: it is off, asleep, on another network, or " +
+                "Visor is closed on it. If they ask for something on it, say so briefly."
+            here.none { it.name in offering } -> " The wearer's computer ${named(here, " and ")} is connected but offers the assistant nothing: " +
+                "the assistant may be switched off in Visor's preferences on it. If they ask for something on it, say so briefly."
+            else -> ""
+        }
+    }
+
     /** A computer that just linked. */
     val linked: SharedFlow<Peer> = server.linked
 
@@ -250,7 +268,10 @@ class DesktopDoor @Inject constructor(
             "Pictures: ", "Fetch: ", "Settings: ", "Live: ", "Capture: ", "Camera: ",
         )
 
-        /** What a linked computer may do: see the glasses, switch pairs, bring captures over and change settings. */
-        val SCOPES: Set<Scope> = setOf(Scope.STATE, Scope.PAIRS, Scope.CAMERA, Scope.SETTINGS)
+        /**
+         * What a linked computer may do: see the glasses, switch pairs, bring captures over, change settings, and
+         * offer the assistant its tools.
+         */
+        val SCOPES: Set<Scope> = setOf(Scope.STATE, Scope.PAIRS, Scope.CAMERA, Scope.SETTINGS, Scope.ASSISTANT)
     }
 }
