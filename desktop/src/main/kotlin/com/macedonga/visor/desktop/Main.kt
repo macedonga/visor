@@ -26,6 +26,7 @@ import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberWindowState
 import com.macedonga.visor.core.design.VisorTheme
 import com.macedonga.visor.core.design.VisorTypography
+import com.macedonga.visor.desktop.stage.LiveStage
 import com.macedonga.visor.desktop.ui.Keys
 import com.macedonga.visor.desktop.ui.LocalKeys
 import com.macedonga.visor.desktop.ui.LocalScreen
@@ -64,6 +65,8 @@ fun main(args: Array<String>) {
 
     val app = App(dir, fake)
     app.start()
+    // The pair is drawn live: its model is read while the window comes up.
+    LiveStage.start(app.journal::add)
     val icon = BitmapPainter(Image.makeFromEncoded(App::class.java.getResourceAsStream("/icon.png")!!.use { it.readBytes() }).toComposeImageBitmap())
     val type = deskType()
 

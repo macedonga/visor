@@ -33,6 +33,9 @@ object Link {
     const val SETTINGS_TOPICS = "settings.topics"
     const val HOME = "home.state"
 
+    /** Asks for the pose of the pair on the phone's Home, or says it is no longer wanted: its params are a [HomeFollow]. */
+    const val HOME_FOLLOW = "home.follow"
+
     /** What the files channel serves. */
     const val LIBRARY_THUMB = "library.thumb"
     const val LIBRARY_OPEN = "library.open"
@@ -40,9 +43,12 @@ object Link {
     /** A notification from the phone: something changed, its params are a [Changed]. */
     const val CHANGED = "link.changed"
 
+    /** A notification from the phone to a computer that follows: one frame of the Home's pair, a [HomePose]. */
+    const val HOME_POSE = "home.pose"
+
     /** Every link method this build has, with its version. A change that breaks one adds a version. */
     val METHODS: Map<String, Int> = mapOf(
-        PING to 1, FORGET to 1, LIBRARY_LIST to 1, LIBRARY_FETCH to 1, SETTINGS_TOPICS to 1, HOME to 1, LIBRARY_THUMB to 1, LIBRARY_OPEN to 1,
+        PING to 1, FORGET to 1, LIBRARY_LIST to 1, LIBRARY_FETCH to 1, SETTINGS_TOPICS to 1, HOME to 1, HOME_FOLLOW to 1, LIBRARY_THUMB to 1, LIBRARY_OPEN to 1,
     )
 
     /** How long the phone waits for the computer whose code it read. */
@@ -135,6 +141,53 @@ data class HomeState(
     val battery: Int? = null,
     val case: Int? = null,
     val live: Boolean = false,
+    val charging: Boolean = false,
+    val caseCharging: Boolean = false,
+    /** The Home's numbers for the pair in use, as last read: megabytes free, volume from 0 to 100, degrees Celsius. */
+    val freeMb: Long? = null,
+    val volume: Int? = null,
+    val temperature: Double? = null,
+    /** How every pair sat when the phone last heard from it. */
+    val pairs: List<SeenPair> = emptyList(),
+)
+
+/** One pair as the phone last heard from it: what the kit's list of pairs does not say. */
+@Serializable
+data class SeenPair(
+    val serial: String,
+    val folded: Boolean = false,
+    val inCase: Boolean = false,
+    val freeMb: Long? = null,
+    val volume: Int? = null,
+    val temperature: Double? = null,
+)
+
+/** The params of [Link.HOME_FOLLOW]. */
+@Serializable
+data class HomeFollow(val on: Boolean)
+
+/**
+ * The params of [Link.HOME_POSE]: how the pair stands on the phone's Home in one frame, as its stage sums it, the
+ * tilt of the phone in the hand included. A computer that shows the same pair stands it the same way.
+ */
+@Serializable
+data class HomePose(
+    /** The frame's time on the phone's own clock, in milliseconds. */
+    val at: Long,
+    /** Each temple, 0 open to 1 folded, and how far the framing has followed them. */
+    val left: Float,
+    val right: Float,
+    val framing: Float,
+    /** Degrees about its rest: the turn, the lean and the roll. */
+    val yaw: Float,
+    val pitch: Float,
+    val roll: Float,
+    /** Metres off its spot, and stage widths out of the light. */
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val slide: Float = 0f,
+    /** The capture light, 0 to 1. */
+    val led: Float = 0f,
 )
 
 /** The phone turned the computer away. */

@@ -14,7 +14,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -81,6 +83,11 @@ class Importer(
 
     private val _missed = MutableStateFlow<List<Missed>>(emptyList())
     val missed: StateFlow<List<Missed>> = _missed.asStateFlow()
+
+    private val _saved = MutableSharedFlow<Pair<LibraryItem, File>>(extraBufferCapacity = 256)
+
+    /** Each file as it lands on this computer. */
+    val saved: SharedFlow<Pair<LibraryItem, File>> = _saved
 
     /** What the phone has and this computer does not, newest first. */
     val fresh: StateFlow<List<LibraryItem>> = combine(phone.library, ledger.marks) { items, marks ->
@@ -212,6 +219,7 @@ class Importer(
                     }
                 }
                 ledger.add(item, target)
+                _saved.tryEmit(item to target)
                 return null
             } catch (e: LinkRefused) {
                 // The phone no longer has it: deleted there since the list was read.

@@ -6,6 +6,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -34,6 +39,9 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.design.LightFrame
 import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.design.flashedCore
@@ -423,7 +431,7 @@ private fun filmsOf(variant: String, closing: Boolean): Films? {
 }
 
 /** How much the pair drifts on its own: asleep out of reach, restless while searching, calm when ready. The phone's. */
-private fun liveliness(mood: Mood): Float = when (mood) {
+internal fun liveliness(mood: Mood): Float = when (mood) {
     Mood.ABSENT, Mood.FAR -> 0.25f
     Mood.SEARCHING -> 1.3f
     Mood.CHARGING -> 0.45f
@@ -451,7 +459,7 @@ private object Pictures
 fun modelled(look: GlassesLook?): Boolean = look?.style?.lowercase()?.let { it in STYLES } ?: true
 
 /** [look]'s stills, best first: colour and lens, colour and tint, then the finish and tint every model has. */
-private fun variantsOf(look: GlassesLook?): List<String> {
+internal fun variantsOf(look: GlassesLook?): List<String> {
     val color = look?.color?.lowercase()
     val tint = lensTint(look?.lens)
     val finish = if (color?.startsWith("matte") == true) "matte" else "shiny"

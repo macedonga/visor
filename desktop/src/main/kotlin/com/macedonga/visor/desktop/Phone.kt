@@ -1,6 +1,7 @@
 package com.macedonga.visor.desktop
 
 import com.macedonga.visor.core.link.Changed
+import com.macedonga.visor.core.link.HomeFollow
 import com.macedonga.visor.core.link.HomeState
 import com.macedonga.visor.core.link.LibraryFetch
 import com.macedonga.visor.core.link.LibraryFetching
@@ -12,6 +13,7 @@ import com.macedonga.visor.core.link.LinkSession
 import com.macedonga.visor.core.link.LinkState
 import com.macedonga.visor.core.link.PhoneLink
 import com.macedonga.visor.core.link.SettingsTopics
+import com.macedonga.visor.desktop.stage.Follower
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.CaptureProgress
 import com.macedonga.visor.kit.protocol.GlassesPair
@@ -31,8 +33,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -84,6 +88,13 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
 
     /** Settings the person just changed, until the glasses confirm or the change is given up. */
     val wanted: StateFlow<Map<String, String>> = _wanted.asStateFlow()
+
+    /** The pair on the phone's Home, frame by frame, while [watch] asks for it. */
+    val poses = Follower()
+    private val watching = MutableStateFlow(0)
+
+    /** Asks the phone how the pair on its Home stands, for as long as the Home here shows that pair. */
+    fun watch(on: Boolean) = watching.update { (it + if (on) 1 else -1).coerceAtLeast(0) }
 
     val session: LinkSession? get() = (state.value as? LinkState.Connected)?.session
 
@@ -140,6 +151,17 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope) {
                 session.events(Topics.CAPTURES_FAILED).collect { f ->
                     _arriving.update { it - f.id }
                     _failed.update { it + f.id }
+                }
+            }
+        }
+        if (session.serves(Link.HOME_FOLLOW)) {
+            launch { session.poses.collect { poses.add(it, System.nanoTime()) } }
+            launch {
+                var told = false
+                watching.map { it > 0 }.distinctUntilChanged().collect { on ->
+                    if (on != told) quietly { session.call(Link.HOME_FOLLOW, JSON.encodeToJsonElement(HomeFollow.serializer(), HomeFollow(on))) }
+                    told = on
+                    if (!on) poses.clear()
                 }
             }
         }

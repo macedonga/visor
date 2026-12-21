@@ -1,7 +1,9 @@
 package com.macedonga.visor.desktop.fake
 
 import com.macedonga.visor.core.link.Changed
+import com.macedonga.visor.core.link.HomePose
 import com.macedonga.visor.core.link.HomeState
+import com.macedonga.visor.core.link.SeenPair
 import com.macedonga.visor.core.link.Library
 import com.macedonga.visor.core.link.LibraryFile
 import com.macedonga.visor.core.link.LibraryItem
@@ -42,6 +44,8 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.imageio.ImageIO
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -58,15 +62,23 @@ class FakePhone(dir: File) {
             Link.SETTINGS_TOPICS to { _: JsonElement? -> Json.encodeToJsonElement(SettingsTopics.serializer(), TOPICS) },
             Link.HOME to { _: JsonElement? -> Json.encodeToJsonElement(HomeState.serializer(), home) },
         ),
-        app = "fake", name = { "Fake phone" },
+        app = "fake", name = { "Fake phone" }, poses = true,
     )
 
     /** What the fake phone's Home says of the glasses. Setting it tells the computers. */
-    var home = HomeState("connected", closed = false, battery = 82, case = 64, live = true)
+    var home = HomeState(
+        "connected", closed = false, battery = 82, case = 64, live = true, freeMb = 24_310, volume = 60, temperature = 31.4,
+        pairs = listOf(SeenPair(SECOND, folded = true, inCase = true, freeMb = 11_020, volume = 35, temperature = 24.0)),
+    )
         set(value) {
             field = value
             server.changed(Changed.HOME)
         }
+
+    // A second pair, away in its case, so the list of pairs has something to pick.
+    init {
+        visor.pairs.add(SECOND, "Sunglasses")
+    }
 
     // Any free port the first time, then the same one: a real phone's door does not move either.
     private var port = 0
@@ -76,6 +88,36 @@ class FakePhone(dir: File) {
     fun start() {
         server.start(port, InetAddress.getLoopbackAddress())
         port = server.port
+        if (hand == null) hand = Thread(::hold, "fake-hand").apply { isDaemon = true }.also { it.start() }
+    }
+
+    private var hand: Thread? = null
+
+    /** Makes the fake phone stop sending the pose of its pair, as a phone whose Home is not on screen does. */
+    @Volatile
+    var away = false
+
+    // The pair on the fake Home, as a phone held in a hand shows it: temples as the Home says, a slow drift, and the
+    // lean and slide a tilted phone gives, large enough to tell from the computer's own drift.
+    private fun hold() {
+        var fold = 1f
+        val start = System.nanoTime()
+        while (true) {
+            Thread.sleep(16)
+            if (!server.following.value || away) continue
+            val now = System.nanoTime()
+            val t = (now - start) / 1e9
+            fold += ((if (home.closed) 1f else 0f) - fold) * 0.12f
+            val side = (14 * sin(t * 1.9)).toFloat()
+            val forward = (9 * sin(t * 1.3 + 1.0)).toFloat()
+            server.pose(
+                HomePose(
+                    at = now / 1_000_000, left = fold, right = fold, framing = fold,
+                    yaw = -side * 0.55f + (2.2 * sin(t * 2 * PI / 13.7)).toFloat(), pitch = forward * 0.3f, roll = (0.5 * sin(t * 2 * PI / 12.1)).toFloat(),
+                    x = -side * 0.00028f, y = forward * 0.00012f,
+                ),
+            )
+        }
     }
 
     fun stop() = server.stop()
@@ -84,6 +126,7 @@ class FakePhone(dir: File) {
     fun read(code: LinkCode) = server.offer(code)
 
     private companion object {
+        const val SECOND = "FAKE-SECOND-PAIR"
         val TOPICS = SettingsTopics(
             product = null,
             topics = listOf(

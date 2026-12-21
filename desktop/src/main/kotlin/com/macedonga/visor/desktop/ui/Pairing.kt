@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +44,7 @@ fun Pairing(app: App) {
     LaunchedEffect(code) { app.link.pair(code) }
     val light = remember { LightFrame() }
     AnimateLight(light, ghostLook(Visor.colors))
+    val left by app.link.left.collectAsState()
 
     Box(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
         LightPool(light, Offset(0.5f, 0.02f), Size(0.5f, 0.2f), Size(0.001f, 0.001f), Modifier.fillMaxWidth().aspectRatio(2f))
@@ -50,6 +53,8 @@ fun Pairing(app: App) {
                 Code(code.url(), Modifier.size(248.dp))
             }
             Column(Modifier.width(340.dp)) {
+                // Sent back here by the phone: said, so the code is not a surprise.
+                if (left != null) Text(T.unlinkedOnPhone, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(bottom = 10.dp))
                 Text(T.pairTitle, style = Visor.type.display, color = Visor.colors.textPrimary)
                 Gap(28.dp)
                 for ((i, step) in listOf(T.pairStep1, T.pairStep2, T.pairStep3).withIndex()) {

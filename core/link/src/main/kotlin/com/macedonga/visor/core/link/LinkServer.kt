@@ -53,6 +53,8 @@ class LinkServer(
     private val app: String,
     private val name: () -> String,
     private val log: (String) -> Unit = {},
+    /** The app gives the pose of the Home's pair ([pose]) while [following] says a computer wants it. */
+    private val poses: Boolean = false,
 ) {
     /** A code the phone read, and until when it waits for that computer. */
     class Offer(val code: LinkCode, val until: Long)
@@ -88,6 +90,11 @@ class LinkServer(
 
     /** How many files are on their way out. The phone keeps its Wi-Fi awake while this is above zero. */
     val moving: StateFlow<Int> = _moving
+
+    private val _following = MutableStateFlow(false)
+
+    /** A connected computer shows the Home's pair and wants its pose, frame by frame. */
+    val following: StateFlow<Boolean> = _following
 
     val running: Boolean get() = server != null
     val port: Int get() = server?.localPort ?: 0
@@ -152,6 +159,13 @@ class LinkServer(
     fun changed(what: String) {
         val line = """{"jsonrpc":"2.0","method":"${Link.CHANGED}","params":${encode(Changed.serializer(), Changed(what))}}"""
         open.forEach { it.send?.invoke(line) }
+    }
+
+    /** One frame of the Home's pair, for the computers that follow it. A computer that is behind misses the frame. */
+    fun pose(pose: HomePose) {
+        if (!_following.value) return
+        val line = """{"jsonrpc":"2.0","method":"${Link.HOME_POSE}","params":${encode(HomePose.serializer(), pose)}}"""
+        open.forEach { if (it.following) it.passing?.invoke(line) }
     }
 
     private fun accept(socket: ServerSocket, context: SSLContext) {
@@ -220,7 +234,11 @@ class LinkServer(
         val proof = greeting.proof
         if (proof == null) {
             val known = store.peer(greeting.id)?.takeIf { it.holds(theirs) }
-                ?: return refuse(Refusal.NOT_LINKED, "This computer is not linked with the phone.")
+            if (known == null) {
+                // A computer removed on the phone hears it here, once.
+                if (store.gone.value.any { it.id == greeting.id && it.holds(theirs) }) store.told(greeting.id)
+                return refuse(Refusal.NOT_LINKED, "This computer is not linked with the phone.")
+            }
             answer()
             store.seen(known.id, name = clean(greeting.name), app = greeting.app.take(32), os = greeting.os.take(16))
             return store.peer(known.id)
@@ -265,6 +283,8 @@ class LinkServer(
         val session = JsonRpcSession(dispatcher, caller(peer), send) { connection.close() }
         writer.start()
         connection.send = send
+        // A frame is worth nothing late: it goes only when the line is keeping up.
+        connection.passing = { line -> if (!wire.closed && queue.size < BEHIND) queue.offer(line) }
         refresh()
         log("${peer.name} connected")
         try {
@@ -277,6 +297,8 @@ class LinkServer(
             }
         } finally {
             connection.send = null
+            connection.passing = null
+            connection.following = false
             session.end()
             writer.interrupt()
             log("${peer.name} disconnected")
@@ -294,6 +316,7 @@ class LinkServer(
         val answer: suspend (JsonElement?) -> JsonElement = when (method) {
             Link.PING -> { _ -> EMPTY }
             Link.FORGET -> { _ -> forget(peer) }
+            Link.HOME_FOLLOW -> if (poses) { params -> follow(connection, params) } else return false
             Link.LIBRARY_LIST -> ::list
             Link.LIBRARY_FETCH -> ::fetch
             else -> answers[method] ?: return false
@@ -314,6 +337,12 @@ class LinkServer(
             send(reply)
         }
         return true
+    }
+
+    private fun follow(connection: Connection, params: JsonElement?): JsonElement {
+        connection.following = params?.let { LinkJson.decodeFromJsonElement(HomeFollow.serializer(), it) }?.on == true
+        refresh()
+        return EMPTY
     }
 
     private suspend fun list(params: JsonElement?): JsonElement {
@@ -406,11 +435,12 @@ class LinkServer(
         wire.send(encode(BlobHeader.serializer(), BlobHeader(request.id, refusal = Refusal(code, message))))
 
     private fun served(): Map<String, Int> = Link.METHODS.filterKeys {
-        it !in FROM_APP || it in answers
+        if (it == Link.HOME_FOLLOW) poses else it !in FROM_APP || it in answers
     } + answers.keys.filter { it !in Link.METHODS }.associateWith { 1 }
 
     private fun refresh() {
         _connected.value = open.filter { it.send != null }.mapNotNull { it.peer }.toSet()
+        _following.value = open.any { it.send != null && it.following }
     }
 
     private class Connection(val wire: Wire) {
@@ -426,6 +456,14 @@ class LinkServer(
         @Volatile
         var sending = false
 
+        /** Sends a line only when few wait before it. Set while this is a JSON-RPC connection. */
+        @Volatile
+        var passing: ((String) -> Unit)? = null
+
+        /** The computer asked for the pose of the Home's pair. */
+        @Volatile
+        var following = false
+
         fun close() {
             job.cancel()
             wire.close()
@@ -437,6 +475,7 @@ class LinkServer(
         const val MAX_CONNECTIONS = 24
         const val MAX_MISSES = 5
         const val QUEUE = 2048
+        const val BEHIND = 8
         const val CHUNK = 64 * 1024
         const val MIN_THUMB = 64
         const val MAX_THUMB = 2048

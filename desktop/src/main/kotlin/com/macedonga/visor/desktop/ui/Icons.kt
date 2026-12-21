@@ -28,6 +28,9 @@ object Icons {
         "M20.3 12.2l1.3-2.6",
     )
     val Phone = icon("M8.5 3.5h7A1.5 1.5 0 0 1 17 5v14a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19V5a1.5 1.5 0 0 1 1.5-1.5z", "M10.8 17.6h2.4")
+    val Computer = icon("M5 5.5h14A1.5 1.5 0 0 1 20.5 7v8.5A1.5 1.5 0 0 1 19 17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z", "M9 20h6", "M12 17v3")
+    val Bolt = icon("M13 3.5L6.5 13.2h4.6l-.9 7.3 6.5-9.7h-4.6z")
+    val UpDown = icon("M8.5 9.5L12 6l3.5 3.5", "M8.5 14.5L12 18l3.5-3.5")
     val Chevron = icon("M10 6.5l5.5 5.5-5.5 5.5")
     val ChevronDown = icon("M6.5 10l5.5 5.5 5.5-5.5")
     val Check = icon("M5.5 12.5l4.2 4.2 8.8-9.4")
@@ -49,6 +52,11 @@ object Icons {
     val Download = icon("M12 4.5v10.5", "M7.5 11l4.5 4.5 4.5-4.5", "M5 19.5h14")
     val Folder = icon("M4.5 7A1.5 1.5 0 0 1 6 5.5h3.6l2 2.2H18A1.5 1.5 0 0 1 19.5 9.2V17a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 17z")
     val Pin = icon("M9 4.5h6l-.8 5 2.8 3.2H7l2.8-3.2z", "M12 12.7V20")
+    val Code = icon("M9 7.5L4.5 12 9 16.5", "M15 7.5l4.5 4.5-4.5 4.5")
+    val More = icon(
+        "M6 12m-.7 0a.7 .7 0 1 0 1.4 0a.7 .7 0 1 0-1.4 0", "M12 12m-.7 0a.7 .7 0 1 0 1.4 0a.7 .7 0 1 0-1.4 0",
+        "M18 12m-.7 0a.7 .7 0 1 0 1.4 0a.7 .7 0 1 0-1.4 0",
+    )
 
     private fun icon(vararg paths: String): ImageVector = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
         .apply {

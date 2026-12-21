@@ -1,6 +1,7 @@
 link 1
 oldest 1
 port 7334
+method home.follow 1
 method home.state 1
 method library.fetch 1
 method library.list 1
@@ -77,6 +78,39 @@ type SettingNote
   label String? optional
   note String? optional
   invert Boolean optional
+type HomeState
+  mood String
+  closed Boolean optional
+  battery Int? optional
+  case Int? optional
+  live Boolean optional
+  charging Boolean optional
+  caseCharging Boolean optional
+  freeMb Long? optional
+  volume Int? optional
+  temperature Double? optional
+  pairs ArrayList optional
+type SeenPair
+  serial String
+  folded Boolean optional
+  inCase Boolean optional
+  freeMb Long? optional
+  volume Int? optional
+  temperature Double? optional
+type HomeFollow
+  on Boolean
+type HomePose
+  at Long
+  left Float
+  right Float
+  framing Float
+  yaw Float
+  pitch Float
+  roll Float
+  x Float optional
+  y Float optional
+  slide Float optional
+  led Float optional
 type BlobRequest
   id Long
   get String
