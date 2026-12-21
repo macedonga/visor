@@ -214,7 +214,16 @@ fun Gallery(app: App, shown: String?, covered: Boolean, onOpen: (String) -> Unit
                 }
             }
             when {
-                library == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { if (online) Spinner(18.dp, Visor.colors.textSecondary) }
+                // Nothing known and nothing here yet: the list is on its way, or the phone is away and can be asked.
+                library == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    val asking = held(app.link.asking.collectAsState().value)
+                    val phone = (state as? LinkState.Searching)?.phone?.name ?: (state as? LinkState.Refused)?.phone?.name
+                    if (online) Spinner(18.dp, Visor.colors.textSecondary)
+                    else if (phone != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(T.phoneAway.fill(phone), style = Visor.type.body, color = Visor.colors.textSecondary)
+                        Pill(T.tryAgain, { app.link.ask() }, Modifier.padding(top = 16.dp), quiet = true, busy = asking)
+                    }
+                }
                 items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(T.galleryEmpty, style = Visor.type.body, color = Visor.colors.textSecondary)
                 }

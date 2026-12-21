@@ -103,5 +103,28 @@ class Ledger(private val file: File) {
         runCatching { save(file, Files_.encodeToString(Kept.serializer(), Kept(_marks.value))) }
     }
 
+    /**
+     * What this computer holds, as the items they were, newest first: a gallery for before the phone has said
+     * anything. A mark says a file's name, size and time, and no more: a live photo comes back as a photo.
+     */
+    fun local(): List<LibraryItem> {
+        val keys = HashMap<String, String>()
+        val prints = HashMap<String, MatchResult>()
+        for ((mark, path) in _marks.value) PRINT.matchEntire(mark)?.let { prints[path] = it } ?: run { keys[path] = mark }
+        return prints.map { (path, print) ->
+            val (name, size, time) = print.destructured
+            val kind = name.substringAfterLast('.', "").lowercase()
+            LibraryItem(
+                keys[path] ?: print.value, if (kind in VIDEOS) LibraryItem.VIDEO else LibraryItem.PHOTO, time.toLong(), name,
+                if (kind in VIDEOS) "video/mp4" else if (kind == "heic") "image/heic" else "image/jpeg", size.toLong(),
+            )
+        }.sortedByDescending { it.time }
+    }
+
     private fun print(item: LibraryItem) = "${item.name}|${item.size}|${item.time}"
+
+    private companion object {
+        val PRINT = Regex("""(.*)\|(\d+)\|(-?\d+)""")
+        val VIDEOS = setOf("mp4", "mov", "m4v")
+    }
 }

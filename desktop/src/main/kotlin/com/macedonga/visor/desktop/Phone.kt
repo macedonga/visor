@@ -50,9 +50,13 @@ import java.io.IOException
 /**
  * What the phone says, kept for the screens. The phone holds the truth: every connection starts from a full read and
  * then follows the phone's topics, and what was read stays on show, marked as old, while the phone is away. It is
- * kept in [file] too, so a start without the phone shows what it last said and not nothing.
+ * kept in [file] too, so a start without the phone shows what it last said and not nothing. With nothing kept, the
+ * gallery starts from [here]: what this computer already holds.
  */
-class Phone(private val link: PhoneLink, private val scope: CoroutineScope, private val file: File? = null) {
+class Phone(
+    private val link: PhoneLink, private val scope: CoroutineScope, private val file: File? = null,
+    here: () -> List<LibraryItem> = { emptyList() },
+) {
     val state: StateFlow<LinkState> = link.state
 
     @Serializable
@@ -90,9 +94,9 @@ class Phone(private val link: PhoneLink, private val scope: CoroutineScope, priv
     /** What the phone's Home says of the glasses. Null for a phone that does not say. */
     val home: StateFlow<HomeState?> = _home.asStateFlow()
 
-    private val _library = MutableStateFlow(last?.library)
+    private val _library = MutableStateFlow(last?.library ?: here().takeIf { it.isNotEmpty() && link.phone != null })
 
-    /** The phone's gallery, newest first. Null until it was read once. */
+    /** The phone's gallery, newest first. Null until it was read once and this computer holds nothing. */
     val library: StateFlow<List<LibraryItem>?> = _library.asStateFlow()
 
     private val _arriving = MutableStateFlow<Map<String, CaptureProgress>>(emptyMap())

@@ -29,7 +29,7 @@ class App(dir: File, fake: Boolean) {
     // The fake phone's drawings stay out of the person's pictures.
     val prefs = if (fake) Prefs(File(dir, "prefs.json"), File(dir, "Pictures")) else Prefs(File(dir, "prefs.json"))
     val ledger = Ledger(File(dir, "imported.json"))
-    val phone = Phone(link, scope, File(dir, "last.json"))
+    val phone = Phone(link, scope, File(dir, "last.json"), ledger::local)
     val importer = Importer(phone, dialer, prefs, ledger, scope)
     val thumbs = Thumbs(phone, dialer, ledger, if (fake) File(dir, "thumbs") else File(Platform.cache, "thumbs"), scope)
     val views = Views(phone, dialer, ledger, if (fake) File(dir, "cache") else File(Platform.cache, "view"))
