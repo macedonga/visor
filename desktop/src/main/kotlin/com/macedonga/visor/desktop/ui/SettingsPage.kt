@@ -41,6 +41,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -429,7 +430,7 @@ private fun SettingRow(app: App, setting: GlassesSetting, note: SettingNote?, wa
                         val default = setting.default
                         if (moved && hovered && open && wanted == null && default != null && trouble == null && !typing.busy) {
                             Pill(T.reset, {
-                                typing.draft = null
+                                typing.clear()
                                 write(default)
                             }, Modifier.padding(end = 12.dp), quiet = true, small = true)
                         }
@@ -450,9 +451,20 @@ private fun SettingRow(app: App, setting: GlassesSetting, note: SettingNote?, wa
 /** What is typed into a setting's field and is not on the glasses yet, and how its last write went. */
 private class Typing {
     var draft by mutableStateOf<TextFieldValue?>(null)
+
+    // What the glasses had when the typing began. Only a text that differs from it is written: a field that was
+    // clicked and left must not put back a value that changed elsewhere in the meantime.
+    var base: String? = null
     var problem by mutableStateOf<String?>(null)
     var failed by mutableStateOf(false)
     var busy by mutableStateOf(false)
+
+    fun clear() {
+        draft = null
+        base = null
+        problem = null
+        failed = false
+    }
 }
 
 // Written by hand: words, or a number with no two ends to slide between.
@@ -502,18 +514,14 @@ private fun ValueField(app: App, setting: GlassesSetting, value: String?, open: 
         }
     }
 
-    fun forget() {
-        typing.draft = null
-        typing.problem = null
-        typing.failed = false
-    }
+    fun changed() = typing.draft?.let { it.text != (typing.base ?: saved) } == true
     // [asked] by Enter or the way to try again. Leaving the field writes too, but never sends again by itself
     // what was already turned away.
     fun commit(asked: Boolean = true) {
         val text = typing.draft?.text ?: return
         if (typing.busy || typing.failed && !asked) return
         // Nothing new, or a number rubbed out: an empty text is a value, an empty number is not.
-        if (text == saved || number && text.isBlank()) return forget()
+        if (!changed() || text == saved || number && text.isBlank()) return typing.clear()
         val (plain, problem) = checked(setting, text)
         typing.problem = problem
         if (problem != null) return
@@ -523,7 +531,11 @@ private fun ValueField(app: App, setting: GlassesSetting, value: String?, open: 
         app.scope.launch {
             val done = app.phone.set(setting.key, plain)
             typing.busy = false
-            if (done) typing.draft = null else typing.failed = true
+            if (!done) typing.failed = true else {
+                // Written: what is in the field is what the glasses have, and the cursor stays where it was.
+                typing.base = plain
+                if (typing.draft?.text == text && plain != text) typing.draft = TextFieldValue(plain, TextRange(plain.length))
+            }
         }
     }
     // Up and down change what is typed by one in its last place, ten with Shift. Nothing is written yet.
@@ -531,7 +543,9 @@ private fun ValueField(app: App, setting: GlassesSetting, value: String?, open: 
         val now = (typing.draft?.text ?: saved).trim().replace(',', '.').toBigDecimalOrNull() ?: return
         val places = if (setting.kind == SettingKind.INT) 0 else now.scale().coerceAtLeast(0)
         val next = now.add(BigDecimal(by).movePointLeft(places)).toPlainString()
-        forget()
+        if (typing.draft == null) typing.base = saved
+        typing.problem = null
+        typing.failed = false
         typing.draft = TextFieldValue(next, TextRange(next.length))
     }
     if (focused) {
@@ -540,7 +554,7 @@ private fun ValueField(app: App, setting: GlassesSetting, value: String?, open: 
             when (event.key) {
                 Key.Enter, Key.NumPadEnter -> commit()
                 // First back to what the glasses have, then out of the field.
-                Key.Escape -> if ((typing.draft?.text ?: saved) != saved || typing.problem != null || typing.failed) forget() else focus.clearFocus()
+                Key.Escape -> if (changed() || typing.problem != null || typing.failed) typing.clear() else focus.clearFocus()
                 Key.DirectionUp -> if (number) step(if (event.isShiftPressed) 10 else 1) else return@KeyLayer false
                 Key.DirectionDown -> if (number) step(if (event.isShiftPressed) -10 else -1) else return@KeyLayer false
                 else -> return@KeyLayer false
@@ -548,12 +562,12 @@ private fun ValueField(app: App, setting: GlassesSetting, value: String?, open: 
             true
         }
     }
-    DisposableEffect(Unit) {
-        onDispose {
-            if (place.bounds == bounds) place.bounds = null
-            commit(asked = false)
-        }
+    // Leaving the page is leaving the field. Kept current: the first drawing's own would write against an old value.
+    val leave by rememberUpdatedState {
+        if (focused) place.bounds = null
+        commit(asked = false)
     }
+    DisposableEffect(Unit) { onDispose { leave() } }
 
     val bad = typing.problem != null || typing.failed
     val shape = RoundedCornerShape(8.dp)
@@ -567,6 +581,7 @@ private fun ValueField(app: App, setting: GlassesSetting, value: String?, open: 
             value = typing.draft ?: TextFieldValue(saved),
             onValueChange = { next ->
                 val edited = next.text != (typing.draft?.text ?: saved)
+                if (typing.draft == null) typing.base = saved
                 typing.draft = next
                 if (edited) {
                     typing.failed = false
@@ -598,8 +613,8 @@ private fun ValueField(app: App, setting: GlassesSetting, value: String?, open: 
                     if (it.isFocused) place.bounds = bounds
                     if (focused && !it.isFocused) {
                         place.bounds = null
-                        // The window going behind another is not leaving the field.
-                        if (window.isWindowFocused) commit(asked = false)
+                        // The window going behind another is not leaving the field: nothing is written then.
+                        if (window.isWindowFocused) commit(asked = false) else if (!changed()) typing.clear()
                     }
                     focused = it.isFocused
                 },
