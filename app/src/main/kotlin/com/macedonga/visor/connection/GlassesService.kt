@@ -202,7 +202,7 @@ class GlassesService : Service() {
             holdLe()
             notePlaces(this, scope, connection, media.places)
             importOnItsOwn(this, scope, connection, media, importChoice)
-            keepAssistantConfig(scope, connection, glassesConfig, glassesSettings, assistantConfig, log)
+            keepAssistantConfig(this, scope, connection, glassesConfig, glassesSettings, assistantConfig, log)
             developer.keep(scope)
             keepCameraInLine(scope, glassesSettings, assistantConfig, log)
             keepMuseWithWakeWord(scope, glassesSettings, log)
