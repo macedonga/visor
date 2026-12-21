@@ -37,8 +37,11 @@ class App(dir: File, fake: Boolean) {
     val camera = Camera(prefs, dir, scope, journal::add)
     val live = LiveCamera(phone, camera, scope, journal::add)
     val local = Local(prefs, phone, importer, ledger, live, scope, journal::add)
-    val automations = Automations(File(dir, "automations.json"), phone, importer, prefs, ledger, scope, journal::add)
+    val automations = Automations(File(dir, "automations.json"), phone, importer, prefs, ledger, live, { local.liveAddress }, scope, journal::add)
     val updates = Updates(Platform.version, scope)
+
+    /** What stands between the person and leaving a page with work not kept. */
+    val leave = Leave()
 
     fun start() {
         journal.add("Visor ${Platform.version} on ${System.getProperty("os.name")}, as ${Platform.computerName}")
@@ -88,4 +91,12 @@ class App(dir: File, fake: Boolean) {
         const val FAKE_READS_MS = 2_500L
         const val WAKE_TICK_MS = 2_000L
     }
+}
+
+/**
+ * A page with work not kept answers here before the person is taken elsewhere. It says true when it has asked them,
+ * and goes on with what it was handed once they have answered.
+ */
+class Leave {
+    var ask: ((then: () -> Unit) -> Boolean)? = null
 }

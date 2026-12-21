@@ -103,6 +103,14 @@ class Ledger(private val file: File) {
         runCatching { save(file, Files_.encodeToString(Kept.serializer(), Kept(_marks.value))) }
     }
 
+    /** A file that was imported went from [from] to [to]: its marks follow it. */
+    @Synchronized
+    fun moved(from: File, to: File) {
+        if (_marks.value.none { it.value == from.path }) return
+        _marks.update { marks -> marks.mapValues { if (it.value == from.path) to.path else it.value } }
+        runCatching { save(file, Files_.encodeToString(Kept.serializer(), Kept(_marks.value))) }
+    }
+
     /**
      * What this computer holds, as the items they were, newest first: a gallery for before the phone has said
      * anything. A mark says a file's name, size and time, and no more: a live photo comes back as a photo.

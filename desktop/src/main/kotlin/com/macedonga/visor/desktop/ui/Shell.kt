@@ -119,8 +119,11 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
     val screen = LocalScreen.current
     val scope = rememberCoroutineScope()
     fun go(to: Page) {
-        viewing = null
-        page = to
+        val move = {
+            viewing = null
+            page = to
+        }
+        if (to == page || app.leave.ask?.invoke(move) != true) move()
     }
     // The window's own keys, wherever the focus is.
     KeyLayer { event ->

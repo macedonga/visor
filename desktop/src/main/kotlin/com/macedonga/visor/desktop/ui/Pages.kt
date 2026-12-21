@@ -266,7 +266,7 @@ internal fun middle(path: String, most: Int): String {
 }
 
 /** The system's own folder dialog where Java has one, else Swing's. Blocks until the person answers. */
-private fun pickFolder(from: File): File? {
+internal fun pickFolder(from: File): File? {
     if (Platform.os == Os.MAC) {
         System.setProperty("apple.awt.fileDialogForDirectories", "true")
         try {

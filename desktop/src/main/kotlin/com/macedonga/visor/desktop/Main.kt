@@ -140,7 +140,7 @@ fun main(args: Array<String>) {
         if (open) {
             // Closing leaves Visor running when the person keeps it so: it goes on linking, importing and serving.
             // Without a tray, opening Visor again brings the window back.
-            val close = {
+            val shut = {
                 if (choices.stays) {
                     open = false
                     // Said once, the first time ever: a new icon in the tray is easily not seen.
@@ -150,6 +150,8 @@ fun main(args: Array<String>) {
                     }
                 } else quit()
             }
+            // Work not kept is asked about first.
+            val close = { if (app.leave.ask?.invoke(shut) != true) shut() }
             val closing by rememberUpdatedState(close)
             val keys = remember { Keys() }
             // Full screen goes back to how the window was, maximized or not.

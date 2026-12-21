@@ -1,5 +1,10 @@
 package com.macedonga.visor.desktop.ui
 
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -147,6 +152,18 @@ fun TitleText(text: String, modifier: Modifier = Modifier) {
         text, style = Visor.type.display, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true),
     )
+}
+
+/** A page's title where it is written: the same type on the same line, with [hint] grey while it is empty. */
+@Composable
+fun TitleField(text: String, onText: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+    Box(modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true)) {
+        if (text.isEmpty()) Text(hint, style = Visor.type.display, color = Visor.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicTextField(
+            text, onText, Modifier.fillMaxWidth(), singleLine = true,
+            textStyle = Visor.type.display.copy(color = Visor.colors.textPrimary), cursorBrush = SolidColor(Visor.colors.textPrimary),
+        )
+    }
 }
 
 /**
@@ -594,11 +611,22 @@ fun Page(
     phone: App? = null,
     back: (() -> Unit)? = null,
     scrolls: Boolean = true,
+    // What tells this place from another, when its title is not it: a page whose title is being written.
+    place: Any = title,
+    // With this the title is written in place, and [unnamed] stands grey where nothing is written yet.
+    rename: ((String) -> Unit)? = null,
+    unnamed: String = "",
     trailing: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Each place starts at its top.
-    val scroll = androidx.compose.runtime.key(title) { rememberScrollState() }
+    val scroll = androidx.compose.runtime.key(place) { rememberScrollState() }
+    if (back != null) KeyLayer { event ->
+        if (event.type == KeyEventType.KeyDown && event.isAltPressed && event.key == Key.DirectionLeft) {
+            back()
+            true
+        } else false
+    }
     val typed = LocalTyped.current
     val focus = LocalFocusManager.current
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -622,7 +650,7 @@ fun Page(
                     Box(Modifier.width(Frame.HANG)) {
                         if (back != null) RoundIcon(Icons.Back, T.back, back, size = 30.dp, tint = Visor.colors.textSecondary, keys = "Alt ←")
                     }
-                    TitleText(title, Modifier.weight(1f))
+                    if (rename != null) TitleField(title, rename, unnamed, Modifier.weight(1f)) else TitleText(title, Modifier.weight(1f))
                     Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = trailing)
                 }
                 Column(Modifier.padding(start = Frame.HANG).then(if (scrolls) Modifier else Modifier.fillMaxHeight())) {
