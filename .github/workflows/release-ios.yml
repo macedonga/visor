@@ -1,0 +1,165 @@
+# Builds the iPhone app for an iPhone version tag (ios-v1.2.3) and publishes it as a GitHub release of its own.
+# Run it by hand for a draft release of the branch it runs on.
+#
+# The IPA is not signed: AltStore, SideStore or Sideloadly sign it with the Apple account of whoever installs it.
+# The release is never the latest one, since the phone and the computer read releases/latest for their own updates.
+# visor-site reads these releases, and the .ipa.json next to each IPA, to write visor.macedonga.com/altstore.json.
+#
+# Secrets: Meta's app tokens VISOR_META_HW_TOKEN, VISOR_META_AR_TOKEN and VISOR_META_FRL_TOKEN (README, Build from source).
+name: Release for iPhone
+
+on:
+  push:
+    tags: ["ios-v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version for the draft release, without the ios-v (for example 0.2.0)"
+        required: true
+
+permissions:
+  contents: write
+  # Build provenance for the IPA.
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-ios
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Work out the version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            name="${GITHUB_REF_NAME#ios-v}"
+            draft=false
+          else
+            name="$INPUT_VERSION"
+            draft=true
+          fi
+          if ! [[ "$name" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "error: '$name' is not a version like 1.2.3 or 1.2.3-beta.1" >&2
+            exit 1
+          fi
+          if (( BASH_REMATCH[2] > 99 || BASH_REMATCH[3] > 99 )); then
+            echo "error: minor and patch must be under 100" >&2
+            exit 1
+          fi
+          # 1.2.3 -> 10203, the build number, as the APK's version code.
+          build=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+          {
+            echo "name=$name"
+            echo "build=$build"
+            echo "draft=$draft"
+            echo "prerelease=$([ -n "${BASH_REMATCH[4]}" ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Gradle configures the Android modules too, so it needs the SDK.
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-37.0
+          log-accepted-android-sdk-licenses: false
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+
+      - name: Check the secrets
+        env:
+          META_HW_TOKEN: ${{ secrets.VISOR_META_HW_TOKEN }}
+          META_AR_TOKEN: ${{ secrets.VISOR_META_AR_TOKEN }}
+          META_FRL_TOKEN: ${{ secrets.VISOR_META_FRL_TOKEN }}
+        run: |
+          for secret in META_HW_TOKEN META_AR_TOKEN META_FRL_TOKEN; do
+            if [ -z "${!secret}" ]; then
+              echo "error: the VISOR_$secret secret is not set" >&2
+              exit 1
+            fi
+          done
+
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen --spec iosApp/project.yml
+
+      # Xcode's VisorCore phase runs Gradle, which reads the tokens from this environment.
+      - name: Build the iPhone app
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          BUILD: ${{ steps.version.outputs.build }}
+          VISOR_META_HW_TOKEN: ${{ secrets.VISOR_META_HW_TOKEN }}
+          VISOR_META_AR_TOKEN: ${{ secrets.VISOR_META_AR_TOKEN }}
+          VISOR_META_FRL_TOKEN: ${{ secrets.VISOR_META_FRL_TOKEN }}
+        run: >
+          xcodebuild -project iosApp/Visor.xcodeproj -scheme Visor -configuration Release
+          -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ios"
+          MARKETING_VERSION="$NAME" CURRENT_PROJECT_VERSION="$BUILD" CODE_SIGNING_ALLOWED=NO build
+
+      - name: Check the app and pack the IPA
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          app="$RUNNER_TEMP/ios/Build/Products/Release-iphoneos/Visor.app"
+          plist="$app/Info.plist"
+          read_plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist"; }
+
+          if [ "$(read_plist CFBundleShortVersionString)" != "$NAME" ] || [ "$(read_plist CFBundleVersion)" != "$BUILD" ]; then
+            echo "error: the app says $(read_plist CFBundleShortVersionString) ($(read_plist CFBundleVersion)), not $NAME ($BUILD)" >&2
+            exit 1
+          fi
+          if [ "$(lipo -archs "$app/Visor")" != "arm64" ]; then
+            echo "error: the app is built for $(lipo -archs "$app/Visor"), not for arm64 alone" >&2
+            exit 1
+          fi
+          # An empty token here means the environment did not reach Gradle: the app would build and never log in.
+          tokens=core/identity/build/generated/buildConfig/com/macedonga/visor/core/identity/BuildConfig.kt
+          if ! [ -f "$tokens" ] || grep -q 'String = ""' "$tokens"; then
+            echo "error: the app was built without one of Meta's tokens" >&2
+            exit 1
+          fi
+
+          mkdir -p dist/Payload
+          cp -R "$app" dist/Payload/
+          (cd dist && zip -qry "visor-$NAME.ipa" Payload && rm -rf Payload)
+          (cd dist && shasum -a 256 "visor-$NAME.ipa" > "visor-$NAME.ipa.sha256")
+
+          # What AltStore checks an IPA against: its two versions and every permission text. Nothing signs the app
+          # here, so it carries no entitlements.
+          jq -n \
+            --arg version "$NAME" --arg build "$BUILD" --arg min "$(read_plist MinimumOSVersion)" \
+            --argjson size "$(stat -f %z "dist/visor-$NAME.ipa")" \
+            --arg sha256 "$(cut -d ' ' -f 1 "dist/visor-$NAME.ipa.sha256")" \
+            --argjson privacy "$(plutil -convert json -o - "$plist" | jq 'with_entries(select(.key | endswith("UsageDescription")))')" \
+            '{version: $version, buildVersion: $build, minOSVersion: $min, size: $size, sha256: $sha256, entitlements: [], privacy: $privacy}' \
+            > "dist/visor-$NAME.ipa.json"
+          cat "dist/visor-$NAME.ipa.json"
+
+      # Ties the IPA to this workflow and commit: gh attestation verify visor-1.2.3.ipa -R macedonga/visor
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/visor-*.ipa
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.version.outputs.name }}
+          DRAFT: ${{ steps.version.outputs.draft }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          flags=(--title "Visor for iPhone $NAME" --generate-notes --latest=false)
+          if [ "$DRAFT" = "true" ]; then flags+=(--draft --target "$GITHUB_SHA"); fi
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          gh release create "ios-v$NAME" "dist/visor-$NAME.ipa" "dist/visor-$NAME.ipa.sha256" "dist/visor-$NAME.ipa.json" "${flags[@]}"
