@@ -183,18 +183,13 @@ Visor for your computer builds from the same clone, with the same tools:
 ./gradlew :desktop:packageDeb            # on Linux
 ```
 
-### iOS
+The iPhone app builds on a Mac, with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
 
-Building the iPhone app requires macOS, Xcode, JDK 21+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+```
+cd iosApp && xcodegen && open Visor.xcodeproj
+```
 
-1. Generate and open the Xcode project (generated from `iosApp/project.yml` and gitignored):
-   ```
-   cd iosApp && xcodegen && open Visor.xcodeproj
-   ```
-2. In Xcode, open the **Visor** target → **Signing & Capabilities**, enable **Automatically manage signing**, select your **Team**, and change the **Bundle Identifier** to a unique string (for example `com.<yourname>.visor`) if `com.macedonga.visor` is unavailable on your team.
-3. Connect your iPhone, enable **Settings → Privacy & Security → Developer Mode**, select your device in Xcode and press **⌘R**. Xcode's `VisorCore` build phase runs `./gradlew :shared:embedAndSignAppleFrameworkForXcode` automatically.
-4. If iOS blocks launch on a Personal Team, trust the developer profile under **Settings → General → VPN & Device Management**.
-5. In the app, either **Sign in with Meta** to claim nearby glasses (requires `VISOR_META_AR_TOKEN` and `VISOR_META_HW_TOKEN` in `local.properties`) or tap **Import identity bundle** to load an existing owner key JSON from Visor on Android or `lensbreak`.
+In Xcode, pick your team under Signing & Capabilities, change the bundle identifier if your team cannot use `com.macedonga.visor`, and run it on your iPhone. Xcode builds the shared Kotlin through Gradle.
 
 > [!WARNING]
 > Setup logs in to Meta with the Meta AI app's own client tokens, and they are not in this repository. Without them Visor builds and runs, but the Meta login and the ownership step of setup fail.
@@ -226,6 +221,8 @@ adb exec-out run-as com.macedonga.visor cat files/wire.log
 They also have a broadcast receiver that drives the app from adb (`app/src/debug`). Release builds have neither.
 
 A tag like `v1.2.3` builds the signed release APK in CI and publishes it as a GitHub release (`.github/workflows/release.yml`).
+
+A tag like `ios-v1.2.3` builds the iPhone app, unsigned, and publishes the IPA as a release of its own (`.github/workflows/release-ios.yml`).
 
 </details>
 

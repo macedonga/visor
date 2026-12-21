@@ -92,5 +92,11 @@ meant, `./gradlew :core:link:linkApiDump` and commit the file; an old method or 
 Releases: push a tag `vX.Y.Z`. `.github/workflows/release.yml` builds the APK, signs it with the key in the repo
 secrets and publishes it. Run it by hand for a draft. A release key never goes in the repo.
 
+iPhone releases: push a tag `ios-vX.Y.Z`. `release-ios.yml` builds the IPA, unsigned, and publishes it as a release
+that is never the latest, since the phone and the computer read `releases/latest`. People sign it themselves, with
+AltStore, SideStore or Sideloadly. visor-site writes visor.macedonga.com/altstore.json from these releases when it
+deploys, once a day or by hand, so run its Deploy after a release. What AltStore checks an IPA against (versions,
+permission texts) comes from the `.ipa.json` the workflow puts next to it.
+
 Emulator: the `medium_phone` AVD. Close it when done. Debug builds write every Bluetooth frame
 to `files/wire.log`: `adb exec-out run-as com.macedonga.visor cat files/wire.log` (`adb shell` mangles binary).
