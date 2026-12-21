@@ -366,8 +366,9 @@ private fun Tile(
 ) {
     val touch = remember { MutableInteractionSource() }
     val hovered by touch.collectIsHoveredAsState()
-    var picture by remember(item.key) { mutableStateOf(thumbs.held(item.key)) }
-    LaunchedEffect(item.key) { if (picture == null) picture = thumbs.get(item.key) }
+    var picture by remember(item.key) { mutableStateOf(thumbs.held(item)) }
+    // Asked again once it is imported: from then on this computer makes the picture by itself.
+    LaunchedEffect(item.key, imported) { if (picture == null) picture = thumbs.get(item) }
     Box(
         modifier.background(Visor.colors.raised).hoverable(touch).pointerHoverIcon(PointerIcon.Hand)
             .clickable(touch, null, onClick = onClick),

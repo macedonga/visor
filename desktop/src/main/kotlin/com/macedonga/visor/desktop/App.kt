@@ -31,7 +31,7 @@ class App(dir: File, fake: Boolean) {
     val ledger = Ledger(File(dir, "imported.json"))
     val phone = Phone(link, scope)
     val importer = Importer(phone, dialer, prefs, ledger, scope)
-    val thumbs = Thumbs(phone, dialer, scope)
+    val thumbs = Thumbs(phone, dialer, ledger, if (fake) File(dir, "thumbs") else File(Platform.cache, "thumbs"), scope)
     val views = Views(phone, dialer, ledger, if (fake) File(dir, "cache") else File(Platform.cache, "view"))
     val player = Player(scope)
     val live = LiveCamera(phone, scope, journal::add)

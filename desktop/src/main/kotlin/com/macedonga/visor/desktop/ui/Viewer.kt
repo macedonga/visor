@@ -276,10 +276,10 @@ private fun BoxScope.Stage(
     app: App, item: LibraryItem, imported: Boolean, hands: Hands, muted: Boolean, chrome: Boolean,
     onMuted: (Boolean) -> Unit, onPlaying: (Boolean) -> Unit,
 ) {
-    var poster by remember { mutableStateOf(app.thumbs.held(item.key)) }
+    var poster by remember { mutableStateOf(app.thumbs.held(item)) }
     LaunchedEffect(Unit) {
-        if (poster == null) poster = app.thumbs.get(item.key)
-        app.thumbs.get(item.key, Thumbs.LARGE)?.let { poster = it }
+        if (poster == null) poster = app.thumbs.get(item)
+        app.thumbs.get(item, Thumbs.LARGE)?.let { poster = it }
     }
     // A key held down runs through the pictures: only the one it stops on is fetched and opened.
     var settled by remember { mutableStateOf(false) }

@@ -197,8 +197,8 @@ private fun Shelf(app: App, fresh: List<LibraryItem>, pictured: Boolean, room: D
 
 @Composable
 private fun Preview(thumbs: Thumbs, item: LibraryItem, onOpen: () -> Unit) {
-    var picture by remember(item.key) { mutableStateOf(thumbs.held(item.key)) }
-    LaunchedEffect(item.key) { if (picture == null) picture = thumbs.get(item.key) }
+    var picture by remember(item.key) { mutableStateOf(thumbs.held(item)) }
+    LaunchedEffect(item.key) { if (picture == null) picture = thumbs.get(item) }
     val shown by animateFloatAsState(if (picture != null) 1f else 0f, tween(220))
     Box(
         Modifier.size(PREVIEW_WIDTH, 64.dp).clip(RoundedCornerShape(6.dp)).background(Visor.colors.surface)
