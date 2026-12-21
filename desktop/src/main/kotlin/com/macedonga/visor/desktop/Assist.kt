@@ -9,6 +9,7 @@ import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.LiveConfig
 import com.macedonga.visor.kit.protocol.LiveQuality
 import com.macedonga.visor.kit.protocol.Methods
+import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.protocol.ToolAnswer
 import com.macedonga.visor.kit.protocol.ToolCall
 import com.macedonga.visor.kit.protocol.ToolSpec
@@ -111,8 +112,10 @@ class Assist(
             combine(link, choice, asked) { connected, (on, off), autos -> Triple(connected, if (on) off else null, autos) }.collectLatest { (connected, off, autos) ->
                 _state.value = State.Idle
                 if (connected == null || off == null) return@collectLatest
-                if (Topics.ASSISTANT_TOOLS.name !in connected.kit.topics) {
+                // A phone with an older Visor knows the topic and does not let a computer have it.
+                if (Topics.ASSISTANT_TOOLS.name !in connected.kit.topics || Scope.ASSISTANT !in connected.kit.granted) {
                     _state.value = State.Old
+                    log("the phone's Visor does not take a computer's tools yet")
                     return@collectLatest
                 }
                 // Two automations of one name are told apart by a number.
