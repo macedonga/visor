@@ -59,6 +59,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
@@ -74,6 +75,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -94,6 +97,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
@@ -114,6 +118,9 @@ import kotlinx.coroutines.withContext
 
 /** The air beside a page, and where every page's title, search and rows start. Less in a narrow window. */
 val LocalGutter = compositionLocalOf { 56.dp }
+
+/** The bare ground left of a page's column, for the one page that hangs something there. */
+val LocalMargin = compositionLocalOf { 0.dp }
 val SIDE: Dp
     @Composable @ReadOnlyComposable get() = LocalGutter.current
 val CARD_RADIUS = 12.dp
@@ -462,13 +469,13 @@ private fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphi
 
 /** A choice among [options]: the one in use, and the rest in a menu under it. */
 @Composable
-fun <T> Choice(options: List<Pair<T, String>>, chosen: T?, enabled: Boolean, onPick: (T) -> Unit) {
+fun <T> Choice(options: List<Pair<T, String>>, chosen: T?, enabled: Boolean, max: Dp = 260.dp, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val touch = remember { MutableInteractionSource() }
     val hovered by touch.collectIsHoveredAsState()
     Box {
         Row(
-            Modifier.heightIn(min = 30.dp).widthIn(max = 260.dp).clip(RoundedCornerShape(50))
+            Modifier.heightIn(min = 30.dp).widthIn(max = max).clip(RoundedCornerShape(50))
                 .background(if (hovered && enabled) Color(0xFF3D3D41) else Visor.colors.control)
                 .then(if (enabled) Modifier.hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null) { open = true } else Modifier)
                 .padding(start = 14.dp, end = 8.dp),
@@ -516,8 +523,19 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, step: Float, ena
     }
 }
 
+/** A line to search with. Each new [seek] brings the typing here, with what is written selected. */
 @Composable
-fun SearchField(query: String, onQuery: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+fun SearchField(query: String, onQuery: (String) -> Unit, hint: String, modifier: Modifier = Modifier, seek: Int = 0) {
+    val focus = remember { FocusRequester() }
+    var typed by remember { mutableStateOf(TextFieldValue(query)) }
+    // Whoever holds the words may change them: cleared from outside, the field is empty.
+    val value = if (typed.text == query) typed else TextFieldValue(query, TextRange(query.length))
+    LaunchedEffect(seek) {
+        if (seek > 0) {
+            focus.requestFocus()
+            typed = TextFieldValue(query, TextRange(0, query.length))
+        }
+    }
     Row(
         modifier.height(40.dp).clip(RoundedCornerShape(CARD_RADIUS)).background(Visor.colors.raised).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -526,7 +544,10 @@ fun SearchField(query: String, onQuery: (String) -> Unit, hint: String, modifier
         Box(Modifier.weight(1f).padding(start = 8.dp)) {
             if (query.isEmpty()) Text(hint, style = Visor.type.body, color = Visor.colors.textTertiary, maxLines = 1)
             BasicTextField(
-                query, onQuery, Modifier.fillMaxWidth(), singleLine = true,
+                value, {
+                    typed = it
+                    if (it.text != query) onQuery(it.text)
+                }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
                 textStyle = Visor.type.body.copy(color = Visor.colors.textPrimary), cursorBrush = SolidColor(Visor.colors.textPrimary),
             )
         }
@@ -655,7 +676,7 @@ fun Page(
                 }
                 Column(Modifier.padding(start = Frame.HANG).then(if (scrolls) Modifier else Modifier.fillMaxHeight())) {
                     if (phone != null) LinkBanner(phone)
-                    content()
+                    CompositionLocalProvider(LocalMargin provides start) { content() }
                 }
             }
         }

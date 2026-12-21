@@ -742,8 +742,8 @@ private fun ConditionRow(d: Draft, c: Condition, before: String?, onChange: (Con
 private fun SettingValue(setting: GlassesSetting?, value: String, onValue: (String) -> Unit) {
     when {
         setting == null -> Entry(value, onValue, "", Modifier.width(120.dp))
-        setting.options.isNotEmpty() -> Choice(setting.options.map { it.value to it.label }, value, true, onValue)
-        setting.kind == SettingKind.BOOL -> Choice(listOf("true" to T.valueOn, "false" to T.valueOff), value, true, onValue)
+        setting.options.isNotEmpty() -> Choice(setting.options.map { it.value to it.label }, value, true, onPick = onValue)
+        setting.kind == SettingKind.BOOL -> Choice(listOf("true" to T.valueOn, "false" to T.valueOff), value, true, onPick = onValue)
         else -> Entry(value, onValue, setting.value.orEmpty(), Modifier.width(120.dp))
     }
 }

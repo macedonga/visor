@@ -1,31 +1,39 @@
 package com.macedonga.visor.desktop.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ContextMenuArea
 import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.DefaultContextMenuRepresentation
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalContextMenuRepresentation
 import androidx.compose.foundation.TooltipArea
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -36,17 +44,22 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -57,11 +70,15 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -70,6 +87,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.link.LinkState
@@ -83,14 +101,16 @@ import com.macedonga.visor.kit.protocol.GlassesSetting
 import com.macedonga.visor.kit.protocol.Link
 import com.macedonga.visor.kit.protocol.SettingKind
 import java.math.BigDecimal
+import java.text.Normalizer
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The glasses' settings, laid out as the phone lays them out: a search, what is pinned, and the phone's topics. A
- * topic opens in the page's place, and so does Advanced, which holds every setting by the firmware's groups. While
- * the glasses are away the last values stay on show, locked.
+ * The glasses' settings, laid out as the phone lays them out: its topics in a list, the chosen one's rows beside it,
+ * and a search over every one. Advanced opens inside the list and holds every setting by the firmware's groups. Where
+ * the window has the room the list hangs left of the page's column and the rows are the column; in a smaller window
+ * the list takes the column's first part. While the glasses are away the last values stay on show, locked.
  */
 @Composable
 fun SettingsPage(app: App, serial: String?) {
@@ -101,11 +121,9 @@ fun SettingsPage(app: App, serial: String?) {
     val wanted by app.phone.wanted.collectAsState()
     val online = state is LinkState.Connected
     val ready = online && status?.link == Link.CONNECTED
+    val display = status?.display == true
     var query by remember { mutableStateOf("") }
-    // The place that is open: a topic, or Advanced; none for the list of them.
-    var chosen by remember { mutableStateOf<String?>(null) }
-    // Inside Advanced: the firmware group that is open, none for the list of them.
-    var group by remember { mutableStateOf<String?>(null) }
+    var chosen by remember { mutableStateOf(kept) }
 
     // A phone that does not send its layout still has the settings: they fall into the groups the catalogue gives them.
     val topics = remember(layout, settings) {
@@ -114,36 +132,86 @@ fun SettingsPage(app: App, serial: String?) {
                 SettingsTopic(group, groupTitle(group.ifEmpty { null }), listOf(SettingsSection(keys = list.map { it.key })))
             }
     }
-    val pins = layout?.pins.orEmpty().filter { it in settings }
     val notes = layout?.notes.orEmpty()
+    val pins = layout?.pins.orEmpty().mapNotNull(settings::get)
     // With the phone's topics there is more than they show: every setting, by the firmware's own groups.
     val curated = layout?.topics?.isNotEmpty() == true
-    val place = chosen?.takeIf { id -> id == ADVANCED && curated || topics.any { it.id == id } }
-    val inGroup = group?.takeIf { place == ADVANCED }
-    // Where a setting lives, for what the search finds.
-    val homes = remember(topics) { topics.flatMap { t -> t.sections.flatMap { s -> s.keys.map { it to t.title } } }.toMap() }
+    val byGroup = remember(settings, notes) {
+        settings.values.groupBy { it.group ?: OTHER }.mapValues { (_, list) -> list.sortedBy { labelOf(it, notes[it.key]) } }
+    }
+    // The phone's order, then whatever a newer catalogue adds. Another model's groups come last.
+    val (own, others) = (GROUPS.filter { it in byGroup } + (byGroup.keys - GROUPS.toSet()).sorted()).partition { display || it !in DISPLAY_GROUPS }
+    // Every place of the list, in its order.
+    val stops = buildList {
+        if (pins.isNotEmpty()) add(PINNED)
+        topics.forEach { add(it.id) }
+        if (curated) {
+            add(CHANGED)
+            (own + others).forEach { add(GROUP + it) }
+        }
+    }
+    val place = chosen?.takeIf { it in stops } ?: stops.firstOrNull()
+
+    // Where a setting lives among the topics, for what the search finds.
+    val homes = remember(topics) { topics.flatMap { t -> t.sections.flatMap { s -> s.keys.map { it to t.id } } }.toMap() }
+    val words = fold(query.trim())
+    val hits = remember(words, settings, notes, homes) {
+        if (words.isEmpty()) emptySet() else settings.values.filter {
+            // One that only Advanced holds is found by its group's name too.
+            words in fold(labelOf(it, notes[it.key]) + " " + it.key + if (it.key in homes) "" else " " + groupTitle(it.group))
+        }.mapTo(HashSet()) { it.key }
+    }
+    fun named(rows: List<GlassesSetting>) = rows.sortedBy { labelOf(it, notes[it.key]) }
+    fun parts(at: String?): List<Part> = when {
+        at == null -> emptyList()
+        // Under the place each lives in, so a row needs no line to say where it is.
+        at == SEARCH -> topics.map { t -> Part(t.title, named(t.sections.flatMap { it.keys }.distinct().filter { it in hits }.mapNotNull(settings::get))) } +
+            (own + others).map { g -> Part(T.advanced + " › " + groupTitle(g), byGroup[g].orEmpty().filter { it.key in hits && it.key !in homes }, raw = true, dim = g in others) }
+        at == PINNED -> listOf(Part(null, pins))
+        at == CHANGED -> (own + others).map { g -> Part(groupTitle(g), byGroup[g].orEmpty().filter(::changed), raw = true, dim = g in others) }
+        at.startsWith(GROUP) -> at.removePrefix(GROUP).let { g -> listOf(Part(null, byGroup[g].orEmpty(), raw = true, dim = g in others)) }
+        else -> topics.firstOrNull { it.id == at }?.sections.orEmpty().map { Part(it.title, it.keys.distinct().mapNotNull(settings::get)) }
+    }.filter { it.rows.isNotEmpty() }
+    // While something is searched for, the places that hold none of it step back.
+    fun lit(id: String): Boolean = words.isEmpty() || when {
+        id == ADVANCED -> hits.isNotEmpty()
+        id == PINNED -> pins.any { it.key in hits }
+        id == CHANGED -> settings.values.any { it.key in hits && changed(it) }
+        id.startsWith(GROUP) -> byGroup[id.removePrefix(GROUP)].orEmpty().any { it.key in hits }
+        else -> topics.firstOrNull { it.id == id }?.sections.orEmpty().any { s -> s.keys.any { it in hits } }
+    }
+    fun title(id: String): String = when {
+        id == PINNED -> T.pinned
+        id == CHANGED -> T.changedSettings
+        id.startsWith(GROUP) -> groupTitle(id.removePrefix(GROUP))
+        else -> topics.firstOrNull { it.id == id }?.title.orEmpty()
+    }
 
     val pair = shown(app, serial)
-    val back: (() -> Unit)? = when {
-        inGroup != null -> ({ group = null })
-        place != null -> ({ chosen = null })
-        else -> null
+    val focus = LocalFocusManager.current
+    val list = remember { FocusRequester() }
+    var seek by remember { mutableStateOf(0) }
+    var inList by remember { mutableStateOf(false) }
+    // The arrows moved the choice: it wears a ring until the pointer chooses again.
+    var keyed by remember { mutableStateOf(false) }
+    fun choose(id: String, keys: Boolean) {
+        chosen = id
+        kept = id
+        query = ""
+        keyed = keys
     }
-    if (back != null) {
+    val listed = stops.isNotEmpty() && !pair.other
+    if (listed) {
         KeyLayer { event ->
-            if (event.type == KeyEventType.KeyDown && (event.key == Key.DirectionLeft && event.isAltPressed)) {
-                back()
+            if (event.type == KeyEventType.KeyDown && event.isCommand && !event.isAltPressed && event.key == Key.F) {
+                seek++
                 true
             } else false
         }
+        // The arrows work on arrival, before anything is clicked.
+        LaunchedEffect(Unit) { runCatching { list.requestFocus() } }
     }
-    val title = when {
-        inGroup != null -> groupTitle(inGroup)
-        place == ADVANCED -> T.advanced
-        place != null -> topics.first { it.id == place }.title
-        else -> T.settings
-    }
-    Page(title, phone = app, back = back) {
+    Page(T.settings, phone = app, scrolls = false) {
         // Settings are the connected pair's. Another pair says so, with the one thing that gets to its own.
         if (pair.other) {
             val switching = rememberSwitch(app)
@@ -155,51 +223,81 @@ fun SettingsPage(app: App, serial: String?) {
             }
             return@Page
         }
-        if (settings.isEmpty()) {
-            // Read once the phone answers: until then there is nothing to lay out.
-            if (online) Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { Spinner(18.dp, Visor.colors.textSecondary) }
+        if (stops.isEmpty()) {
+            // Read once the phone answers: until then there is nothing to lay out, and a short wait shows nothing.
+            if (late(online)) Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = Frame.BOTTOM), contentAlignment = Alignment.Center) { Spinner(18.dp, Visor.colors.textSecondary) }
             return@Page
         }
-        // Why nothing answers a click, where the eye starts. A phone that is away says so itself, above.
-        if (online && !ready) {
-            Card { RowFrame(T.glassesAway) }
-            Gap(Frame.BLOCK)
-        }
-        // A context menu in the app's own colours.
-        val menu = DefaultContextMenuRepresentation(Visor.colors.control, Visor.colors.textPrimary, Color(0xFF47474B))
-        CompositionLocalProvider(LocalContextMenuRepresentation provides menu) {
-            when {
-                place == ADVANCED -> Advanced(app, settings, notes, wanted, ready, status?.display == true, inGroup) { group = it }
-                place != null -> topics.first { it.id == place }.sections.map { it.title to it.keys.mapNotNull(settings::get) }
-                    .filter { it.second.isNotEmpty() }
-                    .forEachIndexed { i, (name, rows) -> Section(app, name, rows, notes, wanted, ready, first = i == 0) }
-                else -> {
-                    SearchField(query, { query = it }, T.search, Modifier.fillMaxWidth())
-                    Gap(Frame.BLOCK)
-                    val words = query.trim().lowercase()
-                    if (words.isNotEmpty()) {
-                        // Under the topic each lives in, so a row needs no line to say where it is.
-                        val hits = settings.values.filter { words in (labelOf(it, notes[it.key]) + " " + it.key).lowercase() }.sortedBy { labelOf(it, notes[it.key]) }.take(60)
-                        if (hits.isEmpty()) Card { RowFrame(T.noResults, ink = Visor.colors.textSecondary) }
-                        hits.groupBy { homes[it.key] ?: (T.advanced + " › " + groupTitle(it.group)) }.entries
-                            .forEachIndexed { i, (home, rows) -> Section(app, home, rows, notes, wanted, ready, first = i == 0, raw = home !in topics.map { it.title }) }
-                    } else {
-                        if (pins.isNotEmpty()) {
-                            Section(app, T.pinned, pins.mapNotNull { settings[it] }, notes, wanted, ready)
-                            Gap(Frame.BLOCK)
+        // The list hangs in the margin where that leaves air between it and the rail.
+        val hangs = LocalMargin.current >= LIST + NAV_GAP + AIR
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.offset(x = if (hangs) -(LIST + NAV_GAP) else 0.dp).width(LIST).fillMaxHeight()) {
+                SearchField(query, { query = it }, T.search, Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        // First the words go, then the typing: back to the list.
+                        Key.Escape -> {
+                            if (query.isNotEmpty()) query = "" else list.requestFocus()
                         }
-                        Card {
-                            topics.forEachIndexed { i, topic ->
-                                if (i > 0) Hairline()
-                                Opens(topic.title) { chosen = topic.id }
-                            }
+                        Key.DirectionDown -> {
+                            keyed = true
+                            list.requestFocus()
                         }
-                        if (curated) {
-                            Gap(Frame.BLOCK)
-                            Card {
-                                Opens(T.advanced) {
-                                    chosen = ADVANCED
-                                    group = null
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    true
+                }, seek = seek)
+                Gap(12.dp)
+                TopicList(
+                    stops, ::title, others.map { GROUP + it }, place, searching = words.isNotEmpty(), ::lit, settings.values.count(::changed),
+                    ring = keyed && inList, focus = list, onFocus = { inList = it }, onChoose = ::choose,
+                    onEnter = { focus.moveFocus(FocusDirection.Next) }, modifier = Modifier.weight(1f),
+                )
+            }
+            // A context menu in the app's own colours.
+            val menu = DefaultContextMenuRepresentation(Visor.colors.control, Visor.colors.textPrimary, Color(0xFF47474B))
+            // What the search last found, for the rows it leaves behind while they fade.
+            val found = remember { arrayOf(emptyList<Part>()) }
+            if (words.isNotEmpty()) found[0] = parts(SEARCH)
+            BoxWithConstraints(Modifier.fillMaxSize().padding(start = if (hangs) 0.dp else LIST + NAV_GAP)) {
+                CompositionLocalProvider(LocalContextMenuRepresentation provides menu, LocalTight provides (maxWidth < 480.dp)) {
+                    // A place takes the other's place with a fade and nothing else, and starts at its top.
+                    Crossfade(if (words.isEmpty()) place else SEARCH, animationSpec = tween(150)) { at ->
+                        val shown = if (at == SEARCH) found[0] else parts(at)
+                        val rows = rememberLazyListState()
+                        if (at == SEARCH) LaunchedEffect(words) { rows.scrollToItem(0) }
+                        val lines = lines(
+                            shown,
+                            // Why nothing answers a click, where the eye starts. A phone that is away says so itself, above.
+                            away = T.glassesAway.takeIf { online && !ready },
+                            none = when {
+                                shown.isNotEmpty() -> null
+                                at == SEARCH -> T.noResults
+                                at == CHANGED -> T.noneChanged
+                                else -> null
+                            },
+                        )
+                        LazyColumn(Modifier.fillMaxSize(), rows, contentPadding = PaddingValues(bottom = Frame.BOTTOM)) {
+                            items(lines, key = { it.id }, contentType = { it::class }) { line ->
+                                when (line) {
+                                    is Head -> Box(Modifier.graphicsLayer { alpha = if (line.dim) OTHER_MODEL else 1f }) {
+                                        if (line.text != null) SectionLabel(line.text, top = if (line.first) 0.dp else Frame.SECTION) else Gap(Frame.BLOCK)
+                                    }
+                                    is Words -> Column {
+                                        Card { RowFrame(line.text, ink = if (line.quiet) Visor.colors.textSecondary else Visor.colors.textPrimary) }
+                                        if (!line.quiet) Gap(Frame.BLOCK)
+                                    }
+                                    is One -> {
+                                        val up = if (line.top) CARD_RADIUS else 0.dp
+                                        val down = if (line.bottom) CARD_RADIUS else 0.dp
+                                        Column(
+                                            Modifier.fillMaxWidth().graphicsLayer { alpha = if (line.dim) OTHER_MODEL else 1f }
+                                                .clip(RoundedCornerShape(up, up, down, down)).background(Visor.colors.raised),
+                                        ) {
+                                            if (!line.top) Hairline()
+                                            SettingRow(app, line.setting, notes[line.setting.key], wanted[line.setting.key], ready, line.raw)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -210,92 +308,146 @@ fun SettingsPage(app: App, serial: String?) {
     }
 }
 
+private const val PINNED = "\u0000pinned"
 private const val ADVANCED = "\u0000advanced"
+private const val CHANGED = "\u0000changed"
+private const val GROUP = "\u0000group:"
+private const val SEARCH = "\u0000search"
 
-/** A row that opens a place inside the page. [value] is what there is to know of it before going in. */
-@Composable
-private fun Opens(title: String, value: String? = null, onClick: () -> Unit) {
-    RowFrame(title, value = value, onClick = onClick) {
-        Icon(Icons.Chevron, null, Modifier.padding(start = 8.dp).size(18.dp), tint = Visor.colors.textTertiary)
-    }
-}
+// The search and the list of places, and what parts them from the rows.
+private val LIST = 184.dp
+private val NAV_GAP = 24.dp
 
-/** One card of settings, under its [title] when it has one. A section that is not the [first] keeps its distance. */
-@Composable
-private fun Section(
-    app: App, title: String?, rows: List<GlassesSetting>, notes: Map<String, SettingNote>, wanted: Map<String, String>, ready: Boolean,
-    first: Boolean = true, raw: Boolean = false,
-) {
-    if (rows.isEmpty()) return
-    if (title != null) SectionLabel(title, top = if (first) 0.dp else Frame.SECTION) else if (!first) Gap(Frame.BLOCK)
-    Card {
-        rows.forEachIndexed { i, setting ->
-            key(setting.key) {
-                if (i > 0) Hairline()
-                SettingRow(app, setting, notes[setting.key], wanted[setting.key], ready, raw)
-            }
-        }
+// The least between the rail and a list that hangs: with less it reads as a second rail.
+private val AIR = 40.dp
+
+// Rows too narrow for a control at its full width.
+private val LocalTight = compositionLocalOf { false }
+
+// The place last on show, to come back to in the same run.
+private var kept: String? = null
+
+/** [text] as the search compares it: no capitals and no accents. */
+private fun fold(text: String): String = MARKS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase()
+
+private val MARKS = Regex("\\p{M}+")
+
+/** Rows on one card, under their [title] when they have one. [raw] is Advanced's look; [dim] is another model's. */
+private class Part(val title: String?, val rows: List<GlassesSetting>, val raw: Boolean = false, val dim: Boolean = false)
+
+// The parts as the lines of a list that draws only what is on show: a search may find hundreds.
+private sealed class Line(val id: String)
+private class Head(id: String, val text: String?, val first: Boolean, val dim: Boolean) : Line(id)
+private class One(id: String, val setting: GlassesSetting, val raw: Boolean, val dim: Boolean, val top: Boolean, val bottom: Boolean) : Line(id)
+private class Words(id: String, val text: String, val quiet: Boolean) : Line(id)
+
+private fun lines(parts: List<Part>, away: String?, none: String?): List<Line> = buildList {
+    if (away != null) add(Words("away", away, quiet = false))
+    if (none != null) add(Words("none", none, quiet = true))
+    parts.forEachIndexed { i, part ->
+        if (part.title != null || i > 0) add(Head("head $i", part.title, i == 0, part.dim))
+        part.rows.forEachIndexed { j, setting -> add(One("$i ${setting.key}", setting, part.raw, part.dim, j == 0, j == part.rows.lastIndex)) }
     }
 }
 
 /**
- * Every setting the glasses have, by the firmware's groups as the phone orders them: the groups, then one group's
- * rows. Another model's groups come last and dim, as on the phone.
+ * The places: what is pinned, the phone's topics, and Advanced, which opens under its own name while one of its own
+ * is chosen. One stop for the Tab key; the arrows move the choice, and the rows follow at once.
  */
 @Composable
-private fun Advanced(
-    app: App, settings: Map<String, GlassesSetting>, notes: Map<String, SettingNote>, wanted: Map<String, String>, ready: Boolean,
-    display: Boolean, group: String?, onGroup: (String?) -> Unit,
+private fun TopicList(
+    stops: List<String>, title: (String) -> String, others: List<String>, place: String?, searching: Boolean, lit: (String) -> Boolean, changed: Int,
+    ring: Boolean, focus: FocusRequester, onFocus: (Boolean) -> Unit, onChoose: (String, Boolean) -> Unit, onEnter: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var onlyChanged by remember { mutableStateOf(false) }
-    val byGroup = remember(settings) { settings.values.groupBy { it.group ?: OTHER } }
-    // The phone's order, then whatever a newer catalogue adds.
-    val order = GROUPS.filter { it in byGroup } + (byGroup.keys - GROUPS.toSet()).sorted()
-    fun rows(name: String) = byGroup[name].orEmpty().sortedBy { labelOf(it, notes[it.key]) }
-
-    if (group != null && group in byGroup) {
-        Box(Modifier.graphicsLayer { alpha = if (!display && group in DISPLAY_GROUPS) OTHER_MODEL else 1f }) {
-            Column { Section(app, null, rows(group), notes, wanted, ready, raw = true) }
-        }
-        return
+    val scroll = rememberScrollState()
+    // Where each stands in the list, to keep the one the arrows chose on show.
+    val spans = remember { HashMap<String, IntRange>() }
+    val open = place == CHANGED || place?.startsWith(GROUP) == true
+    val turn by animateFloatAsState(if (open) 90f else 0f, tween(150))
+    LaunchedEffect(place, ring) {
+        if (!ring) return@LaunchedEffect
+        withFrameNanos { }
+        val span = spans[place] ?: return@LaunchedEffect
+        if (span.first < scroll.value) scroll.scrollTo(span.first)
+        else if (span.last > scroll.value + scroll.viewportSize) scroll.scrollTo(span.last - scroll.viewportSize)
     }
-    Row(Modifier.padding(bottom = Frame.BLOCK)) { FilterChip(T.onlyChanged, onlyChanged) { onlyChanged = !onlyChanged } }
-    if (onlyChanged) {
-        val changed = order.map { it to rows(it).filter(::changed) }.filter { it.second.isNotEmpty() }
-        if (changed.isEmpty()) Card { RowFrame(T.noneChanged, ink = Visor.colors.textSecondary) }
-        changed.forEachIndexed { i, (name, list) -> Section(app, groupTitle(name), list, notes, wanted, ready, first = i == 0, raw = true) }
-    } else {
-        val (own, others) = order.partition { display || it !in DISPLAY_GROUPS }
-        Card {
-            own.forEachIndexed { i, name ->
-                if (i > 0) Hairline()
-                Opens(groupTitle(name), changedWords(byGroup[name].orEmpty())) { onGroup(name) }
-            }
-        }
-        if (others.isNotEmpty()) {
-            SectionLabel(T.otherModels)
-            Card(Modifier.graphicsLayer { alpha = OTHER_MODEL }) {
-                others.forEachIndexed { i, name ->
-                    if (i > 0) Hairline()
-                    Opens(groupTitle(name), changedWords(byGroup[name].orEmpty())) { onGroup(name) }
+    Column(
+        modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { onFocus(it.isFocused) }.focusable()
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown || event.isAltPressed) return@onKeyEvent false
+                val now = stops.indexOf(place)
+                val to = when (event.key) {
+                    Key.DirectionUp -> now - 1
+                    Key.DirectionDown -> now + 1
+                    Key.MoveHome -> 0
+                    Key.MoveEnd -> stops.lastIndex
+                    Key.Enter, Key.NumPadEnter -> {
+                        onEnter()
+                        return@onKeyEvent true
+                    }
+                    else -> return@onKeyEvent false
                 }
+                onChoose(stops[to.coerceIn(0, stops.lastIndex)], true)
+                true
+            }
+            .verticalScroll(scroll).padding(bottom = 24.dp),
+    ) {
+        fun faint(id: String) = (if (lit(id)) 1f else 0.4f) * (if (id in others) OTHER_MODEL else 1f)
+        for (id in stops) {
+            val inside = id == CHANGED || id.startsWith(GROUP)
+            if (id == CHANGED) {
+                Hairline(Modifier.padding(12.dp))
+                TopicItem(T.advanced, chosen = false, faint = faint(ADVANCED), turn = turn) {
+                    focus.requestFocus()
+                    onChoose(CHANGED, false)
+                }
+            }
+            if (inside && !open) break
+            if (id == others.firstOrNull()) {
+                Text(T.otherModels, style = Visor.type.label, color = Visor.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 6.dp))
+            }
+            TopicItem(
+                // What is searched for is on show, not a place: none is the chosen one.
+                title(id), chosen = id == place && !searching, inset = if (inside) 12.dp else 0.dp, ring = ring && id == place && !searching, faint = faint(id),
+                count = if (id == CHANGED) changed else 0,
+                modifier = Modifier.onPlaced { spans[id] = it.positionInParent().y.roundToInt().let { top -> top..top + it.size.height } },
+            ) {
+                focus.requestFocus()
+                onChoose(id, false)
             }
         }
     }
 }
 
-/** A choice that is on or off, among the rows it narrows. */
+/** One place in the list. A name too long for its line is whole on a pointer that rests on it. */
 @Composable
-private fun FilterChip(text: String, on: Boolean, onClick: () -> Unit) {
+private fun TopicItem(
+    title: String, chosen: Boolean, modifier: Modifier = Modifier, inset: Dp = 0.dp, ring: Boolean = false, faint: Float = 1f, count: Int = 0,
+    turn: Float? = null, onClick: () -> Unit,
+) {
     val touch = remember { MutableInteractionSource() }
     val hovered by touch.collectIsHoveredAsState()
-    Box(
-        Modifier.height(30.dp).clip(RoundedCornerShape(50))
-            .background(if (on) Visor.colors.textPrimary else if (hovered) Color(0xFF3D3D41) else Visor.colors.control)
-            .hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null, onClick = onClick).padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = Visor.type.label, color = if (on) Visor.colors.canvas else Visor.colors.textPrimary, maxLines = 1)
+    var cut by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(8.dp)
+    Hint(title.takeIf { cut }, modifier = modifier) {
+        Row(
+            Modifier.fillMaxWidth().height(32.dp).graphicsLayer { alpha = faint }.clip(shape)
+                .background(if (chosen) CHOSEN else if (hovered) HOVER else Color.Transparent)
+                .then(if (ring) Modifier.border(1.dp, Color.White.copy(alpha = 0.4f), shape) else Modifier)
+                .hoverable(touch).pointerHoverIcon(PointerIcon.Hand)
+                // The list is the stop for the Tab key, not each of its items.
+                .focusProperties { canFocus = false }.clickable(touch, null, onClick = onClick)
+                .padding(start = 12.dp + inset, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title, style = Visor.type.body, color = if (chosen || hovered) Visor.colors.textPrimary else Visor.colors.textSecondary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = { cut = it.hasVisualOverflow }, modifier = Modifier.weight(1f),
+            )
+            if (count > 0) Text(count.toString(), style = Visor.type.label, color = Visor.colors.textTertiary, modifier = Modifier.padding(start = 8.dp))
+            if (turn != null) Icon(Icons.Chevron, null, Modifier.size(14.dp).graphicsLayer { rotationZ = turn }, tint = Visor.colors.textTertiary)
+        }
     }
 }
 
@@ -306,12 +458,6 @@ private fun changed(setting: GlassesSetting): Boolean {
     val a = value.toDoubleOrNull()
     val b = default.toDoubleOrNull()
     return if (a != null && b != null) a != b else value != default
-}
-
-// How many of a group are not as the firmware starts them; nothing when none is.
-private fun changedWords(list: List<GlassesSetting>): String? {
-    val changed = list.count(::changed)
-    return (if (changed == 1) T.settingsChangedOne else T.settingsChanged).fill(changed).takeIf { changed > 0 }
 }
 
 /** A firmware group's name in this computer's language; the catalogue's English names are the ids. */
@@ -457,6 +603,7 @@ private fun ValueField(app: App, setting: GlassesSetting, value: String?, open: 
     val focus = LocalFocusManager.current
     val window = LocalWindowInfo.current
     val place = LocalTyped.current
+    val tight = LocalTight.current
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     var focused by remember { mutableStateOf(false) }
@@ -544,7 +691,7 @@ private fun ValueField(app: App, setting: GlassesSetting, value: String?, open: 
             singleLine = true,
             textStyle = style,
             cursorBrush = SolidColor(Visor.colors.textPrimary),
-            modifier = Modifier.width(if (number) 112.dp else 320.dp).height(36.dp).clip(shape).background(Visor.colors.raised)
+            modifier = Modifier.width(if (number) 112.dp else if (tight) 200.dp else 320.dp).height(36.dp).clip(shape).background(Visor.colors.raised)
                 .border(
                     if (focused && !bad) 2.dp else 1.dp,
                     when {
@@ -618,7 +765,7 @@ private fun Control(app: App, setting: GlassesSetting, note: SettingNote?, value
         if (late(waiting)) Box(Modifier.padding(end = 10.dp)) { Spinner(14.dp, Visor.colors.textSecondary) }
         val range = setting.range
         when {
-            setting.options.isNotEmpty() -> Choice(setting.options.map { it.value to it.label }, value, open, write)
+            setting.options.isNotEmpty() -> Choice(setting.options.map { it.value to it.label }, value, open, max = if (LocalTight.current) 180.dp else 260.dp, onPick = write)
             setting.kind == SettingKind.BOOL -> {
                 val invert = note?.invert == true
                 val on = (value == "true") != invert

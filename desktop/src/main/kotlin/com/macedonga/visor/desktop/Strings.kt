@@ -177,10 +177,7 @@ class Strings {
     var groupBand: String = "Neural Band gestures"
     var groupDeveloper: String = "Developer and tests"
     var groupOther: String = "Other"
-    var otherModels: String = "For other Meta glasses"
-    var settingsChanged: String = "%1\$d changed"
     var advanced: String = "Advanced"
-    var onlyChanged: String = "Changed only"
     var readOnly: String = "read-only"
     var reset: String = "Reset"
     var copyKey: String = "Copy key"
@@ -199,7 +196,6 @@ class Strings {
     var valueOff: String = "Off"
 
 
-    var settingsChangedOne: String = "%1\$d changed"
 
     var enterNumber: String = "Enter a number"
     var wholeOnly: String = "Whole numbers only"
@@ -458,6 +454,9 @@ class Strings {
     var onBatteryAbove: String = "Battery above"
     var onePerLine: String = "One per line"
     var autoUnread: String = "Automations couldn't be read"
+
+    var otherModels: String = "Other models"
+    var changedSettings: String = "Changed"
 
     var openVisor: String = "Open Visor"
 }
