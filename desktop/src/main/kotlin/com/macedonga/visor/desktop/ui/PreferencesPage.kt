@@ -219,7 +219,7 @@ private fun Assisting(app: App, choices: Choices) {
                         Assist.LOCK -> T.didLock
                         Assist.SLEEP -> T.didSleep
                         Assist.LIVE -> T.toolLive
-                        Assist.READ_CLIPBOARD -> T.toolRead
+                        Assist.READ_CLIPBOARD -> T.didRead
                         else -> did.tool
                     }
                 }
@@ -338,7 +338,7 @@ private fun About(app: App, choices: Choices, onCorner: (Corner) -> Unit) {
 private fun Version(app: App, release: Release?) {
     val checking = rememberPending()
     var checked by remember { mutableStateOf<Updates.Checked?>(null) }
-    RowFrame(T.version, problem = T.checkFailed.takeIf { checked == Updates.Checked.FAILED }, value = if (checked == Updates.Checked.CURRENT) T.upToDate else Platform.version) {
+    RowFrame(T.version, problem = T.checkFailed.takeIf { checked == Updates.Checked.FAILED }, value = listOfNotNull(Platform.version, T.upToDate.takeIf { checked == Updates.Checked.CURRENT }).joinToString(" · ")) {
         when {
             release != null -> Pill(T.updateTo.fill(release.version), { Platform.browse(release.page) }, Modifier.padding(start = 12.dp), small = true)
             app.updates.checks -> Pill(T.check, { checking.run { checked = app.updates.ask() } }, Modifier.padding(start = 12.dp), quiet = true, small = true, busy = checking.busy)
@@ -497,7 +497,8 @@ private const val SOURCE = "https://github.com/macedonga/visor"
 
 private fun timeWords(at: Long): String = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(WRITTEN))
 
-private fun dayWords(at: Long): String = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(WRITTEN))
+// The month in full: a row has the room, and "20 dic 2026" reads as a stamp.
+private fun dayWords(at: Long): String = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(WRITTEN))
 
 // When the details end: the hour, and that it is tomorrow's when it is.
 private fun untilWords(at: Long): String {

@@ -74,9 +74,9 @@ import androidx.compose.ui.window.PopupProperties
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.desktop.Auto
 import com.macedonga.visor.desktop.T
+import com.macedonga.visor.desktop.WRITTEN
 import java.time.DayOfWeek
 import java.time.format.TextStyle
-import java.util.Locale
 
 /** One thing to pick: its name, and what it holds now when it holds something. */
 class Pick(val key: String, val title: String, val value: String? = null, val icon: ImageVector? = null)
@@ -249,7 +249,7 @@ fun Weekdays(chosen: List<Int>, onChange: (List<Int>) -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    DayOfWeek.of(day).getDisplayName(TextStyle.NARROW, Locale.getDefault()).uppercase(), style = Visor.type.label.copy(fontSize = 11.sp),
+                    DayOfWeek.of(day).getDisplayName(TextStyle.NARROW, WRITTEN).uppercase(), style = Visor.type.label.copy(fontSize = 11.sp),
                     color = if (on) Visor.colors.canvas else Visor.colors.textSecondary,
                 )
             }
