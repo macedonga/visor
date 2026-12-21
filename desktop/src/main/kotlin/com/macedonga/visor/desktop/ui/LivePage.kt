@@ -63,8 +63,8 @@ fun LivePage(app: App) {
     val now = clock(running)
     val stopping = rememberPending()
 
-    Page(T.live, phone = app, trailing = {
-        Status(state, away, old, now)
+    Page(T.live, trailing = {
+        Status(state, old, now)
         when {
             state is LiveState.Starting -> Pill(T.cancel, { app.live.stop() }, quiet = true, other = T.liveStart)
             state is LiveState.On || stopping.busy -> Pill(T.stop, { stopping.run { app.live.stop() } }, busy = stopping.busy, other = T.liveStart)
@@ -72,6 +72,8 @@ fun LivePage(app: App) {
                 T.liveStart,
                 { app.live.start(LiveConfig(LiveQuality(choices.liveQuality), choices.liveRate, choices.liveAudio)) },
                 enabled = connected != null && taken == null && !away && !old, other = T.cancel,
+                // The corner says it for the page; the button says it where the pointer is.
+                why = stopWords(app).takeIf { connected == null || away },
             )
         }
     }) {
@@ -107,7 +109,7 @@ fun LivePage(app: App) {
 
 /** How the camera is, beside the title: a few words, with the dot of a camera that is on. Signal is for one that went wrong. */
 @Composable
-private fun Status(state: LiveState, away: Boolean, old: Boolean, now: Long) {
+private fun Status(state: LiveState, old: Boolean, now: Long) {
     val body = Visor.type.body
     val pad = Modifier.padding(end = 8.dp)
     when {
@@ -120,18 +122,18 @@ private fun Status(state: LiveState, away: Boolean, old: Boolean, now: Long) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(Visor.colors.signal))
             Text(T.liveAt.fill(elapsed(now - state.since)), style = body.copy(fontFeatureSettings = "tnum"), color = Visor.colors.textPrimary, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
         }
-        // Stopped on the glasses is how a Live is meant to end, and glasses that are away are not a failure.
+        // Stopped on the glasses is how a Live is meant to end.
         state is LiveState.Ended && state.reason == "stopped" -> Text(T.liveStoppedOnGlasses, style = body, color = Visor.colors.textSecondary, maxLines = 1, modifier = pad)
         state is LiveState.Ended -> Text(
             when (state.reason) {
-                "not_connected" -> T.glassesAway
+                // What came of the press: why is in the corner. One that was running says what took it.
+                "not_connected" -> if (state.ran == null) T.liveNotStarted else T.glassesAway
                 "timeout" -> T.liveNoAnswer
                 "link" -> listOfNotNull(T.liveLinkLost, state.ran?.let { elapsed(it) }).joinToString(" · ")
                 else -> T.liveNotStarted
             },
-            style = body, color = if (state.reason == "not_connected" && state.ran == null) Visor.colors.textSecondary else Visor.colors.signal, maxLines = 1, modifier = pad,
+            style = body, color = Visor.colors.signal, maxLines = 1, modifier = pad,
         )
-        away -> Text(T.glassesAway, style = body, color = Visor.colors.textSecondary, maxLines = 1, modifier = pad)
     }
 }
 

@@ -1,6 +1,11 @@
 package com.macedonga.visor.desktop
 
 import androidx.compose.runtime.mutableStateOf
+import java.time.LocalDate
+import java.time.chrono.IsoChronology
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+import java.time.format.FormatStyle
 import java.util.Locale
 
 /**
@@ -20,8 +25,8 @@ class Strings {
     var pairStep3: String = "Point the camera at this code."
 
     var tryAgain: String = "Try again"
-    var updateThisFix: String = "Get the update"
-    var refused: String = "The phone turned this computer away"
+    var updateThisFix: String = "Download"
+    var refused: String = "The phone refused this computer"
 
     var connected: String = "Ready"
     var connecting: String = "Looking for your glasses"
@@ -39,7 +44,7 @@ class Strings {
     var fromGlasses: String = "From the glasses to the phone"
     var waitingForPhone: String = "Waiting for the phone"
     var stop: String = "Stop"
-    var notImported: String = "%1\$d did not come over"
+    var notImported: String = "%1\$d not imported"
     var whyGone: String = "No longer on the phone"
     var whyGlasses: String = "The glasses did not hand it over"
     var whyDisk: String = "This computer could not save it"
@@ -108,9 +113,9 @@ class Strings {
 
     var agoNow: String = "just now"
     var agoMinutes: String = "%1\$d min ago"
-    var agoHours: String = "%1\$d h ago"
-    var agoDays: String = "%1\$d d ago"
-    var seenAgo: String = "Seen %1\$s"
+    var agoHours: String = "%1\$d hours ago"
+    var agoDays: String = "%1\$d days ago"
+    var seenAgo: String = "Last seen %1\$s"
     var connect: String = "Connect"
     var factFree: String = "Free space"
     var factVolume: String = "Volume"
@@ -205,7 +210,7 @@ class Strings {
 
     var looking: String = "Looking…"
     var phoneAway: String = "%1\$s not reachable"
-    var refusedShort: String = "Turned away"
+    var refusedShort: String = "Refused"
     var pairAgain: String = "Link your phone again"
     var liveStartingAt: String = "Starting %1\$s"
     var liveAt: String = "Live %1\$s"
@@ -224,19 +229,19 @@ class Strings {
     var replaceAddressAsk: String = "Replace the address?"
     var replaceTokenAsk: String = "Replace the token?"
     var openAtLogin: String = "Open at login"
-    var noWindow: String = "Without a window"
+    var noWindow: String = "Open without a window"
     var background: String = "Keep running when closed"
     var importSection: String = "Import"
     var folder: String = "Folder"
     var open: String = "Open"
-    var autoImport: String = "Import new items"
+    var autoImport: String = "Automatic import"
     var originals: String = "Keep originals"
-    var check: String = "Check"
+    var check: String = "Check for updates"
     var upToDate: String = "Up to date"
-    var checkFailed: String = "Couldn't check"
+    var checkFailed: String = "Couldn't check for updates"
     var stillRunning: String = "Visor is still running"
     var quit: String = "Quit Visor"
-    var stopLive: String = "Stop live"
+    var stopLive: String = "Stop Live"
     var importedCount: String = "Imported %1\$d"
     var back: String = "Back"
     var pairStep1: String = "Open Visor on your phone, on the same Wi-Fi as this computer."
@@ -248,7 +253,7 @@ class Strings {
     var autoEmpty: String = "No automations yet"
     var autoBlank: String = "Blank"
     var tplEvening: String = "Import everything every evening"
-    var tplStopLive: String = "Stop the live when the glasses come off"
+    var tplStopLive: String = "Stop Live when the glasses come off"
     var tplWeb: String = "Send each import to a web address"
     var onlyIf: String = "Only if"
     var autoDo: String = "Do"
@@ -258,7 +263,7 @@ class Strings {
     var addEvent: String = "Add an event"
     var addCondition: String = "Add a condition"
     var addStep: String = "Add a step"
-    var testData: String = "Try with"
+    var testData: String = "Test data"
     var sample: String = "Example"
     var mustBeTrue: String = "Must be true"
     var allOf: String = "All"
@@ -267,7 +272,7 @@ class Strings {
     var overlapQueue: String = "Wait its turn"
     var overlapSkip: String = "Skip"
     var overlapRestart: String = "Start over"
-    var atMostEvery: String = "At most once every"
+    var atMostEvery: String = "Minimum time between runs"
     var noLimit: String = "No limit"
     var tellFailure: String = "Notify when it fails"
     var showAll: String = "Show all"
@@ -310,7 +315,7 @@ class Strings {
     var importEvent: String = "The event's item"
     var fExists: String = "If it's already there"
     var existsNumber: String = "Add a number"
-    var existsSkip: String = "Leave it"
+    var existsSkip: String = "Skip"
     var fMake: String = "Create the folder"
     var sameName: String = "Same name"
     var fNewName: String = "New name"
@@ -375,8 +380,8 @@ class Strings {
     var doPhoto: String = "Take a photo"
     var doVideoStart: String = "Start a video"
     var doVideoStop: String = "Stop the video"
-    var doLiveStart: String = "Start live"
-    var doLivePhoto: String = "Save a frame of the live"
+    var doLiveStart: String = "Start Live"
+    var doLivePhoto: String = "Save a frame from Live"
     var doSet: String = "Change a setting"
     var doUse: String = "Switch glasses"
     var doMove: String = "Move the file"
@@ -464,12 +469,12 @@ class Strings {
     var visorOnPhone: String = "Visor on the phone"
     var address: String = "Address"
     var linkedSince: String = "Linked since"
-    var computerNameRow: String = "Name"
+    var computerNameRow: String = "Computer name"
     var dataFolder: String = "Data folder"
     var cache: String = "Cache"
     var clearCache: String = "Clear"
     var notCleared: String = "Not cleared"
-    var autoCheck: String = "Check automatically"
+    var autoCheck: String = "Check for updates automatically"
     var website: String = "Website"
     var sourceCode: String = "Source code"
     var releaseNotes: String = "Release notes"
@@ -478,10 +483,10 @@ class Strings {
     var licences: String = "Open-source licences"
     var diagnostics: String = "Diagnostics"
     var detailedLog: String = "Detailed logging"
-    var untilTime: String = "until %1\$s"
-    var untilTomorrow: String = "until tomorrow %1\$s"
+    var untilTime: String = "Until %1\$s"
+    var untilTomorrow: String = "Until %1\$s tomorrow"
     var diagnosticsFile: String = "Diagnostics file"
-    var savedAt: String = "Saved %1\$s"
+    var savedAt: String = "Saved at %1\$s"
     var reportProblem: String = "Report a problem"
     var report: String = "Report"
     var browserNotOpened: String = "Browser not opened"
@@ -496,24 +501,24 @@ class Strings {
     var redo: String = "Redo"
 
     var assistantGroup: String = "Assistant"
-    var assistantMaster: String = "Glasses' assistant"
+    var assistantMaster: String = "The assistant can use this computer"
     var toolOpen: String = "Open links, apps and files"
     var toolMedia: String = "Music and volume"
     var toolText: String = "Type and copy text"
     var toolCaptures: String = "Show and import photos"
-    var toolLive: String = "Camera live"
+    var toolLive: String = "Live camera"
     var toolPower: String = "Lock and sleep"
     var toolRead: String = "Read the clipboard"
-    var lastActions: String = "Last actions"
+    var lastActions: String = "Recent actions"
     var didLink: String = "Opened a link"
     var didApp: String = "Opened an app"
     var didFind: String = "Looked for files"
     var didFile: String = "Opened a file"
     var didShow: String = "Showed a capture"
     var didImport: String = "Imported photos and videos"
-    var didCopy: String = "Copied a text"
-    var didType: String = "Typed a text"
-    var didNotify: String = "Showed a notice"
+    var didCopy: String = "Copied text"
+    var didType: String = "Typed text"
+    var didNotify: String = "Showed a notification"
     var didLock: String = "Locked the computer"
     var didSleep: String = "Put the computer to sleep"
     var didAutomation: String = "Ran an automation"
@@ -521,6 +526,20 @@ class Strings {
     var onAssistant: String = "When the assistant asks for it"
     var whatItDoes: String = "What it does"
     var doReply: String = "Reply to the assistant"
+
+    var phoneGone: String = "Phone not reachable"
+    var phoneStillGone: String = "Still not reachable"
+    var phoneBack: String = "Phone connected"
+    var refusedByPhone: String = "Refused by the phone"
+    var stillRefused: String = "Still refused"
+    var glassesInCase: String = "Glasses in the case"
+    var glassesAsleep: String = "Glasses asleep"
+    var glassesFar: String = "Glasses out of reach"
+
+    var onPhoneWhere: String = "On the phone"
+    var didRead: String = "Read the clipboard"
+    var agoHour: String = "1 hour ago"
+    var agoDay: String = "1 day ago"
 
     var openVisor: String = "Open Visor"
 }
@@ -555,6 +574,15 @@ val LANGUAGES: List<Pair<String, String>> = listOf(
 val WRITTEN: Locale get() = written.getOrPut(spoken.value) {
     Locale.Builder().setLanguage(spoken.value).setRegion(Locale.getDefault(Locale.Category.FORMAT).country).build()
 }
+
+/** A day of this year, written without the year: "20 dicembre", "December 20", "12月20日". */
+fun dayNoYear(day: LocalDate, style: FormatStyle = FormatStyle.LONG): String {
+    val whole = DateTimeFormatterBuilder.getLocalizedDateTimePattern(style, null, IsoChronology.INSTANCE, WRITTEN)
+    return day.format(DateTimeFormatter.ofPattern(whole.replace(YEAR, ""), WRITTEN))
+}
+
+// The year stands first or last in every language Visor speaks. A pattern that has it elsewhere keeps it.
+private val YEAR = Regex("""^y+[^\s\u00A0Md]*[\s\u00A0]*|[,\s\u00A0]*('[^']*'[\s\u00A0]*)?y+([\s\u00A0\u202F]*'[^']*'\.?)?$""")
 
 private val written = java.util.concurrent.ConcurrentHashMap<String, Locale>()
 

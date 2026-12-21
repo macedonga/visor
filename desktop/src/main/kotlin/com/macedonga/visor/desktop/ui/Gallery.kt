@@ -84,6 +84,7 @@ import com.macedonga.visor.desktop.Platform
 import com.macedonga.visor.desktop.T
 import com.macedonga.visor.desktop.Thumbs
 import com.macedonga.visor.desktop.WRITTEN
+import com.macedonga.visor.desktop.dayNoYear
 import com.macedonga.visor.desktop.fill
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -192,6 +193,8 @@ fun Gallery(app: App, shown: String?, covered: Boolean, onOpen: (String) -> Unit
         // One slow breath for every tile whose picture is being made, so the grid waits together and does not shimmer.
         val breath by rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(700, delayMillis = 0), RepeatMode.Reverse))
 
+        // Why nothing can be imported now, for the buttons that would.
+        val gone = stopWords(app, glasses = false)
         Column(Modifier.fillMaxSize()) {
             // The gallery fills the window, and its title stands where every page's does, on its own gutter.
             Row(
@@ -205,21 +208,15 @@ fun Gallery(app: App, shown: String?, covered: Boolean, onOpen: (String) -> Unit
                     Pill(T.importCount.fill(chosen.size), {
                         app.importer.add(chosen)
                         picked = emptySet()
-                    }, enabled = online && chosen.isNotEmpty())
+                    }, enabled = online && chosen.isNotEmpty(), why = gone)
                 } else if (fresh.isNotEmpty() && now == null) {
-                    Pill(T.importCount.fill(fresh.size), { app.importer.add(fresh) }, enabled = online)
+                    Pill(T.importCount.fill(fresh.size), { app.importer.add(fresh) }, enabled = online, why = gone)
                 }
             }
             when {
-                // Nothing known and nothing here yet: the list is on its way, or the phone is away and can be asked.
+                // Nothing known and nothing here yet: the list is on its way. A phone that stays away is the corner's to say.
                 library == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    val asking = held(app.link.asking.collectAsState().value)
-                    val phone = (state as? LinkState.Searching)?.phone?.name ?: (state as? LinkState.Refused)?.phone?.name
-                    if (online) Spinner(18.dp, Visor.colors.textSecondary)
-                    else if (phone != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(T.phoneAway.fill(phone), style = Visor.type.body, color = Visor.colors.textSecondary)
-                        Pill(T.tryAgain, { app.link.ask() }, Modifier.padding(top = 16.dp), quiet = true, busy = asking)
-                    }
+                    if (online || (state is LinkState.Searching && !away(state))) Spinner(18.dp, Visor.colors.textSecondary)
                 }
                 items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(T.galleryEmpty, style = Visor.type.body, color = Visor.colors.textSecondary)
@@ -235,7 +232,7 @@ fun Gallery(app: App, shown: String?, covered: Boolean, onOpen: (String) -> Unit
                         }
                     },
                 ) {
-                    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = SIDE, end = SIDE, bottom = 96.dp)) {
+                    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = SIDE, end = SIDE, bottom = FOOT)) {
                         items(bands, key = { it.key }) { band ->
                             Row(Modifier.padding(top = if (band.head) 22.dp else 0.dp, bottom = if (band.head) 10.dp else GAP)) {
                                 band.runs.forEachIndexed { n, run ->
@@ -461,7 +458,8 @@ private fun dayWords(day: LocalDate, short: Boolean = false): String {
     return when (day) {
         today -> T.today
         today.minusDays(1) -> T.yesterday
-        else -> day.format(DateTimeFormatter.ofLocalizedDate(if (short) FormatStyle.MEDIUM else FormatStyle.LONG).withLocale(WRITTEN))
+        // Where there is little room, this year's day keeps its month in full and drops the year instead.
+        else -> if (short && day.year == today.year) dayNoYear(day) else day.format(DateTimeFormatter.ofLocalizedDate(if (short) FormatStyle.MEDIUM else FormatStyle.LONG).withLocale(WRITTEN))
     }
 }
 

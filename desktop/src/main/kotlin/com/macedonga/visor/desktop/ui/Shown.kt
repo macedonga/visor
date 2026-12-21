@@ -107,7 +107,9 @@ fun ago(at: Long): String {
     return when {
         minutes < 1 -> T.agoNow
         minutes < 60 -> T.agoMinutes.fill(minutes)
+        minutes < 2 * 60 -> T.agoHour
         minutes < 24 * 60 -> T.agoHours.fill(minutes / 60)
+        minutes < 2 * 24 * 60 -> T.agoDay
         else -> T.agoDays.fill(minutes / (24 * 60))
     }
 }

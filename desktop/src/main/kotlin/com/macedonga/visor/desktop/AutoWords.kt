@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /** What automations are called on screen: every trigger, condition, step and value by its name. */
 object AutoWords {
@@ -149,15 +150,13 @@ object AutoWords {
     /** A date form by an example of it, written with this moment. */
     fun form(form: String, at: Long = System.currentTimeMillis()): String = Automations.shown("time", at.toString(), form)
 
-    /** A moment in a list: "14:02" today, "21 Dec 14:02" before. */
+    /** A moment in a list, as the app's language writes it: the hour today, the day with it before. */
     fun moment(at: Long): String {
         val then = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault())
         val today = then.toLocalDate() == LocalDateTime.now().toLocalDate()
-        return (if (today) CLOCK else DAY).format(then)
+        val hour = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(WRITTEN).format(then)
+        return if (today) hour else dayNoYear(then.toLocalDate()) + " " + hour
     }
-
-    private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-    private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm")
 }
 
 /** What [one] is called: its own name, or one made of what starts it and what it does first. */
