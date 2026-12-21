@@ -191,8 +191,10 @@ private fun Stream(app: App, taken: Int?, read: Boolean) {
 @Composable
 private fun Webcam(app: App, camera: CameraState) {
     val on = camera as? CameraState.On
-    RowFrame(T.webcam, problem = T.unavailable.takeIf { on?.blind == true }) {
-        if (on != null && !on.blind) Text(if (on.watched) T.inUse else T.webcamReady, style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(end = 14.dp))
+    // On, and no program gets a picture from it: not on the computer's list, or nothing here decodes the glasses' pictures.
+    val wrong = on != null && (on.unlisted || on.blind)
+    RowFrame(T.webcam, problem = T.unavailable.takeIf { wrong }) {
+        if (on != null && !wrong) Text(if (on.watched) T.inUse else T.webcamReady, style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(end = 14.dp))
         Toggle(on != null, { app.camera.set(it) })
     }
 }

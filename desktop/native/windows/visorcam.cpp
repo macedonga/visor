@@ -915,26 +915,28 @@ static LONG put(HKEY key, const WCHAR* name, const WCHAR* text) {
     return RegSetValueExW(key, name, 0, REG_SZ, (const BYTE*)text, (DWORD)((lstrlenW(text) + 1) * sizeof(WCHAR)));
 }
 
+// 0, or what could not be done: -1 this file's own path, -2 a key, -3 a value.
 extern "C" int visorcam_register(const WCHAR* name) {
     WCHAR path[MAX_PATH];
     DWORD length = GetModuleFileNameW(g_module, path, MAX_PATH);
     if (length == 0 || length >= MAX_PATH) return -1;
     HKEY key;
+    LONG bad = 0;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, CLASS_KEY, 0, NULL, 0, KEY_WRITE, NULL, &key, NULL) != ERROR_SUCCESS) return -2;
-    put(key, NULL, name);
+    bad |= put(key, NULL, name);
     RegCloseKey(key);
     if (RegCreateKeyExW(HKEY_CURRENT_USER, CLASS_KEY L"\\InprocServer32", 0, NULL, 0, KEY_WRITE, NULL, &key, NULL) != ERROR_SUCCESS) return -2;
-    put(key, NULL, path);
-    put(key, L"ThreadingModel", L"Both");
+    bad |= put(key, NULL, path);
+    bad |= put(key, L"ThreadingModel", L"Both");
     RegCloseKey(key);
     if (RegCreateKeyExW(HKEY_CURRENT_USER, LISTED_KEY, 0, NULL, 0, KEY_WRITE, NULL, &key, NULL) != ERROR_SUCCESS) return -2;
-    put(key, L"FriendlyName", name);
-    put(key, L"CLSID", CLSID_TEXT);
+    bad |= put(key, L"FriendlyName", name);
+    bad |= put(key, L"CLSID", CLSID_TEXT);
     // A filter of no merit with no pins told of: it is found as a camera, never picked to complete a graph.
     static const BYTE DATA[] = {0x02, 0, 0, 0, 0, 0, 0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    RegSetValueExW(key, L"FilterData", 0, REG_BINARY, DATA, sizeof(DATA));
+    bad |= RegSetValueExW(key, L"FilterData", 0, REG_BINARY, DATA, sizeof(DATA));
     RegCloseKey(key);
-    return 0;
+    return bad ? -3 : 0;
 }
 
 extern "C" int visorcam_unregister() {
@@ -943,16 +945,19 @@ extern "C" int visorcam_unregister() {
     return 0;
 }
 
-// 1 when the camera is listed and is this very file.
+// How the camera is listed: 1 as this very file, 2 as another copy of the library that is there, 0 not at all. A
+// listing whose file is gone is none: no program can open it.
 extern "C" int visorcam_registered() {
     WCHAR path[MAX_PATH], listed[MAX_PATH];
     DWORD length = GetModuleFileNameW(g_module, path, MAX_PATH);
     if (length == 0 || length >= MAX_PATH) return 0;
     DWORD size = sizeof(listed);
     if (RegGetValueW(HKEY_CURRENT_USER, CLASS_KEY L"\\InprocServer32", NULL, RRF_RT_REG_SZ, NULL, listed, &size) != ERROR_SUCCESS) return 0;
-    if (lstrcmpiW(path, listed) != 0) return 0;
+    bool own = lstrcmpiW(path, listed) == 0;
+    if (!own && GetFileAttributesW(listed) == INVALID_FILE_ATTRIBUTES) return 0;
     size = sizeof(listed);
-    return RegGetValueW(HKEY_CURRENT_USER, LISTED_KEY, L"CLSID", RRF_RT_REG_SZ, NULL, listed, &size) == ERROR_SUCCESS ? 1 : 0;
+    if (RegGetValueW(HKEY_CURRENT_USER, LISTED_KEY, L"CLSID", RRF_RT_REG_SZ, NULL, listed, &size) != ERROR_SUCCESS) return 0;
+    return own ? 1 : 2;
 }
 
 // 1 while a program is taking pictures from the camera.

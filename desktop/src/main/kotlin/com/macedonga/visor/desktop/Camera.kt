@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.security.MessageDigest
@@ -22,10 +23,11 @@ sealed interface CameraState {
     data object Off : CameraState
 
     /**
-     * Listed among the computer's cameras. [watched] while a program takes pictures from it; [blind] when this
-     * computer has no decoder for what the glasses send, so the camera stays black.
+     * Its switch is on, and it is listed among the computer's cameras: [unlisted] when the computer did not take it,
+     * so no program finds it. [watched] while a program takes pictures from it; [blind] when this computer has no
+     * decoder for what the glasses send, so the camera stays black.
      */
-    data class On(val watched: Boolean = false, val blind: Boolean = false) : CameraState
+    data class On(val watched: Boolean = false, val blind: Boolean = false, val unlisted: Boolean = false) : CameraState
 }
 
 /**
@@ -34,12 +36,17 @@ sealed interface CameraState {
  * same library, loaded by the program that opens the camera, gives them out. While the Live is off the camera is black.
  *
  * It is listed for this person only, so no administrator is asked. Pictures only: a camera carries no sound.
+ *
+ * That list has one place for it, shared by every Visor the person runs, a `--fake` one included. So a Visor takes
+ * away only a listing of its own, and one whose switch is on looks at the list each second: what is on the screen is
+ * what the list holds, not what was asked for.
  */
 class Camera(private val prefs: Prefs, dir: File, private val scope: CoroutineScope, private val log: (String) -> Unit) {
     @Suppress("FunctionName")
     private interface Lib : Library {
         fun visorcam_register(name: WString): Int
         fun visorcam_unregister(): Int
+        fun visorcam_registered(): Int
         fun visorcam_open(hevc: Int, width: Int, height: Int): Int
         fun visorcam_feed(unit: ByteArray, length: Int, micros: Long): Int
         fun visorcam_close()
@@ -69,17 +76,21 @@ class Camera(private val prefs: Prefs, dir: File, private val scope: CoroutineSc
     fun start() {
         val lib = lib ?: return
         val on = prefs.value.value.camera
+        if (on) _state.value = CameraState.On()
         lane.execute {
             // Listed again each start: an update moves the library.
-            if (on) lib.visorcam_register(WString(NAME)) else lib.visorcam_unregister()
+            if (on) list(lib, "listed") else unlist(lib)
         }
-        if (on) _state.value = CameraState.On()
         scope.launch {
             while (true) {
                 delay(WATCH_MS)
-                val now = _state.value as? CameraState.On ?: continue
+                if (_state.value !is CameraState.On) continue
+                // Whatever took it off the list, it goes back for as long as its switch is on.
+                if (lib.visorcam_registered() == GONE) {
+                    lane.execute { if (_state.value is CameraState.On && lib.visorcam_registered() == GONE) list(lib, "was off the list, listed again") }
+                }
                 val watched = lib.visorcam_watched() == 1
-                if (watched != now.watched) _state.value = (_state.value as? CameraState.On ?: continue).copy(watched = watched)
+                _state.update { (it as? CameraState.On)?.copy(watched = watched) ?: it }
             }
         }
     }
@@ -91,15 +102,39 @@ class Camera(private val prefs: Prefs, dir: File, private val scope: CoroutineSc
         _state.value = if (on) CameraState.On() else CameraState.Off
         lane.execute {
             if (on) {
-                val listed = lib.visorcam_register(WString(NAME))
-                log(if (listed == 0) "Camera: listed" else "Camera: could not be listed ($listed)")
+                list(lib, "listed")
                 coming?.let { ready(lib, it) }
             } else {
                 shut(lib)
-                lib.visorcam_unregister()
-                log("Camera: off the list")
+                if (unlist(lib)) {
+                    log("Camera: off the list")
+                    return@execute
+                }
+                // Still there: the switch goes back to what is so.
+                prefs.change { it.copy(camera = true) }
+                _state.value = CameraState.On()
+                coming?.let { ready(lib, it) }
             }
         }
+    }
+
+    /** Puts the camera on the list and looks whether it is there. Each way it goes is said once. */
+    private fun list(lib: Lib, done: String) {
+        val answer = lib.visorcam_register(WString(NAME))
+        val listed = answer == 0 && lib.visorcam_registered() != GONE
+        val before = _state.value as? CameraState.On ?: return
+        if (listed) log("Camera: $done") else if (!before.unlisted) log("Camera: could not be listed ($answer)")
+        _state.update { (it as? CameraState.On)?.copy(unlisted = !listed) ?: it }
+    }
+
+    /** Takes this Visor's listing away, and one whose library is gone. False when its own is still there after that. */
+    private fun unlist(lib: Lib): Boolean {
+        // Another Visor of the person's listed it: it is that one's to take away.
+        if (lib.visorcam_registered() == OTHER) return true
+        lib.visorcam_unregister()
+        if (lib.visorcam_registered() != OWN) return true
+        log("Camera: could not be taken off the list")
+        return false
     }
 
     /** The Live sends [hevc] or H.264 pictures of this size from now on. */
@@ -166,8 +201,7 @@ class Camera(private val prefs: Prefs, dir: File, private val scope: CoroutineSc
     }
 
     private fun blind(now: Boolean) {
-        val on = _state.value as? CameraState.On ?: return
-        if (on.blind != now) _state.value = on.copy(blind = now)
+        _state.update { (it as? CameraState.On)?.copy(blind = now) ?: it }
     }
 
     /** Before the app goes: nothing of the last picture stays on the camera. */
@@ -184,6 +218,11 @@ class Camera(private val prefs: Prefs, dir: File, private val scope: CoroutineSc
         // Half a second of pictures waiting for the decoder.
         const val QUEUE = 15
         const val BLIND_AFTER = 45
+
+        // How the library finds the camera on the list.
+        const val GONE = 0
+        const val OWN = 1
+        const val OTHER = 2
 
         /**
          * The library out of the app and into [dir], under a name that changes with its contents: a program that has
