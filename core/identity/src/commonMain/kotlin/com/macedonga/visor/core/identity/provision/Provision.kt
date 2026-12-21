@@ -74,6 +74,13 @@ class DeviceIdentity(val certDer: ByteArray, val serial: String, val registratio
     }
 }
 
+/** What Meta's error says besides its message: the code, the subcode, the words for the user (#193). */
+private fun JsonObject.errorRest(): String {
+    val rest = (this["error"] as? JsonObject)?.filterKeys { it != "message" && it != "fbtrace_id" }.orEmpty()
+    if (rest.isEmpty()) return ""
+    return rest.entries.joinToString(", ", " (", ")") { (key, value) -> "$key ${(value as? JsonPrimitive)?.content ?: value}" }
+}
+
 /** pair_request then pair. */
 class PairingBackend(private val token: String) {
 
@@ -84,7 +91,8 @@ class PairingBackend(private val token: String) {
         "pair_protocol_version" to PAIR_PROTOCOL_VERSION,
     )
 
-    private fun post(method: String, fields: Map<String, String>, receiptKey: String): Receipt {
+    /** [sent] says what a refused call was given, since Meta names no parameter. */
+    private fun post(method: String, fields: Map<String, String>, receiptKey: String, sent: String = ""): Receipt {
         val form = gzip(pyUrlencode(fields).encodeToByteArray())
         val reply = try {
             httpPost(
@@ -102,7 +110,7 @@ class PairingBackend(private val token: String) {
         val payload = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
             ?: throw ProvisioningError("$method: HTTP ${reply.status} ${text.take(300)}")
         checkSession(payload)
-        payload.errorMessage()?.let { throw ProvisioningError("$method: $it") }
+        payload.errorMessage()?.let { throw ProvisioningError("$method: $it${payload.errorRest()}$sent") }
         if (reply.status >= 400) throw ProvisioningError("$method: HTTP ${reply.status} ${text.take(300)}")
         val value = payload[receiptKey] ?: throw ProvisioningError("$method: no $receiptKey in the response")
         val signature = (payload["receipt_signature"] as? JsonPrimitive)?.content
@@ -127,7 +135,11 @@ class PairingBackend(private val token: String) {
                 put("secondary_cert", Base64.encode(secondaryCert))
             },
         )
-        return post("pair_request", fields, "pending_ownership_receipt")
+        return post(
+            "pair_request", fields, "pending_ownership_receipt",
+            sent = "; sent a certificate of ${certDer.size} bytes, a serial of ${serial.length} characters, a nonce of " +
+                "${deviceNonce.size} bytes, a key of ${appPubkey.size} bytes and a second certificate of ${secondaryCert.size} bytes",
+        )
     }
 
     fun pair(devicePendingReceipt: Receipt): Receipt {
