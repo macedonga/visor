@@ -541,6 +541,8 @@ class Strings {
     var agoHour: String = "1 hour ago"
     var agoDay: String = "1 day ago"
 
+    var glassesNotReady: String = "Glasses not ready yet"
+
     var openVisor: String = "Open Visor"
 }
 

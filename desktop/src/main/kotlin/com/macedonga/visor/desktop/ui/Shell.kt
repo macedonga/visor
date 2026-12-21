@@ -2,6 +2,7 @@ package com.macedonga.visor.desktop.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,13 +41,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -62,6 +66,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -81,9 +86,10 @@ import com.macedonga.visor.desktop.Os
 import com.macedonga.visor.desktop.Platform
 import com.macedonga.visor.desktop.T
 import com.macedonga.visor.desktop.fill
-import com.macedonga.visor.kit.protocol.Link
 import kotlin.reflect.KClass
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 enum class Page { HOME, GALLERY, LIVE, SETTINGS, GLASSES, AUTOMATIONS, API, PREFERENCES }
@@ -105,6 +111,7 @@ fun Shell(app: App) {
     val importing by app.importer.now.collectAsState()
     val light = remember { LightFrame() }
     val opened = remember { System.currentTimeMillis() }
+    val notice = remember { PageNotice() }
     // The pair on show: the one in use, until another is picked in the rail. Picked and then connected, or gone from
     // the phone, it is the pair in use again.
     var serial by remember { mutableStateOf<String?>(null) }
@@ -113,7 +120,7 @@ fun Shell(app: App) {
     val mood = shown(app, serial).mood.let { if (it == Mood.CONNECTED && importing != null) Mood.IMPORTING else it }
     AnimateLight(light, lookOf(mood, Visor.colors))
 
-    CompositionLocalProvider(LocalLight provides light, LocalOpened provides opened) {
+    CompositionLocalProvider(LocalLight provides light, LocalOpened provides opened, LocalNotice provides notice) {
         Crossfade(state is LinkState.Unlinked, Modifier.background(Visor.colors.canvas).padding(top = Chrome.inset), animationSpec = tween(320)) { unlinked ->
             if (unlinked) Pairing(app) else Linked(app, serial) { serial = it }
         }
@@ -171,12 +178,14 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
         // A narrow window gives the page the room: a slimmer rail, less air beside the page.
         val narrow = maxWidth < NARROW
         val rail = if (narrow) 240.dp else 264.dp
+        // How much of the page's foot the corner's cards stand over, and whether one of them says the phone's trouble.
+        var covered by remember { mutableStateOf(0.dp) }
+        var stands by remember { mutableStateOf(false) }
         CompositionLocalProvider(LocalRail provides rail, LocalGutter provides if (narrow) 40.dp else 56.dp) {
             Row(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
                 Rail(app, page, serial, onSerial, ::go)
                 Box(Modifier.fillMaxHeight().width(1.dp).background(Visor.colors.hairline))
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    var covered by remember { mutableStateOf(0.dp) }
                     CompositionLocalProvider(LocalCorner provides covered) {
                         Crossfade(page, animationSpec = tween(180)) { shown ->
                             when (shown) {
@@ -194,7 +203,7 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
                             }
                         }
                     }
-                    Corner(app, page, serial, Modifier.align(Alignment.BottomEnd).padding(20.dp)) { covered = it }
+                    Corner(app, page, Modifier.align(Alignment.BottomEnd).padding(20.dp), { stands = it }) { covered = it }
                 }
             }
         }
@@ -208,6 +217,52 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
                     viewing = it
                 },
                 onClose = { viewing = null },
+            )
+        }
+        // What a locked control answers a press with, as on the phone. Over a picture too.
+        LocalNotice.current?.let { notice ->
+            val wide = viewing != null
+            val reason = stopWords(app)
+            // It leaves with its page, and as soon as what it says is no longer so.
+            LaunchedEffect(page, wide, reason) { notice.clear() }
+            val room = if (wide) maxWidth else maxWidth - rail - 1.dp
+            NoticePill(
+                // Where the corner's card already says it, the card answers.
+                notice, notice.shown && (wide || !stands), Modifier.fillMaxSize().padding(start = maxWidth - room),
+            ) { width ->
+                when {
+                    // Clear of a picture's own notes and of a film's bar.
+                    wide -> 88.dp
+                    // Over the corner's cards, where it would reach them.
+                    covered > 0.dp && (room + width) / 2 + Frame.GROUP > room - 380.dp -> 20.dp + covered + Frame.GROUP
+                    else -> 20.dp
+                }
+            }
+        }
+    }
+}
+
+/** A few words under the page's column that come, stay a moment and go: the phone app's answer to a row that is locked. */
+@Composable
+private fun NoticePill(notice: PageNotice, shown: Boolean, modifier: Modifier, foot: (Dp) -> Dp) {
+    // Said again, they stay their whole time again.
+    LaunchedEffect(notice.at, notice.shown) {
+        if (notice.shown) {
+            delay(NOTICE_MS)
+            notice.clear()
+        }
+    }
+    val style = Visor.type.label
+    val measure = rememberTextMeasurer()
+    val density = LocalDensity.current
+    // Where they stand is settled as they come: they never move while they show.
+    val bottom = remember(notice.came) { foot(with(density) { measure.measure(notice.words, style, maxLines = 1).size.width.toDp() } + 36.dp) }
+    Box(modifier.padding(bottom = bottom), contentAlignment = Alignment.BottomCenter) {
+        Fades(shown) {
+            Text(
+                notice.words, style = style, color = Visor.colors.textPrimary, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Visor.colors.control).padding(horizontal = 18.dp, vertical = 11.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
     }
@@ -424,7 +479,7 @@ private fun PhoneFoot(app: App, onOpen: () -> Unit) {
     }
 }
 
-/** Why the pair in use answers nothing, as the corner says it; null while it is here, or busy with the phone. */
+/** Why the pair in use answers nothing; null while it is here, or busy with the phone. */
 fun glassesWords(mood: Mood): String? = when (mood) {
     Mood.IN_CASE -> T.glassesInCase
     Mood.ASLEEP -> T.glassesAsleep
@@ -433,7 +488,7 @@ fun glassesWords(mood: Mood): String? = when (mood) {
     else -> null
 }
 
-/** Why a control that needs the phone, and with [glasses] the pair too, answers nothing now: the corner's words, for its hint. */
+/** Why a control that needs the phone, and with [glasses] the pair too, answers nothing now: what it says when it is pressed. */
 @Composable
 fun stopWords(app: App, glasses: Boolean = true): String? = when (val s = app.phone.state.collectAsState().value) {
     is LinkState.Searching -> T.phoneGone
@@ -447,11 +502,12 @@ fun stopWords(app: App, glasses: Boolean = true): String? = when (val s = app.ph
 }
 
 /**
- * The corner: what stops this page, the phone before the glasses, and over it an import under way. It stands on no
- * page that says the same in its own place or works without the phone, and never in front of a page's middle.
+ * The corner: a phone that stops this page, and over it an import under way. It stands on no page that says the
+ * same in its own place or works without the phone, and never in front of a page's middle. Glasses that are away
+ * are no trouble and get no card: the rail's head says where they are.
  */
 @Composable
-private fun Corner(app: App, page: Page, serial: String?, modifier: Modifier, onHeight: (Dp) -> Unit) {
+private fun Corner(app: App, page: Page, modifier: Modifier, onStands: (Boolean) -> Unit, onHeight: (Dp) -> Unit) {
     val density = LocalDensity.current
     // How tall the notice is: the tray stands on it.
     var under by remember { mutableStateOf(0) }
@@ -466,24 +522,22 @@ private fun Corner(app: App, page: Page, serial: String?, modifier: Modifier, on
     Box(modifier.width(360.dp).onSizeChanged { onHeight(with(density) { it.height.toDp() }) }, contentAlignment = Alignment.BottomEnd) {
         if (page != Page.HOME) ImportTray(app, lift == under, Modifier.padding(bottom = with(density) { lift.toDp() } + if (lift > 0) Frame.GROUP else 0.dp))
         // Measured from outside: a card that has gone leaves nothing to say that it is no longer there.
-        Box(Modifier.onSizeChanged { under = it.height }) { LinkNotice(app, page, serial) }
+        Box(Modifier.onSizeChanged { under = it.height }) { LinkNotice(app, page, onStands) }
     }
 }
 
 /** The corner's one line: what is away, how grave that is, and the one thing to do about it. */
 private data class Notice(val words: String, val icon: ImageVector, val tone: Tone, val act: Act? = null)
-private enum class Tone { QUIET, PLAIN, SIGNAL }
+private enum class Tone { PLAIN, SIGNAL }
 private enum class Act { ASK, UPDATE }
 
 /**
- * What is away, where it stops the page: the gallery, the Live, the settings and the pair's own page for the phone,
- * the last three for the glasses. Glasses that are away are an ordinary thing, grey and with nothing to press: the
- * phone gets them back by itself. Only a phone that refuses, or a Visor to update, is in the signal colour.
+ * A phone that is away or refuses, on the pages it stops: the gallery, the Live, the settings and the pair's own.
+ * One that refuses, or a Visor to update, is in the signal colour. [onStands] hears whether the card says it now.
  */
 @Composable
-private fun LinkNotice(app: App, page: Page, serial: String?) {
+private fun LinkNotice(app: App, page: Page, onStands: (Boolean) -> Unit) {
     val state by app.phone.state.collectAsState()
-    val status by app.phone.status.collectAsState()
     val dialing by app.link.asking.collectAsState()
     val asking = held(dialing)
     val pressing = rememberPending()
@@ -515,18 +569,6 @@ private fun LinkNotice(app: App, page: Page, serial: String?) {
             reached = false
         }
     }
-    val online = state is LinkState.Connected
-    // The pair the page is about: the Live is always the one in use.
-    val pair = shown(app, serial.takeIf { page != Page.LIVE })
-    // As each page locks itself: the settings by the glasses' own link, the others by what the phone's Home reads.
-    val gone = online && !pair.other && when (page) {
-        Page.SETTINGS -> status?.link != Link.CONNECTED
-        Page.LIVE, Page.GLASSES -> !pair.live
-        else -> false
-    }
-    val glasses = glassesWords(pair.mood)
-    // A drop that mends itself says nothing.
-    val lasting = lasting(online && glasses != null, GLASSES_PATIENCE_MS)
     val now: Notice? = if (page != Page.GALLERY && page != Page.LIVE && page != Page.SETTINGS && page != Page.GLASSES) null else when (val s = state) {
         is LinkState.Searching -> if (!late) null else Notice(if (tried == s::class) T.phoneStillGone else T.phoneGone, Icons.Phone, Tone.PLAIN, Act.ASK)
         is LinkState.Refused -> when (s.refusal.code) {
@@ -534,18 +576,29 @@ private fun LinkNotice(app: App, page: Page, serial: String?) {
             Refusal.PHONE_TOO_OLD -> Notice(T.updatePhone, Icons.Phone, Tone.SIGNAL)
             else -> Notice(if (tried == s::class) T.stillRefused else T.refusedByPhone, Icons.Phone, Tone.SIGNAL, Act.ASK)
         }
-        is LinkState.Connected -> when {
-            reached -> Notice(T.phoneBack, Icons.Check, Tone.PLAIN)
-            gone && lasting && glasses != null -> Notice(glasses, Icons.Glasses, Tone.QUIET)
-            else -> null
-        }
+        is LinkState.Connected -> if (reached) Notice(T.phoneBack, Icons.Check, Tone.PLAIN) else null
         LinkState.Unlinked -> null
+    }
+    // A locked control that is pressed while the card says why is answered by the card: it lights for a moment,
+    // and the words are not said a second time.
+    val trouble = now != null && state !is LinkState.Connected
+    LaunchedEffect(trouble) { onStands(trouble) }
+    val pressed = LocalNotice.current
+    val holds = rememberUpdatedState(trouble)
+    val lit = remember { Animatable(0f) }
+    LaunchedEffect(pressed) {
+        if (pressed != null) snapshotFlow { pressed.at }.drop(1).collectLatest {
+            if (holds.value) {
+                lit.animateTo(1f, tween(120))
+                lit.animateTo(0f, tween(480))
+            }
+        }
     }
     // The card leaves with its last words on.
     val kept = remember { Held(now) }
     if (now != null) kept.value = now
     Fades(now != null) {
-        Box(Modifier.floating()) {
+        Box(Modifier.floating(lerp(Visor.colors.raised, Visor.colors.control, lit.value))) {
             // Other words take their place where they stand: the card does not leave and come back.
             Crossfade(kept.value, animationSpec = tween(150)) { said ->
                 if (said != null) Row(
@@ -555,11 +608,7 @@ private fun LinkNotice(app: App, page: Page, serial: String?) {
                     Icon(said.icon, null, Modifier.size(16.dp), tint = if (said.tone == Tone.SIGNAL) Visor.colors.signal else Visor.colors.textSecondary)
                     Text(
                         said.words, style = Visor.type.body, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        color = when (said.tone) {
-                            Tone.QUIET -> Visor.colors.textSecondary
-                            Tone.PLAIN -> Visor.colors.textPrimary
-                            Tone.SIGNAL -> Visor.colors.signal
-                        },
+                        color = if (said.tone == Tone.SIGNAL) Visor.colors.signal else Visor.colors.textPrimary,
                         // Read out when it comes and when it changes, without taking the focus.
                         modifier = Modifier.weight(1f).padding(start = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
                     )
@@ -579,24 +628,11 @@ private fun LinkNotice(app: App, page: Page, serial: String?) {
     }
 }
 
-/** [on], once it has held for [ms]. */
-@Composable
-private fun lasting(on: Boolean, ms: Long): Boolean {
-    var held by remember(on) { mutableStateOf(false) }
-    LaunchedEffect(on) {
-        if (on) {
-            delay(ms)
-            held = true
-        }
-    }
-    return on && held
-}
-
 // A card of the corner. On the canvas its line tells it from the ground, over a page's own cards its shadow does.
 @Composable
-private fun Modifier.floating(): Modifier {
+private fun Modifier.floating(fill: Color = Visor.colors.raised): Modifier {
     val shape = RoundedCornerShape(CARD_RADIUS)
-    return fillMaxWidth().shadow(12.dp, shape).background(Visor.colors.raised, shape).border(1.dp, Visor.colors.hairline, shape)
+    return fillMaxWidth().shadow(12.dp, shape).background(fill, shape).border(1.dp, Visor.colors.hairline, shape)
 }
 
 /** An import under way, over the notice: it never stands in front of the page. The Home says it in its own place. */
@@ -671,7 +707,8 @@ private fun why(why: Missed.Why) = when (why) {
 }
 
 private const val PATIENCE_MS = 8_000L
-private const val GLASSES_PATIENCE_MS = 1_500L
+// As long as the phone app keeps the same words up.
+private const val NOTICE_MS = 2_400L
 private const val REACHED_MS = 1_500L
 private const val SETTLE_MS = 250L
 // As long as a card takes to fade out.

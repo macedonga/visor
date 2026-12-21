@@ -72,8 +72,8 @@ fun LivePage(app: App) {
                 T.liveStart,
                 { app.live.start(LiveConfig(LiveQuality(choices.liveQuality), choices.liveRate, choices.liveAudio)) },
                 enabled = connected != null && taken == null && !away && !old, other = T.cancel,
-                // The corner says it for the page; the button says it where the pointer is.
-                why = stopWords(app).takeIf { connected == null || away },
+                // Nothing stands on the page for glasses that are away: the button says it when it is pressed.
+                why = (stopWords(app) ?: T.glassesNotReady).takeIf { connected == null || away },
             )
         }
     }) {
@@ -126,7 +126,7 @@ private fun Status(state: LiveState, old: Boolean, now: Long) {
         state is LiveState.Ended && state.reason == "stopped" -> Text(T.liveStoppedOnGlasses, style = body, color = Visor.colors.textSecondary, maxLines = 1, modifier = pad)
         state is LiveState.Ended -> Text(
             when (state.reason) {
-                // What came of the press: why is in the corner. One that was running says what took it.
+                // What came of the press. One that was running says what took it.
                 "not_connected" -> if (state.ran == null) T.liveNotStarted else T.glassesAway
                 "timeout" -> T.liveNoAnswer
                 "link" -> listOfNotNull(T.liveLinkLost, state.ran?.let { elapsed(it) }).joinToString(" · ")

@@ -212,8 +212,8 @@ fun SettingsPage(app: App, serial: String?) {
         LaunchedEffect(Unit) { runCatching { list.requestFocus() } }
     }
     val switching = rememberSwitch(app)
-    // Why a row answers nothing, under the pointer: the corner says it for the page, far from the row.
-    val why = stopWords(app).takeIf { !ready }
+    // Why a row answers nothing, for the row that is pressed: nothing stands on the page for glasses that are away.
+    val why = (stopWords(app) ?: T.glassesNotReady).takeIf { !ready }
     Page(T.settings, scrolls = false, trailing = {
         // Settings are the connected pair's: another pair has the one thing that gets to its own, as on its own page.
         if (pair.other) pair.pair?.serial?.let { SwitchPill(switching, it, online, small = false) }
@@ -511,9 +511,7 @@ private fun SettingRow(app: App, setting: GlassesSetting, note: SettingNote?, wa
     val typing = remember(setting.key) { Typing() }
     val trouble = typing.problem ?: T.notSaved.takeIf { typing.failed || missed }
     if (!raw) {
-        Hint(why.takeIf { setting.writable }) {
-            RowFrame(labelOf(setting, note), problem = trouble, locked = !open) { Control(app, setting, note, value, wanted, open, typing, ::write) }
-        }
+        RowFrame(labelOf(setting, note), problem = trouble, locked = !open, why = why.takeIf { setting.writable }) { Control(app, setting, note, value, wanted, open, typing, ::write) }
         return
     }
     val clipboard = LocalClipboardManager.current
@@ -531,7 +529,7 @@ private fun SettingRow(app: App, setting: GlassesSetting, note: SettingNote?, wa
                         Icon(Icons.Lock, T.readOnly, Modifier.padding(start = 8.dp).size(16.dp), tint = Visor.colors.textTertiary)
                     }
                 } else {
-                    RowFrame(labelOf(setting, note), problem = trouble, locked = !open) {
+                    RowFrame(labelOf(setting, note), problem = trouble, locked = !open, why = why) {
                         val default = setting.default
                         if (moved && hovered && open && wanted == null && default != null && trouble == null && !typing.busy) {
                             Pill(T.reset, {
