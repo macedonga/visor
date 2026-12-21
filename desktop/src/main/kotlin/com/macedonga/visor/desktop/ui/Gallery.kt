@@ -1,5 +1,14 @@
 package com.macedonga.visor.desktop.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.VerticalScrollbar
@@ -180,9 +189,19 @@ fun Gallery(app: App, shown: String?, covered: Boolean, onOpen: (String) -> Unit
             return true
         }
         KeyLayer(::step)
+        // One slow breath for every tile whose picture is being made, so the grid waits together and does not shimmer.
+        val breath by rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(700, delayMillis = 0), RepeatMode.Reverse))
 
         Column(Modifier.fillMaxSize()) {
-            PageTitle(if (picked.isEmpty()) T.gallery else T.selected.fill(picked.size), Modifier.padding(horizontal = SIDE)) {
+            // The gallery fills the window, and its title stands where every page's does, on its own gutter.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(top = Frame.TOP, bottom = Frame.TITLE_GAP).height(38.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    if (picked.isEmpty()) T.gallery else T.selected.fill(picked.size), style = Visor.type.display, color = Visor.colors.textPrimary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
                 if (picked.isNotEmpty()) {
                     Pill(T.clear, { picked = emptySet() }, quiet = true)
                     val chosen = items.filter { it.key in picked && !app.ledger.has(it, marks) }
@@ -194,9 +213,8 @@ fun Gallery(app: App, shown: String?, covered: Boolean, onOpen: (String) -> Unit
                     Pill(T.importCount.fill(fresh.size), { app.importer.add(fresh) }, enabled = online)
                 }
             }
-            LinkTrouble(app, Modifier.padding(horizontal = SIDE).padding(bottom = 14.dp))
             when {
-                library == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { if (online) Spinner() }
+                library == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { if (online) Spinner(18.dp, Visor.colors.textSecondary) }
                 items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(T.galleryEmpty, style = Visor.type.body, color = Visor.colors.textSecondary)
                 }
@@ -227,7 +245,7 @@ fun Gallery(app: App, shown: String?, covered: Boolean, onOpen: (String) -> Unit
                                     } else Row(Modifier.width(run.width), horizontalArrangement = Arrangement.spacedBy(GAP)) {
                                         for (item in run.items) key(item.key) {
                                             Tile(
-                                                app.thumbs, item, Modifier.size(band.tile), imported = app.ledger.has(item, marks), picked = item.key in picked,
+                                                app.thumbs, item, Modifier.size(band.tile), imported = app.ledger.has(item, marks), online = online, breath = breath, picked = item.key in picked,
                                                 picking = picked.isNotEmpty(), here = walking && cursor == item.key,
                                                 onPick = {
                                                     picked = if (item.key in picked) picked - item.key else picked + item.key
@@ -361,19 +379,39 @@ val BAR = ScrollbarStyle(
 
 @Composable
 private fun Tile(
-    thumbs: Thumbs, item: LibraryItem, modifier: Modifier, imported: Boolean, picked: Boolean, picking: Boolean, here: Boolean,
+    thumbs: Thumbs, item: LibraryItem, modifier: Modifier, imported: Boolean, online: Boolean, breath: Float, picked: Boolean, picking: Boolean, here: Boolean,
     onPick: () -> Unit, onClick: () -> Unit,
 ) {
     val touch = remember { MutableInteractionSource() }
     val hovered by touch.collectIsHoveredAsState()
     var picture by remember(item.key) { mutableStateOf(thumbs.held(item)) }
-    // Asked again once it is imported: from then on this computer makes the picture by itself.
-    LaunchedEffect(item.key, imported) { if (picture == null) picture = thumbs.get(item) }
+    // There from the first frame, or come later: only one that comes later fades in.
+    val had = remember(item.key) { picture != null }
+    var making by remember(item.key) { mutableStateOf(picture == null) }
+    // Asked again once it is imported, and once the phone is back: from then on there is somewhere to make it from.
+    LaunchedEffect(item.key, imported, online) {
+        if (picture == null) {
+            making = true
+            picture = thumbs.get(item)
+            making = false
+        }
+    }
+    val shown by animateFloatAsState(if (picture != null) 1f else 0f, tween(if (had) 0 else 120))
     Box(
         modifier.background(Visor.colors.raised).hoverable(touch).pointerHoverIcon(PointerIcon.Hand)
             .clickable(touch, null, onClick = onClick),
     ) {
-        picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        if (picture == null) {
+            // Being made: the whole grid breathes on one clock once the wait is long. With nowhere to make it from,
+            // a still tile that says where the picture is.
+            val reachable = imported || online
+            if (making && reachable) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.03f * breath)))
+            else Icon(
+                if (!imported && !item.onPhone) Icons.Glasses else if (!imported && !online) Icons.Phone else if (item.type == LibraryItem.VIDEO) Icons.Play else Icons.Gallery,
+                null, Modifier.align(Alignment.Center).size(18.dp), tint = Visor.colors.textTertiary,
+            )
+        }
+        picture?.let { Image(it, null, Modifier.fillMaxSize().graphicsLayer { alpha = shown }, contentScale = ContentScale.Crop) }
         if (hovered && !picked) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.06f)))
         if (picked) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).border(2.dp, Visor.colors.textPrimary))
         // Where the arrows stand.

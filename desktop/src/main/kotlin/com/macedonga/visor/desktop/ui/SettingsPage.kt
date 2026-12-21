@@ -88,8 +88,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The glasses' settings, laid out as the phone lays them out: its topics on the left, a topic's rows on the right,
- * and a search over every one. While the glasses are away the last values stay on show, locked.
+ * The glasses' settings, laid out as the phone lays them out: a search, what is pinned, and the phone's topics. A
+ * topic opens in the page's place, and so does Advanced, which holds every setting by the firmware's groups. While
+ * the glasses are away the last values stay on show, locked.
  */
 @Composable
 fun SettingsPage(app: App, serial: String?) {
@@ -98,8 +99,10 @@ fun SettingsPage(app: App, serial: String?) {
     val settings by app.phone.settings.collectAsState()
     val layout by app.phone.layout.collectAsState()
     val wanted by app.phone.wanted.collectAsState()
-    val ready = state is LinkState.Connected && status?.link == Link.CONNECTED
+    val online = state is LinkState.Connected
+    val ready = online && status?.link == Link.CONNECTED
     var query by remember { mutableStateOf("") }
+    // The place that is open: a topic, or Advanced; none for the list of them.
     var chosen by remember { mutableStateOf<String?>(null) }
     // Inside Advanced: the firmware group that is open, none for the list of them.
     var group by remember { mutableStateOf<String?>(null) }
@@ -108,129 +111,131 @@ fun SettingsPage(app: App, serial: String?) {
     val topics = remember(layout, settings) {
         layout?.topics?.takeIf { it.isNotEmpty() }
             ?: settings.values.groupBy { it.group ?: "" }.toSortedMap().map { (group, list) ->
-                SettingsTopic(group, group.ifEmpty { T.settings }, listOf(SettingsSection(keys = list.map { it.key })))
+                SettingsTopic(group, groupTitle(group.ifEmpty { null }), listOf(SettingsSection(keys = list.map { it.key })))
             }
     }
     val pins = layout?.pins.orEmpty().filter { it in settings }
     val notes = layout?.notes.orEmpty()
     // With the phone's topics there is more than they show: every setting, by the firmware's own groups.
     val curated = layout?.topics?.isNotEmpty() == true
-    val shown = chosen?.takeIf { id -> id == PINNED && pins.isNotEmpty() || id == ADVANCED && curated || topics.any { it.id == id } }
-        ?: if (pins.isNotEmpty()) PINNED else topics.firstOrNull()?.id
+    val place = chosen?.takeIf { id -> id == ADVANCED && curated || topics.any { it.id == id } }
+    val inGroup = group?.takeIf { place == ADVANCED }
     // Where a setting lives, for what the search finds.
-    val homes = remember(topics, curated) { if (curated) topics.flatMap { t -> t.sections.flatMap { s -> s.keys.map { it to t.title } } }.toMap() else emptyMap() }
+    val homes = remember(topics) { topics.flatMap { t -> t.sections.flatMap { s -> s.keys.map { it to t.title } } }.toMap() }
 
     val pair = shown(app, serial)
-    PageColumn(1000.dp, scrolls = false) {
-        PageTitle(T.settings, sub = pair.name)
-        LinkTrouble(app, Modifier.padding(bottom = 14.dp))
+    val back: (() -> Unit)? = when {
+        inGroup != null -> ({ group = null })
+        place != null -> ({ chosen = null })
+        else -> null
+    }
+    if (back != null) {
+        KeyLayer { event ->
+            if (event.type == KeyEventType.KeyDown && (event.key == Key.DirectionLeft && event.isAltPressed)) {
+                back()
+                true
+            } else false
+        }
+    }
+    val title = when {
+        inGroup != null -> groupTitle(inGroup)
+        place == ADVANCED -> T.advanced
+        place != null -> topics.first { it.id == place }.title
+        else -> T.settings
+    }
+    Page(title, phone = app, back = back) {
         // Settings are the connected pair's. Another pair says so, with the one thing that gets to its own.
         if (pair.other) {
-            val scope = rememberCoroutineScope()
-            val notice = LocalNotice.current
-            var connecting by remember { mutableStateOf(false) }
+            val switching = rememberSwitch(app)
+            val wants = pair.pair?.serial
             Card {
-                RowFrame(T.connectThese) {
-                    Pill(T.connect, {
-                        val wanted = pair.pair?.serial ?: return@Pill
-                        connecting = true
-                        scope.launch {
-                            if (!app.phone.use(wanted)) notice.show(T.noAnswer)
-                            connecting = false
-                        }
-                    }, small = true, enabled = state is LinkState.Connected, busy = connecting)
+                RowFrame(T.glassesAway, problem = T.notConnected.takeIf { wants != null && switching.missed == wants }) {
+                    if (wants != null) SwitchPill(switching, wants, online, small = true)
                 }
             }
-            return@PageColumn
+            return@Page
         }
         if (settings.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                if (state is LinkState.Connected) Spinner() else Text(T.settingsEmpty, style = Visor.type.body, color = Visor.colors.textSecondary)
-            }
-            return@PageColumn
+            // Read once the phone answers: until then there is nothing to lay out.
+            if (online) Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { Spinner(18.dp, Visor.colors.textSecondary) }
+            return@Page
         }
-        Row(Modifier.fillMaxSize()) {
-            Column(Modifier.width(240.dp).fillMaxHeight()) {
-                SearchField(query, { query = it }, T.search, Modifier.fillMaxWidth())
-                Gap(12.dp)
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                    if (pins.isNotEmpty()) TopicLine(T.pinned, shown == PINNED && query.isBlank()) { chosen = PINNED; query = "" }
-                    for (topic in topics) TopicLine(topic.title, shown == topic.id && query.isBlank()) { chosen = topic.id; query = "" }
-                    if (curated) {
-                        Hairline(Modifier.padding(vertical = 16.dp))
-                        TopicLine(T.advanced, shown == ADVANCED && query.isBlank()) {
-                            chosen = ADVANCED
-                            group = null
-                            query = ""
+        // Why nothing answers a click, where the eye starts. A phone that is away says so itself, above.
+        if (online && !ready) {
+            Card { RowFrame(T.glassesAway) }
+            Gap(Frame.BLOCK)
+        }
+        // A context menu in the app's own colours.
+        val menu = DefaultContextMenuRepresentation(Visor.colors.control, Visor.colors.textPrimary, Color(0xFF47474B))
+        CompositionLocalProvider(LocalContextMenuRepresentation provides menu) {
+            when {
+                place == ADVANCED -> Advanced(app, settings, notes, wanted, ready, status?.display == true, inGroup) { group = it }
+                place != null -> topics.first { it.id == place }.sections.map { it.title to it.keys.mapNotNull(settings::get) }
+                    .filter { it.second.isNotEmpty() }
+                    .forEachIndexed { i, (name, rows) -> Section(app, name, rows, notes, wanted, ready, first = i == 0) }
+                else -> {
+                    SearchField(query, { query = it }, T.search, Modifier.fillMaxWidth())
+                    Gap(Frame.BLOCK)
+                    val words = query.trim().lowercase()
+                    if (words.isNotEmpty()) {
+                        // Under the topic each lives in, so a row needs no line to say where it is.
+                        val hits = settings.values.filter { words in (labelOf(it, notes[it.key]) + " " + it.key).lowercase() }.sortedBy { labelOf(it, notes[it.key]) }.take(60)
+                        if (hits.isEmpty()) Card { RowFrame(T.noResults, ink = Visor.colors.textSecondary) }
+                        hits.groupBy { homes[it.key] ?: (T.advanced + " › " + groupTitle(it.group)) }.entries
+                            .forEachIndexed { i, (home, rows) -> Section(app, home, rows, notes, wanted, ready, first = i == 0, raw = home !in topics.map { it.title }) }
+                    } else {
+                        if (pins.isNotEmpty()) {
+                            Section(app, T.pinned, pins.mapNotNull { settings[it] }, notes, wanted, ready)
+                            Gap(Frame.BLOCK)
                         }
-                    }
-                }
-            }
-            Box(Modifier.weight(1f).fillMaxHeight().padding(start = 40.dp)) {
-                // Each place starts at its top.
-                val scroll = key(shown, group) { rememberScrollState() }
-                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 96.dp, end = 12.dp)) {
-                    // Why nothing answers a click, where the eye starts.
-                    if (!ready) {
-                        Card { RowFrame(T.settingsLocked, sub = pairWords(pair, state is LinkState.Connected)) }
-                        Gap(14.dp)
-                    }
-                    val words = query.trim()
-                    when {
-                        words.isNotEmpty() -> {
-                            val hits = settings.values.filter { words.lowercase() in (labelOf(it, notes[it.key]) + " " + it.key).lowercase() }.sortedBy { labelOf(it, notes[it.key]) }
-                            if (hits.isEmpty()) Text(T.noResults, style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(16.dp))
-                            else Section(app, null, hits.take(60), notes, wanted, ready) { hit ->
-                                if (curated) homes[hit.key] ?: (T.advanced + " › " + groupTitle(hit.group)) else null
+                        Card {
+                            topics.forEachIndexed { i, topic ->
+                                if (i > 0) Hairline()
+                                Opens(topic.title) { chosen = topic.id }
                             }
                         }
-                        shown == ADVANCED -> Advanced(app, settings, notes, wanted, ready, status?.display == true, group) { group = it }
-                        shown == PINNED -> Section(app, null, pins.mapNotNull { settings[it] }, notes, wanted, ready)
-                        else -> topics.firstOrNull { it.id == shown }?.sections?.map { it.title to it.keys.mapNotNull(settings::get) }
-                            ?.filter { it.second.isNotEmpty() }
-                            ?.forEachIndexed { i, (title, rows) -> Section(app, title, rows, notes, wanted, ready, first = i == 0) }
+                        if (curated) {
+                            Gap(Frame.BLOCK)
+                            Card {
+                                Opens(T.advanced) {
+                                    chosen = ADVANCED
+                                    group = null
+                                }
+                            }
+                        }
                     }
                 }
-                VerticalScrollbar(rememberScrollbarAdapter(scroll), Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp), style = BAR)
             }
         }
     }
 }
 
-private const val PINNED = "\u0000pinned"
 private const val ADVANCED = "\u0000advanced"
 
+/** A row that opens a place inside the page. [value] is what there is to know of it before going in. */
 @Composable
-private fun TopicLine(title: String, chosen: Boolean, onClick: () -> Unit) {
-    val touch = remember { MutableInteractionSource() }
-    val hovered by touch.collectIsHoveredAsState()
-    Box(
-        Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp))
-            .background(if (chosen) CHOSEN else if (hovered) HOVER else Color.Transparent)
-            .hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(title, style = Visor.type.body, color = if (chosen) Visor.colors.textPrimary else Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun Opens(title: String, value: String? = null, onClick: () -> Unit) {
+    RowFrame(title, value = value, onClick = onClick) {
+        Icon(Icons.Chevron, null, Modifier.padding(start = 8.dp).size(18.dp), tint = Visor.colors.textTertiary)
     }
 }
 
+/** One card of settings, under its [title] when it has one. A section that is not the [first] keeps its distance. */
 @Composable
 private fun Section(
     app: App, title: String?, rows: List<GlassesSetting>, notes: Map<String, SettingNote>, wanted: Map<String, String>, ready: Boolean,
-    first: Boolean = true, raw: Boolean = false, where: (GlassesSetting) -> String? = { null },
+    first: Boolean = true, raw: Boolean = false,
 ) {
     if (rows.isEmpty()) return
-    if (title != null) SectionLabel(title, top = if (first) 0.dp else 8.dp)
+    if (title != null) SectionLabel(title, top = if (first) 0.dp else Frame.SECTION) else if (!first) Gap(Frame.BLOCK)
     Card {
         rows.forEachIndexed { i, setting ->
             key(setting.key) {
                 if (i > 0) Hairline()
-                SettingRow(app, setting, notes[setting.key], wanted[setting.key], ready, raw, where(setting))
+                SettingRow(app, setting, notes[setting.key], wanted[setting.key], ready, raw)
             }
         }
     }
-    Gap(14.dp)
 }
 
 /**
@@ -247,72 +252,35 @@ private fun Advanced(
     // The phone's order, then whatever a newer catalogue adds.
     val order = GROUPS.filter { it in byGroup } + (byGroup.keys - GROUPS.toSet()).sorted()
     fun rows(name: String) = byGroup[name].orEmpty().sortedBy { labelOf(it, notes[it.key]) }
-    // A context menu in the app's own colours.
-    val menu = DefaultContextMenuRepresentation(Visor.colors.control, Visor.colors.textPrimary, Color(0xFF47474B))
 
-    CompositionLocalProvider(LocalContextMenuRepresentation provides menu) {
-        if (group != null && group in byGroup) {
-            val list = rows(group)
-            KeyLayer { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && event.isAltPressed) {
-                    onGroup(null)
-                    true
-                } else false
-            }
-            BackLine(T.advanced) { onGroup(null) }
-            Text(groupTitle(group), style = Visor.type.title, color = Visor.colors.textPrimary, modifier = Modifier.padding(start = 16.dp, top = 10.dp))
-            Text(countWords(list), style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 16.dp))
-            Box(Modifier.graphicsLayer { alpha = if (!display && group in DISPLAY_GROUPS) OTHER_MODEL else 1f }) {
-                Column { Section(app, null, list, notes, wanted, ready, raw = true) }
-            }
-            return@CompositionLocalProvider
+    if (group != null && group in byGroup) {
+        Box(Modifier.graphicsLayer { alpha = if (!display && group in DISPLAY_GROUPS) OTHER_MODEL else 1f }) {
+            Column { Section(app, null, rows(group), notes, wanted, ready, raw = true) }
         }
-        Text(T.advancedNote, style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(horizontal = 16.dp))
-        Row(Modifier.padding(start = 16.dp, top = 14.dp, bottom = 16.dp)) { FilterChip(T.onlyChanged, onlyChanged) { onlyChanged = !onlyChanged } }
-        if (onlyChanged) {
-            val changed = order.map { it to rows(it).filter(::changed) }.filter { it.second.isNotEmpty() }
-            if (changed.isEmpty()) Text(T.noneChanged, style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(horizontal = 16.dp))
-            changed.forEachIndexed { i, (name, list) -> Section(app, groupTitle(name), list, notes, wanted, ready, first = i == 0, raw = true) }
-        } else {
-            val (own, others) = order.partition { display || it !in DISPLAY_GROUPS }
-            Card {
-                own.forEachIndexed { i, name ->
+        return
+    }
+    Row(Modifier.padding(bottom = Frame.BLOCK)) { FilterChip(T.onlyChanged, onlyChanged) { onlyChanged = !onlyChanged } }
+    if (onlyChanged) {
+        val changed = order.map { it to rows(it).filter(::changed) }.filter { it.second.isNotEmpty() }
+        if (changed.isEmpty()) Card { RowFrame(T.noneChanged, ink = Visor.colors.textSecondary) }
+        changed.forEachIndexed { i, (name, list) -> Section(app, groupTitle(name), list, notes, wanted, ready, first = i == 0, raw = true) }
+    } else {
+        val (own, others) = order.partition { display || it !in DISPLAY_GROUPS }
+        Card {
+            own.forEachIndexed { i, name ->
+                if (i > 0) Hairline()
+                Opens(groupTitle(name), changedWords(byGroup[name].orEmpty())) { onGroup(name) }
+            }
+        }
+        if (others.isNotEmpty()) {
+            SectionLabel(T.otherModels)
+            Card(Modifier.graphicsLayer { alpha = OTHER_MODEL }) {
+                others.forEachIndexed { i, name ->
                     if (i > 0) Hairline()
-                    GroupRow(name, byGroup[name].orEmpty()) { onGroup(name) }
-                }
-            }
-            if (others.isNotEmpty()) {
-                SectionLabel(T.otherModels)
-                Card(Modifier.graphicsLayer { alpha = OTHER_MODEL }) {
-                    others.forEachIndexed { i, name ->
-                        if (i > 0) Hairline()
-                        GroupRow(name, byGroup[name].orEmpty()) { onGroup(name) }
-                    }
+                    Opens(groupTitle(name), changedWords(byGroup[name].orEmpty())) { onGroup(name) }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun GroupRow(name: String, list: List<GlassesSetting>, onClick: () -> Unit) {
-    RowFrame(groupTitle(name), sub = countWords(list), onClick = onClick) {
-        Icon(Icons.Chevron, null, Modifier.size(18.dp), tint = Visor.colors.textTertiary)
-    }
-}
-
-/** The way back up, where a page's title would start. */
-@Composable
-private fun BackLine(to: String, onClick: () -> Unit) {
-    val touch = remember { MutableInteractionSource() }
-    val hovered by touch.collectIsHoveredAsState()
-    Row(
-        Modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).background(if (hovered) HOVER else Color.Transparent)
-            .hoverable(touch).pointerHoverIcon(PointerIcon.Hand).clickable(touch, null, onClick = onClick).padding(start = 8.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Back, null, Modifier.size(18.dp), tint = Visor.colors.textSecondary)
-        Text(to, style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -340,19 +308,10 @@ private fun changed(setting: GlassesSetting): Boolean {
     return if (a != null && b != null) a != b else value != default
 }
 
-private fun countWords(list: List<GlassesSetting>): String {
+// How many of a group are not as the firmware starts them; nothing when none is.
+private fun changedWords(list: List<GlassesSetting>): String? {
     val changed = list.count(::changed)
-    return listOfNotNull(settingsCount(list.size), (if (changed == 1) T.settingsChangedOne else T.settingsChanged).fill(changed).takeIf { changed > 0 }).joinToString(" · ")
-}
-
-// One, a few, many: the three a language may tell apart. Where "a few" is its own word, 21 counts as one.
-private fun settingsCount(n: Int): String {
-    val slavic = T.settingsFew != T.settingsMany
-    return when {
-        if (slavic) n % 10 == 1 && n % 100 != 11 else n == 1 -> T.settingsOne
-        slavic && n % 10 in 2..4 && n % 100 !in 12..14 -> T.settingsFew
-        else -> T.settingsMany
-    }.fill(n)
+    return (if (changed == 1) T.settingsChangedOne else T.settingsChanged).fill(changed).takeIf { changed > 0 }
 }
 
 /** A firmware group's name in this computer's language; the catalogue's English names are the ids. */
@@ -394,39 +353,42 @@ private const val OTHER_MODEL = 0.55f
 
 /**
  * One setting: a switch, a choice, a slider, or its value when it is only for reading. [raw] is how Advanced shows
- * it: with its key, a mark when it is not at its default and the way back to it, and a read-only one as plain words.
+ * it: with a mark when it is not at its default and the way back to it, its key on a pointer that rests, and a
+ * read-only one as plain words with a lock.
  */
 @Composable
-private fun SettingRow(app: App, setting: GlassesSetting, note: SettingNote?, wanted: String?, ready: Boolean, raw: Boolean = false, where: String? = null) {
+private fun SettingRow(app: App, setting: GlassesSetting, note: SettingNote?, wanted: String?, ready: Boolean, raw: Boolean = false) {
     val scope = rememberCoroutineScope()
-    val notice = LocalNotice.current
     val value = wanted ?: setting.value ?: setting.default
     val open = ready && setting.writable
+    // A change the glasses did not take: the control is back where it was, and the row says so until the next change.
+    var missed by remember(setting.key) { mutableStateOf(false) }
     fun write(next: String) {
-        scope.launch { if (!app.phone.set(setting.key, next)) notice.show(T.noAnswer) }
+        missed = false
+        scope.launch { if (!app.phone.set(setting.key, next)) missed = true }
     }
     val typing = remember(setting.key) { Typing() }
-    // A field says what is wrong with it where its row's second line is, so nothing moves.
-    val trouble = typing.problem ?: T.notSaved.takeIf { typing.failed }
-    if (raw) {
-        val clipboard = LocalClipboardManager.current
-        val touch = remember { MutableInteractionSource() }
-        val hovered by touch.collectIsHoveredAsState()
-        val moved = changed(setting)
-        ContextMenuArea(items = {
-            listOf(ContextMenuItem(T.copyKey) {
-                clipboard.setText(AnnotatedString(setting.key))
-                notice.show(T.copied)
-            })
-        }) {
+    val trouble = typing.problem ?: T.notSaved.takeIf { typing.failed || missed }
+    if (!raw) {
+        RowFrame(labelOf(setting, note), problem = trouble, locked = !open) { Control(app, setting, note, value, wanted, open, typing, ::write) }
+        return
+    }
+    val clipboard = LocalClipboardManager.current
+    val touch = remember { MutableInteractionSource() }
+    val hovered by touch.collectIsHoveredAsState()
+    val moved = changed(setting)
+    ContextMenuArea(items = { listOf(ContextMenuItem(T.copyKey) { clipboard.setText(AnnotatedString(setting.key)) }) }) {
+        // The key a program would use, for whoever looks for it.
+        Hint(setting.key) {
             Box(Modifier.hoverable(touch)) {
                 if (!setting.writable) {
                     // Only for reading: said in words, since a switch that never answers looks broken.
-                    RowFrame(labelOf(setting, note), sub = setting.key, code = true, before = T.readOnly) {
+                    RowFrame(labelOf(setting, note)) {
                         Text(valueWords(setting, value), style = Visor.type.label, color = Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 240.dp))
+                        Icon(Icons.Lock, T.readOnly, Modifier.padding(start = 8.dp).size(16.dp), tint = Visor.colors.textTertiary)
                     }
                 } else {
-                    RowFrame(labelOf(setting, note), sub = setting.key.takeIf { trouble == null }, problem = trouble, locked = !open, code = true) {
+                    RowFrame(labelOf(setting, note), problem = trouble, locked = !open) {
                         val default = setting.default
                         if (moved && hovered && open && wanted == null && default != null && trouble == null && !typing.busy) {
                             Pill(T.reset, {
@@ -441,10 +403,6 @@ private fun SettingRow(app: App, setting: GlassesSetting, note: SettingNote?, wa
                 if (moved) Box(Modifier.align(Alignment.CenterStart).size(2.dp, 24.dp).background(Color.White.copy(alpha = 0.6f)))
             }
         }
-        return
-    }
-    RowFrame(labelOf(setting, note), sub = (where ?: note?.note).takeIf { trouble == null }, problem = trouble, locked = !open) {
-        Control(app, setting, note, value, wanted, open, typing, ::write)
     }
 }
 
@@ -505,14 +463,7 @@ private fun ValueField(app: App, setting: GlassesSetting, value: String?, open: 
     var bounds by remember { mutableStateOf<Rect?>(null) }
     val busy = typing.busy || waiting
     // A write that is quick shows nothing.
-    var late by remember { mutableStateOf(false) }
-    LaunchedEffect(busy) {
-        late = false
-        if (busy) {
-            delay(300)
-            late = true
-        }
-    }
+    val late = late(busy)
 
     fun changed() = typing.draft?.let { it.text != (typing.base ?: saved) } == true
     // [asked] by Enter or the way to try again. Leaving the field writes too, but never sends again by itself
@@ -664,7 +615,7 @@ private fun Control(app: App, setting: GlassesSetting, note: SettingNote?, value
             ValueField(app, setting, value, open, waiting, typing)
             return@run
         }
-        if (waiting) Box(Modifier.padding(end = 10.dp)) { Spinner(14.dp, Visor.colors.textSecondary) }
+        if (late(waiting)) Box(Modifier.padding(end = 10.dp)) { Spinner(14.dp, Visor.colors.textSecondary) }
         val range = setting.range
         when {
             setting.options.isNotEmpty() -> Choice(setting.options.map { it.value to it.label }, value, open, write)

@@ -66,7 +66,6 @@ import com.macedonga.visor.desktop.Platform
 import com.macedonga.visor.desktop.T
 import com.macedonga.visor.desktop.Thumbs
 import com.macedonga.visor.desktop.fill
-import kotlinx.coroutines.launch
 
 /**
  * The pair on show under its light, what the phone says of it, and what is new to bring over. [serial] is the pair
@@ -83,23 +82,24 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
     val online = state is LinkState.Connected
     val pair = shown(app, serial)
     val light = LocalLight.current
-    val notice = LocalNotice.current
-    val scope = rememberCoroutineScope()
-    var connecting by remember { mutableStateOf(false) }
+    val switching = rememberSwitch(app)
+    val asking = held(app.link.asking.collectAsState().value)
+    // The phone not answering is the pair's state here, with the one thing to do about it.
+    val late = away(state)
+    val lost = !online && !asking && (late || state is LinkState.Refused)
     // Said only when there is something to do or to follow.
     val importing = !pair.other && (now != null || missed.isNotEmpty() || fresh.isNotEmpty())
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
-        // One group on one axis: the pair over its light, its name, its state and its batteries. On a very wide
-        // window the axis is the window's own middle, where the person looks; else the middle of the page.
-        val axis = pageAxis(maxWidth)
-        val aside = axis - maxWidth / 2
+        // One group on one axis, the page's middle, where every page's column is: the pair over its light, its name,
+        // its state and its batteries.
+        val axis = maxWidth / 2
         // What is new comes on a shelf at the foot, with its pictures where there is the height for them. Its room is
         // taken from the stage only while it is there.
         val pictured = maxHeight >= TALL && now == null && missed.isEmpty()
         val shelfRoom by animateDpAsState(if (!importing) 0.dp else if (pictured) SHELF_PICTURED else SHELF_LINE, tween(260))
         val readings = pair.battery != null || pair.case != null
-        val under = WORDS_ROOM + (if (readings) READINGS_ROOM else 0.dp) + (if (pair.other) CONNECT_ROOM else 0.dp)
+        val under = WORDS_ROOM + (if (readings) READINGS_ROOM else 0.dp) + (if (pair.other || !online) CONNECT_ROOM else 0.dp)
         val stage = maxHeight - shelfRoom
         val pairWidth = min(maxWidth * 0.52f, (stage - 346.dp) * 1.5f).coerceIn(MIN_PAIR, MAX_PAIR)
         val pairHeight = pairWidth / STILL_ASPECT
@@ -113,7 +113,7 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
             contact = Size(CONTACT_METRES.width * metre, CONTACT_METRES.height * metre),
             modifier = Modifier.fillMaxSize(),
         )
-        Column(Modifier.align(Alignment.TopCenter).offset(x = aside).padding(top = top), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.TopCenter).padding(top = top), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(pairWidth, pairHeight)) {
                 // The pair in use stands as it does on the phone's Home, for as long as it is on show here.
                 val inUse = !pair.other && online
@@ -129,49 +129,42 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
             )
             // The camera live for this computer is the pair's state too, as the rail's head says it.
             val filming = app.live.state.collectAsState().value is LiveState.On && online && !pair.other
+            val phone = (state as? LinkState.Searching)?.phone?.name ?: (state as? LinkState.Refused)?.phone?.name
             val words = when {
+                state is LinkState.Refused && !asking -> T.refused
+                !online -> if (lost && phone != null) T.phoneAway.fill(phone) else T.looking
                 pair.other -> pair.seen?.takeIf { it > 0 }?.let { T.seenAgo.fill(ago(it)) } ?: T.notConnected
-                !online -> T.notConnected
                 filming -> T.liveNow
                 status == null && home == null -> ""
                 else -> moodWords(pair.mood)
             }
             Text(
                 words, style = Visor.type.body,
-                color = if (filming || (pair.mood == Mood.RECORDING && online && !pair.other)) Visor.colors.signal else Visor.colors.textSecondary,
+                color = if (filming || (pair.mood == Mood.RECORDING && online && !pair.other) || (state is LinkState.Refused && !asking)) Visor.colors.signal else Visor.colors.textSecondary,
                 modifier = Modifier.padding(top = 8.dp),
             )
             if (readings) Row(Modifier.padding(top = GROUP_GAP), horizontalArrangement = Arrangement.spacedBy(72.dp)) {
                 pair.battery?.let { Reading("$it%", T.glasses, low = pair.live && it <= CRITICAL_PERCENT && !pair.charging, pair.live, pair.charging) }
                 pair.case?.let { Reading("$it%", T.caseBattery, low = false, pair.live, pair.caseCharging) }
             }
-            if (pair.other) {
-                Pill(
-                    T.connect,
-                    {
-                        val wanted = pair.pair?.serial ?: return@Pill
-                        connecting = true
-                        scope.launch {
-                            if (!app.phone.use(wanted)) notice.show(T.noAnswer)
-                            connecting = false
-                        }
-                    },
-                    Modifier.padding(top = 28.dp), enabled = online, busy = connecting,
-                )
+            // One button under the pair, the one thing to do: ask the phone again, or make this pair the one in use.
+            if (!online) {
+                Pill(T.tryAgain, { app.link.ask() }, Modifier.padding(top = 28.dp), quiet = true, busy = asking, enabled = lost || asking)
+            } else if (pair.other) {
+                pair.pair?.serial?.let { wanted -> SwitchPill(switching, wanted, online, small = false, Modifier.padding(top = 28.dp)) }
             }
         }
         AnimatedVisibility(
-            importing, Modifier.align(Alignment.BottomCenter).offset(x = aside).padding(bottom = SHELF_FOOT).padding(horizontal = SIDE),
+            importing, Modifier.align(Alignment.BottomCenter).padding(bottom = SHELF_FOOT).padding(horizontal = SIDE),
             enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 3 }, exit = fadeOut(tween(160)),
         ) {
             // An import is said here, where it was asked for.
             if (now != null || missed.isNotEmpty()) {
-                Column(Modifier.widthIn(max = WIDE)) { ImportWords(app, now, missed) }
+                Column(Modifier.widthIn(max = Frame.COLUMN)) { ImportWords(app, now, missed) }
             } else {
                 Shelf(app, fresh, pictured, pairWidth * 0.6f, online) { onPage(Page.GALLERY) }
             }
         }
-        LinkTrouble(app, Modifier.align(Alignment.TopCenter).offset(x = aside).padding(top = 20.dp).padding(horizontal = SIDE).widthIn(max = WIDE))
     }
 }
 
@@ -228,7 +221,6 @@ private val PREVIEW_GAP = 6.dp
 // What the count and the button take of the shelf's width, as near as words can be known ahead.
 private val SHELF_WORDS = 190.dp
 private val TALL = 800.dp
-private val WIDE = 600.dp
 private val MIN_PAIR = 360.dp
 private val MAX_PAIR = 1120.dp
 

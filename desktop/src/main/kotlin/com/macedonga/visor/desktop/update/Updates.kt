@@ -43,6 +43,25 @@ class Updates(private val current: String, private val scope: CoroutineScope) {
         }
     }
 
+    /** A development run has no version to compare, and nothing to check. */
+    val checks: Boolean get() = current.firstOrNull()?.isDigit() == true
+
+    enum class Checked { NEWER, CURRENT, FAILED }
+
+    /** One check a person asked for, and what came of it. */
+    suspend fun ask(): Checked {
+        val latest = try {
+            withContext(Dispatchers.IO) { fetch() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            null
+        } ?: return Checked.FAILED
+        val newer = latest.takeIf { newerThan(it.version, current) }
+        _available.value = newer
+        return if (newer != null) Checked.NEWER else Checked.CURRENT
+    }
+
     /** One check now. Returns the release when it is newer than this build; failures leave [available] as it was. */
     suspend fun check(): Release? {
         // A development run has no version to compare.

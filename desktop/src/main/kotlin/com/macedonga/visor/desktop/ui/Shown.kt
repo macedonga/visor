@@ -28,6 +28,9 @@ class Shown(
     val live: Boolean,
     val battery: Int?,
     val case: Int?,
+    /** The batteries as last read, also while the phone is away. */
+    val lastBattery: Int?,
+    val lastCase: Int?,
     val charging: Boolean,
     val caseCharging: Boolean,
     val freeMb: Long?,
@@ -57,7 +60,7 @@ fun shown(app: App, serial: String?): Shown {
             else -> Mood.FAR
         }
         return Shown(
-            pair, other = true, mood, closed = true, live = false, pair.battery, pair.caseBattery, charging = false, caseCharging = false,
+            pair, other = true, mood, closed = true, live = false, pair.battery, pair.caseBattery, pair.battery, pair.caseBattery, charging = false, caseCharging = false,
             seen?.freeMb, seen?.volume, seen?.temperature, pair.lastSeen, pairName(pair.name, pair.look),
         )
     }
@@ -73,6 +76,8 @@ fun shown(app: App, serial: String?): Shown {
         live = online && (h?.live ?: there),
         battery = if (!online) null else if (h != null) h.battery else status?.battery?.takeIf { there },
         case = if (!online) null else if (h != null) h.case else status?.caseBattery?.takeIf { there },
+        lastBattery = h?.battery ?: status?.battery,
+        lastCase = h?.case ?: status?.caseBattery,
         charging = online && (h?.charging ?: (there && status?.charging == true)),
         caseCharging = online && h?.caseCharging == true,
         freeMb = h?.freeMb ?: seen?.freeMb,

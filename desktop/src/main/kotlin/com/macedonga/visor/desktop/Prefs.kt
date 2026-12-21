@@ -19,8 +19,10 @@ data class Choices(
     val autoImport: Boolean = false,
     /** Also keep what the glasses sent: the full photo, the motion log, the clip. */
     val originals: Boolean = false,
-    /** Closing the window leaves Visor in the tray. */
-    val background: Boolean = false,
+    /** Closing the window leaves Visor running: it keeps the link, the imports, the camera and the local server. */
+    val stays: Boolean = true,
+    /** The person was told once that a closed Visor is still running. */
+    val told: Boolean = false,
     /** The viewer shows the details beside the picture. */
     val details: Boolean = false,
     /** How wide a picture is in the gallery, in dp. */

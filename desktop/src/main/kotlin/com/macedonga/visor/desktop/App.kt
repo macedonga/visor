@@ -49,6 +49,16 @@ class App(dir: File, fake: Boolean) {
         importer.start()
         thumbs.start()
         camera.start()
+        // A computer that slept wakes with a dead link: a clock that jumped says so, and the phone is asked at once.
+        scope.launch {
+            var last = System.currentTimeMillis()
+            while (true) {
+                delay(WAKE_TICK_MS)
+                val now = System.currentTimeMillis()
+                if (now - last > WAKE_TICK_MS * 5) link.retry()
+                last = now
+            }
+        }
         automations.start()
         local.start()
         updates.start()
@@ -76,5 +86,6 @@ class App(dir: File, fake: Boolean) {
 
     private companion object {
         const val FAKE_READS_MS = 2_500L
+        const val WAKE_TICK_MS = 2_000L
     }
 }

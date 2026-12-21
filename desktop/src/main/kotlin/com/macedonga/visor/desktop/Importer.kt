@@ -84,6 +84,16 @@ class Importer(
     private val _missed = MutableStateFlow<List<Missed>>(emptyList())
     val missed: StateFlow<List<Missed>> = _missed.asStateFlow()
 
+    private val _brought = MutableStateFlow<Int?>(null)
+
+    /** How many the run that just ended saved, until the next run or [seen]. */
+    val brought: StateFlow<Int?> = _brought.asStateFlow()
+    private var kept = 0
+
+    fun seen() {
+        _brought.value = null
+    }
+
     private val _saved = MutableSharedFlow<Pair<LibraryItem, File>>(extraBufferCapacity = 256)
 
     /** Each file as it lands on this computer. */
@@ -113,6 +123,7 @@ class Importer(
         val more = items.filter { it.key !in waiting && !ledger.has(it) }
         if (more.isEmpty()) return
         _missed.update { old -> old.filter { miss -> more.none { it.key == miss.item.key } } }
+        _brought.value = null
         total += more.size
         queue.update { it + more }
         if (worker?.isActive != true) worker = scope.launch { work() }
@@ -126,6 +137,7 @@ class Importer(
         asked.clear()
         total = 0
         done = 0
+        kept = 0
         _now.value = null
         blob?.close()
         blob = null
@@ -142,6 +154,8 @@ class Importer(
             // The end of the run and a new item asked for at that moment never cross: both hold the lock.
             val head = synchronized(this) {
                 queue.value.firstOrNull() ?: run {
+                    _brought.value = kept.takeIf { it > 0 }
+                    kept = 0
                     total = 0
                     done = 0
                     _now.value = null
@@ -176,6 +190,7 @@ class Importer(
                 // Stopped meanwhile: the counts are no longer this run's.
                 if (queue.value.any { it.key == item.key }) {
                     done++
+                    if (why == null) kept++
                     queue.update { all -> all.filter { it.key != item.key } }
                 }
             }

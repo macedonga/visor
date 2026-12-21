@@ -315,7 +315,8 @@ private fun BoxScope.Stage(
         Full.Waiting -> ({ Note(T.waitingForPhone, spin = true) })
         Full.OnGlasses -> ({
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Note(T.onGlasses + ". " + T.importToSee)
+                Note(T.onGlasses)
+                Pill(T.importAll, { app.importer.add(listOf(item)) }, small = true)
             }
         })
         Full.Gone -> ({ Note(T.whyGone) })
