@@ -56,7 +56,8 @@ class PhoneLink(
     /** A line for the computer's own log: what was found, what failed and why. Never the code. */
     private val log: (String) -> Unit = {},
 ) {
-    private val _state = MutableStateFlow<LinkState>(LinkState.Unlinked)
+    // A phone that is kept is looked for from the first moment: nobody sees "unlinked" on the way to it.
+    private val _state = MutableStateFlow<LinkState>(store.peers.value.firstOrNull()?.let { LinkState.Searching(it, System.currentTimeMillis()) } ?: LinkState.Unlinked)
     val state: StateFlow<LinkState> = _state
 
     private val _left = MutableStateFlow<String?>(null)
@@ -178,6 +179,8 @@ class PhoneLink(
         var lookAt = 0L
         var since = System.currentTimeMillis()
         said.clear()
+        // Already searching from the first moment, or for another phone: the change of state would say nothing.
+        if (_state.value is LinkState.Searching) log("Link: looking for ${phone.name}")
         set(LinkState.Searching(phone, since))
         while (true) {
             val around = System.currentTimeMillis() >= lookAt
