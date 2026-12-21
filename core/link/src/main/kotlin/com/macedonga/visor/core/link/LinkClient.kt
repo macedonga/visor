@@ -5,6 +5,7 @@ import com.macedonga.visor.kit.protocol.EndedNotice
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.EventNotice
 import com.macedonga.visor.kit.protocol.Failure
+import com.macedonga.visor.kit.protocol.Feed
 import com.macedonga.visor.kit.protocol.JsonRpc
 import com.macedonga.visor.kit.protocol.KitJson
 import com.macedonga.visor.kit.protocol.Method
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,6 +44,7 @@ import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -174,7 +177,22 @@ class LinkSession internal constructor(private val wire: Wire, val answer: Answe
     suspend fun <R> call(method: Method<Unit, R>, timeoutMs: Long = CALL_MS): R = call(method, Unit, timeoutMs)
 
     /** A topic's events, from the moment of collection. It fails with [LinkLost] when the link goes. */
-    fun <P, E> events(topic: Topic<P, E>, params: P): Flow<E> = flow {
+    fun <P, E> events(topic: Topic<P, E>, params: P): Flow<E> =
+        stream(topic.name, KitJson.encodeToJsonElement(topic.params, params)).map { KitJson.decodeFromJsonElement(topic.event, it) }
+
+    /**
+     * A feed's records, from the moment of collection: each a header and its bytes. It ends as the phone ends it, with
+     * the feed's own failure, and fails with [LinkLost] when the link goes.
+     */
+    fun <P, H> records(feed: Feed<P, H>, params: P): Flow<Pair<H, ByteArray>> =
+        stream(feed.name, KitJson.encodeToJsonElement(feed.params, params)).map { record ->
+            record as JsonObject
+            val bytes = Base64.getDecoder().decode((record.getValue("payload") as JsonPrimitive).content)
+            KitJson.decodeFromJsonElement(feed.header, record.getValue("header")) to bytes
+        }
+
+    /** The events of the topic or feed [name], as the phone sends them. */
+    fun stream(name: String, params: JsonElement?): Flow<JsonElement> = flow {
         val id = ids.incrementAndGet()
         val events = Channel<JsonElement>(Channel.UNLIMITED)
         val subscribed = CompletableDeferred<JsonElement>()
@@ -182,12 +200,12 @@ class LinkSession internal constructor(private val wire: Wire, val answer: Answe
         streams[id] = events
         calls[id] = subscribed
         try {
-            val request = SubscribeRequest(topic.name, KitJson.encodeToJsonElement(topic.params, params))
+            val request = SubscribeRequest(name, params)
             withContext(Dispatchers.IO) { write(JsonRpc.SUBSCRIBE, KitJson.encodeToJsonElement(SubscribeRequest.serializer(), request), id) }
             withTimeoutOrNull(CALL_MS) { subscribed.await() }
-                ?: throw KitException(ErrorCode.TIMEOUT, "${topic.name}: no answer")
+                ?: throw KitException(ErrorCode.TIMEOUT, "$name: no answer")
             calls.remove(id)
-            for (event in events) emit(KitJson.decodeFromJsonElement(topic.event, event))
+            for (event in events) emit(event)
         } finally {
             calls.remove(id)
             if (streams.remove(id) != null && !wire.closed) {
