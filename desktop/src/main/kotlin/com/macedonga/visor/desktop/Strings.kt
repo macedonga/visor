@@ -291,6 +291,12 @@ class Strings {
 
     var settingsChangedOne: String = "%1\$d changed"
 
+    var enterNumber: String = "Enter a number"
+    var wholeOnly: String = "Whole numbers only"
+    var atLeast: String = "At least %1\$s"
+    var atMost: String = "At most %1\$s"
+    var notSaved: String = "Not saved"
+
     var openVisor: String = "Open Visor"
     var quit: String = "Quit"
 }
