@@ -61,6 +61,7 @@ import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.link.LibraryItem
 import com.macedonga.visor.core.link.LinkState
 import com.macedonga.visor.desktop.App
+import com.macedonga.visor.desktop.LiveState
 import com.macedonga.visor.desktop.Platform
 import com.macedonga.visor.desktop.T
 import com.macedonga.visor.desktop.Thumbs
@@ -126,15 +127,18 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
                 pair.name, style = Visor.type.display, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = PAIR_GAP).padding(horizontal = SIDE),
             )
+            // The camera live for this computer is the pair's state too, as the rail's head says it.
+            val filming = app.live.state.collectAsState().value is LiveState.On && online && !pair.other
             val words = when {
                 pair.other -> pair.seen?.takeIf { it > 0 }?.let { T.seenAgo.fill(ago(it)) } ?: T.notConnected
                 !online -> T.notConnected
+                filming -> T.liveNow
                 status == null && home == null -> ""
                 else -> moodWords(pair.mood)
             }
             Text(
                 words, style = Visor.type.body,
-                color = if (pair.mood == Mood.RECORDING && online && !pair.other) Visor.colors.signal else Visor.colors.textSecondary,
+                color = if (filming || (pair.mood == Mood.RECORDING && online && !pair.other)) Visor.colors.signal else Visor.colors.textSecondary,
                 modifier = Modifier.padding(top = 8.dp),
             )
             if (readings) Row(Modifier.padding(top = GROUP_GAP), horizontalArrangement = Arrangement.spacedBy(72.dp)) {

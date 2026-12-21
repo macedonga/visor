@@ -68,6 +68,7 @@ import com.macedonga.visor.core.link.Refusal
 import com.macedonga.visor.desktop.App
 import com.macedonga.visor.desktop.Chrome
 import com.macedonga.visor.desktop.Importing
+import com.macedonga.visor.desktop.LiveState
 import com.macedonga.visor.desktop.Missed
 import com.macedonga.visor.desktop.Os
 import com.macedonga.visor.desktop.Platform
@@ -76,7 +77,7 @@ import com.macedonga.visor.desktop.fill
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-enum class Page { HOME, GALLERY, SETTINGS, GLASSES, PREFERENCES }
+enum class Page { HOME, GALLERY, LIVE, SETTINGS, GLASSES, AUTOMATIONS, API, PREFERENCES }
 
 /** How wide the rail is, for a page that centres on the window rather than on its own room. */
 val LocalRail = staticCompositionLocalOf { 264.dp }
@@ -131,8 +132,11 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
             !event.isCommand || event.isAltPressed -> return@KeyLayer false
             event.key == Key.One -> go(Page.HOME)
             event.key == Key.Two -> go(Page.GALLERY)
-            event.key == Key.Three -> go(Page.SETTINGS)
-            event.key == Key.Four -> go(Page.GLASSES)
+            event.key == Key.Three -> go(Page.LIVE)
+            event.key == Key.Four -> go(Page.SETTINGS)
+            event.key == Key.Five -> go(Page.GLASSES)
+            event.key == Key.Six -> go(Page.AUTOMATIONS)
+            event.key == Key.Seven -> go(Page.API)
             event.key == Key.Comma -> go(Page.PREFERENCES)
             event.key == Key.R -> {
                 app.link.retry()
@@ -160,8 +164,11 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
                                 viewed = it
                                 viewing = it
                             }
+                            Page.LIVE -> LivePage(app)
                             Page.SETTINGS -> SettingsPage(app, serial)
                             Page.GLASSES -> GlassesPage(app, serial, onSerial)
+                            Page.AUTOMATIONS -> AutomationsPage(app)
+                            Page.API -> ApiPage(app)
                             Page.PREFERENCES -> Preferences(app)
                         }
                     }
@@ -189,14 +196,23 @@ private fun Linked(app: App, serial: String?, onSerial: (String?) -> Unit) {
 @Composable
 private fun Rail(app: App, page: Page, serial: String?, onSerial: (String?) -> Unit, onPage: (Page) -> Unit) {
     val fresh by app.importer.fresh.collectAsState()
+    val camera by app.live.state.collectAsState()
     Column(Modifier.width(LocalRail.current).fillMaxHeight().background(RAIL_FILL).padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 12.dp)) {
         PairHead(app, serial, onSerial, onPage)
         Gap(12.dp)
         RailItem(Icons.Home, T.home, page == Page.HOME, keys = chord("1")) { onPage(Page.HOME) }
         RailItem(Icons.Gallery, T.gallery, page == Page.GALLERY, count = fresh.size, keys = chord("2")) { onPage(Page.GALLERY) }
+        // A camera that is on says so from every page.
+        RailItem(Icons.Live, T.live, page == Page.LIVE, keys = chord("3"), mark = {
+            if (camera is LiveState.Starting) Spinner(12.dp, Visor.colors.textSecondary)
+            if (camera is LiveState.On) Box(Modifier.size(6.dp).clip(CircleShape).background(Visor.colors.signal))
+        }) { onPage(Page.LIVE) }
         RailLabel(T.glasses)
-        RailItem(Icons.Settings, T.settings, page == Page.SETTINGS, keys = chord("3")) { onPage(Page.SETTINGS) }
-        RailItem(Icons.Info, T.about, page == Page.GLASSES, keys = chord("4")) { onPage(Page.GLASSES) }
+        RailItem(Icons.Settings, T.settings, page == Page.SETTINGS, keys = chord("4")) { onPage(Page.SETTINGS) }
+        RailItem(Icons.Info, T.about, page == Page.GLASSES, keys = chord("5")) { onPage(Page.GLASSES) }
+        RailLabel(T.thisComputer)
+        RailItem(Icons.Bolt, T.automations, page == Page.AUTOMATIONS, keys = chord("6")) { onPage(Page.AUTOMATIONS) }
+        RailItem(Icons.Code, T.api, page == Page.API, keys = chord("7")) { onPage(Page.API) }
         Spacer(Modifier.weight(1f))
         RailItem(Icons.Computer, T.preferences, page == Page.PREFERENCES, keys = chord(",")) { onPage(Page.PREFERENCES) }
         Hairline(Modifier.padding(top = 8.dp, bottom = 6.dp))
@@ -214,6 +230,9 @@ private fun PairHead(app: App, serial: String?, onSerial: (String?) -> Unit, onP
     val state by app.phone.state.collectAsState()
     val pair = shown(app, serial)
     val several = pairs.size > 1
+    val camera by app.live.state.collectAsState()
+    // The pair in use while its camera is live: that comes before how it otherwise is.
+    val filming = camera is LiveState.On && !pair.other
     var open by remember { mutableStateOf(false) }
     val touch = remember { MutableInteractionSource() }
     val hovered by touch.collectIsHoveredAsState()
@@ -229,8 +248,9 @@ private fun PairHead(app: App, serial: String?, onSerial: (String?) -> Unit, onP
             Column(Modifier.weight(1f)) {
                 Text(pair.name, style = Visor.type.heading, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    pairWords(pair, state is LinkState.Connected), style = Visor.type.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (pair.mood == Mood.RECORDING && !pair.other) Visor.colors.signal else Visor.colors.textSecondary, modifier = Modifier.padding(top = 1.dp),
+                    if (filming) listOfNotNull(T.liveNow, pair.battery?.let { "$it%" }).joinToString(" · ") else pairWords(pair, state is LinkState.Connected),
+                    style = Visor.type.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (filming || (pair.mood == Mood.RECORDING && !pair.other)) Visor.colors.signal else Visor.colors.textSecondary, modifier = Modifier.padding(top = 1.dp),
                 )
             }
             if (several) Icon(Icons.UpDown, null, Modifier.padding(start = 6.dp).size(18.dp), tint = Visor.colors.textSecondary)
@@ -285,7 +305,9 @@ private fun RailLabel(text: String) {
 }
 
 @Composable
-private fun RailItem(icon: ImageVector, label: String, chosen: Boolean, count: Int = 0, keys: String? = null, onClick: () -> Unit) {
+private fun RailItem(
+    icon: ImageVector, label: String, chosen: Boolean, count: Int = 0, keys: String? = null, mark: @Composable () -> Unit = {}, onClick: () -> Unit,
+) {
     val touch = remember { MutableInteractionSource() }
     val hovered by touch.collectIsHoveredAsState()
     // The keys that go there are said to a pointer that rests, never in the row itself.
@@ -304,6 +326,7 @@ private fun RailItem(icon: ImageVector, label: String, chosen: Boolean, count: I
             )
             // What is new to bring over, on the page that brings it: a number, not a badge asking to be cleared.
             if (count > 0) Text("$count", style = Visor.type.label, color = Visor.colors.textTertiary)
+            mark()
         }
     }
     Spacer(Modifier.height(2.dp))

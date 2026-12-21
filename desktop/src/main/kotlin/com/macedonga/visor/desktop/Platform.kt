@@ -3,6 +3,9 @@ package com.macedonga.visor.desktop
 import com.sun.jna.platform.win32.KnownFolders
 import com.sun.jna.platform.win32.Shell32Util
 import java.awt.Desktop
+import java.awt.SystemTray
+import java.awt.Toolkit
+import java.awt.TrayIcon
 import java.io.File
 import java.net.InetAddress
 import java.net.URI
@@ -86,6 +89,34 @@ object Platform {
     fun browse(address: String) {
         runCatching { Desktop.getDesktop().browse(URI(address)) }
     }
+
+    /** A notice from the system, signed Visor. Best effort: a system without a way to show one shows none. */
+    fun notify(text: String) {
+        runCatching {
+            when (os) {
+                Os.MAC -> ProcessBuilder("osascript", "-e", "display notification \"${script(text)}\" with title \"Visor\"").start()
+                Os.LINUX -> ProcessBuilder("notify-send", "--app-name=Visor", "Visor", text).start()
+                Os.WINDOWS -> {
+                    if (!SystemTray.isSupported()) return
+                    val tray = SystemTray.getSystemTray()
+                    val picture = Toolkit.getDefaultToolkit().createImage(Platform::class.java.getResource("/icon.png"))
+                    // Windows shows a notice only from an icon in the tray: it is there for as long as the notice is.
+                    val icon = TrayIcon(picture, "Visor").apply { isImageAutoSize = true }
+                    tray.add(icon)
+                    icon.displayMessage("Visor", text, TrayIcon.MessageType.NONE)
+                    Thread {
+                        Thread.sleep(NOTICE_MS)
+                        tray.remove(icon)
+                    }.apply { isDaemon = true }.start()
+                }
+            }
+        }
+    }
+
+    // Inside an AppleScript string.
+    private fun script(text: String) = text.replace("\\", "\\\\").replace("\"", "\\\"")
+
+    private const val NOTICE_MS = 9_000L
 
     /** The app's version: the release tag's, or "dev". */
     val version: String by lazy {

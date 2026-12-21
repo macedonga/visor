@@ -81,7 +81,7 @@ compose.desktop {
             description = "Visor for your computer"
             vendor = "Visor"
             // What the app reaches for outside the runtime's core, as suggestRuntimeModules lists it.
-            modules("java.instrument", "java.naming", "java.net.http", "java.sql", "jdk.unsupported")
+            modules("java.instrument", "java.naming", "java.net.http", "java.sql", "jdk.httpserver", "jdk.unsupported")
             windows {
                 iconFile = file("packaging/icon.ico")
                 perUserInstall = true

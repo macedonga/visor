@@ -28,16 +28,24 @@ data class Choices(
     val width: Int = 1120,
     val height: Int = 760,
     val maximized: Boolean = false,
+    /** Other programs on this computer may ask for the glasses, with [token], on [port]. */
+    val api: Boolean = false,
+    val port: Int = Local.DEFAULT_PORT,
+    val token: String = "",
+    /** How the camera live is asked for: `low`, `medium`, `high` or `full_hd`, and frames a second. */
+    val liveQuality: String = "high",
+    val liveRate: Int = 30,
+    val liveAudio: Boolean = false,
 )
 
-private val Files_ = Json {
+internal val Files_ = Json {
     ignoreUnknownKeys = true
     encodeDefaults = true
     prettyPrint = true
 }
 
 /** A whole file or the old one. */
-private fun save(file: File, text: String) {
+internal fun save(file: File, text: String) {
     file.parentFile?.mkdirs()
     val fresh = File(file.path + ".new")
     fresh.writeText(text)

@@ -59,7 +59,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.ReadOnlyComposable
@@ -88,7 +92,8 @@ fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, quiet
     val pressed by touch.collectIsPressedAsState()
     val hovered by touch.collectIsHoveredAsState()
     val give by animateFloatAsState(if (pressed) 0.97f else 1f, spring(dampingRatio = 0.6f, stiffness = 700f))
-    val shown by animateFloatAsState(if (enabled || busy) 1f else 0.4f, tween(200))
+    // The main answer that cannot be given stays white, faint: grey is the quiet one's colour.
+    val shown by animateFloatAsState(if (enabled || busy) 1f else if (quiet) 0.4f else 0.3f, tween(200))
     val ink = if (quiet) Visor.colors.textPrimary else Visor.colors.canvas
     val fill = when {
         quiet -> if (hovered && enabled) Color(0xFF3D3D41) else Visor.colors.control
@@ -210,6 +215,9 @@ fun RowFrame(
     problem: String? = null,
     locked: Boolean = false,
     onClick: (() -> Unit)? = null,
+    // The second line is something a program reads, such as a setting's key; [before] are words ahead of it.
+    code: Boolean = false,
+    before: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val touch = remember { MutableInteractionSource() }
@@ -226,7 +234,15 @@ fun RowFrame(
     ) {
         Column(Modifier.weight(1f).graphicsLayer { alpha = if (locked) 0.45f else 1f }) {
             Text(title, style = Visor.type.body, color = Visor.colors.textPrimary)
-            if (sub != null) Text(sub, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(top = 2.dp))
+            if (sub != null) {
+                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (before != null) Text("$before · ", style = Visor.type.label, color = Visor.colors.textTertiary)
+                    Text(
+                        sub, style = if (code) MONO.copy(fontSize = 12.sp, lineHeight = 16.sp) else Visor.type.label,
+                        color = if (code) Visor.colors.textTertiary else Visor.colors.textSecondary,
+                    )
+                }
+            }
             if (problem != null) Text(problem, style = Visor.type.label, color = Visor.colors.signal, modifier = Modifier.padding(top = 2.dp))
         }
         Row(Modifier.padding(start = 16.dp).graphicsLayer { alpha = if (locked) 0.45f else 1f }, verticalAlignment = Alignment.CenterVertically, content = trailing)
@@ -324,6 +340,56 @@ fun SearchField(query: String, onQuery: (String) -> Unit, hint: String, modifier
     }
 }
 
+/** The type for what a program reads: an address, a command, a token. */
+val MONO: TextStyle
+    @Composable @ReadOnlyComposable get() = Visor.type.label.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 18.sp)
+
+/** One line to type in, with where the cursor is. [tall] for the main thing a sheet asks; [inset] when it sits on a card. */
+@Composable
+fun Field(
+    value: TextFieldValue, onValue: (TextFieldValue) -> Unit, hint: String, modifier: Modifier = Modifier,
+    mono: Boolean = false, tall: Boolean = false, inset: Boolean = false,
+) {
+    val style = if (mono) MONO else Visor.type.body
+    val shape = RoundedCornerShape(if (tall) 10.dp else 8.dp)
+    Box(
+        // A row's own fill, so it reads as a place to write and not as a hole.
+        modifier.heightIn(min = if (tall) 44.dp else 36.dp).clip(shape).background(if (inset) Visor.colors.surface else Visor.colors.raised)
+            .border(1.dp, Visor.colors.hairline, shape).padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (value.text.isEmpty()) Text(hint, style = style, color = Visor.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicTextField(
+            value, onValue, Modifier.fillMaxWidth(), singleLine = true,
+            textStyle = style.copy(color = Visor.colors.textPrimary), cursorBrush = SolidColor(Visor.colors.textPrimary),
+        )
+    }
+}
+
+/** A row that is a choice: what is chosen as its words, and the rest in a menu under it. */
+@Composable
+fun <T> MenuRow(options: List<Pair<T, String>>, chosen: T, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        RowFrame(options.firstOrNull { it.first == chosen }?.second.orEmpty(), onClick = { open = true }) {
+            Icon(Icons.UpDown, null, Modifier.size(18.dp), tint = Visor.colors.textSecondary)
+        }
+        DropdownMenu(open, { open = false }, containerColor = Visor.colors.control, shape = RoundedCornerShape(12.dp)) {
+            for ((value, label) in options) {
+                DropdownMenuItem(
+                    text = { Text(label, style = Visor.type.body, color = Visor.colors.textPrimary) },
+                    onClick = {
+                        open = false
+                        if (value != chosen) onPick(value)
+                    },
+                    trailingIcon = { if (value == chosen) Icon(Icons.Check, null, Modifier.size(16.dp), tint = Visor.colors.textPrimary) },
+                    modifier = Modifier.height(38.dp),
+                )
+            }
+        }
+    }
+}
+
 /** How far along, from nothing to all. */
 @Composable
 fun Bar(fraction: Float, modifier: Modifier = Modifier) {
@@ -361,13 +427,22 @@ class Notice {
 
 /** A page's title, at the same place on every page, with a line under it when the page has one to say. */
 @Composable
-fun PageTitle(text: String, modifier: Modifier = Modifier, sub: String? = null, trailing: @Composable RowScope.() -> Unit = {}) {
-    Row(modifier.fillMaxWidth().padding(top = 44.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+fun PageTitle(
+    text: String, modifier: Modifier = Modifier, sub: String? = null, under: (@Composable () -> Unit)? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    // With a state under the title, what is beside it stays on the title's own line while the state comes and goes.
+    Row(modifier.fillMaxWidth().padding(top = 44.dp, bottom = 24.dp), verticalAlignment = if (under != null) Alignment.Top else Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(text, style = Visor.type.display, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub != null) Text(sub, style = Visor.type.body, color = Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            // A page whose state is more than words says it here, where the line under the title goes.
+            if (under != null) Box(Modifier.padding(top = 4.dp)) { under() }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = trailing)
+        Row(
+            if (under != null) Modifier.padding(top = 2.dp) else Modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = trailing,
+        )
     }
 }
 
