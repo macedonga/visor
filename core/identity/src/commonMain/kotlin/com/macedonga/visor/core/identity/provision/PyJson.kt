@@ -1,5 +1,6 @@
 package com.macedonga.visor.core.identity.provision
 
+import com.macedonga.visor.core.protocol.fmt
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -47,7 +48,7 @@ private fun writeString(value: String, out: StringBuilder) {
             c == '\u000C' -> out.append("\\f")
             // ensure_ascii: a Kotlin Char is a UTF-16 unit, so a character outside the BMP
             // already arrives as the surrogate pair Python writes for it.
-            c.code < 0x20 || c.code > 0x7E -> out.append("\\u%04x".format(c.code))
+            c.code < 0x20 || c.code > 0x7E -> out.append("\\u%04x".fmt(c.code))
             else -> out.append(c)
         }
     }

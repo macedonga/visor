@@ -10,8 +10,9 @@ import com.macedonga.visor.core.session.GlassesSession
 import com.macedonga.visor.core.session.SecureLink
 import com.macedonga.visor.core.session.withLinkDeadline
 import com.macedonga.visor.core.transport.Transport
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -78,7 +79,7 @@ suspend fun provision(
                 // The Meta app reads it with getString, which takes a string or an object.
                 val extra = (info["additional_data"] as? JsonObject)
                     ?: Json.parseToJsonElement(info.text("additional_data").orEmpty()).jsonObject
-                rawPublicKey(Base64.getDecoder().decode(extra.text("device_ec_public_key").orEmpty()))
+                rawPublicKey(Base64.decode(extra.text("device_ec_public_key").orEmpty()))
             }.getOrNull(),
         )
     } catch (ended: SessionEnded) {

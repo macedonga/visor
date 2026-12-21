@@ -19,6 +19,9 @@ final class Glasses: ObservableObject {
     @Published private(set) var state: VisorState?
     @Published private(set) var pairs: [GlassesPair] = []
     @Published private(set) var nearby: [NearbyGlasses] = []
+    @Published private(set) var signedIn: Bool = false
+    @Published private(set) var signingIn: Bool = false
+    @Published private(set) var setupStep: String?
     @Published var problem: String?
     private var watch: Watch?
 
@@ -26,8 +29,57 @@ final class Glasses: ObservableObject {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
         client = VisorClient(appVersion: version)
         pairs = client.pairs()
+        signedIn = client.hasMetaLogin
         watch = client.watch { [weak self] state in MainActor.assumeIsolated { self?.state = state } }
         if pairs.contains(where: { $0.linked }) { client.start() }
+    }
+
+    func metaLoginUrl() -> URL? { URL(string: client.beginMetaLogin()) }
+
+    var metaRedirectUri: String { client.metaRedirectUri }
+
+    func finishMetaCode(_ code: String) {
+        signingIn = true
+        client.finishMetaCode(code: code) { [weak self] error in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.signingIn = false
+                self.signedIn = self.client.hasMetaLogin
+                if let error { self.problem = error }
+            }
+        }
+    }
+
+    func logOutMeta() {
+        client.logOutMeta()
+        signedIn = false
+    }
+
+    func setup(_ found: NearbyGlasses) {
+        setupStep = "TOKEN"
+        client.setup(
+            identifier: found.identifier,
+            onStep: { [weak self] step in
+                MainActor.assumeIsolated { self?.setupStep = step }
+            },
+            onDone: { [weak self] serial, error in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.setupStep = nil
+                    if let error {
+                        self.problem = error
+                    } else if serial != nil {
+                        self.pairs = self.client.pairs()
+                        self.client.start()
+                    }
+                }
+            }
+        )
+    }
+
+    func cancelSetup() {
+        client.cancelSetup()
+        setupStep = nil
     }
 
     func importIdentity(_ json: String) {

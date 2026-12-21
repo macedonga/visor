@@ -52,3 +52,15 @@ private val PRIME256V1 = byteArrayOf(0x2A, 0x86.toByte(), 0x48, 0xCE.toByte(), 0
 
 private fun ByteArray.containsRun(run: ByteArray): Boolean =
     (0..size - run.size).any { at -> run.indices.all { this[at + it] == run[it] } }
+
+/** A P-256 public key as 64 raw bytes, from raw, 0x04-prefixed or DER (SubjectPublicKeyInfo) form. */
+fun rawPublicKey(encoded: ByteArray): ByteArray? = when {
+    encoded.size == 64 -> encoded
+    encoded.size == 65 && encoded[0] == 0x04.toByte() -> encoded.copyOfRange(1, 65)
+    else -> runCatching {
+        val spki = DerReader(DerReader(encoded).read(DerReader.SEQUENCE))
+        spki.read(DerReader.SEQUENCE)
+        val bits = spki.read(DerReader.BIT_STRING)
+        if (bits.size == 66 && bits[0] == 0.toByte() && bits[1] == 0x04.toByte()) bits.copyOfRange(2, 66) else null
+    }.getOrNull()
+}

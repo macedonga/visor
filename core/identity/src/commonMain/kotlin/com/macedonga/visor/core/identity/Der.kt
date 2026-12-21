@@ -34,6 +34,7 @@ internal class DerReader(private val data: ByteArray) {
 
     companion object {
         const val INTEGER = 0x02
+        const val BIT_STRING = 0x03
         const val OCTET_STRING = 0x04
         const val SEQUENCE = 0x30
     }

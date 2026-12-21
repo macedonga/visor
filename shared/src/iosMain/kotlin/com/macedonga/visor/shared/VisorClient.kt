@@ -7,8 +7,14 @@ import com.macedonga.visor.core.connection.GlassesLink
 import com.macedonga.visor.core.connection.GlassesState
 import com.macedonga.visor.core.connection.RealSessionHostFactory
 import com.macedonga.visor.core.connection.TransportFactory
+import com.macedonga.visor.core.identity.BundleState
+import com.macedonga.visor.core.identity.IdentityBundle
 import com.macedonga.visor.core.identity.IdentityStore
+import com.macedonga.visor.core.identity.nowIso
 import com.macedonga.visor.core.identity.parseBundles
+import com.macedonga.visor.core.identity.provision.provision
+import com.macedonga.visor.core.identity.token.META_REDIRECT_URI
+import com.macedonga.visor.core.identity.token.WebLoginSource
 import com.macedonga.visor.core.protocol.BtcProfiles
 import com.macedonga.visor.core.protocol.PeerBuildInfo
 import com.macedonga.visor.core.protocol.PhoneOs
@@ -23,13 +29,16 @@ import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.toKString
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import platform.UIKit.UIDevice
 import platform.posix.uname
 import platform.posix.utsname
@@ -69,6 +78,8 @@ class VisorClient(private val appVersion: String) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val store = IdentityStore()
+    private val login = WebLoginSource()
+    private var setupJob: Job? = null
 
     private val connection = GlassesConnection(
         store,
@@ -135,6 +146,67 @@ class VisorClient(private val appVersion: String) {
 
     fun stopScan() {
         scope.launch { Bluetooth.stopScan() }
+    }
+
+    val hasMetaLogin: Boolean get() = login.hasCachedLogin
+
+    val metaRedirectUri: String get() = META_REDIRECT_URI
+
+    fun beginMetaLogin(): String = login.begin().url
+
+    fun finishMetaCode(code: String, onDone: (String?) -> Unit) {
+        scope.launch {
+            val problem = try {
+                withContext(Dispatchers.IO) { login.finishCode(code) }
+                null
+            } catch (error: Exception) {
+                error.message ?: "Meta login failed"
+            }
+            withContext(Dispatchers.Main) { onDone(problem) }
+        }
+    }
+
+    fun finishMetaToken(frla: String) = login.finishToken(frla)
+
+    fun logOutMeta() = login.logOut()
+
+    /** Claim [identifier] for the signed-in Meta account and save its owner key. */
+    fun setup(identifier: String, onStep: (String) -> Unit, onDone: (String?, String?) -> Unit) {
+        setupJob?.cancel()
+        setupJob = scope.launch {
+            Bluetooth.stopScan()
+            connection.stop()
+            try {
+                val result = provision(
+                    transport = LeTransport(identifier),
+                    source = login,
+                    existingKeyPem = store.ownerKeyPem(),
+                    onStep = { step -> scope.launch(Dispatchers.Main) { onStep(step.name) } },
+                )
+                store.save(
+                    IdentityBundle(
+                        privateKeyPem = result.keyPem,
+                        glassesAddress = identifier,
+                        serial = result.serial,
+                        createdAt = nowIso(),
+                        provenance = "change-owner",
+                        state = BundleState.VERIFIED,
+                        devicePublicKey = result.deviceEcPublicKey,
+                    ),
+                )
+                store.choose(result.serial)
+                withContext(Dispatchers.Main) { onDone(result.serial, null) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                withContext(Dispatchers.Main) { onDone(null, error.message ?: "Setup failed") }
+            }
+        }
+    }
+
+    fun cancelSetup() {
+        setupJob?.cancel()
+        setupJob = null
     }
 
     private fun GlassesState.plain() = VisorState(
