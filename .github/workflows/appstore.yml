@@ -94,22 +94,27 @@ jobs:
       - name: Generate the Xcode project
         run: brew install xcodegen && xcodegen --spec iosApp/project.yml
 
-      # Xcode's VisorCore phase runs Gradle, which reads Meta's tokens from this environment. The key lets Xcode make
-      # and fetch the certificates and profiles the team's automatic signing needs.
+      # Xcode's VisorCore phase runs Gradle, which reads Meta's tokens from this environment. The archive is not signed
+      # here: automatic signing would sign it for development first, which needs a device on the team, and it has none.
       - name: Archive the App Store's build
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           VISOR_META_HW_TOKEN: ${{ secrets.VISOR_META_HW_TOKEN }}
           VISOR_META_AR_TOKEN: ${{ secrets.VISOR_META_AR_TOKEN }}
           VISOR_META_FRL_TOKEN: ${{ secrets.VISOR_META_FRL_TOKEN }}
         run: >
           xcodebuild -project iosApp/Visor.xcodeproj -scheme VisorAppStore -configuration Release
           -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/VisorAppStore.xcarchive"
-          -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH"
-          -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          DEVELOPMENT_TEAM="$APPLE_TEAM_ID" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive
+          DEVELOPMENT_TEAM="$APPLE_TEAM_ID" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+          CODE_SIGNING_ALLOWED=NO archive
+
+      # Signed for itself with the app's entitlements, as the sideloaded build is: the export reads them from this
+      # signature when it signs the app for the App Store.
+      - name: Give the archived app its entitlements
+        run: |
+          app="$RUNNER_TEMP/VisorAppStore.xcarchive/Products/Applications/VisorAppStore.app"
+          find "$app" -mindepth 1 \( -name '*.framework' -o -name '*.dylib' \) -prune | while read -r nested; do codesign --force --sign - "$nested"; done
+          codesign --force --sign - --entitlements iosApp/Visor/Visor.entitlements "$app"
 
       - name: Check the archive
         run: |
@@ -130,6 +135,8 @@ jobs:
             exit 1
           fi
 
+      # Automatic signing for the App Store: the key lets Xcode make the distribution certificate and the App Store
+      # profile, which needs no device.
       - name: Sign and upload to App Store Connect
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
