@@ -12,5 +12,6 @@ gradlew text eol=lf
 *.otf binary
 *.webp binary
 *.png binary
+*.jpg binary
 *.bin binary
 *.glb binary

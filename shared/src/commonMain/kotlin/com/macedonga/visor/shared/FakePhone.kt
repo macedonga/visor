@@ -65,13 +65,17 @@ import com.macedonga.visor.update.UpdateModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import com.macedonga.visor.core.media.BroadcastState
 import com.macedonga.visor.core.media.LiveOverlay
 import com.macedonga.visor.core.media.LivePhase
@@ -93,7 +97,7 @@ import org.jetbrains.compose.resources.StringResource
  * or with an import of its media asking for this phone's "network" or to "join" the glasses' own, or on the camera "live".
  * The band scenes ("band", "bandpair", "bandstep") and "display", the home with its cards, make the pair a Display.
  * On "computers" two computers are linked, one of them connected.
- * The gallery is over [library] when one is given, else over fields of colour.
+ * The gallery is over [library] when one is given, else over the demo's photos.
  * [DEMO] is the home for a look around: computers linked, no backups or bug reports, no update to look for.
  */
 class FakePhone(val scene: String, library: CaptureLibrary? = null) : Phone {
@@ -294,13 +298,12 @@ private class FakeMedia(ask: WifiAsk) : PhoneMedia {
     override val captures = MutableStateFlow(two)
     override val fresh = MutableStateFlow(two)
     override val previews = MutableStateFlow(two.mapNotNull { it.preview }.associate { it.id to it.id })
-    // Each preview a field of colour, as the made-up library draws its photos.
+    // Each preview one of the demo's photos.
     override val previewPictures = object : PictureSource {
-        private val drawn = HashMap<String, ImageBitmap>()
-        override fun cached(key: String, px: Int): ImageBitmap? = drawn.getOrPut(key) {
-            if (key.endsWith("1")) colourField(240, 320, Color(0xFF2B4C7E), Color(0xFFE8A87C)) else colourField(240, 320, Color(0xFF1F6F5C), Color(0xFFD9E4A3))
-        }
-        override suspend fun load(key: String, px: Int): ImageBitmap? = cached(key, px)
+        private val photos = DemoPhotos()
+        private fun photo(key: String) = if (key.endsWith("1")) "dolomites-31384846" else "eibsee-32100798"
+        override fun cached(key: String, px: Int): ImageBitmap? = photos.cachedSmall(photo(key))
+        override suspend fun load(key: String, px: Int): ImageBitmap? = photos.small(photo(key))
     }
     override val importing = MutableStateFlow(true)
     override val importView = MutableStateFlow(ImportView(two))
@@ -389,32 +392,26 @@ internal class FakeLive(override val glasses: StateFlow<GlassesState>, running: 
     override fun phoneNetwork(): String? = null
     override suspend fun savedNetworks() = emptyList<String>()
 
-    /** A made-up view out of the glasses: an evening sky over a street. */
+    /** A made-up view out of the glasses: a street at sunset, one of the demo's photos. */
     val picture = object : LivePicture {
+        private val photos = DemoPhotos()
+        private var colours: IntArray? = null
         override var onShown: () -> Unit = {}
 
         @Composable
         override fun View(modifier: Modifier) {
-            Canvas(modifier) {
-                drawRect(Brush.verticalGradient(0f to SKY_TOP, 0.55f to SKY_LOW, 0.56f to STREET, 1f to STREET_NEAR))
-                drawCircle(SUN, radius = size.width * 0.09f, center = Offset(size.width * 0.68f, size.height * 0.47f))
-            }
+            val street by produceState(photos.cachedFull(STREET)) { value = photos.full(STREET) }
+            street?.let { Image(it, null, modifier, contentScale = ContentScale.Crop) } ?: Box(modifier)
         }
 
-        override fun sample(w: Int, h: Int): IntArray = IntArray(w * h) { i ->
-            val y = i / w
-            (if (y < h * 0.55f) SKY_LOW else STREET).toArgb()
-        }
+        override fun sample(w: Int, h: Int): IntArray? = colours?.takeIf { it.size == w * h }
+            ?: photos.cachedFull(STREET)?.scaled(w, h)?.let { small -> IntArray(w * h).also { small.readPixels(it) } }?.also { colours = it }
 
         override suspend fun grab(): ByteArray? = null
     }
 
     private companion object {
-        val SKY_TOP = Color(0xFF1B2A4A)
-        val SKY_LOW = Color(0xFFE08A5B)
-        val SUN = Color(0xFFFFD9A0)
-        val STREET = Color(0xFF3A3534)
-        val STREET_NEAR = Color(0xFF1E1B1B)
+        const val STREET = "street-18800456"
     }
 }
 

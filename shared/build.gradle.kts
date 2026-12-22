@@ -66,9 +66,11 @@ kotlin {
     }
 }
 
-// One copy of the words: the Android app's string files, read here as they are, in every language it has.
+// One copy of the words: the Android app's string files, read here as they are, in every language it has. With them
+// go the resources of the shared code itself, such as the demo's photos.
 val words = tasks.register<Sync>("words") {
     from(rootProject.layout.projectDirectory.dir("app/src/main/res")) { include("values*/strings*.xml") }
+    from(layout.projectDirectory.dir("src/commonMain/composeResources"))
     into(layout.buildDirectory.dir("generated/words"))
 }
 
