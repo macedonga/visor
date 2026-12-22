@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
     id("visor.jvm.library")
@@ -117,6 +118,34 @@ compose.desktop {
                 packageName = "visor"
                 iconFile = file("packaging/icon.png")
                 appCategory = "utils"
+            }
+        }
+    }
+}
+
+// On Windows the MSI is made from createDistributable's app, once packaging/one-version.ps1 has left Visor.exe one
+// version resource: jpackage leaves OpenJDK's next to Visor's, and SignPath refuses that one's product name.
+interface Injected {
+    @get:Inject val exec: ExecOperations
+}
+if ("win" in System.getProperty("os.name").lowercase()) {
+    tasks.withType<AbstractJPackageTask>().configureEach {
+        when (name) {
+            "createDistributable" -> {
+                val injected = objects.newInstance<Injected>()
+                val script = layout.projectDirectory.file("packaging/one-version.ps1").asFile
+                val exe = destinationDir.map { it.file("Visor/Visor.exe").asFile }
+                inputs.file(script)
+                doLast {
+                    injected.exec.exec {
+                        commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.path, exe.get().path)
+                    }
+                }
+            }
+            "packageMsi" -> {
+                val app = tasks.named<AbstractJPackageTask>("createDistributable")
+                dependsOn(app)
+                appImage.set(app.flatMap { it.destinationDir.dir("Visor") })
             }
         }
     }
