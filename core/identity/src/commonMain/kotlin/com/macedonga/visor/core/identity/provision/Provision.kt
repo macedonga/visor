@@ -28,6 +28,10 @@ import kotlinx.serialization.json.put
 // Ownership receipts come from the hardware Graph host.
 private const val GRAPH_BASE = "https://graph.facebook-hardware.com"
 private const val PAIR_PROTOCOL_VERSION = "4"
+
+// Meta answers `pair` with an empty 403 when the user agent is the one iOS adds.
+private const val USER_AGENT = "Dalvik/2.1.0 (Linux; U; Android 15)"
+
 private const val STEP_TIMEOUT_MILLIS = 20_000L
 private const val SLOW_MILLIS = 3_000L
 private const val PRESS_TIMEOUT_MILLIS = 90_000L
@@ -100,6 +104,7 @@ class PairingBackend(private val token: String) {
                 mapOf(
                     "Content-Type" to "application/x-www-form-urlencoded",
                     "Content-Encoding" to "gzip",
+                    "User-Agent" to USER_AGENT,
                 ),
                 form,
             )
