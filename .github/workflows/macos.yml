@@ -1,0 +1,150 @@
+# Builds Visor for macOS as a DMG for Apple silicon, signs it with the Developer ID certificate and has Apple notarize
+# it, so it opens without a warning.
+#
+# Run it by hand to try the signing; nothing is published. release.yml calls it for a version tag.
+#
+# Secrets: MACOS_CERTIFICATE_P12, the Developer ID Application certificate with its key as a base64 .p12, and
+# MACOS_CERTIFICATE_PASSWORD, its password. Apple's notary takes the App Store Connect key: ASC_KEY_ID,
+# ASC_ISSUER_ID and ASC_KEY_P8.
+name: macOS
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "The version, without the v"
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, without the v (for example 1.2.0). A Mac app's version starts at 1"
+        required: true
+        default: 1.0.0
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the version and the secrets
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[1-9][0-9]*\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "error: '$VERSION' is not a version like 1.2.3 or 1.2.3-beta.1, from 1 up" >&2
+            exit 1
+          fi
+          for secret in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "${!secret}" ]; then
+              echo "error: the $secret secret is not set" >&2
+              exit 1
+            fi
+          done
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Gradle configures the Android modules too.
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-37.0
+          log-accepted-android-sdk-licenses: false
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+
+      # The kit's multiplatform modules, from source until its next release carries them.
+      - name: Get the VDK
+        run: git clone --quiet https://github.com/macedonga/visor-kit.git ../visor-kit && git -C ../visor-kit checkout --quiet --detach 3a67b3b5a460926736e56256f04f4404f5036767
+
+      # A keychain of this job's own holds the certificate; the last step deletes it.
+      - name: Put the certificate in a keychain
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          (umask 077 && printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12")
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          # Compose takes the name after "Developer ID Application: ", as Apple wrote it in the certificate.
+          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"Developer ID Application: \(.*\)"$/\1/p' | head -n 1)
+          if [ -z "$identity" ]; then
+            echo "error: the certificate is not a Developer ID Application one" >&2
+            exit 1
+          fi
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      # Compose signs the app, its Java runtime and the native libraries inside its jars, with the hardened runtime.
+      - name: Build the DMG, signed
+        run: >
+          VISOR_VERSION_NAME="$VERSION" ./gradlew :desktop:packageDmg
+          -Pcompose.desktop.mac.sign=true
+          "-Pcompose.desktop.mac.signing.identity=$IDENTITY"
+          "-Pcompose.desktop.mac.signing.keychain=$KEYCHAIN"
+
+      - name: Have Apple notarize it
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p dist
+          dmg="dist/visor-desktop-$VERSION.dmg"
+          cp desktop/build/compose/binaries/main/dmg/*.dmg "$dmg"
+          key="$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          (umask 077 && mkdir -p "$RUNNER_TEMP/keys" && printf '%s\n' "$ASC_KEY_P8" > "$key")
+          xcrun notarytool submit "$dmg" --key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" \
+            --wait --timeout 1h --output-format json > "$RUNNER_TEMP/notary.json"
+          id=$(plutil -extract id raw "$RUNNER_TEMP/notary.json")
+          status=$(plutil -extract status raw "$RUNNER_TEMP/notary.json")
+          echo "notary: $id $status"
+          if [ "$status" != "Accepted" ]; then
+            xcrun notarytool log "$id" --key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID"
+            exit 1
+          fi
+          xcrun stapler staple "$dmg"
+
+      - name: Check the signature
+        run: |
+          dmg="dist/visor-desktop-$VERSION.dmg"
+          spctl --assess --type open --context context:primary-signature -vv "$dmg"
+          mount=$(hdiutil attach -nobrowse -readonly "$dmg" | sed -n 's/.*\(\/Volumes\/.*\)$/\1/p' | head -n 1)
+          codesign --verify --deep --strict -vv "$mount/Visor.app"
+          spctl --assess --type execute -vv "$mount/Visor.app"
+          hdiutil detach "$mount"
+          (cd dist && shasum -a 256 "visor-desktop-$VERSION.dmg" > "visor-desktop-$VERSION.dmg.sha256")
+
+      - name: Delete the keychain and the key
+        if: always()
+        run: |
+          [ -z "$KEYCHAIN" ] || security delete-keychain "$KEYCHAIN" || true
+          rm -rf "$RUNNER_TEMP/keys"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visor-desktop-macos
+          path: dist/visor-desktop-*
+          retention-days: 7
