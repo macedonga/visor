@@ -105,7 +105,7 @@ jobs:
           "-Pcompose.desktop.mac.signing.identity=$IDENTITY"
           "-Pcompose.desktop.mac.signing.keychain=$KEYCHAIN"
 
-      - name: Have Apple notarize it
+      - name: Sign the disk image and have Apple notarize it
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -114,6 +114,8 @@ jobs:
           mkdir -p dist
           dmg="dist/visor-desktop-$VERSION.dmg"
           cp desktop/build/compose/binaries/main/dmg/*.dmg "$dmg"
+          # Compose signs the app inside; the disk image is signed here, so it opens without a question too.
+          codesign --sign "Developer ID Application: $IDENTITY" --keychain "$KEYCHAIN" --timestamp "$dmg"
           key="$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
           (umask 077 && mkdir -p "$RUNNER_TEMP/keys" && printf '%s\n' "$ASC_KEY_P8" > "$key")
           xcrun notarytool submit "$dmg" --key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" \
