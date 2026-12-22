@@ -1,0 +1,48 @@
+# GitHub is sometimes out of macOS runners: a job then waits about 15 minutes and ends with no step run and the
+# annotation "The job was not acquired by Runner of type hosted even after multiple attempts". This runs such a job
+# again, up to three times, unless a newer run of the same workflow has started on the branch since.
+name: Mac retry
+
+on:
+  workflow_run:
+    workflows: [Build, Release for iPhone, App Store, App Store screenshots]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run again a job that got no runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          latest=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/runs" -f branch="$BRANCH" \
+            -f per_page=1 --jq '.workflow_runs[0].id // empty') || latest=""
+          if [ -n "$latest" ] && [ "$latest" != "$RUN" ]; then
+            echo "Run $latest of this workflow started on $BRANCH since: nothing to do."
+            exit 0
+          fi
+          stranded=""
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[] | select((.steps | length) == 0 and .conclusion != "success" and .conclusion != "skipped") | .id')
+          for job in $jobs; do
+            if gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message' | grep -q 'not acquired by Runner'; then
+              stranded="$stranded $job"
+            fi
+          done
+          if [ -z "$stranded" ]; then
+            echo "No job of run $RUN waited in vain for a runner."
+            exit 0
+          fi
+          echo "Jobs that got no runner:$stranded. Running them again (attempt $((ATTEMPT + 1)))."
+          gh run rerun "$RUN" --failed --repo "$GITHUB_REPOSITORY"

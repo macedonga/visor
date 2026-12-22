@@ -53,9 +53,57 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
+  # GitHub's macOS runners are often short, so the iPhone job waits for one only when something it is built from
+  # changed, and always when the workflow is run by hand. Outside shared/, core/ and iosApp/ that includes the string
+  # files and assets of app/ and the Gradle files; desktop/, the rest of app/, other workflows and Markdown do not count.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      iphone: ${{ steps.files.outputs.iphone }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          files=""
+          case "$EVENT" in
+            push)
+              # A new branch has no before, and the comparison lists at most 300 files: then the job runs.
+              if [ -n "${BEFORE//0/}" ]; then
+                files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$GITHUB_SHA" \
+                  --jq 'if (.files | length) < 300 then .files[].filename else empty end') || files=""
+              fi ;;
+            pull_request)
+              files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename') || files="" ;;
+          esac
+          iphone=true
+          if [ -n "$files" ]; then
+            iphone=false
+            while IFS= read -r file; do
+              case "$file" in
+                .github/workflows/build.yml) iphone=true ;;
+                desktop/* | .signpath/* | .github/* | *.md) ;;
+                app/src/main/res/* | app/src/main/assets/*) iphone=true ;;
+                app/*) ;;
+                *) iphone=true ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "iPhone job: $iphone"
+          echo "iphone=$iphone" >> "$GITHUB_OUTPUT"
+
   ios:
     # The shared Kotlin and its screens as VisorCore, linked into the Swift shell for the simulator, unsigned, then
     # started there for pictures. Gradle configures the Android modules too, so it needs the SDK.
+    needs: changes
+    if: needs.changes.outputs.iphone == 'true'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
