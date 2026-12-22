@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import com.macedonga.visor.ui.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
@@ -109,6 +110,7 @@ import com.macedonga.visor.band.BandLink
 import com.macedonga.visor.band.BandPair
 import com.macedonga.visor.band.BandPeers
 import com.macedonga.visor.band.BandSetup
+import com.macedonga.visor.shared.BandModel
 import com.macedonga.visor.band.Bands
 import com.macedonga.visor.connection.GLASSES_CAMERA_KEYS
 import com.macedonga.visor.connection.WebApps
@@ -192,6 +194,7 @@ class SettingsViewModel @Inject constructor(
     val bandPeers: BandPeers,
     val bandPair: BandPair,
     val bandSetup: BandSetup,
+    val bandModel: BandModel,
     val developer: DeveloperMode,
     val kitGrants: KitGrants,
     val networkClients: NetworkClients,
@@ -202,152 +205,62 @@ class SettingsViewModel @Inject constructor(
 
 /** Settings: the lit pair on the stage, and a sheet with search, pinned tiles and topics that folds the stage as it scrolls. */
 @Composable
-fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewModel()) = SettingsHost(seeThrough = true) {
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
+fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewModel()) = SettingsSheet(
+    onGlasses = { open(GlassesKey) },
+    onChangeOwner = { open(OnboardingKey(login = true, address = it)) },
+) { query, taken ->
     val state by model.settings.state.collectAsStateWithLifecycle()
     // So the pair's pages stay while it is away.
     val product = rememberProduct(model.settings, model.lastSeen)
-    var query by rememberSaveable { mutableStateOf("") }
     val hits = if (query.isBlank()) null else searchHits(query, model, state, product)
-    val list = rememberLazyListState()
-    val focus = LocalFocusManager.current
-    val stage = LocalStage.current
-    val host = LocalHost.current
-    val colors = Visor.colors
-    val mood = moodAway(glasses, live = false, last = stage.mood)
-    Choreography(glasses, mood, stage.light, stage.pose, onConnected = host.haptics::connected, onShutter = host.haptics::shutter)
-
-    val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val stageHeight = maxWidth / STAGE_ASPECT
-        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val strip = top + BAR + STRIP + STRIP_GAP
-        val fullPx = with(density) { stageHeight.toPx() }
-        val stripPx = with(density) { strip.toPx() }
-        val barPx = with(density) { (top + BAR).toPx() }
-        val pairPx = with(density) { STRIP.toPx() }
-        val screenPx = with(density) { maxHeight.toPx() }
-        val scrollFold by rememberTrailingFold(fullPx - stripPx) {
-            if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else fullPx
-        }
-        fun restHeight() = fullPx - scrollFold * (fullPx - stripPx)
-        // Folded, the pair sits in the strip under the bar.
-        val spot = stageSpot(closedOf(glasses, mood, stage.lastFolded), liveliness(mood)) {
-            folding(fullPx, stripPx, scrollFold, HOME_STRIP_SCALE, barPx + pairPx / 2)
-        }
-        val sheetTop = remember {
-            derivedStateOf {
-                list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "stage" }?.let { (it.offset + it.size).toFloat() } ?: Float.NEGATIVE_INFINITY
-            }
-        }
-
-        LazyColumn(
-            state = list,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val restTop = maxOf(sheetTop.value, restHeight())
-                    // Rises from below the screen as the pair arrives, and sinks again as it leaves.
-                    translationY = (1f - stage.shown(spot)) * (screenPx - restTop)
-                    clip = true
-                    shape = sheetShape(restTop, SHEET_RADIUS.toPx())
-                }
-                .drawBehind { drawRect(colors.surface) },
-            contentPadding = PaddingValues(bottom = bottom + 40.dp),
-        ) {
-            item(key = "stage") { Spacer(Modifier.fillMaxWidth().height(stageHeight)) }
-            item(key = "search") {
-                SearchField(query, { query = it }, stringResource(R.string.settings_search), Modifier.padding(horizontal = 16.dp).padding(top = 20.dp, bottom = 18.dp))
-            }
-            if (hits == null) {
-                item(key = "tiles") { Tiles(model, open) }
-                item(key = "glasses") {
-                    Column(Modifier.padding(top = 18.dp)) {
-                        NavRow(VisorIcons.Glasses, stringResource(R.string.glasses_title), null, onClick = { open(GlassesKey) })
-                        // The VDK's home, up front: the apps, programs and agents that use the glasses.
-                        NavRow(VisorIcons.Apps, stringResource(R.string.apps_title), appsSummary(model), onClick = { open(AppsKey) })
-                        NavRow(VisorIcons.Computer, stringResource(R.string.computers_title), null, onClick = { open(ComputersKey) })
-                    }
-                }
-                // The Display's own pages, up front rather than inside the Glasses page.
-                if (isDisplayProduct(product)) item(key = "display") {
-                    Column(Modifier.padding(top = 14.dp)) {
-                        NavRow(VisorIcons.Wifi, stringResource(R.string.wifi_networks), null, onClick = { open(WifiNetworksKey) })
-                        NavRow(VisorIcons.People, stringResource(R.string.accounts_title), null, onClick = { open(AccountsKey) })
-                    }
-                }
-                for ((i, card) in Topic.CARDS.withIndex()) {
-                    item(key = "card-$i") {
-                        Column(Modifier.padding(top = 14.dp)) {
-                            for (topic in card.filter { it.shownOn(product) }) {
-                                NavRow(topic.icon, stringResource(topic.title), summary(topic, model, state, product), onClick = { open(placeOf(topic)) })
-                            }
-                        }
-                    }
-                }
-                item(key = "advanced") {
-                    val all = allKeys(model.settings, state)
-                    val changed = all.count { state.changed(it, model.settings.catalogue[it]) }
-                    Column(Modifier.padding(top = 14.dp)) {
-                        NavRow(VisorIcons.Code, stringResource(R.string.advanced_title), pluralStringResource(R.plurals.advanced_group_sum_changed, all.size, all.size, changed), onClick = { open(AdvancedKey) })
-                        AppLanguageRow()
-                        val last by model.backups.last.collectAsStateWithLifecycle()
-                        NavRow(
-                            VisorIcons.Archive, stringResource(R.string.backup_title),
-                            last?.let { stringResource(R.string.backup_sum_last, dateWords(it)) } ?: stringResource(R.string.backup_sum_never),
-                            onClick = { open(BackupKey()) },
-                        )
-                        val newer by model.updates.newer.collectAsStateWithLifecycle()
-                        val version = BuildConfig.VERSION_NAME
-                        NavRow(
-                            VisorIcons.Info, stringResource(R.string.about_title),
-                            newer?.let { stringResource(R.string.about_sum_update, version, it.version) } ?: stringResource(R.string.about_sum, version),
-                            onClick = { open(AboutKey) },
-                        )
-                    }
-                }
-            } else {
-                searchResults(hits, model, product) { key ->
-                    focus.clearFocus()
-                    open(key)
+    val rows: LazyListScope.() -> Unit = {
+        if (hits == null) {
+            item(key = "tiles") { Tiles(model, open) }
+            item(key = "glasses") {
+                Column(Modifier.padding(top = 18.dp)) {
+                    NavRow(VisorIcons.Glasses, stringResource(R.string.glasses_title), null, onClick = { open(GlassesKey) })
+                    // The VDK's home, up front: the apps, programs and agents that use the glasses.
+                    NavRow(VisorIcons.Apps, stringResource(R.string.apps_title), appsSummary(model), onClick = { open(AppsKey) })
+                    NavRow(VisorIcons.Computer, stringResource(R.string.computers_title), null, onClick = { open(ComputersKey) })
                 }
             }
-        }
-
-        // Where the stage is: a drag scrolls the sheet or turns the pair, a tap opens the Glasses page.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .layout { measurable, constraints ->
-                    val h = restHeight().toInt()
-                    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
-                    layout(placeable.width, h) { placeable.place(0, 0) }
+            // The Display's own pages, up front rather than inside the Glasses page.
+            if (isDisplayProduct(product)) item(key = "display") {
+                Column(Modifier.padding(top = 14.dp)) {
+                    NavRow(VisorIcons.Wifi, stringResource(R.string.wifi_networks), null, onClick = { open(WifiNetworksKey) })
+                    NavRow(VisorIcons.People, stringResource(R.string.accounts_title), null, onClick = { open(AccountsKey) })
                 }
-                .scrollable(list, Orientation.Vertical, reverseDirection = true)
-                .turnsThePair { host.haptics.tick(0.35f) }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() }, indication = null,
-                    onClickLabel = stringResource(R.string.glasses_title), role = Role.Button,
-                ) { open(GlassesKey) },
-        ) {
-            val remembered by model.lastSeen.battery.collectAsStateWithLifecycle()
-            StatusPill(
-                glasses, mood, remembered, onChangeOwner = { open(OnboardingKey(login = true, address = it)) },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp).graphicsLayer { alpha = (1f - (scrollFold * 2.5f).coerceIn(0f, 1f)) * stage.shown(spot) },
-            )
+            }
+            topicCards({ it.shownOn(product) }, { summary(it, model, state, product) }) { open(placeOf(it)) }
+            item(key = "advanced") {
+                val all = allKeys(model.settings, state)
+                val changed = all.count { state.changed(it, model.settings.catalogue[it]) }
+                Column(Modifier.padding(top = 14.dp)) {
+                    NavRow(VisorIcons.Code, stringResource(R.string.advanced_title), pluralStringResource(R.plurals.advanced_group_sum_changed, all.size, all.size, changed), onClick = { open(AdvancedKey) })
+                    AppLanguageRow()
+                    val last by model.backups.last.collectAsStateWithLifecycle()
+                    NavRow(
+                        VisorIcons.Archive, stringResource(R.string.backup_title),
+                        last?.let { stringResource(R.string.backup_sum_last, dateWords(it)) } ?: stringResource(R.string.backup_sum_never),
+                        onClick = { open(BackupKey()) },
+                    )
+                    val newer by model.updates.newer.collectAsStateWithLifecycle()
+                    val version = BuildConfig.VERSION_NAME
+                    NavRow(
+                        VisorIcons.Info, stringResource(R.string.about_title),
+                        newer?.let { stringResource(R.string.about_sum_update, version, it.version) } ?: stringResource(R.string.about_sum, version),
+                        onClick = { open(AboutKey) },
+                    )
+                }
+            }
+        } else {
+            searchResults(hits, model, product) { key ->
+                taken()
+                open(key)
+            }
         }
-        TopBar(stringResource(R.string.settings_title), modifier = Modifier.graphicsLayer { alpha = stage.shown(spot) })
     }
-}
-
-/** Where a topic's row leads. */
-fun placeOf(topic: Topic): NavKey = when (topic) {
-    Topic.META_AI -> AssistantSettingsKey
-    Topic.LANGUAGE -> LanguageKey
-    Topic.LIVE -> LiveSettingsKey
-    Topic.PHONE -> PhoneAccessKey
-    else -> TopicKey(topic.name)
+    rows
 }
 
 /** The pinned tiles, three to a row: a tap acts, a hold opens details, a hold and drag reorders. */
@@ -603,9 +516,7 @@ private fun Tile(id: String, model: SettingsViewModel, open: (NavKey) -> Unit, o
 private fun summary(topic: Topic, model: SettingsViewModel, state: SettingsState, product: Int?): String {
     val context = LocalContext.current
     val settings = model.settings
-    @Composable fun shown(key: String): String? = state.valueOf(key, settings.catalogue[key])?.let { specOf(settings, key).words(it) }
     fun isOn(key: String): Boolean? = state.valueOf(key, settings.catalogue[key])?.let { asBool(it) != specOf(settings, key).invert }
-    val changed = topic.keys.count { state.changed(it, settings.catalogue[it]) }
     val base = when (topic) {
         Topic.META_AI -> {
             val config by model.assistant.config.collectAsStateWithLifecycle()
@@ -630,10 +541,6 @@ private fun summary(topic: Topic, model: SettingsViewModel, state: SettingsState
                 stringResource(R.string.sum_dnd).takeIf { isOn("sg_do_not_disturb") == true },
             ).joinToString(" · ")
         }
-        Topic.CONTROLS -> listOfNotNull(
-            shown("capture_mode")?.let { stringResource(R.string.sum_controls_press, it) },
-            shown("tap_and_hold_mapping")?.let { stringResource(R.string.sum_controls_hold, it) },
-        ).joinToString(" · ")
         Topic.BAND -> {
             // The Display reports the band it holds.
             val glasses by model.connection.state.collectAsStateWithLifecycle()
@@ -644,10 +551,6 @@ private fun summary(topic: Topic, model: SettingsViewModel, state: SettingsState
             device?.bandBattery?.let { batteryWords(it, device.bandCharging) }
                 ?: if (paired?.isEmpty() == true) stringResource(R.string.band_not_paired) else ""
         }
-        Topic.SOUND -> listOfNotNull(
-            shown("notification_volume")?.let { stringResource(R.string.sum_sound_volume, it) },
-            stringResource(R.string.sum_headphone).takeIf { isOn("sg_headphone_mode_enabled") == true },
-        ).joinToString(" · ")
         Topic.HEARING -> {
             val features by model.features.state.collectAsStateWithLifecycle()
             val hearing = Feature.entries.filter { it.topic == Topic.HEARING && it.offeredOn(product) }
@@ -656,11 +559,6 @@ private fun summary(topic: Topic, model: SettingsViewModel, state: SettingsState
             hearing.filter { features.standings[it] == Standing.ON }
                 .map { stringResource(it.title) }.joinToString(" · ").ifEmpty { if (known) stringResource(R.string.sum_all_off) else "" }
         }
-        Topic.WEAR -> listOfNotNull(
-            stringResource(R.string.sum_wear_detection).takeIf { isOn("wear_detection_enabled") == true },
-            stringResource(R.string.sum_battery_saver).takeIf { isOn("battery_saver_mode_enabled") == true },
-        ).joinToString(" · ")
-        Topic.CAMERA -> listOfNotNull(shown("resolution_and_framerate"), shown("video_duration_ms")).joinToString(" · ")
         Topic.PHOTOS -> {
             val mode by model.importChoice.mode.collectAsStateWithLifecycle()
             val places by rememberOnResume { placesAllowed(context) }
@@ -673,19 +571,14 @@ private fun summary(topic: Topic, model: SettingsViewModel, state: SettingsState
                 stringResource(R.string.sum_replay, spanWords(live.replaySeconds.toLong())),
             ).joinToString(" · ")
         }
-        Topic.PRIVACY -> when (isOn("location_global_enabled")) {
-            true -> stringResource(R.string.sum_location_on)
-            false -> stringResource(R.string.sum_location_off)
-            null -> ""
-        }
         Topic.PHONE -> {
             val missing by rememberOnResume { missingNeeds(context).size }
             if (missing == 0) stringResource(R.string.sum_access_all) else pluralStringResource(R.plurals.sum_access_missing, missing, missing)
         }
+        else -> glassesWords(topic, settings, state).orEmpty()
     }
-    val words = if (changed > 0) listOf(base, pluralStringResource(R.plurals.sum_changed, changed, changed)).filter { it.isNotEmpty() }.joinToString(" · ") else base
     // A model id keeps its own case.
-    return if (topic == Topic.META_AI) words else words.replaceFirstChar { it.titlecase(LocalLocale.current.platformLocale) }
+    return topicSummary(topic, base, settings, state, keepCase = topic == Topic.META_AI)
 }
 
 @Composable
@@ -702,17 +595,8 @@ internal fun assistantWords(config: AssistantConfig): String {
     }
 }
 
-/** "claude-sonnet-5-5" as "Sonnet 5.5"; anything else as it is. */
-fun modelWords(id: String): String {
-    if (!id.startsWith("claude-")) return id
-    val parts = id.removePrefix("claude-").split('-')
-    val name = parts.firstOrNull { it.any(Char::isLetter) }?.replaceFirstChar { it.uppercase() } ?: return id
-    val version = parts.filter { p -> p.all(Char::isDigit) && p.length <= 2 }.joinToString(".")
-    return if (version.isEmpty()) name else "$name $version"
-}
-
 /** What a search finds: pages (title, words, place), Visor's own switches and glasses settings. */
-private class SearchHits(val pages: List<Triple<Int, Int?, NavKey>>, val toggles: List<VisorToggle>, val keys: List<String>)
+private class SearchHits(val pages: List<Triple<String, Int?, NavKey>>, val toggles: List<VisorToggle>, val keys: List<String>)
 
 /** Search over every page, Visor's own switches and every glasses setting. */
 @Composable
@@ -720,23 +604,15 @@ private fun searchHits(query: String, model: SettingsViewModel, state: SettingsS
     val needle = query.trim().lowercase()
     // A word may be a stem, which then also catches the whole word typed out.
     val pages = pageHits(product).filter { (title, words, _) ->
-        needle in stringResource(title).lowercase() ||
+        needle in title.lowercase() ||
             words?.let { stringResource(it).split(',') }.orEmpty().any { needle in it || (it.length >= 4 && it in needle) }
     }
     val unoffered by model.toggles.unoffered.collectAsStateWithLifecycle()
     val toggles = model.toggles.all.filter { t ->
         t.id !in unoffered && (needle in stringResource(t.label).lowercase() || (t.note?.let { needle in stringResource(it).lowercase() } ?: false))
     }
-    val display = isDisplayProduct(product)
-    val keys = remember(needle, state.stored.keys, product) {
-        // The glasses' camera switches follow Visor's own, which the toggles above find.
-        allKeys(model.settings, state).filter { key ->
-            val spec = specOf(model.settings, key)
-            key !in GLASSES_CAMERA_KEYS &&
-                (needle in spec.label.lowercase() || needle.replace(' ', '_') in key || needle in spec.note.orEmpty().lowercase() || needle in spec.group.lowercase())
-        }.sortedWith(compareBy({ Topic.of(it) == null || !specOf(model.settings, it).offeredOn(product) }, { specOf(model.settings, it).group in DISPLAY_GROUPS && !display }, { specOf(model.settings, it).label }))
-            .take(MAX_RESULTS)
-    }
+    // The glasses' camera switches follow Visor's own, which the toggles above find.
+    val keys = remember(needle, state.stored.keys, product) { settingHits(needle, model.settings, state, product, GLASSES_CAMERA_KEYS) }
     return SearchHits(pages, toggles, keys)
 }
 
@@ -753,51 +629,43 @@ private fun LazyListScope.searchResults(
         }
         return
     }
-    items(hits.pages, key = { "p:${it.first}" }) { (title, _, key) -> NavRow(null, stringResource(title), null, onClick = { open(key) }) }
+    items(hits.pages, key = { "p:${it.first}" }) { (title, _, key) -> NavRow(null, title, null, onClick = { open(key) }) }
     if (hits.toggles.isNotEmpty()) {
         if (hits.pages.isNotEmpty()) item(key = "toggles-gap") { Spacer(Modifier.height(14.dp)) }
         cardItems(hits.toggles, { "v:" + it.id }) { t -> VisorToggleRow(t, overline = stringResource(t.topic.title)) }
     }
     if (hits.keys.isNotEmpty()) {
         if (hits.pages.isNotEmpty() || hits.toggles.isNotEmpty()) item(key = "keys-gap") { Spacer(Modifier.height(14.dp)) }
-        cardItems(hits.keys, { "g:$it" }) { key ->
-            // A row the Meta app keeps for other glasses lives in Advanced only.
-            val topic = Topic.of(key)?.takeIf { specOf(model.settings, key).offeredOn(product) }
-            GlassesRow(key, overline = topic?.let { stringResource(it.title) } ?: "${stringResource(R.string.advanced_title)} · ${groupTitle(specOf(model.settings, key).group)}")
-        }
+        settingRows(hits.keys, model.settings, product)
     }
 }
 
-private fun displayPages(product: Int?): List<Triple<Int, Int?, NavKey>> = if (!isDisplayProduct(product)) emptyList() else listOf(
-    Triple(R.string.wifi_networks, R.string.search_words_wifi, WifiNetworksKey),
-    Triple(R.string.webapps_row, R.string.search_words_webapps, AppsKey),
-    Triple(R.string.accounts_title, R.string.search_words_accounts, AccountsKey),
+@Composable
+private fun displayPages(product: Int?): List<Triple<String, Int?, NavKey>> = if (!isDisplayProduct(product)) emptyList() else listOf(
+    Triple(stringResource(R.string.wifi_networks), R.string.search_words_wifi, WifiNetworksKey),
+    Triple(stringResource(R.string.webapps_row), R.string.search_words_webapps, AppsKey),
+    Triple(stringResource(R.string.accounts_title), R.string.search_words_accounts, AccountsKey),
 )
 
 /** The pages search can find by name or by the comma-separated words they hold. */
-private fun pageHits(product: Int?): List<Triple<Int, Int?, NavKey>> =
-    Topic.entries.filter { it.shownOn(product) }.map { Triple(it.title, if (it == Topic.HEARING) R.string.search_words_hearing else null, placeOf(it)) } +
+@Composable
+private fun pageHits(product: Int?): List<Triple<String, Int?, NavKey>> =
+    Topic.entries.filter { it.shownOn(product) }.map { Triple(stringResource(it.title), if (it == Topic.HEARING) R.string.search_words_hearing else null, placeOf(it)) } +
         displayPages(product) + listOf(
-            Triple(R.string.glasses_title, R.string.search_words_glasses, GlassesKey),
-            Triple(R.string.apps_title, R.string.search_words_apps, AppsKey),
-            Triple(R.string.computers_title, R.string.search_words_computers, ComputersKey),
-            Triple(R.string.advanced_title, R.string.search_words_advanced, AdvancedKey),
-            Triple(R.string.backup_title, R.string.search_words_backup, BackupKey()),
-            Triple(R.string.about_title, R.string.search_words_about, AboutKey),
-            Triple(R.string.notify_apps_title, R.string.search_words_notify_apps, NotifyAppsKey),
-            Triple(R.string.settings_flags, R.string.search_words_flags, FlagsKey),
-            Triple(R.string.settings_diagnostics, R.string.search_words_diagnostics, DeviceKey),
-            Triple(R.string.settings_event_log, R.string.search_words_event_log, EventLogKey),
-            Triple(R.string.meta_ai_memories, R.string.search_words_memories, MemoriesKey),
-            Triple(R.string.mcp_title, R.string.search_words_mcp, IntegrationsKey),
+            Triple(stringResource(R.string.glasses_title), R.string.search_words_glasses, GlassesKey),
+            Triple(stringResource(R.string.apps_title), R.string.search_words_apps, AppsKey),
+            Triple(stringResource(R.string.computers_title), R.string.search_words_computers, ComputersKey),
+            Triple(stringResource(R.string.advanced_title), R.string.search_words_advanced, AdvancedKey),
+            Triple(stringResource(R.string.backup_title), R.string.search_words_backup, BackupKey()),
+            Triple(stringResource(R.string.about_title), R.string.search_words_about, AboutKey),
+            Triple(stringResource(R.string.notify_apps_title), R.string.search_words_notify_apps, NotifyAppsKey),
+            Triple(stringResource(R.string.settings_flags), R.string.search_words_flags, FlagsKey),
+            Triple(stringResource(R.string.settings_diagnostics), R.string.search_words_diagnostics, DeviceKey),
+            Triple(stringResource(R.string.settings_event_log), R.string.search_words_event_log, EventLogKey),
+            Triple(stringResource(R.string.meta_ai_memories), R.string.search_words_memories, MemoriesKey),
+            Triple(stringResource(R.string.mcp_title), R.string.search_words_mcp, IntegrationsKey),
         )
 
-private const val MAX_RESULTS = 60
 private const val COLUMNS = 3
 private const val STILL_PX = 24f
-/** The strip the stage folds into under the bar, and the pair in it, never smaller than on the home. */
-private val STRIP = 148.dp
-/** Under the folded pair, before the sheet. */
-private val STRIP_GAP = 20.dp
-
 internal fun dateWords(at: Long): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(at))

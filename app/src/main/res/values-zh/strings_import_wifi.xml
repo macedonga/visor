@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_wifi_home">本手机所连的 Wi-Fi 网络</string>
+    <string name="import_wifi_glasses">使用眼镜的网络</string>
+    <string name="import_wifi_join">在“设置”中加入此网络</string>
+    <string name="import_wifi_waiting">正在等待手机加入</string>
+    <string name="import_wifi_copy">复制密码</string>
+</resources>

@@ -730,6 +730,7 @@
     <string name="access_calendar_why">Để Meta AI cho bạn biết lịch của bạn có gì.</string>
     <string name="access_location_always">Vị trí, luôn luôn</string>
     <string name="access_location_always_why">Để vẫn ghi nhận địa điểm khi đã đóng Visor. Hãy chọn “Luôn cho phép”.</string>
+    <string name="access_location_always_why_iphone">Để vẫn ghi nhận địa điểm khi đã đóng Visor. Hãy chọn “Luôn luôn”.</string>
     <string name="access_wifi">Wi-Fi ở gần</string>
     <string name="access_wifi_why">Cho việc nhập và xem trực tiếp qua Wi-Fi Direct.</string>
     <string name="access_companion">Thiết bị đồng hành</string>
@@ -817,6 +818,7 @@
     <string name="backup_keys_warn_title">Bao gồm khóa và tài khoản?</string>
     <string name="backup_keys_warn_intro">Bản sao lưu này sẽ được mã hóa bằng cụm mật khẩu bạn chọn và chứa:</string>
     <string name="backup_keys_warn_items">Khóa riêng của kính, Neural Band và bộ công cụ\nPhiên đăng nhập Meta\nKhóa API của AI và Live AI, khóa giọng nói đám mây và phiên đăng nhập ChatGPT\nThông tin xác thực và token OAuth của các tích hợp MCP\nKhóa phát RTMP, mật khẩu Wi-Fi trực tiếp, thông tin Spotify và token nhà phát triển / VDK</string>
+    <string name="backup_keys_warn_iphone">Khóa riêng của kính, Neural Band và bộ công cụ\nPhiên đăng nhập Meta\nKhóa API của AI và Live AI, khóa giọng nói đám mây và phiên đăng nhập ChatGPT\nThông tin xác thực và token OAuth của các tích hợp MCP\nKhóa phát RTMP</string>
     <string name="backup_keys_warn_risk">Ai có tệp và cụm mật khẩu đều có thể điều khiển kính và dùng các tài khoản này. Hãy giữ tệp an toàn và xóa nó sau khi chuyển sang điện thoại khác.</string>
     <string name="backup_keys_warn_confirm">Bao gồm khóa</string>
     <string name="backup_encrypt_title">Mã hóa bản sao lưu</string>
@@ -848,6 +850,7 @@
     <string name="about_report">Báo cáo sự cố</string>
     <string name="about_discuss">Bắt đầu thảo luận</string>
     <string name="about_star">Tặng một sao</string>
+    <string name="about_privacy">Chính sách quyền riêng tư</string>
     <string name="star_title">Bạn thích Visor chứ?</string>
     <string name="star_ok">Tặng sao trên GitHub</string>
     <string name="star_no">Để sau</string>
@@ -864,6 +867,7 @@
     <string name="event_log_empty">Chưa có sự kiện nào</string>
     <string name="event_log_bug_report">Lấy báo cáo lỗi từ kính</string>
     <string name="bug_report_asked">Báo cáo lỗi đang được gửi tới Download/Visor</string>
+    <string name="bug_report_asked_share">Báo cáo lỗi đang được gửi. Bảng chia sẻ sẽ mở khi nhận được.</string>
     <!-- Onboarding -->
     <string name="onboard_begin">Bắt đầu</string>
     <string name="onboard_restore">Khôi phục từ bản sao lưu</string>
@@ -907,6 +911,22 @@
     <string name="onboard_choose_again">Chọn lại</string>
     <string name="onboard_bond_refused">Kính từ chối ghép đôi. Hãy đưa kính vào chế độ ghép đôi lại.</string>
     <string name="onboard_bond_no_answer">Kính không phản hồi yêu cầu ghép đôi.</string>
+    <string name="onboard_confirm_iphone">Nếu iPhone hỏi ghép đôi, hãy chạm Ghép đôi. Không có mã nào hiện ra.</string>
+    <string name="onboard_bond_unanswered">Yêu cầu ghép đôi không được trả lời.</string>
+    <string name="switches_title">Thông báo, tin nhắn và danh bạ</string>
+    <string name="switches_open">Trong Cài đặt, mở Bluetooth.</string>
+    <string name="switches_find">Chạm ⓘ bên cạnh kính.</string>
+    <string name="switches_on">Bật Hiển thị thông báo và Đồng bộ hóa danh bạ.</string>
+    <string name="switches_on_display">Bật Hiển thị thông báo, Đồng bộ hóa danh bạ và Chia sẻ thông báo hệ thống.</string>
+    <string name="switches_settings">Mở Cài đặt</string>
+    <string name="switch_texts">Hiển thị thông báo</string>
+    <string name="switch_contacts">Đồng bộ hóa danh bạ</string>
+    <string name="switch_notifications">Chia sẻ thông báo hệ thống</string>
+    <string name="profile_connected">Đã kết nối</string>
+    <string name="profile_connecting">Đang kết nối…</string>
+    <string name="profile_off">Chưa kết nối</string>
+    <string name="forget_phone_title">Quên kính trên cả iPhone</string>
+    <string name="forget_phone_text">Trong Cài đặt, mở Bluetooth, chạm ⓘ bên cạnh kính, rồi chạm Quên thiết bị này.</string>
     <string name="onboard_step_meta">Đang hỏi Meta</string>
     <string name="onboard_step_connect">Đang kết nối tới kính</string>
     <string name="onboard_step_finish">Đang lưu điện thoại này vào kính</string>
@@ -1248,4 +1268,6 @@
     <string name="toolkit_ready_sub">Giờ ứng dụng có thể dùng màn hình và chuyển động của kính.</string>
     <string name="app_language">Ngôn ngữ ứng dụng</string>
     <string name="app_language_system">Ngôn ngữ của điện thoại</string>
+    <string name="a11y_video_position">Vị trí phát</string>
+    <string name="a11y_time_of">%1$s trên %2$s</string>
 </resources>

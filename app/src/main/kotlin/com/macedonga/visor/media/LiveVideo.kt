@@ -2,7 +2,6 @@ package com.macedonga.visor.media
 
 import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
-import android.util.Size
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.runtime.Composable
@@ -13,6 +12,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.macedonga.visor.core.media.LiveDecoder
 import com.macedonga.visor.core.media.LiveStream
 import com.macedonga.visor.core.media.Playout
+import com.macedonga.visor.core.media.VideoSize
+import com.macedonga.visor.shared.LivePicture
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,10 +24,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The stream's picture in a TextureView; [onShown] runs on the main thread for each frame shown. */
-class LiveVideo(private val live: LiveStream) {
+class LiveVideo(private val live: LiveStream) : LivePicture {
     private var view: TextureView? = null
     private var feeder: Feeder? = null
-    var onShown: () -> Unit = {}
+    override var onShown: () -> Unit = {}
+
+    @Composable
+    override fun View(modifier: Modifier) = LiveVideoView(this, modifier)
 
     fun attach(textureView: TextureView) {
         view = textureView
@@ -55,10 +59,12 @@ class LiveVideo(private val live: LiveStream) {
     }
 
     /** The picture shrunk to [w]×[h], for its colours. Main thread. */
-    fun sample(w: Int, h: Int): Bitmap? = view?.takeIf { it.isAvailable }?.getBitmap(w, h)
+    override fun sample(w: Int, h: Int): IntArray? = view?.takeIf { it.isAvailable }?.getBitmap(w, h)?.let { bitmap ->
+        IntArray(w * h).also { bitmap.getPixels(it, 0, w, 0, 0, w, h) }
+    }
 
     /** The picture at the size it was decoded, as a JPEG. Null when nothing is showing. Call on the main thread. */
-    suspend fun grab(): ByteArray? {
+    override suspend fun grab(): ByteArray? {
         val size = live.decodedSize.value
         val bitmap = view?.takeIf { it.isAvailable }?.let { v ->
             if (size != null) v.getBitmap(size.width, size.height) else v.bitmap
@@ -114,7 +120,7 @@ private class Feeder(private val live: LiveStream, private val surface: Surface)
                     if (current?.failed == true) live.note("The decoder failed; starting a new one")
                     current?.release()
                     val q = live.requested
-                    decoder = LiveDecoder(surface, q.width, q.height) { w, h -> live.decodedSize.value = Size(w, h) }
+                    decoder = LiveDecoder(surface, q.width, q.height) { w, h -> live.decodedSize.value = VideoSize(w, h) }
                     playout = Playout()
                     shownBase = 0
                     generation = live.generation.value

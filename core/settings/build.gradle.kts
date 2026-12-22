@@ -1,12 +1,15 @@
 plugins {
-    id("visor.android.library")
+    id("visor.kmp.library")
 }
 
-android {
-    namespace = "com.macedonga.visor.core.settings"
-}
-
-dependencies {
-    api(project(":core:connection"))
-    implementation(libs.flatbuffers.java)
+// The glasses' settings: the catalogue, svc31 writes and the RLDrive store. Contacts and app permissions are JVM only.
+kotlin {
+    sourceSets.commonMain.dependencies {
+        api(project(":core:connection"))
+        // api: a structured setting's schema is a JSON object.
+        api(libs.kotlinx.serialization.json)
+    }
+    sourceSets.jvmMain.dependencies {
+        implementation(libs.flatbuffers.java)
+    }
 }

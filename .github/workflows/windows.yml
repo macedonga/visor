@@ -1,0 +1,131 @@
+# Builds Visor for Windows as an MSI and has SignPath sign it: Visor.exe inside, then the MSI. Free code signing is
+# provided by SignPath.io, the certificate by SignPath Foundation.
+#
+# Run it by hand to try the signing with SignPath's test certificate; nothing is published. It runs so too when this
+# file changes, so a branch can try it before main has the workflow to run by hand. release.yml calls it for a version
+# tag with the release certificate, which waits for the signing request to be approved in SignPath.
+#
+# Secret: SIGNPATH_API_TOKEN, the API token of SignPath's CI user for the Visor [OSS] organization.
+name: Windows
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "The version, without the v"
+        type: string
+        required: true
+      signing-policy:
+        type: string
+        default: release-signing
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, without the v (for example 0.2.0)"
+        required: true
+        default: 0.0.1
+      signing-policy:
+        type: choice
+        options: [test-signing, release-signing]
+        default: test-signing
+  push:
+    paths: [.github/workflows/windows.yml]
+
+permissions:
+  contents: read
+  # SignPath reads the job and downloads the artifact with the workflow's token.
+  actions: read
+
+jobs:
+  msi:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    # A push brings no inputs: a made-up version, signed with the test certificate.
+    env:
+      VERSION: ${{ inputs.version || '0.0.1' }}
+      POLICY: ${{ inputs.signing-policy || 'test-signing' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Work out the version
+        id: version
+        run: |
+          if ! [[ "$VERSION" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "error: '$VERSION' is not a version like 1.2.3 or 1.2.3-beta.1" >&2
+            exit 1
+          fi
+          # The installer and Visor.exe take numbers only, as desktop/build.gradle.kts writes them.
+          echo "numbers=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Gradle configures the Android modules too.
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-37.0
+          log-accepted-android-sdk-licenses: false
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+
+      # The kit's multiplatform modules, from source until its next release carries them.
+      - name: Get the VDK
+        run: git clone --quiet https://github.com/macedonga/visor-kit.git ../visor-kit && git -C ../visor-kit checkout --quiet --detach 3a67b3b5a460926736e56256f04f4404f5036767
+
+      - name: Build the MSI
+        run: VISOR_VERSION_NAME="$VERSION" ./gradlew :desktop:packageMsi
+
+      - name: Name the MSI
+        run: |
+          mkdir -p dist
+          cp desktop/build/compose/binaries/main/msi/*.msi "dist/visor-desktop-$VERSION.msi"
+
+      - name: Keep the unsigned MSI for SignPath
+        id: unsigned
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visor-desktop-unsigned
+          path: dist/visor-desktop-*.msi
+          retention-days: 1
+
+      - name: Sign it with SignPath
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: e303f250-478a-42f4-a941-f83b94ca46da
+          project-slug: visor
+          signing-policy-slug: ${{ env.POLICY }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.numbers }}"
+          # A release waits for someone to approve it in SignPath.
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+
+      - name: Check the signatures
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem signed -Filter *.msi | Select-Object -First 1
+          $signature = Get-AuthenticodeSignature $msi.FullName
+          if (-not $signature.SignerCertificate) { throw "$($msi.Name) is not signed" }
+          "$($msi.Name): $($signature.SignerCertificate.Subject) ($($signature.Status))"
+          $image = Join-Path $env:RUNNER_TEMP image
+          Start-Process msiexec -ArgumentList "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$image`"" -Wait
+          $exe = Get-ChildItem $image -Recurse -Filter Visor.exe | Select-Object -First 1
+          $inside = Get-AuthenticodeSignature $exe.FullName
+          if (-not $inside.SignerCertificate) { throw "Visor.exe in the MSI is not signed" }
+          "Visor.exe: $($inside.SignerCertificate.Subject) ($($inside.Status))"
+          (Get-FileHash $msi.FullName -Algorithm SHA256).Hash.ToLower() + "  " + $msi.Name | Out-File -Encoding ascii "signed/$($msi.Name).sha256"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visor-desktop-windows
+          path: signed/visor-desktop-*
+          retention-days: 7

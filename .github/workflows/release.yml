@@ -1,8 +1,9 @@
-# Builds the signed release APK for a version tag (v1.2.3) and publishes it as a GitHub release.
-# Run it by hand for a draft release of the branch it runs on.
+# Builds the signed release APK for a version tag (v1.2.3) and publishes it as a GitHub release, then adds Visor for
+# Windows to it once SignPath has signed it (windows.yml). Run it by hand for a draft release of the branch it runs on.
 #
 # Secrets: VISOR_KEYSTORE_BASE64 (the PKCS12 keystore, base64), VISOR_KEYSTORE_PASSWORD, VISOR_KEY_ALIAS,
-# and Meta's app tokens VISOR_META_HW_TOKEN, VISOR_META_AR_TOKEN and VISOR_META_FRL_TOKEN (README, Build from source).
+# and Meta's app tokens VISOR_META_HW_TOKEN, VISOR_META_AR_TOKEN and VISOR_META_FRL_TOKEN (README, Build from source);
+# SIGNPATH_API_TOKEN for Windows.
 name: Release
 
 on:
@@ -28,6 +29,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      name: ${{ steps.version.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -73,6 +76,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: true
+
+      # The kit's multiplatform modules, from source until its next release carries them.
+      - name: Get the VDK
+        run: git clone --quiet https://github.com/macedonga/visor-kit.git ../visor-kit && git -C ../visor-kit checkout --quiet --detach 3a67b3b5a460926736e56256f04f4404f5036767
 
       - name: Check the secrets and restore the release key
         env:
@@ -125,7 +132,8 @@ jobs:
           DRAFT: ${{ steps.version.outputs.draft }}
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
-          flags=(--title "Visor $NAME" --generate-notes)
+          # Written above the generated notes.
+          flags=(--title "Visor $NAME" --generate-notes --notes "Visor for Windows: free code signing provided by SignPath.io, certificate by SignPath Foundation ([code signing policy](https://visor.macedonga.com/code-signing/)).")
           if [ "$DRAFT" = "true" ]; then flags+=(--draft --target "$GITHUB_SHA"); fi
           if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
           gh release create "v$NAME" "dist/visor-$NAME.apk" "dist/visor-$NAME.apk.sha256" "${flags[@]}"
@@ -133,3 +141,31 @@ jobs:
       - name: Remove the release key
         if: always()
         run: rm -f "$RUNNER_TEMP/visor-release.p12"
+
+  # Visor for Windows, signed by SignPath once someone approves the signing request there.
+  windows:
+    needs: release
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/windows.yml
+    with:
+      version: ${{ needs.release.outputs.name }}
+      signing-policy: release-signing
+    secrets: inherit
+
+  windows-asset:
+    needs: [release, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: visor-desktop-windows
+          path: dist
+
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.release.outputs.name }}
+        run: gh release upload "v$NAME" dist/visor-desktop-* --repo "$GITHUB_REPOSITORY"

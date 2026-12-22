@@ -1,0 +1,10 @@
+"NSBluetoothAlwaysUsageDescription" = "Visor kết nối với kính của bạn qua Bluetooth.";
+"NSLocalNetworkUsageDescription" = "Visor lấy ảnh và video từ kính của bạn qua Wi-Fi, và cho các máy tính bạn kết nối truy cập vào Visor.";
+"NSPhotoLibraryAddUsageDescription" = "Visor lưu ảnh và video từ kính của bạn vào Ảnh.";
+"NSMicrophoneUsageDescription" = "Cho câu hỏi tiếp theo và Live AI.";
+"NSSpeechRecognitionUsageDescription" = "Để hiểu câu hỏi tiếp theo, Live AI và những gì bạn nói với Meta AI.";
+"NSContactsUsageDescription" = "Để kính đọc tên người gửi tin nhắn, và để Meta AI gọi hoặc nhắn tin cho những người bạn nhắc tên.";
+"NSCalendarsFullAccessUsageDescription" = "Để Meta AI cho bạn biết lịch của bạn có gì.";
+"NSLocationWhenInUseUsageDescription" = "Để ghi nhận nơi kính chụp từng ảnh, và để Meta AI trả lời các câu hỏi về nơi bạn đang ở.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Để vẫn ghi nhận địa điểm khi đã đóng Visor.";
+"NSCameraUsageDescription" = "Để đọc mã mà máy tính hiển thị khi bạn kết nối.";

@@ -33,9 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** A pair set up on this phone. [demo] is one a debug build shows to try the home with: never connected or looked at. */
-data class KnownPair(val serial: String, val address: String, val demo: Boolean = false)
-
 /** The pairs set up on this phone, in setup order; one is connected, and one shown but not connected gets a quick look. */
 @Singleton
 class Pairs @Inject constructor(

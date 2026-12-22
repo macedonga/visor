@@ -5,14 +5,10 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
-import com.macedonga.visor.core.connection.Battery
-import com.macedonga.visor.core.connection.CaseBattery
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesLink
 import com.macedonga.visor.core.connection.GlassesState
-import com.macedonga.visor.core.connection.HINGE_CLOSED
 import com.macedonga.visor.core.connection.productId
-import com.macedonga.visor.core.design.Mood
 import com.macedonga.visor.core.media.LivePhase
 import com.macedonga.visor.core.media.LiveStream
 import com.macedonga.visor.core.session.LinkState
@@ -35,68 +31,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-/** The glasses' batteries as last read, for when they are out of reach. */
-data class LastBattery(val glasses: Int, val case: Int?, val at: Long)
-
-/** How the glasses were the last time they said: folded, docked in the case. Their sleep looks like silence. */
-data class LastPosture(val folded: Boolean, val inCase: Boolean)
-
-/** Not talking to the phone now: out of reach, still looking, asleep or docked. */
-private val Mood.away: Boolean get() = this == Mood.FAR || this == Mood.ABSENT || this == Mood.SEARCHING || this == Mood.ASLEEP || this == Mood.IN_CASE
-
-/** The batteries a status line shows; [here] when they are live. */
-class ShownBattery(val here: Boolean, val glasses: Int?, val case: Int?)
-
-fun shownBattery(mood: Mood, live: Battery?, liveCase: Int?, remembered: LastBattery?): ShownBattery {
-    val here = live != null && !mood.away
-    // Asleep or docked, the last percentage is still close to true; out of reach or still looking, it would mislead.
-    val keep = mood == Mood.ASLEEP || mood == Mood.IN_CASE || !mood.away
-    return ShownBattery(
-        here = here,
-        glasses = if (here) live.percent.toInt() else remembered?.glasses?.takeIf { keep },
-        case = if (here) liveCase ?: remembered?.case else remembered?.case?.takeIf { keep },
-    )
-}
-
-/** The word for a pair that has gone quiet, from how it last was. */
-fun restingMood(posture: LastPosture, nearby: Boolean): Mood = when {
-    posture.inCase -> Mood.IN_CASE
-    posture.folded || nearby -> Mood.ASLEEP
-    else -> Mood.FAR
-}
-
-/** What the glasses report besides their battery, live or as last read. */
-data class GlassesFacts(val freeMb: Long? = null, val volume: Int? = null, val temperatureC: Double? = null)
-
-/** The case's charge in percent, from its level on the glasses' own scale when no percent came; known with the case away too. */
-fun CaseBattery.levelPercent(): Int? = when {
-    !known || scale <= 0 -> null
-    else -> percent ?: (level * 100L / scale).toInt()
-}
-
-/** One pair as last heard from: batteries, how it sat, the home's numbers, and the name it gave itself. */
-data class PairSeen(
-    val glasses: Int? = null,
-    val case: Int? = null,
-    // The case was on its charger at that reading.
-    val caseCharging: Boolean = false,
-    val at: Long = 0,
-    val folded: Boolean = false,
-    val inCase: Boolean = false,
-    val freeMb: Long? = null,
-    val volume: Int? = null,
-    val temperatureC: Double? = null,
-    val name: String? = null,
-    // Named here while away: the glasses take the name when they are next connected.
-    val nameToSend: Boolean = false,
-    // The model, from the build the glasses last gave: what the app shows for this pair while it is away.
-    val product: Int? = null,
-) {
-    val battery: LastBattery? get() = glasses?.let { LastBattery(it, case, at) }
-    val posture: LastPosture get() = LastPosture(folded, inCase)
-    val facts: GlassesFacts get() = GlassesFacts(freeMb, volume, temperatureC)
-}
-
 /** How each pair was when last heard from, kept across launches; one per process, written by the service, read by every screen. */
 @Singleton
 class LastSeen @Inject constructor(
@@ -104,22 +38,22 @@ class LastSeen @Inject constructor(
     private val connection: GlassesConnection,
     private val settings: GlassesSettings,
     live: LiveStream,
-) {
+) : SeenBook {
     private val prefs = context.getSharedPreferences("pairs_seen", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val savedAt = mutableMapOf<String, Long>()
     private val _seen = MutableStateFlow(prefs.all.mapNotNull { (serial, text) -> (text as? String)?.let(::decode)?.let { serial to it } }.toMap())
 
     /** Every pair heard from, by serial. */
-    val seen: StateFlow<Map<String, PairSeen>> = _seen.asStateFlow()
+    override val seen: StateFlow<Map<String, PairSeen>> = _seen.asStateFlow()
 
     private val current = combine(connection.pair, _seen) { serial, all -> serial?.let(all::get) }
-    val battery: StateFlow<LastBattery?> = current.map { it?.battery }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
-    val posture: StateFlow<LastPosture> =
+    override val battery: StateFlow<LastBattery?> = current.map { it?.battery }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
+    override val posture: StateFlow<LastPosture> =
         current.map { it?.posture ?: LastPosture(false, false) }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, LastPosture(false, false))
 
     /** The selected pair's model, connected or not; null until it has once said. */
-    val product: StateFlow<Int?> = current.map { it?.product }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
+    override val product: StateFlow<Int?> = current.map { it?.product }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
 
     init {
         // The pair Visor is for has its readings from the start.
@@ -154,36 +88,12 @@ class LastSeen @Inject constructor(
     fun record(state: GlassesState) {
         val target = state.target ?: return
         productId(state.info?.build)?.let { id -> if (_seen.value[target.serial]?.product != id) update(target.serial) { it.copy(product = id) } }
-        val device = state.device ?: return
-        update(target.serial) { was ->
-            val battery = device.battery
-            var now = was
-            if (battery != null) {
-                // With no new case reading, one taken while it charged is out of date.
-                val case = device.case?.levelPercent()
-                now = now.copy(
-                    glasses = battery.percent.toInt(), at = System.currentTimeMillis(),
-                    case = case ?: was.case.takeUnless { was.caseCharging },
-                    caseCharging = case != null && device.case?.charging == true,
-                )
-            }
-            // The case's "present" only says the case is known; charging folded is what says they sit in it.
-            if (state.link == LinkState.READY) {
-                val inCase = battery?.charging?.let { it && device.hinge != "OPEN" }
-                now = now.copy(folded = device.hinge?.let { it == HINGE_CLOSED } ?: was.folded, inCase = inCase ?: was.inCase)
-            }
-            // A volume the glasses have not reported comes as -1: until they do, the one Android holds for them.
-            now.copy(
-                freeMb = device.storage?.freeMb?.takeIf { it >= 0 } ?: was.freeMb,
-                volume = device.volume?.percent?.toInt()?.takeIf { it in 0..100 }
-                    ?: heldVolume(context, (target.link as? GlassesLink.Bluetooth)?.address) ?: was.volume,
-                temperatureC = battery?.temperatureC?.takeIf { it > -40 && it < 100 } ?: was.temperatureC,
-            )
-        }
+        state.device ?: return
+        update(target.serial) { it.heard(state, System.currentTimeMillis(), heldVolume(context, (target.link as? GlassesLink.Bluetooth)?.address)) }
     }
 
     /** Call [serial] [name]: the glasses take it at once when they are here, else when they are next connected. */
-    fun rename(serial: String, name: String) {
+    override fun rename(serial: String, name: String) {
         val here = connection.state.value.let { it.target?.serial == serial && it.link == LinkState.READY } && settings.state.value.pair == serial
         val sent = here && settings.write(NAME_KEY, name)
         update(serial) { it.copy(name = name, nameToSend = !sent) }
@@ -270,9 +180,9 @@ class LastSeen @Inject constructor(
     }.getOrNull()
 
     companion object {
-        const val NAME_KEY = "device_custom_name"
+        const val NAME_KEY = PAIR_NAME_KEY
         const val LEFTOVER_NAME = "VisorTest"
-        const val NAME_MAX = 40
+        const val NAME_MAX = PAIR_NAME_MAX
         private const val SAVE_EVERY_MS = 60_000L
         private const val HOME_PREFS = "home"
     }

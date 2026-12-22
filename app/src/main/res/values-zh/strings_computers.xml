@@ -21,4 +21,7 @@
     <string name="computers_network_denied">Visor 需要本地网络才能连接电脑。</string>
     <string name="computers_port_taken">手机上的另一个应用正在使用 7334 端口。</string>
     <string name="search_words_computers">computer,desktop,pc,mac,windows,linux,laptop,qr,code,link,电脑,二维码,连接</string>
+    <!-- What iOS shows when it asks for the camera and the local network. -->
+    <string name="computers_camera_why">用于在连接电脑时读取电脑上显示的二维码。</string>
+    <string name="computers_network_why">Visor 通过 Wi-Fi 从你的眼镜获取照片和视频，并让你连接的电脑访问 Visor。</string>
 </resources>

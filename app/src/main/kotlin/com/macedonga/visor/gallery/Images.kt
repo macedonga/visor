@@ -5,12 +5,8 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.util.LruCache
 import android.util.Size
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import java.io.File
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
@@ -24,13 +20,13 @@ object Images {
 
     fun cached(key: String): ImageBitmap? = cache.get(key)
 
-    /** A square-ish thumbnail at least [THUMB_PX] on its short side. */
-    suspend fun thumb(context: Context, item: GalleryItem, previews: Map<String, File>): ImageBitmap? = load(thumbKey(item)) {
+    /** A square-ish thumbnail at least [THUMB_PX] on its short side: the phone copy's, else the glasses' [preview]. */
+    suspend fun thumb(context: Context, item: GalleryItem, preview: File?): ImageBitmap? = load(thumbKey(item)) {
         val phone = item.phone
         if (phone != null) {
-            context.contentResolver.loadThumbnail(phone.uri, Size(THUMB_PX, THUMB_PX), null).asImageBitmap()
+            context.contentResolver.loadThumbnail(Uri.parse(phone.uri), Size(THUMB_PX, THUMB_PX), null).asImageBitmap()
         } else {
-            item.capture?.preview?.let { previews[it.id] }?.let { ImageDecoder.decodeBitmap(ImageDecoder.createSource(it)).asImageBitmap() }
+            preview?.let { ImageDecoder.decodeBitmap(ImageDecoder.createSource(it)).asImageBitmap() }
         }
     }
 
@@ -38,10 +34,11 @@ object Images {
     suspend fun picture(context: Context, item: GalleryItem, maxSide: Int): ImageBitmap? {
         val phone = item.phone ?: return null
         return load(pictureKey(item, maxSide)) {
+            val uri = Uri.parse(phone.uri)
             if (phone.video) {
-                context.contentResolver.loadThumbnail(phone.uri, Size(maxSide, maxSide), null).asImageBitmap()
+                context.contentResolver.loadThumbnail(uri, Size(maxSide, maxSide), null).asImageBitmap()
             } else {
-                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, phone.uri)) { decoder, info, _ ->
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
                     val long = max(info.size.width, info.size.height)
                     if (long > maxSide) {
                         val scale = maxSide.toFloat() / long
@@ -88,24 +85,4 @@ object Images {
 
     private const val CACHE_BYTES = 96 * 1024 * 1024
     const val THUMB_PX = 320
-}
-
-@Composable
-fun rememberThumb(item: GalleryItem?, previews: Map<String, File>): State<ImageBitmap?> {
-    val context = LocalContext.current
-    val key = item?.phone?.uri ?: item?.capture?.preview?.let { previews[it.id] }
-    return produceState(item?.let { Images.cached(Images.thumbKey(it)) }, item?.key, key, item?.phone?.size) {
-        if (item != null) Images.thumb(context, item, previews)?.let { value = it }
-    }
-}
-
-/** The thumbnail at once, then the picture at [maxSide] when it is decoded. */
-@Composable
-fun rememberPicture(item: GalleryItem?, previews: Map<String, File>, maxSide: Int): State<ImageBitmap?> {
-    val context = LocalContext.current
-    return produceState(item?.let { Images.cached(Images.pictureKey(it, maxSide)) ?: Images.cached(Images.thumbKey(it)) }, item?.key, item?.phone?.uri, item?.phone?.size, maxSide) {
-        if (item == null) return@produceState
-        if (value == null) Images.thumb(context, item, previews)?.let { value = it }
-        Images.picture(context, item, maxSide)?.let { value = it }
-    }
 }

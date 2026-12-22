@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_try">Попробовать без очков</string>
+    <string name="demo_mark">Демо</string>
+    <string name="demo_text">Эти очки ненастоящие: так можно осмотреться без своих очков. Ничего отсюда не доходит до настоящих очков, и ничего не сохраняется.</string>
+    <string name="demo_leave">Выйти из демо</string>
+    <string name="demo_unavailable">Недоступно в демо.</string>
+    <string name="demo_answer">Это придуманный ответ. С вашими очками и вашей моделью здесь появится настоящий.</string>
+</resources>

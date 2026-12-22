@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_consent_title">Отправлять вопросы в %1$s?</string>
+    <string name="ai_consent_text">Чтобы ответить, Visor отправляет в %1$s то, что нужно для каждого вопроса:</string>
+    <string name="ai_consent_words">Ваш вопрос, текстом или звуком</string>
+    <string name="ai_consent_photo">Фото с очков, когда оно нужно для вопроса</string>
+    <string name="ai_consent_memory">Сведения о вас, которые помнит ассистент</string>
+    <string name="ai_consent_tools">Что находят его инструменты: где вы находитесь, имя и номер контакта, события календаря и сообщения</string>
+    <string name="ai_consent_terms">%1$s обрабатывает это по своим условиям. Пока вы не разрешите, туда ничего не отправляется.</string>
+    <string name="ai_consent_not_now">Не сейчас</string>
+    <string name="ai_consent_row">Отправлять вопросы в %1$s</string>
+    <string name="ai_consent_row_off">Не разрешено: в %1$s ничего не отправляется</string>
+</resources>

@@ -28,13 +28,13 @@ actual fun sha256(vararg parts: ByteArray): ByteArray {
     return out.asByteArray()
 }
 
-internal actual fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray {
+actual fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray {
     val out = ByteArray(CC_SHA256_DIGEST_LENGTH)
     CCHmac(kCCHmacAlgSHA256.convert(), key.ref(), key.size.convert(), data.ref(), data.size.convert(), out.refTo(0))
     return out
 }
 
-internal actual fun aesCbc(key: ByteArray, iv: ByteArray, data: ByteArray, encrypt: Boolean): ByteArray {
+actual fun aesCbc(key: ByteArray, iv: ByteArray, data: ByteArray, encrypt: Boolean): ByteArray {
     require(data.size % AirShieldCipher.BLOCK == 0) { "AES-CBC input must be whole blocks, got ${data.size} bytes" }
     if (data.isEmpty()) return data
     val out = ByteArray(data.size)

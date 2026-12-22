@@ -20,10 +20,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import platform.CoreBluetooth.CBL2CAPChannel
 import platform.CoreBluetooth.CBPeripheral
-import platform.Foundation.NSDefaultRunLoopMode
 import platform.Foundation.NSInputStream
 import platform.Foundation.NSOutputStream
 import platform.Foundation.NSRunLoop
+import platform.Foundation.NSRunLoopCommonModes
 import platform.Foundation.NSStream
 import platform.Foundation.NSStreamDelegateProtocol
 import platform.Foundation.NSStreamEvent
@@ -38,9 +38,16 @@ const val META_LE_PSM: Int = 0x80
 
 /**
  * The byte pipe under AirShield on an iPhone: an L2CAP channel over LE to the glasses this iPhone knows as
- * [identifier]. The channel is a byte stream both ways; the frames say their own length, as on Android.
+ * [identifier], on the PSM their PSM characteristic names, or [psm] when it names none. The channel is a byte stream
+ * both ways; the frames say their own length, as on Android. [ancs] for the glasses, which read the iPhone's
+ * notifications; not for the band.
  */
-class LeTransport(private val identifier: String, private val psm: Int = META_LE_PSM) : Transport {
+class LeTransport(
+    private val identifier: String,
+    private val psm: Int = META_LE_PSM,
+    private val openMs: Long = OPEN_MS,
+    private val ancs: Boolean = true,
+) : Transport {
 
     @Volatile private var peripheral: CBPeripheral? = null
     @Volatile private var pump: StreamPump? = null
@@ -51,8 +58,10 @@ class LeTransport(private val identifier: String, private val psm: Int = META_LE
         encrypted = false
         val target = Bluetooth.peripheral(identifier)
         peripheral = target
-        Bluetooth.connect(target, CONNECT_MS) { why -> pump?.fail(why) }
-        val channel = Bluetooth.openL2cap(target, psm, OPEN_MS)
+        Bluetooth.connect(target, CONNECT_MS, ancs) { why -> pump?.fail(why) }
+        // The read encrypts the link first, and pairs this iPhone if it is not yet: the channel's PSM wants it so.
+        val found = Bluetooth.readPsm(target, openMs)
+        val channel = Bluetooth.openL2cap(target, found.psm ?: psm, openMs, found.refused)
         pump = withContext(Dispatchers.Main) { StreamPump(channel) }
     }
 
@@ -74,14 +83,21 @@ class LeTransport(private val identifier: String, private val psm: Int = META_LE
 
     private fun open(): StreamPump = pump ?: throw TransportClosedException("not connected")
 
-    private companion object {
-        const val CONNECT_MS = 15_000L
-        const val OPEN_MS = 10_000L
+    companion object {
+        // A connect on screen, at the setup or the band's: glasses that wake from the case or from sleep take a while.
+        private const val CONNECT_MS = 45_000L
+        private const val OPEN_MS = 10_000L
+
+        /** The wait for the first read on a link, while the iPhone's question to pair is up: it gives the person half a minute. */
+        const val PAIRING_MS = 45_000L
     }
 }
 
-/** The channel's two streams on the main run loop: bytes in to [readSdu], whole frames out from [write]. */
-private class StreamPump(private val channel: CBL2CAPChannel) : NSObject(), NSStreamDelegateProtocol {
+/**
+ * The channel's two streams on the main run loop: bytes in to [readSdu], whole frames out from [write]. They run in the
+ * common modes, so they keep moving while UIKit tracks a touch: a scroll, the login page, Files, a share sheet.
+ */
+internal class StreamPump(private val channel: CBL2CAPChannel) : NSObject(), NSStreamDelegateProtocol {
 
     private val input: NSInputStream = checkNotNull(channel.inputStream)
     private val output: NSOutputStream = checkNotNull(channel.outputStream)
@@ -92,7 +108,7 @@ private class StreamPump(private val channel: CBL2CAPChannel) : NSObject(), NSSt
     init {
         for (stream in listOf<NSStream>(input, output)) {
             stream.delegate = this
-            stream.scheduleInRunLoop(NSRunLoop.mainRunLoop, NSDefaultRunLoopMode)
+            stream.scheduleInRunLoop(NSRunLoop.mainRunLoop, NSRunLoopCommonModes)
             stream.open()
         }
     }
@@ -144,7 +160,8 @@ private class StreamPump(private val channel: CBL2CAPChannel) : NSObject(), NSSt
                 continue
             }
             val wrote = frame.usePinned { output.write(it.addressOf(sent).reinterpret(), (frame.size - sent).convert()) }
-            if (wrote < 0) throw TransportClosedException(output.streamError?.localizedDescription ?: "the link went away while sending")
+            // Nothing taken with room said to be there: the stream is at its end.
+            if (wrote <= 0) throw TransportClosedException(output.streamError?.localizedDescription ?: "the link went away while sending")
             sent += wrote.toInt()
         }
     }
@@ -154,7 +171,7 @@ private class StreamPump(private val channel: CBL2CAPChannel) : NSObject(), NSSt
         CoroutineScope(Dispatchers.Main).launch {
             for (stream in listOf<NSStream>(input, output)) {
                 stream.close()
-                stream.removeFromRunLoop(NSRunLoop.mainRunLoop, NSDefaultRunLoopMode)
+                stream.removeFromRunLoop(NSRunLoop.mainRunLoop, NSRunLoopCommonModes)
                 stream.delegate = null
             }
         }

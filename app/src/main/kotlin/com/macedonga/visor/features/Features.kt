@@ -32,32 +32,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Where a feature stands, from what the glasses last said. */
-enum class Standing {
-    /** Visor has not read the glasses' configuration yet, so it cannot tell. */
-    UNKNOWN,
-    OFF,
-
-    /** Some of its switches are on, not all. */
-    PARTLY,
-
-    /** Being written. */
-    SENDING,
-
-    /** Sent; the glasses' configuration is being read to see whether they kept it. */
-    CHECKING,
-
-    /** Sent, with no reading since to say whether it landed. */
-    UNCONFIRMED,
-
-    /** The glasses kept their old values. */
-    REFUSED,
-    ON,
-
-    /** The glasses hold no configuration Visor can read, so this switch is not theirs to change. */
-    UNAVAILABLE,
-}
-
 /** What went wrong last: a table that did not go out, or a read the glasses did not answer. */
 enum class FeatureProblem { NOT_READ, NOT_SENT }
 
@@ -368,9 +342,6 @@ class Features @Inject constructor(
         const val RESTART_BOOT = "restart_boot"
     }
 }
-
-/** The touchpad's tap and hold setting. */
-internal const val HOLD_KEY = "tap_and_hold_mapping"
 
 /** A value as the glasses report it against the one a feature wants: 1 and 1L, "true" and true. */
 internal fun matches(have: Any, want: Any): Boolean = when (want) {

@@ -66,6 +66,8 @@ dependencies {
     implementation(project(":core:settings"))
     implementation(project(":core:assistant"))
     implementation(project(":core:link"))
+    // The screens the iPhone app shows too.
+    implementation(project(":shared"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -89,9 +91,6 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.cpp)
-
-    implementation(libs.filament.android)
-    implementation(libs.gltfio.android)
 
     // The Android build is the .aar; the module's main artifact is the desktop jar.
     implementation(libs.zstd.jni) {

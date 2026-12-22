@@ -56,6 +56,7 @@ import com.macedonga.visor.core.identity.IdentityStore
 import com.macedonga.visor.core.identity.KeystoreSealer
 import com.macedonga.visor.core.media.AirshipReceiver
 import com.macedonga.visor.core.media.Albums
+import com.macedonga.visor.core.media.AndroidLiveStream
 import com.macedonga.visor.core.media.GlassesConfig
 import com.macedonga.visor.core.media.LiveOutputs
 import com.macedonga.visor.core.media.LiveSettingsStore
@@ -314,7 +315,7 @@ object ConnectionModule {
         meter: LinkMeter,
         outputs: LiveOutputs,
         networks: GlassesWifi,
-    ): LiveStream = LiveStream(context, connection, receiver, store, hosts, meter, outputs, networks)
+    ): LiveStream = AndroidLiveStream(context, connection, receiver, store, hosts, meter, outputs, networks)
 
     @Provides
     @Singleton
@@ -351,7 +352,7 @@ object ConnectionModule {
         connection: GlassesConnection,
         airship: AirshipReceiver,
         media: MediaImport,
-    ): GlassesConfig = GlassesConfig(context, connection, airship, media)
+    ): GlassesConfig = GlassesConfig(File(context.filesDir, "mobileconfig"), connection, airship, media)
 
     @Provides
     @Singleton

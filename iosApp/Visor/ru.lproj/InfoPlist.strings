@@ -1,0 +1,10 @@
+"NSBluetoothAlwaysUsageDescription" = "Visor связывается с вашими очками по Bluetooth.";
+"NSLocalNetworkUsageDescription" = "Visor получает фото и видео с ваших очков по Wi-Fi и даёт подключённым компьютерам связаться с ним.";
+"NSPhotoLibraryAddUsageDescription" = "Visor сохраняет фото и видео с ваших очков в «Фото».";
+"NSMicrophoneUsageDescription" = "Для уточняющих вопросов и Live AI.";
+"NSSpeechRecognitionUsageDescription" = "Чтобы понимать уточняющие вопросы, Live AI и то, что вы говорите Meta AI.";
+"NSContactsUsageDescription" = "Чтобы очки могли сказать, от кого сообщение, а Meta AI мог позвонить или написать тем, кого вы назовёте.";
+"NSCalendarsFullAccessUsageDescription" = "Чтобы Meta AI мог сказать, что у вас в календаре.";
+"NSLocationWhenInUseUsageDescription" = "Чтобы отмечать, где очки сделали каждое фото, и чтобы Meta AI мог отвечать на вопросы о том, где вы.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Чтобы место отмечалось и при закрытом Visor.";
+"NSCameraUsageDescription" = "Чтобы прочитать код, который показывает компьютер при подключении.";

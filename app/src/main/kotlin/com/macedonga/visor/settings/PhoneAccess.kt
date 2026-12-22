@@ -13,21 +13,14 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -37,12 +30,10 @@ import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesLink
 import com.macedonga.visor.core.media.wifiDirectAllowed
 import com.macedonga.visor.core.media.wifiDirectPermissions
-import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.notify.MirrorListener
 import com.macedonga.visor.phone.SpotifySearch
 import com.macedonga.visor.phone.associateCompanion
 import com.macedonga.visor.phone.companionAssociated
-import com.macedonga.visor.ui.VisorIcons
 import com.macedonga.visor.ui.allows
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -121,19 +112,23 @@ private fun installedFromFile(context: Context): Boolean = Build.VERSION.SDK_INT
         .let { it == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE || it == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE }
 
 @HiltViewModel
-class PhoneAccessModel @Inject constructor(private val connection: GlassesConnection, val spotify: SpotifySearch) : ViewModel() {
+class PhoneAccessModel @Inject constructor(private val connection: GlassesConnection, private val search: SpotifySearch) : ViewModel() {
+    val spotify = object : SpotifyKeys {
+        override var clientId by search::clientId
+        override var clientSecret by search::clientSecret
+    }
+
     /** The glasses' Bluetooth address, once they are claimed. */
     fun address(): String? = (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address
 }
 
-/** Everything Visor asks of the phone, in one place: what is given, why each is wanted, one tap for the rest. */
+/** The shared page over Android's permissions, its listener and companion pages, and the Spotify keys. */
 @Composable
 fun PhoneAccessScreen(model: PhoneAccessModel = hiltViewModel()) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     var tick by remember { mutableIntStateOf(0) }
     var asked by remember { mutableStateOf<Need?>(null) }
-    var sheet by remember { mutableStateOf<String?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         // Refused for good: only Android's own page can grant it now.
         val need = asked
@@ -147,61 +142,25 @@ fun PhoneAccessScreen(model: PhoneAccessModel = hiltViewModel()) {
         tick++
         onPauseOrDispose { }
     }
-
-    SettingsPage(stringResource(R.string.topic_phone), light = 0.35f) {
-        item(key = "needs") {
-            Rows(
-                *Need.entries.map { need ->
-                    @Composable {
-                        val granted = remember(tick) { need.granted(context) }
-                        val restricted = remember(tick) { !granted && need.restricted(context) }
-                        val why = stringResource(need.why)
-                        val steps = stringResource(R.string.access_restricted)
-                        RowFrame(stringResource(need.title), onClick = null, sub = if (granted) null else if (restricted) "$why\n$steps" else why) {
-                            if (granted) {
-                                Icon(VisorIcons.Check, stringResource(R.string.access_allowed), Modifier.padding(start = 12.dp).size(20.dp), tint = Visor.colors.textSecondary)
-                            } else {
-                                ActionPill(stringResource(R.string.allow), {
-                                    asked = need
-                                    val ask = need.ask(context)
-                                    when {
-                                        need == Need.COMPANION -> associateCompanion(
-                                            context, model.address(), { companion.launch(IntentSenderRequest.Builder(it).build()) }, { tick++ },
-                                        )
-                                        need == Need.LISTENER -> openListenerPage(context)
-                                        else -> launcher.launch(ask)
-                                    }
-                                }, modifier = Modifier.padding(start = 12.dp))
-                            }
-                        }
-                    }
-                }.toTypedArray(),
-            )
-        }
-        item(key = "spotify") {
-            val id = remember(sheet) { model.spotify.clientId }
-            val secret = remember(sheet) { model.spotify.clientSecret }
-            Column {
-                SectionLabel(stringResource(R.string.spotify_title))
-                Rows(
-                    { ValueRow(stringResource(R.string.spotify_client_id), id.ifEmpty { null }, onClick = { sheet = "id" }) },
-                    { ValueRow(stringResource(R.string.spotify_client_secret), if (secret.isEmpty()) null else "••••••", onClick = { sheet = "secret" }) },
-                )
+    val steps = stringResource(R.string.access_restricted)
+    val rows = Need.entries.map { need ->
+        val granted = remember(tick) { need.granted(context) }
+        val restricted = remember(tick) { !granted && need.restricted(context) }
+        AccessRow(need.name, stringResource(need.title), stringResource(need.why), granted, steps.takeIf { restricted })
+    }
+    PhoneAccessPage(
+        rows,
+        onAllow = { row ->
+            val need = Need.valueOf(row.id)
+            asked = need
+            when (need) {
+                Need.COMPANION -> associateCompanion(context, model.address(), { companion.launch(IntentSenderRequest.Builder(it).build()) }, { tick++ })
+                Need.LISTENER -> openListenerPage(context)
+                else -> launcher.launch(need.ask(context))
             }
-        }
-    }
-
-    when (sheet) {
-        "id" -> TextSheet(
-            stringResource(R.string.spotify_client_id), model.spotify.clientId,
-            onSave = { model.spotify.clientId = it }, onDismiss = { sheet = null },
-        )
-        "secret" -> TextSheet(
-            stringResource(R.string.spotify_client_secret), model.spotify.clientSecret,
-            onSave = { model.spotify.clientSecret = it }, onDismiss = { sheet = null },
-            secret = true, keyboard = KeyboardType.Password,
-        )
-    }
+        },
+        spotify = model.spotify,
+    )
 }
 
 internal fun openAppPage(context: Context, packageName: String = context.packageName) {

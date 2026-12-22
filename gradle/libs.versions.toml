@@ -15,8 +15,8 @@ androidxComposeBom = "2026.09.00"
 nav3Core = "1.1.7"
 coroutines = "1.10.2"
 
-# :core:design and :desktop: Compose on a computer. 1.12.2 and material3 1.9.0 are built on the Compose the BOM above
-# gives the phone (1.12.1, material3 1.4.0), so sharing :core:design changes nothing in the app.
+# :core:design, :shared and :desktop: Compose on an iPhone and on a computer. 1.12.2 and material3 1.9.0 are built on
+# the Compose the BOM above gives the Android phone (1.12.1, material3 1.4.0), so sharing them changes nothing in the app.
 composeMultiplatform = "1.12.2"
 composeMaterial3 = "1.9.0"
 
@@ -101,6 +101,11 @@ compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.re
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMaterial3" }
+# :shared only: the words, read from the Android app's string files on both phones.
+compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
+# :shared only: the lifecycle as both phones have it. On Android these are the androidx artifacts above.
+jetbrains-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidxLifecycle" }
+jetbrains-lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
 
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "nav3Core" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "nav3Core" }

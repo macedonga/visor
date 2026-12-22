@@ -741,6 +741,7 @@
     <string name="access_calendar_why">Meta AI가 캘린더 일정을 알려줄 수 있도록 합니다.</string>
     <string name="access_location_always">항상 위치 허용</string>
     <string name="access_location_always_why">Visor가 닫혀 있을 때도 위치를 기록합니다. “항상 허용”을 선택하세요.</string>
+    <string name="access_location_always_why_iphone">Visor가 닫혀 있을 때도 위치를 기록합니다. “항상”을 선택하세요.</string>
     <string name="access_wifi">근처 Wi-Fi</string>
     <string name="access_wifi_why">Wi-Fi Direct를 통한 가져오기 및 라이브 뷰에 필요합니다.</string>
     <string name="access_companion">컴패니언 기기</string>
@@ -830,6 +831,7 @@
     <string name="backup_keys_warn_title">키 및 계정을 포함할까요?</string>
     <string name="backup_keys_warn_intro">이 백업은 설정한 암호로 암호화되며 다음 내용이 포함됩니다:</string>
     <string name="backup_keys_warn_items">안경, Neural Band 및 툴킷 개인 키\nMeta 로그인 세션\nAI 및 라이브 AI API 키, 클라우드 음성 키 및 ChatGPT 로그인\nMCP 연동 자격 증명 및 OAuth 토큰\nRTMP 스트림 키, 라이브 Wi-Fi 비밀번호, Spotify 자격 증명 및 개발자 / VDK 토큰</string>
+    <string name="backup_keys_warn_iphone">안경, Neural Band 및 툴킷 개인 키\nMeta 로그인 세션\nAI 및 라이브 AI API 키, 클라우드 음성 키 및 ChatGPT 로그인\nMCP 연동 자격 증명 및 OAuth 토큰\nRTMP 스트림 키</string>
     <string name="backup_keys_warn_risk">파일과 암호를 가진 사람은 누구나 안경을 제어하고 이 계정들을 사용할 수 있습니다. 파일을 안전하게 보관하고 다른 휴대전화로 옮긴 후 삭제하세요.</string>
     <string name="backup_keys_warn_confirm">키 포함</string>
     <string name="backup_encrypt_title">백업 암호화</string>
@@ -862,6 +864,7 @@
     <string name="about_report">문제 신고</string>
     <string name="about_discuss">토론 시작</string>
     <string name="about_star">별표 남기기</string>
+    <string name="about_privacy">개인정보 처리방침</string>
     <string name="star_title">Visor가 마음에 드시나요?</string>
     <string name="star_ok">GitHub에 별표 남기기</string>
     <string name="star_no">나중에</string>
@@ -879,6 +882,7 @@
     <string name="event_log_empty">아직 기록된 이벤트가 없습니다</string>
     <string name="event_log_bug_report">안경에서 버그 리포트 가져오기</string>
     <string name="bug_report_asked">버그 리포트가 Download/Visor로 전송 중입니다</string>
+    <string name="bug_report_asked_share">버그 리포트를 받는 중입니다. 도착하면 공유 시트가 열립니다.</string>
 
     <!-- Onboarding -->
     <string name="onboard_begin">시작하기</string>
@@ -923,6 +927,22 @@
     <string name="onboard_choose_again">다시 선택</string>
     <string name="onboard_bond_refused">페어링이 거부되었습니다. 다시 페어링 모드로 전환하세요.</string>
     <string name="onboard_bond_no_answer">안경이 페어링에 응답하지 않았습니다.</string>
+    <string name="onboard_confirm_iphone">iPhone에 페어링 요청이 뜨면 쌍으로 연결을 누르세요. 코드는 표시되지 않습니다.</string>
+    <string name="onboard_bond_unanswered">페어링 요청에 응답이 없었습니다.</string>
+    <string name="switches_title">알림, 문자 및 연락처</string>
+    <string name="switches_open">설정에서 Bluetooth를 여세요.</string>
+    <string name="switches_find">안경 옆의 ⓘ를 누르세요.</string>
+    <string name="switches_on">알림 보기와 연락처 동기화를 켜세요.</string>
+    <string name="switches_on_display">알림 보기, 연락처 동기화, 시스템 알림 공유를 켜세요.</string>
+    <string name="switches_settings">설정 열기</string>
+    <string name="switch_texts">알림 보기</string>
+    <string name="switch_contacts">연락처 동기화</string>
+    <string name="switch_notifications">시스템 알림 공유</string>
+    <string name="profile_connected">연결됨</string>
+    <string name="profile_connecting">연결 중…</string>
+    <string name="profile_off">연결되지 않음</string>
+    <string name="forget_phone_title">iPhone에서도 등록 해제하기</string>
+    <string name="forget_phone_text">설정에서 Bluetooth를 열고 안경 옆의 ⓘ를 누른 다음 이 기기 지우기를 누르세요.</string>
     <string name="onboard_step_meta">Meta에 요청 중</string>
     <string name="onboard_step_connect">안경에 연결 중</string>
     <string name="onboard_step_finish">안경에 이 휴대전화 저장 중</string>
@@ -1267,4 +1287,6 @@
     <string name="toolkit_ready_sub">이제 앱이 안경의 화면과 모션을 사용할 수 있습니다.</string>
     <string name="app_language">앱 언어</string>
     <string name="app_language_system">휴대전화 언어</string>
+    <string name="a11y_video_position">재생 위치</string>
+    <string name="a11y_time_of">%2$s 중 %1$s</string>
 </resources>

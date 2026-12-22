@@ -60,18 +60,3 @@ private fun importPermissions(): Array<String> = buildSet {
     add(Manifest.permission.BLUETOOTH_CONNECT)
     add(Manifest.permission.BLUETOOTH_SCAN)
 }.toTypedArray()
-
-/** Why the last import fell short, in the phone's language. */
-@Composable
-fun importProblemText(problem: ImportProblem): String = when (problem.kind) {
-    ImportProblem.Kind.WIFI_STUCK -> stringResource(R.string.import_problem_stuck)
-    ImportProblem.Kind.WIFI_FAILED -> stringResource(R.string.import_problem_wifi)
-    ImportProblem.Kind.GLASSES_DID_NOT_JOIN -> stringResource(R.string.import_problem_join)
-    ImportProblem.Kind.NO_WIFI_SESSION -> stringResource(R.string.import_problem_session)
-    ImportProblem.Kind.WIFI_OFF -> stringResource(R.string.import_problem_wifi_off)
-    ImportProblem.Kind.NOT_ALLOWED -> stringResource(R.string.import_problem_not_allowed)
-    ImportProblem.Kind.FAILED -> stringResource(R.string.import_problem_failed)
-    ImportProblem.Kind.CUT_OFF -> stringResource(R.string.import_problem_cut_off)
-    ImportProblem.Kind.DAMAGED -> stringResource(R.string.import_problem_damaged)
-    ImportProblem.Kind.NOT_SAVED -> stringResource(R.string.import_problem_not_saved)
-}

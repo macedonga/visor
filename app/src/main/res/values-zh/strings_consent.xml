@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_consent_title">将问题发送给 %1$s？</string>
+    <string name="ai_consent_text">为了回答，Visor 会将每个问题所需的以下内容发送给 %1$s：</string>
+    <string name="ai_consent_words">你的问题，以文字或语音形式</string>
+    <string name="ai_consent_photo">问题需要时，眼镜拍摄的照片</string>
+    <string name="ai_consent_memory">助手记住的关于你的信息</string>
+    <string name="ai_consent_tools">其工具找到的内容，例如你的位置、联系人的姓名和号码、日历事件和消息</string>
+    <string name="ai_consent_terms">%1$s 按其自身条款处理这些内容。在你允许之前，不会向其发送任何内容。</string>
+    <string name="ai_consent_not_now">暂不</string>
+    <string name="ai_consent_row">将问题发送给 %1$s</string>
+    <string name="ai_consent_row_off">未允许：不会向 %1$s 发送任何内容</string>
+</resources>

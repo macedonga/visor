@@ -91,9 +91,10 @@ compose.desktop {
     application {
         mainClass = "com.macedonga.visor.desktop.MainKt"
         // An installer that carries its own Java runtime, built on the system it is for:
-        // packageExe on Windows, packageDmg on macOS, packageDeb on Linux.
+        // packageExe on Windows, packageDmg on macOS, packageDeb on Linux. Releases carry packageMsi's: SignPath signs an
+        // MSI and Visor.exe inside it, where it cannot reach into the .exe installer.
         nativeDistributions {
-            targetFormats(TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb)
+            targetFormats(TargetFormat.Exe, TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "Visor"
             // Installers take numbers only: 1.2.3-beta.1 installs as 1.2.3, and a build without a tag as 1.0.0.
             packageVersion = appVersion.get().substringBefore('-').takeIf { it.firstOrNull()?.isDigit() == true } ?: "1.0.0"

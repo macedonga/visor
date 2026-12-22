@@ -784,6 +784,7 @@
     <string name="access_calendar_why">Чтобы Meta AI мог сказать, что у вас в календаре.</string>
     <string name="access_location_always">Местоположение всегда</string>
     <string name="access_location_always_why">Чтобы место отмечалось и при закрытом Visor. Выберите «Разрешить всегда».</string>
+    <string name="access_location_always_why_iphone">Чтобы место отмечалось и при закрытом Visor. Выберите «Всегда».</string>
     <string name="access_wifi">Wi-Fi поблизости</string>
     <string name="access_wifi_why">Для импорта и вида с камеры по Wi-Fi Direct.</string>
     <string name="access_companion">Сопутствующее устройство</string>
@@ -885,6 +886,7 @@
     <string name="backup_keys_warn_title">Включить ключи и аккаунты?</string>
     <string name="backup_keys_warn_intro">Копия будет зашифрована выбранной вами парольной фразой и будет содержать:</string>
     <string name="backup_keys_warn_items">Приватные ключи очков, Neural Band и toolkit\nСессию входа в Meta\nAPI-ключи ИИ и Live AI, облачного голоса и вход ChatGPT\nУчётные данные и OAuth-токены MCP-интеграций\nКлюч RTMP-потока, пароль Wi-Fi для Live, учётные данные Spotify и токены разработчика / VDK</string>
+    <string name="backup_keys_warn_iphone">Приватные ключи очков, Neural Band и toolkit\nСессию входа в Meta\nAPI-ключи ИИ и Live AI, облачного голоса и вход ChatGPT\nУчётные данные и OAuth-токены MCP-интеграций\nКлюч RTMP-потока</string>
     <string name="backup_keys_warn_risk">Любой, у кого есть файл и парольная фраза, сможет управлять очками и использовать эти аккаунты. Храните файл бережно и удалите его после переноса на другой телефон.</string>
     <string name="backup_keys_warn_confirm">Включить ключи</string>
     <string name="backup_encrypt_title">Зашифровать копию</string>
@@ -920,6 +922,7 @@
     <string name="about_report">Сообщить о проблеме</string>
     <string name="about_discuss">Начать обсуждение</string>
     <string name="about_star">Поставить звезду</string>
+    <string name="about_privacy">Политика конфиденциальности</string>
     <string name="star_title">Нравится Visor?</string>
     <string name="star_ok">Поставить звезду на GitHub</string>
     <string name="star_no">Позже</string>
@@ -937,6 +940,7 @@
     <string name="event_log_empty">Пока ничего не произошло</string>
     <string name="event_log_bug_report">Получить отчёт об ошибке с очков</string>
     <string name="bug_report_asked">Отчёт об ошибке придёт в Download/Visor</string>
+    <string name="bug_report_asked_share">Отчёт об ошибке в пути. Когда он придёт, откроется меню «Поделиться».</string>
 
     <!-- Onboarding -->
     <string name="onboard_begin">Начать</string>
@@ -981,6 +985,22 @@
     <string name="onboard_choose_again">Выбрать снова</string>
     <string name="onboard_bond_refused">В сопряжении отказано. Снова переведите очки в режим сопряжения.</string>
     <string name="onboard_bond_no_answer">Очки не ответили на запрос сопряжения.</string>
+    <string name="onboard_confirm_iphone">Если iPhone запросит сопряжение, нажмите «Создать пару». Код не показывается.</string>
+    <string name="onboard_bond_unanswered">Запрос сопряжения остался без ответа.</string>
+    <string name="switches_title">Уведомления, сообщения и контакты</string>
+    <string name="switches_open">В Настройках откройте Bluetooth.</string>
+    <string name="switches_find">Нажмите ⓘ рядом с очками.</string>
+    <string name="switches_on">Включите «Показ уведомлений» и «Синхронизация контактов».</string>
+    <string name="switches_on_display">Включите «Показ уведомлений», «Синхронизация контактов» и «Доступ к системным уведомлениям».</string>
+    <string name="switches_settings">Открыть Настройки</string>
+    <string name="switch_texts">Показ уведомлений</string>
+    <string name="switch_contacts">Синхронизация контактов</string>
+    <string name="switch_notifications">Доступ к системным уведомлениям</string>
+    <string name="profile_connected">Подключён</string>
+    <string name="profile_connecting">Подключение…</string>
+    <string name="profile_off">Не подключён</string>
+    <string name="forget_phone_title">Забудьте их и на iPhone</string>
+    <string name="forget_phone_text">В Настройках откройте Bluetooth, нажмите ⓘ рядом с очками, затем «Забыть это устройство».</string>
     <string name="onboard_step_meta">Связываемся с Meta</string>
     <string name="onboard_step_connect">Подключаемся к очкам</string>
     <string name="onboard_step_finish">Сохраняем этот телефон в очках</string>
@@ -1337,4 +1357,6 @@
     <string name="toolkit_ready_sub">Теперь приложения могут использовать экран и движение очков.</string>
     <string name="app_language">Язык приложения</string>
     <string name="app_language_system">Язык телефона</string>
+    <string name="a11y_video_position">Позиция воспроизведения</string>
+    <string name="a11y_time_of">%1$s из %2$s</string>
 </resources>

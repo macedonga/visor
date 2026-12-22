@@ -54,6 +54,9 @@ private val CASE_PLATFORM: Map<Long, String> = mapOf(
     17L to "FUJI", 18L to "RAPTOR", 19L to "TOPAZ", 20L to "BLUEFIN", 21L to "BIGEYE", 253L to "COCOS",
 )
 
+private val PROFILE_STATE: Map<Long, String> = mapOf(0L to "UNKNOWN", 1L to "READY_TO_CONNECT", 2L to "CONNECTING", 3L to "CONNECTED", 4L to "DISCONNECTED")
+private val CLASSIC_STATE: Map<Long, String> = mapOf(0L to "UNKNOWN", 1L to "CONNECTED", 2L to "DISCONNECTED")
+
 private fun name(table: Map<Long, String>, value: Long): String = table[value] ?: "UNKNOWN_$value"
 
 data class Battery(
@@ -100,6 +103,12 @@ data class Storage(val freeMb: Long, val totalMb: Long)
 
 data class Volume(val level: Long, val percent: Long, val stream: String)
 
+/**
+ * What a phone's own Bluetooth has up with the glasses, as they report it (19): an iPhone's notifications ([ancs]), texts
+ * ([map]) and contacts ([pbap]) as UNKNOWN, READY_TO_CONNECT, CONNECTING, CONNECTED or DISCONNECTED, and classic Bluetooth.
+ */
+data class Profiles(val ancs: String, val map: String, val pbap: String, val classic: String)
+
 /** What Visor reads of a DeviceState message. */
 data class DeviceState(
     val battery: Battery? = null,
@@ -120,6 +129,7 @@ data class DeviceState(
     val bandCharging: Boolean? = null,
     val bandFit: String? = null,
     val bandOrientation: String? = null,
+    val profiles: Profiles? = null,
 ) {
     val worn: Boolean? get() = mount?.let { it == "DON" }
 }
@@ -231,6 +241,13 @@ private fun decodeDeviceStateFull(payload: ByteArray, base: DeviceState): Device
         ))
     }
     if (top.has(17)) state = state.copy(streamingActive = bool(top.varint(17)))
+    if (top.has(19)) {
+        val b = Wire.parse(top.bytes(19))
+        state = state.copy(profiles = Profiles(
+            ancs = name(PROFILE_STATE, b.varint(1)), map = name(PROFILE_STATE, b.varint(2)),
+            pbap = name(PROFILE_STATE, b.varint(3)), classic = name(CLASSIC_STATE, b.varint(4)),
+        ))
+    }
     if (top.has(21)) {
         val s = Wire.parse(top.bytes(21))
         state = state.copy(storage = Storage(freeMb = s.varint(1), totalMb = s.varint(2)))

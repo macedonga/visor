@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_try">Dùng thử không cần kính</string>
+    <string name="demo_mark">Demo</string>
+    <string name="demo_text">Đây là kính giả lập để bạn xem thử khi chưa có kính. Không có gì ở đây đến được kính thật và không có gì được lưu lại.</string>
+    <string name="demo_leave">Thoát bản demo</string>
+    <string name="demo_unavailable">Không có trong bản demo.</string>
+    <string name="demo_answer">Đây là câu trả lời giả lập. Khi có kính và mô hình của riêng bạn, câu trả lời thật sẽ hiện ở đây.</string>
+</resources>

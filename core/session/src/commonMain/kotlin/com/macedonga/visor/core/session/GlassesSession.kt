@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Work for the session to do on the link. Runs on the session's own coroutine. */
@@ -88,6 +89,9 @@ class GlassesSession(
     private val respondersLock = Monitor()
     private val stopSignal = CompletableDeferred<Unit>()
 
+    // A sign that the glasses can be reached now; it ends the wait between two attempts.
+    private val cue = Channel<Unit>(Channel.CONFLATED)
+
     @Volatile
     private var stopped = false
 
@@ -149,6 +153,11 @@ class GlassesSession(
         eventChannel.close()
     }
 
+    /** The glasses can be reached now: an attempt that waits out its backoff starts at once. Nothing changes otherwise. */
+    fun retryNow() {
+        cue.trySend(Unit)
+    }
+
     /** Queue work for the session's coroutine. */
     fun submit(command: SessionCommand) {
         commandChannel.trySend(command)
@@ -170,7 +179,12 @@ class GlassesSession(
             if (runOnce()) attempt = 0 // a link that reached READY restarts the backoff
             if (stopped) return
             val wait = BACKOFF_MILLIS[minOf(attempt, BACKOFF_MILLIS.size - 1)]
-            withTimeoutOrNull(wait) { stopSignal.await() }
+            withTimeoutOrNull(wait) {
+                select {
+                    stopSignal.onAwait {}
+                    cue.onReceive {}
+                }
+            }
             if (stopped) return
             attempt += 1
         }

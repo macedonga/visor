@@ -37,6 +37,10 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      # The kit's multiplatform modules, from source until its next release carries them.
+      - name: Get the VDK
+        run: git clone --quiet https://github.com/macedonga/visor-kit.git ../visor-kit && git -C ../visor-kit checkout --quiet --detach 3a67b3b5a460926736e56256f04f4404f5036767
+
       - name: Build the debug and release APKs
         run: ./gradlew :app:assembleDebug :app:assembleRelease
 
@@ -50,8 +54,8 @@ jobs:
           retention-days: 14
 
   ios:
-    # The shared Kotlin as VisorCore, linked into the Swift app for the simulator, unsigned. Gradle configures the Android
-    # modules too, so it needs the SDK.
+    # The shared Kotlin and its screens as VisorCore, linked into the Swift shell for the simulator, unsigned, then
+    # started there for pictures. Gradle configures the Android modules too, so it needs the SDK.
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -71,10 +75,104 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      # The kit's multiplatform modules, from source until its next release carries them.
+      - name: Get the VDK
+        run: git clone --quiet https://github.com/macedonga/visor-kit.git ../visor-kit && git -C ../visor-kit checkout --quiet --detach 3a67b3b5a460926736e56256f04f4404f5036767
+
       - name: Generate the Xcode project
         run: brew install xcodegen && xcodegen --spec iosApp/project.yml
 
       - name: Build the iPhone app for the simulator
         run: >
           xcodebuild -project iosApp/Visor.xcodeproj -scheme Visor -configuration Debug
-          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios
+          CODE_SIGNING_ALLOWED=NO build
+
+      # The App Store's build, from the same sources, unsigned here too: the team signs it in appstore.yml.
+      - name: Build the App Store's iPhone app for the simulator
+        run: >
+          xcodebuild -project iosApp/Visor.xcodeproj -scheme VisorAppStore -configuration Debug
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios
+          CODE_SIGNING_ALLOWED=NO build
+
+      # What each build says it is and carries: the same entitlement, the background mode, the privacy manifest.
+      - name: Show the two builds' declarations
+        run: |
+          for app in Visor VisorAppStore; do
+            dir="build/ios/Build/Products/Debug-iphonesimulator/$app.app"
+            echo "== $app"
+            plutil -p "$dir/Info.plist"
+            ls "$dir" | grep -i -e privacy -e glb
+            plutil -lint "$dir/PrivacyInfo.xcprivacy"
+          done
+          plutil -p iosApp/Visor/Visor.entitlements
+
+      # Nobody builds this on a Mac of their own: the pictures are how the app is looked at. `-fake <scene>` starts it
+      # on a phone made of nothing (shared FakePhone.kt).
+      - name: Take pictures of the app in a simulator
+        run: |
+          phones() { xcrun simctl list devices available --json | jq -r "[.devices[][] | select(.name | test(\"$1\"))] | last | .udid // empty"; }
+          device=$(phones '^iPhone [0-9]+ Pro$')
+          [ -n "$device" ] || device=$(phones '^iPhone')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$device" build/ios/Build/Products/Debug-iphonesimulator/Visor.app
+          mkdir -p screens
+          shot() {
+            name=$1; shift
+            xcrun simctl launch --terminate-running-process --stdout="$PWD/screens/$name.log" --stderr="$PWD/screens/$name.log" "$device" com.macedonga.visor "$@"
+            sleep "${WAIT:-8}"
+            xcrun simctl io "$device" screenshot "screens/$name.png"
+          }
+          WAIT=30 shot home -fake home
+          # The demo the welcome opens, with its pill.
+          WAIT=20 shot demo -fake demo
+          for scene in setup nearby owning away settings topic glasses switches advanced log requests about accounts network join live livesettings mirror wifi access flags backup hearing-topic display prompter captions gestures focus correction hearing language login login-steps update; do shot "$scene" -fake "$scene"; done
+          for scene in gallery viewer editor; do shot "$scene" -fake "$scene"; done
+          for scene in band bandpair bandstep; do shot "$scene" -fake "$scene"; done
+          for scene in meta-ai memories live-session assistant integrations integration wake-word; do shot "$scene" -fake "$scene"; done
+          shot computers -fake computers
+          shot home-it -fake home -AppleLanguages '(it)'
+          # The largest of the accessibility text sizes.
+          large="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL"
+          WAIT=30 shot home-ax5 -fake home $large
+          for scene in setup settings topic glasses gallery viewer live meta-ai assistant; do shot "$scene-ax5" -fake "$scene" $large; done
+          # The gallery over real files: fields of colour as a HEIC, a JPEG and a PNG, and a clip of the app's own screen.
+          captures="$(xcrun simctl get_app_container "$device" com.macedonga.visor data)/Documents/Visor"
+          keep() { to="$captures/Visor_$(date "-v$2" +%Y%m%d_%H%M%S).${1##*.}"; cp "$1" "$to" && touch -t "$(date "-v$2" +%Y%m%d%H%M.%S)" "$to"; }
+          fields() {
+            mkdir -p "$captures" fields
+            python3 - <<'FIELDS'
+          import struct, zlib
+          def field(path, w, h, top, bottom):
+              rows = b"".join(b"\0" + bytes(int(a + (b - a) * y / (h - 1)) for a, b in zip(top, bottom)) * w for y in range(h))
+              def chunk(kind, data): return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+              open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+          field("fields/a.png", 1536, 2048, (43, 76, 126), (232, 168, 124))
+          field("fields/b.png", 2048, 1536, (31, 111, 92), (217, 228, 163))
+          field("fields/c.png", 1536, 2048, (122, 59, 105), (242, 181, 160))
+          FIELDS
+            sips -s format heic fields/a.png --out fields/a.heic >/dev/null && keep fields/a.heic -3H
+            sips -s format jpeg fields/b.png --out fields/b.jpg >/dev/null && keep fields/b.jpg -1d
+            keep fields/c.png -3d
+            xcrun simctl io "$device" recordVideo --codec h264 --force fields/clip.mov & recording=$!
+            sleep 2
+            xcrun simctl launch --terminate-running-process "$device" com.macedonga.visor -fake home
+            sleep 6
+            kill -INT "$recording"; wait "$recording"
+            [ -s fields/clip.mov ] && keep fields/clip.mov -10M
+            ls -l "$captures"
+          }
+          fields || echo "some of the files could not be made"
+          shot files -fake gallery -captures real
+          shot playing -fake viewer -captures real
+          shot editing -fake editor -captures real
+          cp ~/Library/Logs/DiagnosticReports/Visor* screens/ 2>/dev/null || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: iphone-screens-${{ github.sha }}
+          path: screens
+          retention-days: 14

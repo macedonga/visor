@@ -12,13 +12,13 @@ actual fun sha256(vararg parts: ByteArray): ByteArray {
     return digest.digest()
 }
 
-internal actual fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray {
+actual fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray {
     val mac = Mac.getInstance("HmacSHA256")
     mac.init(SecretKeySpec(key, "HmacSHA256"))
     return mac.doFinal(data)
 }
 
-internal actual fun aesCbc(key: ByteArray, iv: ByteArray, data: ByteArray, encrypt: Boolean): ByteArray {
+actual fun aesCbc(key: ByteArray, iv: ByteArray, data: ByteArray, encrypt: Boolean): ByteArray {
     val cipher = Cipher.getInstance("AES/CBC/NoPadding")
     cipher.init(if (encrypt) Cipher.ENCRYPT_MODE else Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
     return cipher.doFinal(data)

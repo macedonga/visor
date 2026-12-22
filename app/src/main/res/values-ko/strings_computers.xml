@@ -21,4 +21,7 @@
     <string name="computers_network_denied">컴퓨터에 연결하려면 Visor에 로컬 네트워크 권한이 필요합니다.</string>
     <string name="computers_port_taken">휴대전화의 다른 앱이 7334번 포트를 사용 중입니다.</string>
     <string name="search_words_computers">computer,desktop,pc,mac,windows,linux,laptop,qr,code,link,컴퓨터,코드,연결</string>
+    <!-- What iOS shows when it asks for the camera and the local network. -->
+    <string name="computers_camera_why">컴퓨터를 연결할 때 화면에 표시되는 코드를 읽습니다.</string>
+    <string name="computers_network_why">Visor는 Wi-Fi로 안경의 사진과 동영상을 가져오고, 연결한 컴퓨터가 Visor에 접속할 수 있게 합니다.</string>
 </resources>

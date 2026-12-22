@@ -21,4 +21,7 @@
     <string name="computers_network_denied">Visor needs the local network to reach the computer.</string>
     <string name="computers_port_taken">Another app on the phone uses port 7334.</string>
     <string name="search_words_computers">computer,desktop,pc,mac,windows,linux,laptop,qr,code,link</string>
+    <!-- What iOS shows when it asks for the camera and the local network. -->
+    <string name="computers_camera_why">To read the code your computer shows when you link it.</string>
+    <string name="computers_network_why">Visor brings photos and videos from your glasses over Wi-Fi, and lets the computers you link connect to it.</string>
 </resources>

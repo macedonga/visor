@@ -1,4 +1,5 @@
-# The iPhone app. Generate the Xcode project with `xcodegen` in this folder; it is not checked in.
+# The iPhone app, in two builds from the same sources: Visor, which people sign themselves, and VisorAppStore, for the
+# App Store. Generate the Xcode project with `xcodegen` in this folder; it is not checked in.
 name: Visor
 options:
   bundleIdPrefix: com.macedonga
@@ -8,30 +9,78 @@ settings:
   base:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
-targets:
-  Visor:
+targetTemplates:
+  # What both builds are: the Swift shell over the shared Kotlin, and the files it reads.
+  App:
     type: application
     platform: iOS
-    scheme: {}
-    sources: [Visor]
+    sources:
+      # Each build's Info.plist is written here or beside it; neither is the other's resource.
+      - path: Visor
+        excludes: [Info.plist, Visor.entitlements]
+      # One copy of Inter: the Android app's file.
+      - path: ../core/design/src/androidMain/res/font/inter.ttf
+        buildPhase: resources
+      # The tables of the glasses' settings.
+      - path: ../core/settings/src/commonMain/resources/com/macedonga/visor/core/settings/settings.tsv
+        buildPhase: resources
+      - path: ../core/settings/src/commonMain/resources/com/macedonga/visor/core/settings/settings_ui.json
+        buildPhase: resources
+      # Visor's notes on the glasses' configuration flags.
+      - path: ../app/src/main/assets/mobileconfig_notes.json
+        buildPhase: resources
+      # The assistant's names for the glasses' events, and the frame its answers are written into.
+      - path: ../core/assistant/src/commonMain/resources/com/macedonga/visor/core/assistant/events.tsv
+        buildPhase: resources
+      - path: ../core/assistant/src/commonMain/resources/com/macedonga/visor/core/assistant/varm_template.bin
+        buildPhase: resources
     info:
-      path: Visor/Info.plist
       properties:
         CFBundleDisplayName: Visor
         # XcodeGen writes 1.0 and 1 here unless told; a release sets the two settings on xcodebuild's command line.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The languages of the shared string files, named as their .lproj folders.
+        CFBundleLocalizations: [en, es, it, ko, ru, vi, zh-Hans]
+        # The questions iOS asks; each language has them in Visor/<language>.lproj/InfoPlist.strings.
         NSBluetoothAlwaysUsageDescription: Visor talks to your glasses over Bluetooth.
+        # The Phone access page's questions, in the Android app's words. The location ones are also svc51's (PhoneLocation.kt).
+        NSMicrophoneUsageDescription: For follow-ups and Live AI.
+        NSSpeechRecognitionUsageDescription: To understand follow-ups, Live AI and what you say to Meta AI.
+        NSContactsUsageDescription: So the glasses can say who a message is from, and Meta AI can call or text the people you name.
+        NSCalendarsFullAccessUsageDescription: So Meta AI can tell you what is on your calendar.
+        NSLocationWhenInUseUsageDescription: To note where the glasses took each photo, and so Meta AI can answer questions about where you are.
+        NSLocationAlwaysAndWhenInUseUsageDescription: So the place is noted even with Visor closed.
+        NSLocalNetworkUsageDescription: Visor brings photos and videos from your glasses over Wi-Fi, and lets the computers you link connect to it.
+        # Where Visor on a computer finds this phone, as it finds an Android one.
+        NSBonjourServices: [_visor._tcp]
+        NSCameraUsageDescription: To read the code your computer shows when you link it.
+        NSPhotoLibraryAddUsageDescription: Visor saves photos and videos from your glasses to Photos.
+        # Compose draws at the screen's full rate.
+        CADisableMinimumFrameDurationOnPhone: true
         UIBackgroundModes: [bluetooth-central]
         UILaunchScreen: {}
+        # The link in a computer's code.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.macedonga.visor.link
+            CFBundleURLSchemes: [visor]
+        # The app is dark, so the keyboard and the system's sheets are too.
+        UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # The glasses' own network, joined as an accessory's (Visor/AccessoryWifi.swift).
+        NSAccessorySetupKitSupports: [WiFi]
+    # Both builds ask for it. A copy signed with a free account goes without, and the import joins as before.
+    entitlements:
+      path: Visor/Visor.entitlements
+      properties:
+        com.apple.developer.networking.HotspotConfiguration: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.macedonga.visor
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        # VisorCore, the shared Kotlin, built by Gradle for this configuration and SDK.
+        # VisorCore, the shared Kotlin, built by Gradle for this configuration and SDK. AccessorySetupKit is iOS 18's;
+        # on iOS 17 the app runs without it.
         FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
-        OTHER_LDFLAGS: $(inherited) -framework VisorCore
+        OTHER_LDFLAGS: $(inherited) -framework VisorCore -weak_framework AccessorySetupKit
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         # VisorCore has no Intel simulator slice.
         EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
@@ -41,3 +90,35 @@ targets:
         script: |
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+targets:
+  # The build people sign themselves, with AltStore, SideStore or Sideloadly, and it looks for its own updates.
+  Visor:
+    templates: [App]
+    scheme: {}
+    sources:
+      # The model of the glasses: the Android app's file.
+      - path: ../app/src/main/assets/glasses.glb
+        buildPhase: resources
+    info:
+      path: Visor/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macedonga.visor
+  # The App Store's build: its own bundle, signed by the team, iPhone only. It looks for no update of its own.
+  VisorAppStore:
+    templates: [App]
+    scheme: {}
+    sources:
+      - path: ../app/src/main/assets/glasses.glb
+        buildPhase: resources
+    info:
+      path: AppStore/Info.plist
+      properties:
+        # What the shared Kotlin reads to know it is this build.
+        VisorAppStore: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macedonga.visor.iphone
+        DEVELOPMENT_TEAM: LGJX2DD39J
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"

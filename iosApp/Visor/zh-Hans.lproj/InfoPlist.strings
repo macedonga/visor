@@ -1,0 +1,10 @@
+"NSBluetoothAlwaysUsageDescription" = "Visor 通过蓝牙与你的眼镜通信。";
+"NSLocalNetworkUsageDescription" = "Visor 通过 Wi-Fi 从你的眼镜获取照片和视频，并让你连接的电脑访问 Visor。";
+"NSPhotoLibraryAddUsageDescription" = "Visor 将眼镜中的照片和视频存储到“照片”。";
+"NSMicrophoneUsageDescription" = "用于追问和 Live AI。";
+"NSSpeechRecognitionUsageDescription" = "用于理解追问、Live AI 以及你对 Meta AI 说的话。";
+"NSContactsUsageDescription" = "用于让眼镜播报消息的发送者，也让 Meta AI 能给你说出的联系人打电话或发短信。";
+"NSCalendarsFullAccessUsageDescription" = "让 Meta AI 能告诉你日历上的安排。";
+"NSLocationWhenInUseUsageDescription" = "用于记录每张照片的拍摄地点，也让 Meta AI 能回答关于你所在位置的问题。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "这样即使关闭 Visor 也会记录地点。";
+"NSCameraUsageDescription" = "用于在连接电脑时读取电脑上显示的二维码。";

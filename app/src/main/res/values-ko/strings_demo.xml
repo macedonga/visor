@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_try">안경 없이 둘러보기</string>
+    <string name="demo_mark">데모</string>
+    <string name="demo_text">안경이 없어도 둘러볼 수 있도록 만든 가상의 안경입니다. 여기서 하는 일은 실제 안경에 전달되지 않으며 아무것도 저장되지 않습니다.</string>
+    <string name="demo_leave">데모 나가기</string>
+    <string name="demo_unavailable">데모에서는 사용할 수 없습니다.</string>
+    <string name="demo_answer">가상의 답변입니다. 안경과 직접 설정한 모델이 있으면 여기에 실제 답변이 나옵니다.</string>
+</resources>

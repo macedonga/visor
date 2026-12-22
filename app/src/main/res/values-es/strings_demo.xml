@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_try">Probar sin gafas</string>
+    <string name="demo_mark">Demo</string>
+    <string name="demo_text">Estas gafas son inventadas, para que puedas echar un vistazo sin tener unas. Nada de esto llega a unas gafas reales y no se guarda nada.</string>
+    <string name="demo_leave">Salir de la demo</string>
+    <string name="demo_unavailable">No disponible en la demo.</string>
+    <string name="demo_answer">Esta es una respuesta inventada. Con tus gafas y tu propio modelo, aquí llega la de verdad.</string>
+</resources>

@@ -45,6 +45,8 @@ class GlassesSessionHost(
 
     override suspend fun stop() = session.stop()
 
+    override fun retryNow() = session.retryNow()
+
     override fun submit(work: suspend (DataXConnection) -> Unit) {
         session.submit(
             SessionCommand { running ->

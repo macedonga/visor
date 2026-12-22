@@ -10,8 +10,8 @@ import com.macedonga.visor.core.connection.VideoKind
 import com.macedonga.visor.core.media.GlassesConfig
 import com.macedonga.visor.core.media.LivePhase
 import com.macedonga.visor.core.media.LiveStream
+import com.macedonga.visor.core.media.takesPhotos
 import com.macedonga.visor.core.session.LinkState
-import com.macedonga.visor.outside.ROBUSTA
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -42,7 +42,7 @@ class AssistantCamera @Inject constructor(
         CameraAction.TAKE_PHOTO -> {
             // The switch as the wearer left it, and the glasses told so: a value from before it went off does not count.
             check(config.config.value.voicePhotos) { VOICE_PHOTOS_OFF }
-            check(glassesConfig.state.value.values[ROBUSTA] == true) { "the glasses are not set up for voice photos yet; try again in a minute" }
+            check(glassesConfig.takesPhotos) { "the glasses are not set up for voice photos yet; try again in a minute" }
             shutter.photo()
         }
         CameraAction.RECORD_VIDEO, CameraAction.RECORD_HYPERLAPSE -> {

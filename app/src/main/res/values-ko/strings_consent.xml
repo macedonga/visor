@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_consent_title">%1$s에 질문을 보낼까요?</string>
+    <string name="ai_consent_text">답변을 위해 Visor는 각 질문에 필요한 다음 내용을 %1$s에 보냅니다.</string>
+    <string name="ai_consent_words">질문 내용(텍스트 또는 음성)</string>
+    <string name="ai_consent_photo">질문에 필요할 때 안경으로 찍은 사진</string>
+    <string name="ai_consent_memory">어시스턴트가 기억하는 사용자 정보</string>
+    <string name="ai_consent_tools">도구가 찾은 정보(현재 위치, 연락처의 이름과 전화번호, 캘린더 일정, 메시지 등)</string>
+    <string name="ai_consent_terms">%1$s는 자체 약관에 따라 이를 처리합니다. 허용하기 전까지는 아무것도 보내지 않습니다.</string>
+    <string name="ai_consent_not_now">나중에</string>
+    <string name="ai_consent_row">%1$s에 질문 보내기</string>
+    <string name="ai_consent_row_off">허용 안 됨: %1$s에 아무것도 보내지 않음</string>
+</resources>

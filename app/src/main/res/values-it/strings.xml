@@ -754,6 +754,7 @@
     <string name="access_calendar_why">Così Meta AI può dirti cosa hai in calendario.</string>
     <string name="access_location_always">Posizione, sempre</string>
     <string name="access_location_always_why">Così il luogo viene annotato anche con Visor chiusa. Scegli “Consenti sempre”.</string>
+    <string name="access_location_always_why_iphone">Così il luogo viene annotato anche con Visor chiusa. Scegli “Sempre”.</string>
     <string name="access_wifi">Wi-Fi nelle vicinanze</string>
     <string name="access_wifi_why">Per le importazioni e la visione live via Wi-Fi Direct.</string>
     <string name="access_companion">Dispositivo associato</string>
@@ -847,6 +848,7 @@
     <string name="backup_keys_warn_title">Includere chiavi e account?</string>
     <string name="backup_keys_warn_intro">Questo backup sarà crittografato con una passphrase scelta da te e conterrà:</string>
     <string name="backup_keys_warn_items">Chiavi private degli occhiali, della Neural Band e del toolkit\nSessione di accesso a Meta\nChiavi API dell\'assistente e di Live AI, della voce cloud e accesso a ChatGPT\nCredenziali e token OAuth delle integrazioni MCP\nChiave stream RTMP, password Wi-Fi Live, credenziali Spotify e token sviluppatore / VDK</string>
+    <string name="backup_keys_warn_iphone">Chiavi private degli occhiali, della Neural Band e del toolkit\nSessione di accesso a Meta\nChiavi API dell\'assistente e di Live AI, della voce cloud e accesso a ChatGPT\nCredenziali e token OAuth delle integrazioni MCP\nChiave stream RTMP</string>
     <string name="backup_keys_warn_risk">Chiunque abbia il file e la passphrase può controllare gli occhiali e usare questi account. Custodiscilo con cura ed eliminalo dopo il trasferimento sul nuovo telefono.</string>
     <string name="backup_keys_warn_confirm">Includi chiavi</string>
     <string name="backup_encrypt_title">Crittografa il backup</string>
@@ -880,6 +882,7 @@
     <string name="about_report">Segnala un problema</string>
     <string name="about_discuss">Apri una discussione</string>
     <string name="about_star">Lascia una stella</string>
+    <string name="about_privacy">Informativa sulla privacy</string>
     <string name="star_title">Ti piace Visor?</string>
     <string name="star_ok">Metti una stella su GitHub</string>
     <string name="star_no">Più tardi</string>
@@ -897,6 +900,7 @@
     <string name="event_log_empty">Non è ancora successo niente</string>
     <string name="event_log_bug_report">Scarica un bug report dagli occhiali</string>
     <string name="bug_report_asked">Bug report in arrivo in Download/Visor</string>
+    <string name="bug_report_asked_share">Bug report in arrivo. Il menu di condivisione si apre quando arriva.</string>
 
     <!-- Onboarding -->
     <string name="onboard_begin">Inizia</string>
@@ -941,6 +945,22 @@
     <string name="onboard_choose_again">Scegli di nuovo</string>
     <string name="onboard_bond_refused">L\'accoppiamento è stato rifiutato. Rimettili in modalità di accoppiamento.</string>
     <string name="onboard_bond_no_answer">Gli occhiali non hanno risposto all\'accoppiamento.</string>
+    <string name="onboard_confirm_iphone">Se l\'iPhone chiede l\'accoppiamento, tocca Abbina. Non mostra codici.</string>
+    <string name="onboard_bond_unanswered">La richiesta di accoppiamento è rimasta senza risposta.</string>
+    <string name="switches_title">Notifiche, messaggi e contatti</string>
+    <string name="switches_open">In Impostazioni, apri Bluetooth.</string>
+    <string name="switches_find">Tocca ⓘ accanto agli occhiali.</string>
+    <string name="switches_on">Attiva Mostra notifiche e Sincronizza contatti.</string>
+    <string name="switches_on_display">Attiva Mostra notifiche, Sincronizza contatti e Condividi notifiche di sistema.</string>
+    <string name="switches_settings">Apri Impostazioni</string>
+    <string name="switch_texts">Mostra notifiche</string>
+    <string name="switch_contacts">Sincronizza contatti</string>
+    <string name="switch_notifications">Condividi notifiche di sistema</string>
+    <string name="profile_connected">Collegato</string>
+    <string name="profile_connecting">Connessione…</string>
+    <string name="profile_off">Non collegato</string>
+    <string name="forget_phone_title">Dimenticali anche sull\'iPhone</string>
+    <string name="forget_phone_text">In Impostazioni, apri Bluetooth, tocca ⓘ accanto agli occhiali, poi Dissocia questo dispositivo.</string>
     <string name="onboard_step_meta">Chiedo a Meta</string>
     <string name="onboard_step_connect">Raggiungo gli occhiali</string>
     <string name="onboard_step_finish">Salvo questo telefono sugli occhiali</string>
@@ -1289,4 +1309,6 @@
     <string name="toolkit_ready_sub">Ora le app possono usare lo schermo e il movimento degli occhiali.</string>
     <string name="app_language">Lingua dell\'app</string>
     <string name="app_language_system">Lingua del telefono</string>
+    <string name="a11y_video_position">Posizione di riproduzione</string>
+    <string name="a11y_time_of">%1$s di %2$s</string>
 </resources>

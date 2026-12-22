@@ -21,4 +21,7 @@
     <string name="computers_network_denied">Visor cần mạng nội bộ để kết nối với máy tính.</string>
     <string name="computers_port_taken">Một ứng dụng khác trên điện thoại đang dùng cổng 7334.</string>
     <string name="search_words_computers">computer,desktop,pc,mac,windows,linux,laptop,qr,code,link,máy tính,mã,kết nối,liên kết</string>
+    <!-- What iOS shows when it asks for the camera and the local network. -->
+    <string name="computers_camera_why">Để đọc mã mà máy tính hiển thị khi bạn kết nối.</string>
+    <string name="computers_network_why">Visor lấy ảnh và video từ kính của bạn qua Wi-Fi, và cho các máy tính bạn kết nối truy cập vào Visor.</string>
 </resources>

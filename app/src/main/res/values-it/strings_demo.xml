@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_try">Prova senza occhiali</string>
+    <string name="demo_mark">Demo</string>
+    <string name="demo_text">Questi occhiali sono inventati, così puoi dare un\'occhiata anche senza un paio. Niente di tutto questo arriva a occhiali veri e non viene salvato nulla.</string>
+    <string name="demo_leave">Esci dalla demo</string>
+    <string name="demo_unavailable">Non disponibile nella demo.</string>
+    <string name="demo_answer">Questa è una risposta inventata. Con i tuoi occhiali e il tuo modello, qui arriva quella vera.</string>
+</resources>

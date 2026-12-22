@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_wifi_home">이 휴대전화의 Wi-Fi 네트워크</string>
+    <string name="import_wifi_glasses">안경의 네트워크 사용</string>
+    <string name="import_wifi_join">설정에서 이 네트워크에 연결하세요</string>
+    <string name="import_wifi_waiting">휴대전화 연결을 기다리는 중</string>
+    <string name="import_wifi_copy">비밀번호 복사</string>
+</resources>

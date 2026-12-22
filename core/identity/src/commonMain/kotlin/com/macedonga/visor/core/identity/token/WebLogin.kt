@@ -20,6 +20,9 @@ interface TokenCache {
     fun read(): String?
     fun write(frla: String)
     fun clear()
+
+    /** False when the last [read] could not look, as an iPhone's Keychain before its first unlock: no answer yet. */
+    val readable: Boolean get() = true
 }
 
 private val urlBase64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
@@ -51,7 +54,7 @@ class WebLoginSource(private val cache: TokenCache) {
 
     /** True when an FRLA is cached. Says nothing about whether Meta still accepts it. */
     val hasCachedLogin: Boolean
-        get() = monitor.locked { loggedIn ?: (cache.read() != null).also { loggedIn = it } }
+        get() = monitor.locked { loggedIn ?: (cache.read() != null).also { if (it || cache.readable) loggedIn = it } }
 
     private var loggedIn: Boolean? = null
 

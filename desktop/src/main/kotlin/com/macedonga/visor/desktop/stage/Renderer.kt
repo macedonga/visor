@@ -1,5 +1,13 @@
 package com.macedonga.visor.desktop.stage
 
+import com.macedonga.visor.core.design.stage.Model
+import com.macedonga.visor.core.design.stage.STRIDE
+import com.macedonga.visor.core.design.stage.Studio
+import com.macedonga.visor.core.design.stage.lens
+import com.macedonga.visor.core.design.stage.lookAt
+import com.macedonga.visor.core.design.stage.moved
+import com.macedonga.visor.core.design.stage.times
+import com.macedonga.visor.core.design.stage.turned
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType

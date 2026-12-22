@@ -229,6 +229,11 @@ class GlassesConnection(
         }
     }
 
+    /** The glasses can be reached now, as the phone's radio says: the session waiting to try again tries at once. */
+    fun retryNow() {
+        host?.retryNow()
+    }
+
     /** Ask svc28 again on the session's own status channel: the glasses answer with a fresh full snapshot. */
     fun refreshDeviceState() {
         if (statusChannel == null) return

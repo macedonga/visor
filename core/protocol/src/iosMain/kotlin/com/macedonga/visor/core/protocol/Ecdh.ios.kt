@@ -85,6 +85,18 @@ actual object Ecdh {
     }
 }
 
+/** The P-256 key of a 32-byte big-endian [scalar], for a key kept as its scalar. */
+fun ecPrivateKey(scalar: ByteArray): EcPrivateKey = X963PrivateKey(byteArrayOf(4) + P256.publicKey(scalar) + scalar)
+
+/** The 32-byte scalar of [key], to keep it. */
+fun ecScalar(key: EcPrivateKey): ByteArray = (key as X963PrivateKey).x963.copyOfRange(65, 97)
+
+/** ECDSA over a 32-byte digest with [key]: a DER X9.62 signature. */
+fun ecdsaSignDigest(key: EcPrivateKey, digest: ByteArray): ByteArray {
+    val x963 = (key as X963PrivateKey).x963
+    return ecdsaSignDigest(x963.copyOfRange(65, 97), x963.copyOfRange(1, 65), digest)
+}
+
 /** ECDSA over a 32-byte digest with the key [scalar], whose public half is [public64]: a DER X9.62 signature. */
 fun ecdsaSignDigest(scalar: ByteArray, public64: ByteArray, digest: ByteArray): ByteArray {
     val key = key(byteArrayOf(4) + public64 + scalar, kSecAttrKeyClassPrivate)

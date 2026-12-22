@@ -1,5 +1,6 @@
 package com.macedonga.visor.core.identity
 
+import com.macedonga.visor.core.protocol.EcPrivateKey
 import java.math.BigInteger
 import java.security.PrivateKey
 import java.security.Signature
@@ -20,6 +21,8 @@ internal fun signDigest(key: PrivateKey, digest: ByteArray): ByteArray {
     val canonical = if (s > HALF_ORDER) SECP256R1_ORDER.subtract(s) else s
     return r.to32() + canonical.to32()
 }
+
+internal actual fun signManifest(key: EcPrivateKey, digest: ByteArray): ByteArray = signDigest(key, digest)
 
 /** A DER ECDSA signature: a SEQUENCE of two INTEGERs, r then s. */
 private fun decodeDerSignature(der: ByteArray): Pair<BigInteger, BigInteger> = try {

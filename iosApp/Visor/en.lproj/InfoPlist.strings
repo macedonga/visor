@@ -1,0 +1,10 @@
+"NSBluetoothAlwaysUsageDescription" = "Visor talks to your glasses over Bluetooth.";
+"NSLocalNetworkUsageDescription" = "Visor brings photos and videos from your glasses over Wi-Fi, and lets the computers you link connect to it.";
+"NSPhotoLibraryAddUsageDescription" = "Visor saves photos and videos from your glasses to Photos.";
+"NSMicrophoneUsageDescription" = "For follow-ups and Live AI.";
+"NSSpeechRecognitionUsageDescription" = "To understand follow-ups, Live AI and what you say to Meta AI.";
+"NSContactsUsageDescription" = "So the glasses can say who a message is from, and Meta AI can call or text the people you name.";
+"NSCalendarsFullAccessUsageDescription" = "So Meta AI can tell you what is on your calendar.";
+"NSLocationWhenInUseUsageDescription" = "To note where the glasses took each photo, and so Meta AI can answer questions about where you are.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "So the place is noted even with Visor closed.";
+"NSCameraUsageDescription" = "To read the code your computer shows when you link it.";

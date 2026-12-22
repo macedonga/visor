@@ -37,16 +37,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Meta glasses the phone can hear or is bonded with. [rssi] is null for a bonded pair that is not advertising. */
-data class NearbyPair(
-    val address: String,
-    val name: String,
-    val rssi: Int?,
-    /** Advertising that they take a new phone: pairing mode. */
-    val pairing: Boolean,
-    val bonded: Boolean,
-)
-
 /** Why a bond did not happen. */
 class BondFailed(val why: Why) : Exception(why.name) {
     enum class Why { REFUSED, NO_ANSWER, BLUETOOTH_OFF }
@@ -305,15 +295,7 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
         return synchronized(heard) { heard.maxByOrNull { (_, v) -> (if (v.first) 1_000 else 0) + v.second }?.key }
     }
 
-    private class Advert(val product: Int, val pairing: Boolean)
-
-    /** Manufacturer data after the company id: legacy [product:2 LE][flags], or V2 [version][product:2 LE][reserved][flags]. */
-    private fun advert(d: ByteArray): Advert? {
-        if (d.size < 3) return null
-        fun u(i: Int) = d[i].toInt() and 0xff
-        return if (u(0) >= 0x80) Advert(u(1) or (u(2) shl 8), d.size >= 5 && u(4) and 1 != 0)
-        else Advert(u(0) or (u(1) shl 8), u(2) and 1 != 0)
-    }
+    private fun advert(d: ByteArray): GlassesAdvert? = glassesAdvert(d)
 
     private fun nameOf(product: Int?) = productName(product) ?: context.getString(R.string.glasses_default_name)
 

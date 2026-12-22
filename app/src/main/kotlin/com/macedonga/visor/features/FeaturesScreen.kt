@@ -51,6 +51,7 @@ import com.macedonga.visor.settings.Card
 import com.macedonga.visor.settings.Footnote
 import com.macedonga.visor.settings.KeyLine
 import com.macedonga.visor.settings.LocalHost
+import com.macedonga.visor.settings.pins
 import com.macedonga.visor.settings.Pins
 import com.macedonga.visor.settings.RowFrame
 import com.macedonga.visor.settings.Rows
@@ -244,71 +245,11 @@ private fun FeatureRow(
     }
 }
 
-/** The feature's icon on a rounded tile, which lights up white while the feature is on. */
-@Composable
-internal fun FeatureTile(icon: ImageVector, lit: Boolean, size: Int = 40) {
-    val back by animateColorAsState(if (lit) Color.White else Visor.colors.control, tween(240), label = "tile")
-    val ink by animateColorAsState(if (lit) Color.Black else Visor.colors.textPrimary, tween(240), label = "ink")
-    Box(
-        Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.3f).dp)).background(back),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, null, Modifier.size((size / 2).dp), tint = ink)
-    }
-}
-
-/** A hearing feature's status card: its tile, where it stands, and the one pill that changes it, or a spinner while [busy]. */
-@Composable
-internal fun NowCard(
-    icon: ImageVector,
-    lit: Boolean,
-    title: String,
-    sub: String?,
-    warn: Boolean,
-    @StringRes action: Int,
-    quiet: Boolean = false,
-    busy: Boolean = false,
-    onAction: () -> Unit,
-) {
-    val host = LocalHost.current
-    val connectFirst = stringResource(R.string.settings_locked)
-    Card {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            FeatureTile(icon, lit = lit, size = 52)
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = Visor.type.heading, color = Visor.colors.textPrimary, modifier = Modifier.asHeading())
-                if (sub != null) Text(sub, style = Visor.type.label, color = if (warn) Visor.colors.signal else Visor.colors.textSecondary)
-            }
-            if (busy) {
-                Spinner(Modifier.padding(start = 12.dp))
-            } else {
-                Spacer(Modifier.width(12.dp))
-                ActionPill(
-                    stringResource(action),
-                    {
-                        if (!host.ready) {
-                            host.notice.show(connectFirst)
-                        } else {
-                            host.haptics.toggle()
-                            onAction()
-                        }
-                    },
-                    Modifier.minimumInteractiveComponentSize(),
-                    quiet = quiet,
-                )
-            }
-        }
-    }
-}
-
 /** [feature]'s run: the hearing app runs one mode at a time. */
 internal fun HearingState.runFor(feature: Feature): HearingRun {
     val modes = if (feature == Feature.CONVERSATION_FOCUS) setOf(HearingMode.FOCUS, HearingMode.UNSET) else setOf(HearingMode.CORRECTION, HearingMode.CORRECTION_NARROW)
     return if (mode in modes) run else HearingRun.OFF
 }
-
-internal fun signed(n: Int) = if (n > 0) "+$n" else "$n"
 
 /** The line under a feature's name, if any, and whether it is bad news. */
 @Composable

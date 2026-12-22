@@ -741,6 +741,7 @@
     <string name="access_calendar_why">Para que Meta AI te diga qué tienes en el calendario.</string>
     <string name="access_location_always">Ubicación, siempre</string>
     <string name="access_location_always_why">Para anotar el lugar aunque Visor esté cerrado. Elige «Permitir todo el tiempo».</string>
+    <string name="access_location_always_why_iphone">Para anotar el lugar aunque Visor esté cerrado. Elige «Siempre».</string>
     <string name="access_wifi">Wi-Fi cercano</string>
     <string name="access_wifi_why">Para las importaciones y la vista en directo por Wi-Fi Direct.</string>
     <string name="access_companion">Dispositivo complementario</string>
@@ -839,6 +840,7 @@
     <string name="about_report">Informar de un problema</string>
     <string name="about_discuss">Iniciar un debate</string>
     <string name="about_star">Dejar una estrella</string>
+    <string name="about_privacy">Política de privacidad</string>
     <string name="star_title">¿Te gusta Visor?</string>
     <string name="star_ok">Estrella en GitHub</string>
     <string name="star_no">Más tarde</string>
@@ -856,6 +858,7 @@
     <string name="event_log_empty">Aún no ha pasado nada</string>
     <string name="event_log_bug_report">Obtener un informe de errores de las gafas</string>
     <string name="bug_report_asked">Informe de errores en camino a Download/Visor</string>
+    <string name="bug_report_asked_share">Informe de errores en camino. El menú para compartir se abrirá cuando llegue.</string>
 
     <!-- Onboarding -->
     <string name="onboard_begin">Empezar</string>
@@ -899,6 +902,22 @@
     <string name="onboard_choose_again">Elegir de nuevo</string>
     <string name="onboard_bond_refused">Se rechazó el emparejamiento. Vuelve a ponerlas en modo de emparejamiento.</string>
     <string name="onboard_bond_no_answer">Las gafas no respondieron al emparejamiento.</string>
+    <string name="onboard_confirm_iphone">Si el iPhone pide el emparejamiento, toca Enlazar. No muestra ningún código.</string>
+    <string name="onboard_bond_unanswered">La solicitud de emparejamiento quedó sin respuesta.</string>
+    <string name="switches_title">Notificaciones, mensajes y contactos</string>
+    <string name="switches_open">En Ajustes, abre Bluetooth.</string>
+    <string name="switches_find">Toca ⓘ junto a las gafas.</string>
+    <string name="switches_on">Activa Mostrar notificaciones y Sincronizar contactos.</string>
+    <string name="switches_on_display">Activa Mostrar notificaciones, Sincronizar contactos y Compartir notificaciones del sistema.</string>
+    <string name="switches_settings">Abrir Ajustes</string>
+    <string name="switch_texts">Mostrar notificaciones</string>
+    <string name="switch_contacts">Sincronizar contactos</string>
+    <string name="switch_notifications">Compartir notificaciones del sistema</string>
+    <string name="profile_connected">Conectado</string>
+    <string name="profile_connecting">Conectando…</string>
+    <string name="profile_off">No conectado</string>
+    <string name="forget_phone_title">Olvídalas también en el iPhone</string>
+    <string name="forget_phone_text">En Ajustes, abre Bluetooth, toca ⓘ junto a las gafas y luego Omitir dispositivo.</string>
     <string name="onboard_step_meta">Consultando a Meta</string>
     <string name="onboard_step_connect">Contactando con las gafas</string>
     <string name="onboard_step_finish">Guardando este móvil en las gafas</string>
@@ -1236,6 +1255,7 @@
     <string name="backup_keys_warn_title">¿Incluir claves y cuentas?</string>
     <string name="backup_keys_warn_intro">Esta copia se cifrará con una frase de contraseña que elijas y contendrá:</string>
     <string name="backup_keys_warn_items">Claves privadas de las gafas, la Neural Band y el toolkit\nSesión de Meta\nClaves API de la IA y de Live AI, clave de voz en la nube e inicio de sesión de ChatGPT\nCredenciales y tokens OAuth de las integraciones MCP\nClave de emisión RTMP, contraseña Wi-Fi de Live, credenciales de Spotify y tokens de desarrollador / VDK</string>
+    <string name="backup_keys_warn_iphone">Claves privadas de las gafas, la Neural Band y el toolkit\nSesión de Meta\nClaves API de la IA y de Live AI, clave de voz en la nube e inicio de sesión de ChatGPT\nCredenciales y tokens OAuth de las integraciones MCP\nClave de emisión RTMP</string>
     <string name="backup_keys_warn_risk">Cualquiera con el archivo y la frase de contraseña puede controlar tus gafas y usar estas cuentas. Guarda bien el archivo y bórralo después de pasar a otro móvil.</string>
     <string name="backup_keys_warn_confirm">Incluir claves</string>
     <string name="backup_encrypt_title">Cifrar la copia</string>
@@ -1289,4 +1309,6 @@
     <string name="sky_rain">Lluvia</string>
     <string name="sky_snow">Nieve</string>
     <string name="sky_thunderstorm">Tormentas</string>
+    <string name="a11y_video_position">Posición de reproducción</string>
+    <string name="a11y_time_of">%1$s de %2$s</string>
 </resources>

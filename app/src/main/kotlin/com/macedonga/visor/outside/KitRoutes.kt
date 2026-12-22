@@ -7,31 +7,23 @@ import android.content.Intent
 import android.net.Uri
 import com.macedonga.visor.band.BandErrand
 import com.macedonga.visor.band.BandLink
-import com.macedonga.visor.band.BandRecord
 import com.macedonga.visor.band.BandState
 import com.macedonga.visor.band.Bands
+import com.macedonga.visor.computers.GlassesAnswers
+import com.macedonga.visor.computers.PairShelf
+import com.macedonga.visor.computers.kitInput
 import com.macedonga.visor.connection.GlassesService
-import com.macedonga.visor.core.connection.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.core.connection.GlassesConnection
-import com.macedonga.visor.core.connection.GlassesInput as GlassesTouch
-import com.macedonga.visor.core.connection.GlassesState
-import com.macedonga.visor.core.connection.HINGE_CLOSED
 import com.macedonga.visor.core.connection.PrompterLook
 import com.macedonga.visor.core.connection.PrompterPhase
 import com.macedonga.visor.core.connection.SVC_STATUS
 import com.macedonga.visor.core.connection.Shutter
 import com.macedonga.visor.core.connection.Teleprompter
-import com.macedonga.visor.core.connection.VideoKind as GlassesVideoKind
 import com.macedonga.visor.core.connection.decodeInputs
 import com.macedonga.visor.core.connection.isDeviceStateType
 import com.macedonga.visor.core.connection.isDisplayBuild
 import com.macedonga.visor.core.connection.isDisplayProduct
-import com.macedonga.visor.core.connection.parseBuild
 import com.macedonga.visor.core.connection.productId
-import com.macedonga.visor.core.connection.productName
-import com.macedonga.visor.core.identity.look.GlassesLook as MetaLook
-import com.macedonga.visor.core.media.Capture as GlassesCapture
-import com.macedonga.visor.core.media.CaptureType as GlassesCaptureType
 import com.macedonga.visor.core.media.Kept
 import com.macedonga.visor.core.media.LiveStream
 import com.macedonga.visor.core.media.MediaImport
@@ -42,24 +34,15 @@ import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.dat.BriefingCards
 import com.macedonga.visor.dat.ToolkitSession
 import com.macedonga.visor.home.LastSeen
-import com.macedonga.visor.home.PairSeen
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.BandStatus
-import com.macedonga.visor.kit.protocol.Capture
-import com.macedonga.visor.kit.protocol.CaptureFailure
-import com.macedonga.visor.kit.protocol.CaptureProgress
-import com.macedonga.visor.kit.protocol.CaptureType
 import com.macedonga.visor.kit.protocol.CardClick
 import com.macedonga.visor.kit.protocol.ErrorCode
-import com.macedonga.visor.kit.protocol.Failure
 import com.macedonga.visor.kit.protocol.Feeds
 import com.macedonga.visor.kit.protocol.Finger
 import com.macedonga.visor.kit.protocol.Gesture
 import com.macedonga.visor.kit.protocol.GestureAction
 import com.macedonga.visor.kit.protocol.GlassesInput
-import com.macedonga.visor.kit.protocol.GlassesLook
-import com.macedonga.visor.kit.protocol.GlassesPair
-import com.macedonga.visor.kit.protocol.GlassesStatus
 import com.macedonga.visor.kit.protocol.InputAction
 import com.macedonga.visor.kit.protocol.InputSource
 import com.macedonga.visor.kit.protocol.KitInternal
@@ -71,41 +54,31 @@ import com.macedonga.visor.kit.protocol.MotionSource
 import com.macedonga.visor.kit.protocol.Quaternion
 import com.macedonga.visor.kit.protocol.RawMessage
 import com.macedonga.visor.kit.protocol.SpeakRequest
-import com.macedonga.visor.kit.protocol.ThermalLevel
 import com.macedonga.visor.kit.protocol.Topics
 import com.macedonga.visor.kit.protocol.Vector3
-import com.macedonga.visor.kit.protocol.VideoKind
 import com.macedonga.visor.kit.protocol.problem
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Routes
 import com.macedonga.visor.link.DesktopDoor
-import com.macedonga.visor.pairs.KnownPair
 import com.macedonga.visor.pairs.Looks
 import com.macedonga.visor.pairs.Pairs
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transform
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the VDK's methods and topics do in Visor: each one is a thing Visor already does for its own screens. */
@@ -134,23 +107,41 @@ class KitRoutes @Inject constructor(
     private val motion: GlassesMotion,
     private val briefing: BriefingCards,
 ) {
+    // What a computer asks too, in one body for both phones.
+    private val glasses = object : GlassesAnswers(
+        connection, shutter, media, live, lastSeen,
+        object : PairShelf {
+            override val all get() = pairs.all
+
+            // Visor reads its pairs from the identity store when its home first asks; after a fresh start, the kit asks.
+            override suspend fun read() {
+                if (pairs.stored.value != null) return
+                pairs.refresh()
+                withTimeoutOrNull(READ_MS) { pairs.stored.first { it != null } }
+            }
+
+            override fun connect(serial: String) = pairs.connect(serial)
+        },
+        looks, bands, { media.index.entries.value[it] }, { GlassesService.reconnect(context) },
+    ) {
+        /** A capture in the gallery, which the caller may now read without a media permission. */
+        override fun share(caller: Caller, kept: Kept) {
+            // A network client's or web app's name is no package, though it could match one.
+            if (caller.shell || caller.network) return
+            try {
+                context.grantUriPermission(caller.packageName, Uri.parse(kept.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: SecurityException) {
+                // The app then needs its own permission to read photos and videos.
+            }
+        }
+    }
+
     fun routes(): Routes = Routes().apply {
-        answer(Methods.GLASSES_STATUS) { _, _ -> glassesStatus(known()) }
-        // Not before Visor has read its store: until then, no pair reads the same as none set up.
-        // The name and the product are read from the store, not from the state: a rename tells on its own.
-        stream(Topics.GLASSES_STATUS) { _, _ ->
-            combine(connection.state.filter { it.target != null || it.noGlasses }, lastSeen.seen, lastSeen.product) { state, _, _ ->
-                glassesStatus(state)
-            }.distinctUntilChanged()
-        }
-        answer(Methods.GLASSES_PAIRS) { _, _ -> pairsNow() }
-        stream(Topics.GLASSES_PAIRS) { _, _ ->
-            val active = combine(connection.pair, connection.state.map { it.link }) { pair, link -> pair to link }
-            combine(pairs.all, lastSeen.seen, looks.all, bands.all, active) { all, seen, looks, bands, (pair, link) ->
-                all.filterNot { it.demo }.map { kitPair(it, pair, link, seen[it.serial], looks[it.serial], bands) }
-            }.onStart { readPairs() }.distinctUntilChanged()
-        }
-        answer(Methods.GLASSES_SELECT) { _, selection -> select(selection.serial) }
+        answer(Methods.GLASSES_STATUS) { _, _ -> glasses.status(glasses.known()) }
+        stream(Topics.GLASSES_STATUS) { _, _ -> glasses.statusChanges() }
+        answer(Methods.GLASSES_PAIRS) { _, _ -> glasses.pairsNow() }
+        stream(Topics.GLASSES_PAIRS) { _, _ -> glasses.pairChanges() }
+        answer(Methods.GLASSES_SELECT) { _, selection -> glasses.select(selection.serial) }
         // Over Wi-Fi while the Live runs, over Bluetooth otherwise. On a Display the touchpad and the band come through
         // a toolkit session instead, which needs no toolkit app: the Display does not push their gestures on svc28.
         stream(Topics.GLASSES_INPUTS) { caller, request ->
@@ -170,30 +161,19 @@ class KitRoutes @Inject constructor(
                 .filter { wanted?.contains(it.source) ?: true }
         }
 
-        answer(Methods.CAMERA_PHOTO) { caller, request -> photo(caller, request.import) }
-        answer(Methods.CAMERA_VIDEO_START) { _, request ->
-            val kind = GlassesVideoKind.entries.firstOrNull { it.wire == request.kind.id }
-                ?: throw KitException(ErrorCode.INVALID_PARAMS, "The glasses film ${VideoKind.VIDEO} or ${VideoKind.HYPERLAPSE}, not ${request.kind}.")
-            ready()
-            if (!shutter.video(kind)) throw KitException(ErrorCode.TIMEOUT, "The glasses did not start the video.")
-        }
-        answer(Methods.CAMERA_VIDEO_STOP) { _, _ ->
-            ready()
-            if (!shutter.stop()) throw KitException(ErrorCode.TIMEOUT, "The glasses did not stop the video.")
-        }
+        answer(Methods.CAMERA_PHOTO) { caller, request -> glasses.photo(caller, request.import) }
+        answer(Methods.CAMERA_VIDEO_START) { _, request -> glasses.videoStart(request.kind) }
+        answer(Methods.CAMERA_VIDEO_STOP) { _, _ -> glasses.videoStop() }
 
         feed(Feeds.CAMERA_LIVE) { caller, config -> kitLive.watch(caller, config) }
         answer(Methods.CAMERA_LIVE_PHOTO) { caller, _ -> kitLive.photo(caller) }
 
-        answer(Methods.CAPTURES_LIST) { caller, _ ->
-            ready()
-            media.captures.value.filter { it.isNew && it.isMedia }.map { kitCapture(caller, it) }
-        }
-        answer(Methods.CAPTURES_IMPORT) { caller, request -> import(caller, request.id) }
-        stream(Topics.CAPTURES_AVAILABLE) { caller, _ -> available(caller) }
-        stream(Topics.CAPTURES_PROGRESS) { _, _ -> progress() }
-        stream(Topics.CAPTURES_IMPORTED) { caller, _ -> media.imported.mapNotNull { media.index.entries.value[it]?.let { kept -> kitCapture(caller, kept) } } }
-        stream(Topics.CAPTURES_FAILED) { _, _ -> failures() }
+        answer(Methods.CAPTURES_LIST) { caller, _ -> glasses.captures(caller) }
+        answer(Methods.CAPTURES_IMPORT) { caller, request -> glasses.import(caller, request.id) }
+        stream(Topics.CAPTURES_AVAILABLE) { caller, _ -> glasses.available(caller) }
+        stream(Topics.CAPTURES_PROGRESS) { _, _ -> glasses.progress() }
+        stream(Topics.CAPTURES_IMPORTED) { caller, _ -> glasses.imported(caller) }
+        stream(Topics.CAPTURES_FAILED) { _, _ -> glasses.failures() }
 
         answer(Methods.BAND_STATUS) { _, _ -> bandStatus(band.state.value) }
         // The Display reports the band it holds in its device state, so that changes the answer too.
@@ -261,7 +241,7 @@ class KitRoutes @Inject constructor(
             if (text.isEmpty() || text.length > SpeakRequest.MAX_LENGTH) {
                 throw KitException(ErrorCode.INVALID_PARAMS, "The text must hold 1 to ${SpeakRequest.MAX_LENGTH} characters.")
             }
-            ready()
+            glasses.ready()
             motion.say(text)
         }
         stream(Topics.ASSISTANT_TOOLS) { caller, offer -> tools.offer(caller.packageName, offer.tools, caller.uid == DesktopDoor.UID) }
@@ -277,7 +257,7 @@ class KitRoutes @Inject constructor(
 
         answer(Methods.RAW_SEND) { _, send ->
             requireRaw(send.service)
-            ready()
+            glasses.ready()
             val payload = try {
                 Base64.getDecoder().decode(send.payload)
             } catch (e: IllegalArgumentException) {
@@ -297,218 +277,6 @@ class KitRoutes @Inject constructor(
     private fun requireRaw(service: Int) {
         if (!developer.on.value) throw KitException(ErrorCode.UNSUPPORTED, "Raw access needs Developer mode on in Visor.")
         if (service in KEPT_SERVICES) throw KitException(ErrorCode.REFUSED, "Visor keeps service $service to itself.")
-    }
-
-    /** The state once Visor knows whether it has glasses: just after a start, its store is still being read. */
-    private suspend fun known(): GlassesState =
-        withTimeoutOrNull(READ_MS) { connection.state.first { it.target != null || it.noGlasses } } ?: connection.state.value
-
-    private fun glassesStatus(state: GlassesState): GlassesStatus {
-        val target = state.target ?: return GlassesStatus(paired = false, link = Link.DISCONNECTED)
-        val device = state.device
-        val battery = device?.battery
-        val product = productId(state.info?.build) ?: lastSeen.product.value
-        return GlassesStatus(
-            paired = true,
-            link = kitLink(state.link),
-            // The name Meta sells it under; the codename the glasses give only for a model with none known.
-            model = productName(product) ?: state.info?.model?.ifEmpty { null },
-            name = lastSeen.seen.value[target.serial]?.name,
-            serial = target.serial,
-            firmware = parseBuild(state.info?.build)?.firmware?.ifEmpty { null },
-            display = product?.let(::isDisplayProduct),
-            battery = battery?.percent?.toInt(),
-            charging = battery?.charging,
-            worn = device?.worn,
-            folded = device?.hinge?.let { it == HINGE_CLOSED },
-            recording = device?.camera?.let { it == CAMERA_VIDEO_STARTED },
-            caseBattery = device?.case?.takeIf { it.known && it.present }?.percent,
-            thermal = device?.thermal?.health?.takeIf { it != "UNKNOWN" }?.let { ThermalLevel(it.lowercase()) },
-            throttling = device?.thermal?.throttling,
-        )
-    }
-
-    // Visor reads its pairs from the identity store when its home first asks; after a fresh start, the kit asks.
-    private suspend fun readPairs() {
-        if (pairs.stored.value != null) return
-        pairs.refresh()
-        withTimeoutOrNull(READ_MS) { pairs.stored.first { it != null } }
-    }
-
-    private suspend fun pairsNow(): List<GlassesPair> {
-        readPairs()
-        val pair = connection.pair.value
-        val link = connection.state.value.link
-        return pairs.all.value.filterNot { it.demo }.map {
-            kitPair(it, pair, link, lastSeen.seen.value[it.serial], looks.all.value[it.serial], bands.all.value)
-        }
-    }
-
-    private fun kitPair(pair: KnownPair, active: String?, link: LinkState, seen: PairSeen?, look: MetaLook?, bands: List<BandRecord>) = GlassesPair(
-        serial = pair.serial,
-        name = seen?.name,
-        active = pair.serial == active,
-        link = if (pair.serial == active) kitLink(link) else Link.DISCONNECTED,
-        product = seen?.product,
-        display = seen?.product?.let(::isDisplayProduct),
-        look = look?.let { GlassesLook(it.style, it.styleName, it.color, it.colorName, it.lens, it.lensName, it.size) },
-        battery = seen?.glasses,
-        caseBattery = seen?.case,
-        lastSeen = seen?.at?.takeIf { it > 0 },
-        band = bands.firstOrNull { it.glasses == pair.serial }?.serial,
-    )
-
-    /** Makes [serial] the active pair, as the person's pick on the home does, and answers once Visor has switched. */
-    private suspend fun select(serial: String): GlassesPair {
-        readPairs()
-        if (pairs.all.value.none { it.serial == serial && !it.demo }) {
-            throw KitException(ErrorCode.INVALID_PARAMS, "Visor has no pair $serial set up.", reason = "not_found")
-        }
-        if (serial != connection.pair.value) {
-            if (live.usingWifi || media.importing.value) throw KitException(ErrorCode.BUSY, "A Live view or an import holds the glasses.")
-            pairs.connect(serial)
-            withTimeoutOrNull(SWITCH_MS) { connection.pair.first { it == serial } }
-                ?: throw KitException(ErrorCode.TIMEOUT, "Visor did not switch to $serial.")
-        }
-        return pairsNow().first { it.serial == serial }
-    }
-
-    private fun kitInput(input: GlassesTouch): GlassesInput {
-        val source = when (input.source) {
-            "captouch" -> InputSource.TOUCHPAD
-            "capture_button" -> InputSource.CAPTURE_BUTTON
-            else -> InputSource.ACTION_BUTTON
-        }
-        val action = when (input.action) {
-            "SINGLE_TAP" -> InputAction.TAP
-            "PRESENCE_TOUCHED" -> InputAction.TOUCH
-            "PRESENCE_CLEAR", "SHORT_PRESS_UP" -> InputAction.RELEASE
-            "SHORT_PRESS_DOWN" -> InputAction.PRESS
-            "LONG_PRESS_UP" -> InputAction.LONG_RELEASE
-            "VERY_VERY_LONG_PRESS_UP" -> InputAction("very_very_long_release")
-            else -> InputAction(input.action.lowercase())
-        }
-        return GlassesInput(source, action, System.currentTimeMillis())
-    }
-
-    private fun kitLink(link: LinkState) = when (link) {
-        LinkState.READY -> Link.CONNECTED
-        LinkState.DISCONNECTED, LinkState.LOST -> Link.DISCONNECTED
-        else -> Link.CONNECTING
-    }
-
-    /** Waits for the glasses when they are not connected, as Developer mode's intents do; not for long. */
-    private suspend fun ready() {
-        if (connection.state.value.link == LinkState.READY) return
-        runCatching { GlassesService.reconnect(context) }
-        withTimeoutOrNull(WAKE_MS) { connection.state.first { it.link == LinkState.READY } }
-            ?: throw KitException(ErrorCode.NOT_CONNECTED, "The glasses are not connected.")
-    }
-
-    private suspend fun photo(caller: Caller, import: Boolean): Capture {
-        ready()
-        if (connection.state.value.device?.camera == CAMERA_VIDEO_STARTED) throw KitException(ErrorCode.BUSY, "The glasses are recording a video.")
-        val known = media.captures.value.mapTo(HashSet()) { it.handle }
-        val taken = coroutineScope {
-            // Watching before the shutter, so a quick photo is not missed.
-            val listed = async(start = CoroutineStart.UNDISPATCHED) {
-                media.captures.map { list -> list.firstOrNull { it.handle !in known && it.isMedia } }.filterNotNull().first()
-            }
-            if (!shutter.photo()) {
-                listed.cancel()
-                throw KitException(ErrorCode.TIMEOUT, "The glasses did not take the photo.")
-            }
-            withTimeoutOrNull(LIST_MS) { listed.await() } ?: run {
-                listed.cancel()
-                throw KitException(ErrorCode.TIMEOUT, "The photo did not show up on the glasses.")
-            }
-        }
-        return if (import) import(caller, taken.handle) else kitCapture(caller, taken)
-    }
-
-    private suspend fun import(caller: Caller, id: String): Capture {
-        val kept = media.index.entries.value[id]
-        val listed = media.captures.value.firstOrNull { it.handle == id }
-        if (kept != null && listed?.isNew != true) return kitCapture(caller, kept)
-        ready()
-        val capture = listed ?: run {
-            // Just connected, or just taken: the list may not have it yet.
-            media.refresh()
-            withTimeoutOrNull(LIST_MS) { media.captures.map { list -> list.firstOrNull { it.handle == id } }.filterNotNull().first() }
-        }
-        if (capture == null || !capture.isMedia) throw KitException(ErrorCode.FAILED, "The glasses have no capture $id.", reason = "not_found")
-        val done = withTimeoutOrNull(IMPORT_MS) {
-            coroutineScope {
-                val imported = async(start = CoroutineStart.UNDISPATCHED) { media.imported.first { it == id } }
-                val failed = async(start = CoroutineStart.UNDISPATCHED) { media.problem.filterNotNull().first { id in it.handles } }
-                media.import(listOf(capture))
-                select {
-                    imported.onAwait { null }
-                    failed.onAwait { it }
-                }.also {
-                    imported.cancel()
-                    failed.cancel()
-                }
-            }?.let { problem -> throw KitException(ErrorCode.FAILED, "The import of $id failed.", reason = problem.kind.name.lowercase()) }
-            media.index.entries.value[id]
-        } ?: throw KitException(ErrorCode.TIMEOUT, "The import of $id did not finish in time.")
-        return kitCapture(caller, done)
-    }
-
-    private fun available(caller: Caller): Flow<Capture> = flow {
-        val told = HashSet<String>()
-        media.captures.collect { list ->
-            for (capture in list) if (capture.isNew && capture.isMedia && told.add(capture.handle)) emit(kitCapture(caller, capture))
-        }
-    }
-
-    private fun progress(): Flow<CaptureProgress> = flow {
-        val shown = HashMap<String, Int>()
-        media.transfers.collect { transfers ->
-            for (t in transfers) {
-                // The photo or the video itself; the pieces that come with it are small.
-                val capture = media.captures.value.firstOrNull { it.main?.id == t.uuid } ?: continue
-                val percent = if (t.size > 0) (t.received * 100 / t.size).toInt() else 0
-                if (shown.put(capture.handle, percent) != percent) emit(CaptureProgress(capture.handle, t.received, t.size))
-            }
-        }
-    }
-
-    private fun failures(): Flow<CaptureFailure> = flow {
-        val told = HashSet<String>()
-        media.problem.collect { problem ->
-            // Each import starts without a problem: what fails in it is new.
-            if (problem == null) return@collect told.clear()
-            for (handle in problem.handles) {
-                if (!told.add(handle)) continue
-                val failure = Failure(ErrorCode.FAILED, "The import of $handle failed.", reason = problem.kind.name.lowercase())
-                emit(CaptureFailure(handle, failure))
-            }
-        }
-    }
-
-    private fun kitCapture(caller: Caller, capture: GlassesCapture): Capture =
-        media.index.entries.value[capture.handle]?.takeUnless { capture.isNew }?.let { kitCapture(caller, it) }
-            ?: Capture(capture.handle, kitType(capture.type), capture.takenAtMillis, capture.main?.size)
-
-    /** A capture in the gallery, which the caller may now read without a media permission. */
-    private fun kitCapture(caller: Caller, kept: Kept): Capture {
-        // A network client's or web app's name is no package, though it could match one.
-        if (!caller.shell && !caller.network) {
-            try {
-                context.grantUriPermission(caller.packageName, Uri.parse(kept.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (e: SecurityException) {
-                // The app then needs its own permission to read photos and videos.
-            }
-        }
-        return Capture(kept.handle, kitType(kept.type), kept.takenAt, uri = kept.uri)
-    }
-
-    private fun kitType(type: GlassesCaptureType) = when (type) {
-        GlassesCaptureType.PHOTO -> CaptureType.PHOTO
-        GlassesCaptureType.LIVE -> CaptureType.LIVE
-        GlassesCaptureType.VIDEO -> CaptureType.VIDEO
-        GlassesCaptureType.OTHER -> CaptureType("other")
     }
 
     private fun paired(): Boolean = bands.forGlasses(connection.pair.value) != null
@@ -681,12 +449,8 @@ class KitRoutes @Inject constructor(
         // A raw message there can lock the pair out: identity and ownership (36), the link's authentication (54
         // AirShield, 79 constellation), and firmware updates (29).
         val KEPT_SERVICES = setOf(ServiceId.IDENTITY.value, 54, 79, 29)
-        const val WAKE_MS = 20_000L
-        const val SWITCH_MS = 5_000L
         const val READ_MS = 3_000L
         const val ANSWER_MS = 8_000L
-        const val LIST_MS = 15_000L
-        const val IMPORT_MS = 10 * 60_000L
 
         // EmgImu$GestureEvent's action and derived action, as Band.Gesture documents them.
         val SESSION_INPUTS = mapOf(

@@ -10,6 +10,8 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import com.macedonga.visor.BuildConfig
+import com.macedonga.visor.computers.ComputerDoor
+import com.macedonga.visor.computers.Computers
 import com.macedonga.visor.core.link.Changed
 import com.macedonga.visor.core.link.HomeState
 import com.macedonga.visor.core.link.Link
@@ -62,7 +64,7 @@ class DesktopDoor @Inject constructor(
     private val home: DesktopHome,
     private val pins: Pins,
     private val log: EventLog,
-) {
+) : ComputerDoor {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val store = LinkStore(File(context.filesDir, "link"))
     private val server = LinkServer(
@@ -75,11 +77,9 @@ class DesktopDoor @Inject constructor(
         app = BuildConfig.VERSION_NAME, name = ::phoneName, log = { log.add("Computers: $it") }, poses = true,
     )
 
-    /** The linked computers. */
-    val computers: StateFlow<List<Peer>> = store.peers
+    override val computers: StateFlow<List<Peer>> = store.peers
 
-    // For a computer's diagnostics file: this phone, and the event log's lines about the glasses' link, their media
-    // and settings, and this door. A line about anything else stays here: what the assistant heard, a call, a message.
+    // For a computer's diagnostics file: this phone, and the event log's lines it may read.
     private fun report() = PhoneReport(
         facts = mapOf(
             "app" to "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})" + if (BuildConfig.DEBUG) " debug" else "",
@@ -87,47 +87,30 @@ class DesktopDoor @Inject constructor(
             "device" to "${Build.MANUFACTURER} ${Build.MODEL}",
             "computers" to "${store.peers.value.size} linked, ${connected.value.size} connected",
         ),
-        lines = log.lines.value.filter { line -> REPORTED.any { line.startsWith(it, STAMP) } }.takeLast(REPORT_LINES),
+        lines = Computers.reported(log.lines.value),
     )
 
-    /** The ids of the ones connected now. */
-    val connected: StateFlow<Set<String>> = server.connected
+    override val connected: StateFlow<Set<String>> = server.connected
 
     /**
      * What the assistant's model is told about the computers while none can be asked: nothing while one offers its
      * tools. [offering] names the ones that do.
      */
-    fun note(offering: Set<String>): String {
-        val linked = store.peers.value
-        val here = linked.filter { it.id in connected.value }
-        fun named(peers: List<Peer>, between: String) = peers.joinToString(between) { it.name }
-        return when {
-            linked.isEmpty() -> " No computer is connected to Visor. If the wearer asks for something on a computer, say that none is connected."
-            here.isEmpty() -> " The wearer's computer ${named(linked, " or ")} is not connected now: it is off, asleep, on another network, or " +
-                "Visor is closed on it. If they ask for something on it, say so briefly."
-            here.none { it.name in offering } -> " The wearer's computer ${named(here, " and ")} is connected but offers the assistant nothing: " +
-                "the assistant may be switched off in Visor's preferences on it. If they ask for something on it, say so briefly."
-            else -> ""
-        }
-    }
+    fun note(offering: Set<String>): String = Computers.note(store.peers.value, connected.value, offering)
 
-    /** A computer that just linked. */
-    val linked: SharedFlow<Peer> = server.linked
+    override val linked: SharedFlow<Peer> = server.linked
 
     private val _asked = MutableStateFlow<LinkCode?>(null)
 
-    /** A code that was read, until the person says whether to link its computer. */
-    val asked: StateFlow<LinkCode?> = _asked.asStateFlow()
+    override val asked: StateFlow<LinkCode?> = _asked.asStateFlow()
 
-    /** True while the phone waits for the computer whose code it read. */
-    val waiting: StateFlow<Boolean> = MutableStateFlow(false).also { waiting ->
+    override val waiting: StateFlow<Boolean> = MutableStateFlow(false).also { waiting ->
         scope.launch { server.offer.map { it != null }.collect { waiting.value = it } }
     }
 
     private val _blocked = MutableStateFlow(false)
 
-    /** The door's port is taken by something else on the phone. */
-    val blocked: StateFlow<Boolean> = _blocked.asStateFlow()
+    override val blocked: StateFlow<Boolean> = _blocked.asStateFlow()
 
     private val nsd = context.getSystemService(NsdManager::class.java)
     private var announced: NsdManager.RegistrationListener? = null
@@ -176,25 +159,23 @@ class DesktopDoor @Inject constructor(
         scope.launch { server.following.collect { StagePose.listener = if (it) server::pose else null } }
     }
 
-    /** Takes a scanned code or an opened link. False when it is not a computer's code. */
-    fun read(text: String): Boolean {
+    override fun read(text: String): Boolean {
         _asked.value = LinkCode.parse(text) ?: return false
         return true
     }
 
-    /** The person said yes to [code]: its computer may link for the next two minutes. */
-    fun accept(code: LinkCode) {
+    override fun accept(code: LinkCode) {
         _asked.value = null
         server.offer(code)
     }
 
-    fun decline() {
+    override fun decline() {
         _asked.value = null
     }
 
-    fun stopWaiting() = server.withdraw()
+    override fun stopWaiting() = server.withdraw()
 
-    fun unlink(id: String) {
+    override fun unlink(id: String) {
         store.dismiss(id)
         server.drop(id)
     }
@@ -253,25 +234,13 @@ class DesktopDoor @Inject constructor(
 
     companion object {
         /** The uid a linked computer's calls carry, next to the network door's -1 and a web app's -2. */
-        const val UID = -3
+        const val UID = Computers.UID
 
         // No file takes longer; a lock that outlives a broken transfer ends here.
         private const val MOVING_LIMIT_MS = 60 * 60_000L
         private const val REOPEN_MS = 20_000L
 
-        // A line of the event log opens with its time, "12:34:56.789  ", and then says what it is about.
-        private const val STAMP = 14
-        private const val REPORT_LINES = 1000
-        private val REPORTED = listOf(
-            "Computers: ", "Kit: ", "Glasses: ", "Glasses build: ", "No glasses", "Link: ", "Link handshake: ", "Reason: ", "Connect failed: ",
-            "Verdict: ", "Device status", "Hinge: ", "Charging: ", "Power: ", "Warning: ", "LE: ", "Wi-Fi link: ", "Media: ", "Albums: ",
-            "Pictures: ", "Fetch: ", "Settings: ", "Live: ", "Capture: ", "Camera: ",
-        )
-
-        /**
-         * What a linked computer may do: see the glasses, switch pairs, bring captures over, change settings, and
-         * offer the assistant its tools.
-         */
-        val SCOPES: Set<Scope> = setOf(Scope.STATE, Scope.PAIRS, Scope.CAMERA, Scope.SETTINGS, Scope.ASSISTANT)
+        /** What a linked computer may do. */
+        val SCOPES: Set<Scope> = Computers.SCOPES
     }
 }

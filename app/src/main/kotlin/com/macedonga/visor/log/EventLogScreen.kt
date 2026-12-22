@@ -55,62 +55,25 @@ private val FILE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")
 @HiltViewModel
 class EventLogViewModel @Inject constructor(val log: EventLog) : ViewModel()
 
-/** The log as one card of lines, opened at the end: what matters is what just happened. */
+/** The log's page over this app's log, with Android's save window and share sheet. */
 @Composable
 fun EventLogScreen(model: EventLogViewModel = hiltViewModel()) {
     val context = LocalContext.current
-    val lines by model.log.lines.collectAsStateWithLifecycle()
-    val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    var clearing by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (lines.isNotEmpty()) list.scrollToItem(lines.size + 1) }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) scope.launch {
             runCatching { save(context, uri, model.log.text()) }.onFailure { model.log.add("Could not save the log: ${it.message}") }
         }
     }
-
-    SettingsPage(
-        stringResource(R.string.settings_event_log),
-        light = 0.3f,
-        list = list,
-        actions = {
-            RoundIcon(VisorIcons.Download, stringResource(R.string.event_log_save), { create.launch("visor-log-${LocalDateTime.now().format(FILE_TIME)}.txt") })
-            RoundIcon(VisorIcons.Share, stringResource(R.string.event_log_share), {
-                scope.launch {
-                    runCatching { share(context, model.log.text()) }.onFailure { model.log.add("Could not share the log: ${it.message}") }
-                }
-            })
-            RoundIcon(VisorIcons.Trash, stringResource(R.string.event_log_clear), { clearing = true })
-        },
-        sheet = {
-            if (clearing) {
-                ConfirmSheet(
-                    stringResource(R.string.event_log_clear_title), null, stringResource(R.string.event_log_clear),
-                    onConfirm = { model.log.clear() },
-                    onDismiss = { clearing = false },
-                )
+    EventLogPage(
+        model.log,
+        onSave = { create.launch("visor-log-${LocalDateTime.now().format(FILE_TIME)}.txt") },
+        onShare = {
+            scope.launch {
+                runCatching { share(context, model.log.text()) }.onFailure { model.log.add("Could not share the log: ${it.message}") }
             }
         },
-    ) {
-        if (lines.isEmpty()) item(key = "empty") { Footnote(stringResource(R.string.event_log_empty)) }
-        // Keyed by place: the same line can come twice.
-        cardItems(lines.withIndex().toList(), { it.index }) { LogRow(it.value) }
-    }
-}
-
-/** `HH:mm:ss.SSS  what happened`: the time in the margin, a failure in the signal colour. */
-@Composable
-private fun LogRow(line: String) {
-    val colors = Visor.colors
-    val time = line.substringBefore("  ", "")
-    val text = line.substringAfter("  ", line)
-    val failed = text.startsWith("Warning") || text.contains("failed", ignoreCase = true) || text.contains("crashed")
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text(time.dropLast(4), style = MONO, color = colors.textTertiary, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 56.dp).padding(top = 3.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text, style = Visor.type.label, color = if (failed) colors.signal else colors.textPrimary)
-    }
+    )
 }
 
 /** What the log came from: the first line of the file. */

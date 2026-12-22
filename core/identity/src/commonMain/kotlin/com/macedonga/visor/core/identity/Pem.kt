@@ -37,7 +37,7 @@ internal fun sec1Scalar(der: ByteArray): ByteArray = try {
 }
 
 /** The private scalar out of a PKCS#8 `PrivateKeyInfo` holding a P-256 key, RFC 5208 and RFC 5915. */
-internal fun pkcs8Scalar(der: ByteArray): ByteArray = try {
+fun pkcs8Scalar(der: ByteArray): ByteArray = try {
     val info = DerReader(DerReader(der).read(DerReader.SEQUENCE))
     info.read(DerReader.INTEGER)                          // version, 0
     val algorithm = info.read(DerReader.SEQUENCE)
@@ -46,6 +46,18 @@ internal fun pkcs8Scalar(der: ByteArray): ByteArray = try {
 } catch (error: DerException) {
     throw CredentialsException("the owner key is not in the expected format", error)
 }
+
+/** A P-256 private [scalar] as a PKCS#8 `PrivateKeyInfo`, without its public half, which a reader works out. */
+fun pkcs8OfScalar(scalar: ByteArray): ByteArray {
+    require(scalar.size == 32) { "a P-256 scalar is 32 bytes" }
+    return PKCS8_P256 + scalar
+}
+
+// SEQUENCE { 0, SEQUENCE { ecPublicKey, prime256v1 }, OCTET STRING { SEQUENCE { 1, OCTET STRING (32 bytes) } } }
+private val PKCS8_P256 = byteArrayOf(
+    0x30, 0x41, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07, 0x2A, 0x86.toByte(), 0x48, 0xCE.toByte(), 0x3D, 0x02, 0x01,
+    0x06, 0x08, 0x2A, 0x86.toByte(), 0x48, 0xCE.toByte(), 0x3D, 0x03, 0x01, 0x07, 0x04, 0x27, 0x30, 0x25, 0x02, 0x01, 0x01, 0x04, 0x20,
+)
 
 /** The OID 1.2.840.10045.3.1.7, as its DER contents. */
 private val PRIME256V1 = byteArrayOf(0x2A, 0x86.toByte(), 0x48, 0xCE.toByte(), 0x3D, 0x03, 0x01, 0x07)

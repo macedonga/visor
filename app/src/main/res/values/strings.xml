@@ -758,6 +758,7 @@
     <string name="access_calendar_why">So Meta AI can tell you what is on your calendar.</string>
     <string name="access_location_always">Location, all the time</string>
     <string name="access_location_always_why">So the place is noted even with Visor closed. Choose “Allow all the time”.</string>
+    <string name="access_location_always_why_iphone">So the place is noted even with Visor closed. Choose “Always”.</string>
     <string name="access_wifi">Nearby Wi-Fi</string>
     <string name="access_wifi_why">For imports and the live view over Wi-Fi Direct.</string>
     <string name="access_companion">Companion device</string>
@@ -851,6 +852,7 @@
     <string name="backup_keys_warn_title">Include keys and accounts?</string>
     <string name="backup_keys_warn_intro">This backup will be encrypted with a passphrase you choose and will contain:</string>
     <string name="backup_keys_warn_items">Glasses, Neural Band and toolkit private keys\nMeta login session\nAI &amp; Live AI API keys, cloud voice key and ChatGPT sign-in\nMCP integration credentials and OAuth tokens\nRTMP stream key, Live Wi-Fi password, Spotify credentials and Developer / VDK tokens</string>
+    <string name="backup_keys_warn_iphone">Glasses, Neural Band and toolkit private keys\nMeta login session\nAI &amp; Live AI API keys, cloud voice key and ChatGPT sign-in\nMCP integration credentials and OAuth tokens\nRTMP stream key</string>
     <string name="backup_keys_warn_risk">Anyone with the file and passphrase can control your glasses and use these accounts. Keep the file safe and delete it after moving to another phone.</string>
     <string name="backup_keys_warn_confirm">Include keys</string>
     <string name="backup_encrypt_title">Encrypt backup</string>
@@ -885,6 +887,7 @@
     <string name="about_report">Report a problem</string>
     <string name="about_discuss">Start a discussion</string>
     <string name="about_star">Leave a star</string>
+    <string name="about_privacy">Privacy policy</string>
     <string name="star_title">Enjoying Visor?</string>
     <string name="star_ok">Star on GitHub</string>
     <string name="star_no">Later</string>
@@ -902,6 +905,7 @@
     <string name="event_log_empty">Nothing has happened yet</string>
     <string name="event_log_bug_report">Get a bug report from the glasses</string>
     <string name="bug_report_asked">Bug report on its way to Download/Visor</string>
+    <string name="bug_report_asked_share">Bug report on its way. The share sheet opens when it arrives.</string>
 
     <!-- Onboarding -->
     <string name="onboard_begin">Begin</string>
@@ -946,6 +950,22 @@
     <string name="onboard_choose_again">Choose again</string>
     <string name="onboard_bond_refused">The pairing was refused. Put them in pairing mode again.</string>
     <string name="onboard_bond_no_answer">The glasses did not answer the pairing.</string>
+    <string name="onboard_confirm_iphone">If the iPhone asks to pair, tap Pair. It shows no code.</string>
+    <string name="onboard_bond_unanswered">The pairing request was not answered.</string>
+    <string name="switches_title">Notifications, texts and contacts</string>
+    <string name="switches_open">In Settings, open Bluetooth.</string>
+    <string name="switches_find">Tap ⓘ next to the glasses.</string>
+    <string name="switches_on">Turn on Show Notifications and Sync Contacts.</string>
+    <string name="switches_on_display">Turn on Show Notifications, Sync Contacts and Share System Notifications.</string>
+    <string name="switches_settings">Open Settings</string>
+    <string name="switch_texts">Show Notifications</string>
+    <string name="switch_contacts">Sync Contacts</string>
+    <string name="switch_notifications">Share System Notifications</string>
+    <string name="profile_connected">Connected</string>
+    <string name="profile_connecting">Connecting…</string>
+    <string name="profile_off">Not connected</string>
+    <string name="forget_phone_title">Forget them on the iPhone too</string>
+    <string name="forget_phone_text">In Settings, open Bluetooth, tap ⓘ next to the glasses, then Forget This Device.</string>
     <string name="onboard_step_meta">Asking Meta</string>
     <string name="onboard_step_connect">Reaching the glasses</string>
     <string name="onboard_step_finish">Saving this phone on the glasses</string>
@@ -1297,4 +1317,6 @@
     <string name="toolkit_ready_sub">Apps can use your glasses\' screen and motion now.</string>
     <string name="app_language">App language</string>
     <string name="app_language_system">Phone\'s language</string>
+    <string name="a11y_video_position">Playback position</string>
+    <string name="a11y_time_of">%1$s of %2$s</string>
 </resources>

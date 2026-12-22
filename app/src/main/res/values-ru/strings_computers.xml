@@ -21,4 +21,7 @@
     <string name="computers_network_denied">Visor нужна локальная сеть, чтобы связаться с компьютером.</string>
     <string name="computers_port_taken">Другое приложение на телефоне использует порт 7334.</string>
     <string name="search_words_computers">computer,desktop,pc,mac,windows,linux,laptop,qr,code,link,компьютер,код,подключить</string>
+    <!-- What iOS shows when it asks for the camera and the local network. -->
+    <string name="computers_camera_why">Чтобы прочитать код, который показывает компьютер при подключении.</string>
+    <string name="computers_network_why">Visor получает фото и видео с ваших очков по Wi-Fi и даёт подключённым компьютерам связаться с ним.</string>
 </resources>

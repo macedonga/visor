@@ -1,5 +1,6 @@
 package com.macedonga.visor.desktop.stage
 
+import com.macedonga.visor.core.design.stage.Model
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.skia.Image

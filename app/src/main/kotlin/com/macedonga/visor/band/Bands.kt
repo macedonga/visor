@@ -15,29 +15,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A Neural Band this phone owns: where it is, the key its lease hints name, the Display it goes with, and its own owner key. */
-data class BandRecord(val serial: String, val address: String, val publicKey: ByteArray?, val glasses: String?, val key: ByteArray? = null) {
-    override fun equals(other: Any?): Boolean =
-        other is BandRecord && serial == other.serial && address == other.address && glasses == other.glasses &&
-            publicKey.contentEquals(other.publicKey) && key.contentEquals(other.key)
-
-    override fun hashCode(): Int = serial.hashCode()
-}
-
-/** The bands set up here, kept apart from the glasses' identity store so the home never takes one for a pair. */
+/** The bands set up here, in bands.json with their owner keys sealed by the Keystore. */
 @Singleton
-class Bands @Inject constructor(@ApplicationContext context: Context) {
+class Bands @Inject constructor(@ApplicationContext context: Context) : BandBook {
     private val file = File(context.filesDir, "bands.json")
     private val sealer = KeystoreSealer(alias = "visor.band")
     // Set when bands.json exists but cannot be read; the next write keeps it aside as bands.json.bad first.
     private var unreadable = false
     private val _all = MutableStateFlow(read())
-    val all: StateFlow<List<BandRecord>> = _all.asStateFlow()
+    override val all: StateFlow<List<BandRecord>> = _all.asStateFlow()
 
-    fun forGlasses(serial: String?): BandRecord? = serial?.let { s -> _all.value.firstOrNull { it.glasses == s } }
+    override fun forGlasses(serial: String?): BandRecord? = serial?.let { s -> _all.value.firstOrNull { it.glasses == s } }
 
     @Synchronized
-    fun save(band: BandRecord) {
+    override fun save(band: BandRecord) {
         // One band per Display.
         _all.value = _all.value.filter { it.serial != band.serial && (band.glasses == null || it.glasses != band.glasses) } + band
         write()

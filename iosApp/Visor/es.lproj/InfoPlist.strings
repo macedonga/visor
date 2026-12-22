@@ -1,0 +1,10 @@
+"NSBluetoothAlwaysUsageDescription" = "Visor se comunica con tus gafas por Bluetooth.";
+"NSLocalNetworkUsageDescription" = "Visor trae las fotos y los vídeos de tus gafas por Wi-Fi y deja que los ordenadores que vincules se conecten a él.";
+"NSPhotoLibraryAddUsageDescription" = "Visor guarda en Fotos las fotos y los vídeos de tus gafas.";
+"NSMicrophoneUsageDescription" = "Para las preguntas de seguimiento y Live AI.";
+"NSSpeechRecognitionUsageDescription" = "Para entender las preguntas de seguimiento, Live AI y lo que le dices a Meta AI.";
+"NSContactsUsageDescription" = "Para que las gafas digan de quién es un mensaje y Meta AI pueda llamar o escribir a las personas que nombres.";
+"NSCalendarsFullAccessUsageDescription" = "Para que Meta AI te diga qué tienes en el calendario.";
+"NSLocationWhenInUseUsageDescription" = "Para anotar dónde hicieron las gafas cada foto y para que Meta AI pueda responder preguntas sobre dónde estás.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Para anotar el lugar aunque Visor esté cerrado.";
+"NSCameraUsageDescription" = "Para leer el código que muestra tu ordenador al vincularlo.";

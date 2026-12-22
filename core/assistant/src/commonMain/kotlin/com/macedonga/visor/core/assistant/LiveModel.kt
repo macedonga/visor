@@ -1,0 +1,46 @@
+package com.macedonga.visor.core.assistant
+
+import com.macedonga.visor.core.assistant.mcp.ToolAction
+
+/** A live audio-to-audio model's session: the microphone in, the model's voice out through a [LivePlayout]. */
+internal interface LiveSession {
+    /** Opens the session and waits for its handshake. Throws when none comes. */
+    suspend fun start()
+
+    /** 16 kHz mono PCM from the glasses' microphone. */
+    fun hearPcm16k(samples: ShortArray)
+    fun close()
+}
+
+/** Playout and diary sink for a [LiveSession]. */
+internal interface LivePlayout {
+    fun recordTurn(
+        turnId: String,
+        startedAt: Long,
+        question: String,
+        answer: String,
+        photo: ByteArray?,
+        remembered: List<String>,
+        actions: List<ToolAction>,
+    )
+
+    fun pushAudio(turnId: String, samples: ShortArray, rate: Int, question: String, answer: String)
+
+    fun finishAudio(turnId: String)
+
+    suspend fun awaitAudioIdle()
+
+    val isSpeaking: Boolean
+
+    fun interrupt()
+
+    fun note(text: String)
+}
+
+internal enum class LiveProtocol { GEMINI, OPENAI_GPT_LIVE, OPENAI_REALTIME }
+
+internal fun liveProtocolFor(provider: Provider, model: String): LiveProtocol = when {
+    provider == Provider.GEMINI -> LiveProtocol.GEMINI
+    model.trim().lowercase().startsWith("gpt-live") -> LiveProtocol.OPENAI_GPT_LIVE
+    else -> LiveProtocol.OPENAI_REALTIME
+}

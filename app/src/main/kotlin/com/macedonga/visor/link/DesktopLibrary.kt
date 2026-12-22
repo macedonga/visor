@@ -5,12 +5,12 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.util.Size
+import com.macedonga.visor.computers.libraryItem
+import com.macedonga.visor.computers.partMime
 import com.macedonga.visor.core.link.Library
 import com.macedonga.visor.core.link.LibraryFile
 import com.macedonga.visor.core.link.LibraryItem
-import com.macedonga.visor.core.link.LibraryPart
 import com.macedonga.visor.core.media.Assembly
-import com.macedonga.visor.core.media.CaptureType
 import com.macedonga.visor.core.media.MediaImport
 import com.macedonga.visor.gallery.GalleryItem
 import com.macedonga.visor.gallery.GalleryModel
@@ -76,7 +76,7 @@ class DesktopLibrary @Inject constructor(
     override suspend fun thumb(key: String, px: Int): ByteArray? = withContext(Dispatchers.IO) {
         runCatching {
             val item = entry(key)?.item ?: return@runCatching null
-            val bitmap = item.phone?.let { context.contentResolver.loadThumbnail(it.uri, Size(px, px), null) }
+            val bitmap = item.phone?.let { context.contentResolver.loadThumbnail(Uri.parse(it.uri), Size(px, px), null) }
                 ?: item.capture?.preview?.let { media.previews.value[it.id] }?.let { decodePreview(it, px) }
                 ?: return@runCatching null
             try {
@@ -93,7 +93,7 @@ class DesktopLibrary @Inject constructor(
         val wanted = entry.described.parts.firstOrNull { it.name == part } ?: return null
         val item = entry.item
         if (part == Library.MAIN) {
-            val uri = item.phone?.uri ?: return null
+            val uri = item.phone?.uri?.let(Uri::parse) ?: return null
             // The door sends exactly the stream's bytes, so the size is the descriptor's, not MediaStore's.
             val size = phoneLength(uri).takeIf { it >= 0 } ?: wanted.size
             return LibraryFile(wanted.file, entry.described.mime, size, item.takenAt) {
@@ -112,38 +112,10 @@ class DesktopLibrary @Inject constructor(
         .drop(1)
         .sample(CHANGE_MS)
 
-    private fun describe(item: GalleryItem): LibraryItem {
-        val phone = item.phone
-        val video = item.type == CaptureType.VIDEO
-        val planned = "Visor_" + STAMP.format(Instant.ofEpochMilli(item.takenAt).atZone(ZoneId.systemDefault())) +
-            (if (video) ".mp4" else ".jpg")
-        val name = phone?.name?.takeIf { it.isNotEmpty() } ?: planned
-        val base = name.substringBeforeLast('.')
-        val originals = item.kept?.handle?.let { media.index.originals(it) }
-        val saved = ORIGINALS.mapNotNull { part ->
-            val file = originals?.let { File(it, rawName(part)) }?.takeIf { it.isFile } ?: return@mapNotNull null
-            LibraryPart(part, base + savedExtension(part), file.length())
+    private fun describe(item: GalleryItem): LibraryItem =
+        libraryItem(item, STAMP.format(Instant.ofEpochMilli(item.takenAt).atZone(ZoneId.systemDefault()))) { handle, part ->
+            File(media.index.originals(handle), rawName(part)).takeIf { it.isFile }?.length()
         }
-        return LibraryItem(
-            key = item.key,
-            type = when (item.type) {
-                CaptureType.VIDEO -> LibraryItem.VIDEO
-                CaptureType.LIVE -> LibraryItem.LIVE
-                else -> LibraryItem.PHOTO
-            },
-            time = item.takenAt,
-            name = name,
-            mime = mimeOf(name, video),
-            size = phone?.size ?: 0,
-            width = phone?.width ?: 0,
-            height = phone?.height ?: 0,
-            durationMs = phone?.durationMs ?: 0,
-            capture = item.capture?.handle,
-            onPhone = phone != null,
-            favorite = item.favorite,
-            parts = listOfNotNull(phone?.let { LibraryPart(Library.MAIN, name, it.size) }) + saved,
-        )
-    }
 
     /** The size the descriptor reports, or -1 when it does not know. */
     private fun phoneLength(uri: Uri): Long = runCatching {
@@ -164,32 +136,10 @@ class DesktopLibrary @Inject constructor(
         else -> MOTION
     }
 
-    /** The name a kept original is saved under, beside the photo's own base name. */
-    private fun savedExtension(part: String): String = when (part) {
-        Library.STILL -> ".heic"
-        Library.IMU -> ".imu"
-        Library.FRAMES -> ".frames"
-        else -> ".motion.mp4"
-    }
-
-    private fun partMime(part: String): String = when (part) {
-        Library.STILL -> "image/heic"
-        Library.MOTION -> "video/mp4"
-        else -> "application/octet-stream"
-    }
-
-    private fun mimeOf(name: String, video: Boolean): String = when (name.substringAfterLast('.', "").lowercase()) {
-        "heic" -> "image/heic"
-        "mp4" -> "video/mp4"
-        "jpg", "jpeg" -> "image/jpeg"
-        else -> if (video) "video/mp4" else "image/jpeg"
-    }
-
     companion object {
         private const val CHANGE_MS = 300L
         private const val JPEG_QUALITY = 85
         private const val MOTION = "motion"
-        private val ORIGINALS = listOf(Library.STILL, Library.IMU, Library.FRAMES, Library.MOTION)
         private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
     }
 }

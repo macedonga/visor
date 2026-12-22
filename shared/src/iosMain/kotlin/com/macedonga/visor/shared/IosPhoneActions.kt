@@ -1,0 +1,279 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
+package com.macedonga.visor.shared
+
+import com.macedonga.visor.core.assistant.MediaControl
+import com.macedonga.visor.core.assistant.NowPlaying
+import com.macedonga.visor.core.assistant.Phone
+import com.macedonga.visor.core.assistant.PhoneDone
+import com.macedonga.visor.res.Res
+import com.macedonga.visor.res.phone_directions
+import com.macedonga.visor.res.phone_play
+import com.macedonga.visor.ui.getString
+import kotlin.coroutines.resume
+import kotlin.io.encoding.Base64
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import platform.Foundation.NSCharacterSet
+import platform.Foundation.NSDate
+import platform.Foundation.NSHTTPURLResponse
+import platform.Foundation.NSMutableURLRequest
+import platform.Foundation.NSString
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLSession
+import platform.Foundation.NSUserDefaults
+import platform.Foundation.URLQueryAllowedCharacterSet
+import platform.Foundation.create
+import platform.Foundation.dataTaskWithRequest
+import platform.Foundation.setHTTPBody
+import platform.Foundation.setHTTPMethod
+import platform.Foundation.setValue
+import platform.Foundation.stringByAddingPercentEncodingWithAllowedCharacters
+import platform.Foundation.timeIntervalSince1970
+import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationState
+import platform.UserNotifications.UNAuthorizationStatusAuthorized
+import platform.UserNotifications.UNAuthorizationStatusEphemeral
+import platform.UserNotifications.UNAuthorizationStatusProvisional
+import platform.UserNotifications.UNMutableNotificationContent
+import platform.UserNotifications.UNNotification
+import platform.UserNotifications.UNNotificationPresentationOptionBanner
+import platform.UserNotifications.UNNotificationPresentationOptionList
+import platform.UserNotifications.UNNotificationPresentationOptionSound
+import platform.UserNotifications.UNNotificationPresentationOptions
+import platform.UserNotifications.UNNotificationRequest
+import platform.UserNotifications.UNNotificationResponse
+import platform.UserNotifications.UNNotificationSound
+import platform.UserNotifications.UNUserNotificationCenter
+import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
+import platform.darwin.NSObject
+
+/**
+ * What the iPhone does for the wearer's phone tools, as Android's PhoneActions: the route in Maps, and music opened in
+ * its app. With Visor on screen the app opens at once; with Visor in the background it waits in a notice.
+ */
+internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
+    private val prefs = NSUserDefaults.standardUserDefaults
+
+    init {
+        notices.install()
+    }
+
+    override fun offers(tool: String): Boolean = tool == "directions" || tool == "play_media"
+
+    override suspend fun directions(destination: String, mode: String): PhoneDone {
+        // Maps' own flags: by car, on foot, by public transport; for a bicycle, Maps' usual way.
+        val flag = mapOf("driving" to "d", "walking" to "w", "transit" to "r")[mode]
+        val link = "https://maps.apple.com/?daddr=${encoded(destination)}" + flag?.let { "&dirflg=$it" }.orEmpty()
+        log("Phone: directions to \"$destination\"${if (mode.isNotEmpty()) " by $mode" else ""} in Maps")
+        return when (openOrNotice(link, getString(Res.string.phone_directions, destination), MAPS, DIRECTIONS_ID)) {
+            Opened.APP -> PhoneDone(MAPS, opened = true)
+            Opened.NOTICE -> PhoneDone(MAPS, tapToOpen = true)
+            Opened.NO_APP -> PhoneDone(MAPS, "Maps did not open the route")
+            Opened.NO_NOTICES -> PhoneDone(MAPS, "Visor may not post notifications, and it cannot open Maps from the background")
+        }
+    }
+
+    override suspend fun play(query: String, app: String): PhoneDone {
+        val pick = if (app.isNotEmpty()) MusicApp.named(app) else (prefs.stringForKey(LAST)?.let { MusicApp.named(it) } ?: MusicApp.MUSIC)
+        if (pick == null) return PhoneDone("", "there is no app called $app on the phone")
+        log("Phone: playing \"$query\" in ${pick.label}")
+        // Spotify opens a track by its uri, found with the wearer's own Spotify keys when there are some.
+        if (pick == MusicApp.SPOTIFY && query.isNotEmpty() && spotify.ready) spotify.trackFor(query, log)?.let { track ->
+            val opened = openOrNotice(track.uri, getString(Res.string.phone_play, query), pick.label, PLAY_ID)
+            if (opened == Opened.APP) {
+                prefs.setObject(pick.label, LAST)
+                log("Phone: playing ${track.name} in Spotify")
+                return PhoneDone(pick.label, playing = track.name)
+            }
+            return done(opened, pick)
+        }
+        val opened = openOrNotice(pick.search(query), getString(Res.string.phone_play, query.ifEmpty { pick.label }), pick.label, PLAY_ID)
+        if (opened == Opened.APP || opened == Opened.NOTICE) prefs.setObject(pick.label, LAST)
+        return done(opened, pick)
+    }
+
+    private fun done(opened: Opened, app: MusicApp) = when (opened) {
+        Opened.APP -> PhoneDone(app.label, opened = true)
+        Opened.NOTICE -> PhoneDone(app.label, tapToOpen = true)
+        Opened.NO_APP -> PhoneDone(app.label, "${app.label} is not on the phone")
+        Opened.NO_NOTICES -> PhoneDone(app.label, "Visor may not post notifications, and it cannot open ${app.label} from the background")
+    }
+
+    // The glasses' own touch controls play, pause and skip.
+    override suspend fun control(control: MediaControl): PhoneDone = PhoneDone("", "the glasses' touchpad controls the music")
+
+    override fun nowPlaying(): NowPlaying = NowPlaying(unknown = "the music app on the phone shows it")
+
+    private val spotify = IosSpotify()
+
+    private companion object {
+        const val MAPS = "Maps"
+        const val LAST = "phone_actions.last_player"
+        const val DIRECTIONS_ID = "directions"
+        const val PLAY_ID = "play"
+    }
+}
+
+/** The music apps Visor opens on an iPhone, each on its search. */
+private enum class MusicApp(val label: String, private val names: List<String>, val search: (String) -> String) {
+    MUSIC("Music", listOf("music", "apple music", "itunes"), { q -> if (q.isEmpty()) "music://" else "music://music.apple.com/search?term=${encoded(q)}" }),
+    SPOTIFY("Spotify", listOf("spotify"), { q -> if (q.isEmpty()) "spotify:" else "spotify:search:${encoded(q)}" }),
+    YOUTUBE_MUSIC("YouTube Music", listOf("youtube music", "yt music"), { q -> "https://music.youtube.com/search?q=${encoded(q)}" }),
+    ;
+
+    companion object {
+        fun named(name: String): MusicApp? {
+            val n = name.trim().lowercase()
+            return entries.firstOrNull { app -> app.names.any { it == n } || app.label.lowercase() == n }
+                ?: entries.firstOrNull { app -> app.names.any { n.contains(it) } }
+        }
+    }
+}
+
+internal fun encoded(s: String): String =
+    NSString.create(string = s).stringByAddingPercentEncodingWithAllowedCharacters(QUERY) ?: s
+
+// What may stand in a query's value: the query's own characters but its separators.
+private val QUERY: NSCharacterSet = NSCharacterSet.characterSetWithCharactersInString(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~",
+)
+
+/** What became of a link: its app opened, a notice waits for a tap, no app took it, or no notice may be posted. */
+internal enum class Opened { APP, NOTICE, NO_APP, NO_NOTICES }
+
+/** Opens [link] when Visor is on screen; else posts it as a notice, [title] over [body], that opens it when tapped. */
+internal suspend fun openOrNotice(link: String, title: String, body: String, id: String): Opened {
+    val url = NSURL.URLWithString(link) ?: return Opened.NO_APP
+    val active = withContext(Dispatchers.Main) { UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateActive }
+    if (active) {
+        val ok = withContext(Dispatchers.Main) {
+            suspendCancellableCoroutine { done ->
+                UIApplication.sharedApplication.openURL(url, emptyMap<Any?, Any>()) { opened -> done.resume(opened) }
+            }
+        }
+        return if (ok) Opened.APP else Opened.NO_APP
+    }
+    if (!notices.allowed()) return Opened.NO_NOTICES
+    notices.post(id, title, body, link)
+    return Opened.NOTICE
+}
+
+/** Visor's notices: a tap opens the link each carries, as Android's notifications open their app. */
+internal val notices: Notices by lazy { Notices() }
+
+internal class Notices : NSObject(), UNUserNotificationCenterDelegateProtocol {
+    private val center get() = UNUserNotificationCenter.currentNotificationCenter()
+
+    fun install() {
+        if (center.delegate !== this) center.delegate = this
+    }
+
+    suspend fun allowed(): Boolean = suspendCancellableCoroutine { done ->
+        center.getNotificationSettingsWithCompletionHandler { settings ->
+            val status = settings?.authorizationStatus
+            done.resume(status == UNAuthorizationStatusAuthorized || status == UNAuthorizationStatusProvisional || status == UNAuthorizationStatusEphemeral)
+        }
+    }
+
+    /** A place in Visor a tapped notice asked to open, until the screens take it. */
+    val opens = MutableStateFlow<String?>(null)
+
+    /** A notice; a tap opens [link], or the [place] in Visor. */
+    fun post(id: String, title: String, body: String, link: String?, sound: Boolean = false, place: String? = null) {
+        val content = UNMutableNotificationContent().apply {
+            setTitle(title)
+            setBody(body)
+            val info = listOfNotNull<Pair<Any?, Any>>(link?.let { LINK to it }, place?.let { PLACE to it }).toMap()
+            if (info.isNotEmpty()) setUserInfo(info)
+            if (sound) setSound(UNNotificationSound.defaultSound)
+        }
+        center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(id, content, null), null)
+    }
+
+    override fun userNotificationCenter(center: UNUserNotificationCenter, didReceiveNotificationResponse: UNNotificationResponse, withCompletionHandler: () -> Unit) {
+        val info = didReceiveNotificationResponse.notification.request.content.userInfo
+        (info[LINK] as? String)?.let { NSURL.URLWithString(it) }?.let { UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null) }
+        (info[PLACE] as? String)?.let { opens.value = it }
+        withCompletionHandler()
+    }
+
+    override fun userNotificationCenter(
+        center: UNUserNotificationCenter,
+        willPresentNotification: UNNotification,
+        withCompletionHandler: (UNNotificationPresentationOptions) -> Unit,
+    ) = withCompletionHandler(UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionList or UNNotificationPresentationOptionSound)
+}
+
+private const val LINK = "link"
+private const val PLACE = "place"
+
+/** A Spotify track: the uri that opens it, and its name. */
+private class SpotifyTrack(val uri: String, val name: String)
+
+/** Finds a track through Spotify's Web API with the wearer's own app's keys, as Android's SpotifySearch; no user login. */
+private class IosSpotify {
+    private val defaults = NSUserDefaults.standardUserDefaults
+    private var token: String? = null
+    private var tokenUntil = 0.0
+
+    // The keys the Phone access page keeps.
+    private val clientId get() = defaults.stringForKey("spotify.id").orEmpty().trim()
+    private val clientSecret get() = defaults.stringForKey("spotify.secret").orEmpty().trim()
+    val ready: Boolean get() = clientId.isNotEmpty() && clientSecret.isNotEmpty()
+
+    suspend fun trackFor(query: String, note: (String) -> Unit): SpotifyTrack? = runCatching {
+        val answer = request("GET", "https://api.spotify.com/v1/search?q=${encoded(query)}&type=track&limit=1", "Bearer ${bearer()}")
+        val track = answer["tracks"]?.jsonObject?.get("items")?.jsonArray?.firstOrNull()?.jsonObject
+        if (track == null) {
+            note("Phone: Spotify has no track for \"$query\"")
+            null
+        } else {
+            SpotifyTrack(track.getValue("uri").jsonPrimitive.content, track.getValue("name").jsonPrimitive.content)
+        }
+    }.onFailure { note("Phone: Spotify search failed: ${it.message}") }.getOrNull()
+
+    private suspend fun bearer(): String {
+        val now = NSDate().timeIntervalSince1970
+        token?.let { if (now < tokenUntil) return it }
+        val basic = Base64.encode("$clientId:$clientSecret".encodeToByteArray())
+        val answer = request("POST", "https://accounts.spotify.com/api/token", "Basic $basic", "grant_type=client_credentials")
+        val fresh = answer.getValue("access_token").jsonPrimitive.content
+        val expires = answer["expires_in"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: 3600.0
+        tokenUntil = now + expires - 60
+        token = fresh
+        return fresh
+    }
+
+    private suspend fun request(method: String, url: String, auth: String, form: String? = null): JsonObject {
+        val address = NSURL.URLWithString(url) ?: error("bad address")
+        val request = NSMutableURLRequest(uRL = address).apply {
+            setHTTPMethod(method)
+            setTimeoutInterval(10.0)
+            setValue(auth, forHTTPHeaderField = "Authorization")
+            if (form != null) {
+                setValue("application/x-www-form-urlencoded", forHTTPHeaderField = "Content-Type")
+                setHTTPBody(form.encodeToByteArray().toData())
+            }
+        }
+        val (code, body) = suspendCancellableCoroutine<Pair<Int, ByteArray>> { done ->
+            val task = NSURLSession.sharedSession.dataTaskWithRequest(request) { data, response, error ->
+                done.resume(if (error != null) -1 to ByteArray(0) else ((response as? NSHTTPURLResponse)?.statusCode?.toInt() ?: 0) to (data?.toByteArray() ?: ByteArray(0)))
+            }
+            done.invokeOnCancellation { task.cancel() }
+            task.resume()
+        }
+        if (code == -1) error("no answer")
+        val json = runCatching { Json.parseToJsonElement(body.decodeToString()).jsonObject }.getOrNull()
+        if (code !in 200..299) error(json?.get("error")?.let { runCatching { it.jsonObject["message"]?.jsonPrimitive?.content }.getOrNull() ?: it.jsonPrimitive.content } ?: "HTTP $code")
+        return json ?: error("not JSON")
+    }
+}

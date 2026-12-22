@@ -6,7 +6,8 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-// Colours, type and the light, the same on the phone and on a computer.
+// Colours, type and the light, the same on both phones and on a computer, and the model of the glasses for the two
+// that draw it themselves.
 kotlin {
     android {
         namespace = "com.macedonga.visor.core.design"
@@ -19,6 +20,8 @@ kotlin {
     jvm("desktop") {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
+    iosArm64()
+    iosSimulatorArm64()
 
     sourceSets {
         commonMain.dependencies {
@@ -27,8 +30,10 @@ kotlin {
             implementation(libs.compose.foundation)
             // MaterialTheme, fed Visor's colours and type in Theme.kt.
             implementation(libs.compose.material3)
+            // The model of the glasses is a glTF file: its head is JSON.
+            implementation(libs.kotlinx.serialization.json)
         }
-        // One copy of Inter: the computer reads the phone's font file from its classpath.
+        // One copy of Inter: the computer reads the phone's font file from its classpath, the iPhone app bundles it.
         named("desktopMain") { resources.srcDir("src/androidMain/res") }
     }
 }

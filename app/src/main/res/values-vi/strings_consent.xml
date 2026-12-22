@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_consent_title">Gửi câu hỏi đến %1$s?</string>
+    <string name="ai_consent_text">Để trả lời, Visor gửi đến %1$s những gì mỗi câu hỏi cần:</string>
+    <string name="ai_consent_words">Điều bạn hỏi, dưới dạng chữ hoặc âm thanh</string>
+    <string name="ai_consent_photo">Ảnh từ kính, khi câu hỏi cần</string>
+    <string name="ai_consent_memory">Những điều trợ lý ghi nhớ về bạn</string>
+    <string name="ai_consent_tools">Những gì công cụ của nó tìm được, như vị trí của bạn, tên và số điện thoại của một liên hệ, sự kiện lịch và tin nhắn</string>
+    <string name="ai_consent_terms">%1$s xử lý những dữ liệu này theo điều khoản riêng. Cho đến khi bạn cho phép, không có gì được gửi đến đó.</string>
+    <string name="ai_consent_not_now">Để sau</string>
+    <string name="ai_consent_row">Gửi câu hỏi đến %1$s</string>
+    <string name="ai_consent_row_off">Chưa cho phép: không gửi gì đến %1$s</string>
+</resources>

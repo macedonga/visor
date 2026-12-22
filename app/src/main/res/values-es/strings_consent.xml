@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_consent_title">¿Enviar preguntas a %1$s?</string>
+    <string name="ai_consent_text">Para responder, Visor envía a %1$s lo que necesita cada pregunta:</string>
+    <string name="ai_consent_words">Lo que preguntas, como texto o como sonido</string>
+    <string name="ai_consent_photo">Una foto de las gafas, cuando la pregunta la necesita</string>
+    <string name="ai_consent_memory">Los datos que el asistente recuerda de ti</string>
+    <string name="ai_consent_tools">Lo que encuentran sus herramientas, como dónde estás, el nombre y el número de un contacto, eventos del calendario y mensajes</string>
+    <string name="ai_consent_terms">%1$s lo trata según sus propias condiciones. Hasta que lo permitas, no se le envía nada.</string>
+    <string name="ai_consent_not_now">Ahora no</string>
+    <string name="ai_consent_row">Enviar preguntas a %1$s</string>
+    <string name="ai_consent_row_off">No permitido: no se envía nada a %1$s</string>
+</resources>

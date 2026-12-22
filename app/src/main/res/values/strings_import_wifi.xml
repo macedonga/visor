@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_wifi_home">Wi-Fi network this phone is on</string>
+    <string name="import_wifi_glasses">Use the glasses\' network</string>
+    <string name="import_wifi_join">Join this network in Settings</string>
+    <string name="import_wifi_waiting">Waiting for this phone to join</string>
+    <string name="import_wifi_copy">Copy password</string>
+</resources>

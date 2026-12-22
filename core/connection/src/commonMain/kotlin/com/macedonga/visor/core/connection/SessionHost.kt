@@ -34,6 +34,9 @@ interface SessionHost {
     /** Run [work] on the session's own coroutine, with its live mux. */
     fun submit(work: suspend (DataXConnection) -> Unit)
 
+    /** The glasses can be reached now: a session waiting to try again tries at once. */
+    fun retryNow() {}
+
     /** True while the traffic runs on the link [addLink] brought up. */
     val onAddedLink: Boolean get() = false
 

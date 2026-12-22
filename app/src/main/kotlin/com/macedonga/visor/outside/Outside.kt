@@ -1,6 +1,7 @@
 package com.macedonga.visor.outside
 
 import android.content.Context
+import com.macedonga.visor.computers.Glancer
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesState
 import com.macedonga.visor.core.design.Mood
@@ -8,18 +9,13 @@ import com.macedonga.visor.core.identity.IdentityStore
 import com.macedonga.visor.core.media.Albums
 import com.macedonga.visor.core.media.LiveStream
 import com.macedonga.visor.core.media.MediaImport
-import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.transport.LeKeeper
 import com.macedonga.visor.home.LastBattery
 import com.macedonga.visor.home.LastPosture
 import com.macedonga.visor.home.LastSeen
 import com.macedonga.visor.home.PhoneShot
-import com.macedonga.visor.home.levelPercent
 import com.macedonga.visor.home.moments
 import com.macedonga.visor.home.recentShots
-import com.macedonga.visor.home.restingMood
-import com.macedonga.visor.home.shownBattery
-import com.macedonga.visor.stage.moodOf
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -63,9 +59,7 @@ class Outside @Inject constructor(
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val paired = MutableStateFlow<Boolean?>(null)
     private val moment = MutableStateFlow<List<PhoneShot>>(emptyList())
-    // Once a try has gone unanswered the reconnect ladder flips between trying and failing; like the home, keep one word.
-    @Volatile
-    private var unanswered = false
+    private val glancer = Glancer()
 
     val glimpse: StateFlow<Glimpse> = combine(
         combine(connection.state, connection.running, ::Pair),
@@ -97,9 +91,7 @@ class Outside @Inject constructor(
     }
 
     /** A tap asked for a fresh try: the next attempt shows as searching again. */
-    fun retrying() {
-        unanswered = false
-    }
+    fun retrying() = glancer.retrying()
 
     private suspend fun readPaired() = withContext(Dispatchers.IO) { runCatching { store.all().isNotEmpty() }.getOrNull() }
 
@@ -116,27 +108,13 @@ class Outside @Inject constructor(
         paired: Boolean?,
         moment: List<PhoneShot>,
     ): Glimpse {
-        // A stopped connection keeps its last state; only a running one is still talking to the glasses.
-        val ready = running && state.link == LinkState.READY
-        if (ready) unanswered = false
-        else if (state.failure != null || state.link == LinkState.LOST) unanswered = true
-        val trying = running && state.target != null && !unanswered && state.link != LinkState.DISCONNECTED
-        val mood = when {
-            paired == false -> Mood.ABSENT
-            importing -> Mood.IMPORTING
-            liveOn && !ready -> Mood.RECORDING
-            ready -> moodOf(state, liveOn)
-            trying -> Mood.SEARCHING
-            else -> restingMood(posture, nearby)
-        }
-        val shown = shownBattery(mood, state.device?.battery?.takeIf { ready }, state.device?.case?.levelPercent(), battery)
+        val glance = glancer.glance(state, running, battery, posture, nearby, liveOn, importing, paired)
         return Glimpse(
-            mood = mood,
-            here = shown.here,
-            glasses = shown.glasses,
-            // Docked, they charge as far as anyone can tell from the last thing they said.
-            charging = if (shown.here) state.device?.battery?.charging == true else mood == Mood.IN_CASE,
-            case = shown.case,
+            mood = glance.mood,
+            here = glance.here,
+            glasses = glance.glasses,
+            charging = glance.charging,
+            case = glance.case,
             moment = moment,
         )
     }

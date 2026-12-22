@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <b>An Android app for Meta glasses that replaces the Meta AI app.</b><br>
-  Your photos stay on your phone, "Hey Meta" answers with the model you choose, and your apps and your computer use the glasses too.
+  <b>An app for Meta glasses that replaces the Meta AI app, on Android and iPhone.</b><br>
+  Your photos stay on your phone, "Hey Meta" answers with the model you choose, and your computer uses the glasses too.
 </p>
 
 <p align="center">
@@ -99,17 +99,28 @@ tools and the glasses' settings. No Meta account, no Meta AI app, no developer r
 ## Requirements
 
 - **Glasses:** a pair of Meta glasses, such as Ray-Ban Meta, Oakley Meta or the Meta Ray-Ban Display. Support for the Display and its Neural Band is newer and does not yet cover everything the Meta AI app does.
-- **Phone:** Android 12 or later.
+- **Phone:** Android 12 or later, or an iPhone with iOS 17 or later.
 - **Meta account**, for setup. Log in with a password or an email code. Passkeys do not work.
 - **For the assistant:** an API key from your model's provider, or your ChatGPT plan.
 - **For Visor for your computer:** Windows, macOS or Linux, on the same Wi-Fi as the phone.
 
 ## Install
 
+### Android
+
 1. Download `visor-<version>.apk` from the [latest release](https://github.com/macedonga/visor/releases/latest).
 2. Compare its SHA-256 with the `.sha256` file next to it. To check that this repo's release workflow built it, run `gh attestation verify visor-<version>.apk -R macedonga/visor`.
 3. Install the APK. Android asks you to allow installs from your browser or file manager.
 4. Open Visor and follow the setup: permissions, Meta login, pairing, then pick your glasses.
+
+### iPhone
+
+1. With a computer, install AltStore Classic ([Mac](https://faq.altstore.io/altstore-classic/how-to-install-altstore-macos), [Windows](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows)) or [SideStore](https://docs.sidestore.io/docs/installation/prerequisites).
+2. On the iPhone, open [visor.macedonga.com/iphone](https://visor.macedonga.com/iphone/) and tap Add to AltStore or Add to SideStore. Or add the source by hand: `https://visor.macedonga.com/altstore.json`.
+3. Install Visor from the source.
+4. Open Visor and follow the setup: Meta login, then pick your glasses.
+
+With a free Apple account, the store signs Visor again every 7 days. To sign Visor yourself, download the IPA from the same page.
 
 > [!TIP]
 > To put the glasses in pairing mode, fold both arms and hold the capture button for about 5 seconds. The LED inside the frame blinks blue.
@@ -145,7 +156,7 @@ Visor for your computer connects only to these:
 | To | When | What for |
 |---|---|---|
 | Your phone (TLS 1.3, port 7334) | While it is linked | Photos, videos, the camera live, the glasses' state and settings, each end pinned to the other's key |
-| Your network | When it looks for the phone | A multicast DNS question, and a knock on port 7334 at the addresses next to the computer's and at your Android devices on a private network it has joined |
+| Your network | When it looks for the phone | A multicast DNS question, and a knock on port 7334 at the addresses next to the computer's and at your phones on a private network it has joined |
 | GitHub (`api.github.com`) | Every six hours | The latest release. Turn it off in Preferences. |
 | The addresses you choose | When an automation sends a web request | What the automation sends |
 | This computer (`127.0.0.1`) | While the API or Live is on | Your scripts, agents and players. Nothing outside the computer reaches it. |

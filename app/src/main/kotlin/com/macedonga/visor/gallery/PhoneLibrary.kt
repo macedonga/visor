@@ -27,19 +27,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A photo or video Visor saved, as MediaStore has it. */
-data class PhoneItem(
-    val uri: Uri,
-    val video: Boolean,
-    val takenAt: Long,
-    val size: Long,
-    val width: Int,
-    val height: Int,
-    val durationMs: Long,
-    val favorite: Boolean,
-    val name: String,
-)
-
 /** Visor's photo and video albums in MediaStore; a delete waits out its undo, then goes to the trash. */
 @Singleton
 class PhoneLibrary @Inject constructor(@ApplicationContext private val context: Context, private val albums: Albums) {
@@ -51,10 +38,10 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
     val items: StateFlow<List<PhoneItem>> = _items.map { it.orEmpty() }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Deleted, but still within their undo. */
-    private val _leaving = MutableStateFlow<Set<Uri>>(emptySet())
-    val leaving: StateFlow<Set<Uri>> = _leaving.asStateFlow()
+    private val _leaving = MutableStateFlow<Set<String>>(emptySet())
+    val leaving: StateFlow<Set<String>> = _leaving.asStateFlow()
 
-    private class Batch(val uris: Set<Uri>, val then: (Uri) -> Unit)
+    private class Batch(val uris: Set<String>, val then: (String) -> Unit)
 
     /** The last deletion, while it can be undone. */
     private val pending = MutableStateFlow<Batch?>(null)
@@ -78,7 +65,7 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
     }
 
     /** Takes [uris] out of sight at once; they go to the trash once [UNDO_MS] passes without [undo]. */
-    fun delete(uris: Collection<Uri>, then: (Uri) -> Unit = {}) {
+    fun delete(uris: Collection<String>, then: (String) -> Unit = {}) {
         commitPending()
         val batch = Batch(uris.toSet(), then)
         _leaving.update { it + batch.uris }
@@ -99,7 +86,7 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
         scope.launch { commit(batch.uris, batch.then) }
     }
 
-    private fun commit(uris: Set<Uri>, then: (Uri) -> Unit) {
+    private fun commit(uris: Set<String>, then: (String) -> Unit) {
         for (uri in uris) {
             runCatching {
                 trash(uri)
@@ -111,7 +98,7 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
     }
 
     /** Sends copies something else replaced to the trash. */
-    fun remove(uris: Collection<Uri>) {
+    fun remove(uris: Collection<String>) {
         scope.launch {
             for (uri in uris) runCatching { trash(uri) }
             reload()
@@ -119,15 +106,15 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
     }
 
     /** The system's trash keeps it for 30 days. */
-    private fun trash(uri: Uri) {
-        context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, 1) }, null, null)
+    private fun trash(uri: String) {
+        context.contentResolver.update(Uri.parse(uri), ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, 1) }, null, null)
     }
 
-    fun setFavorite(uris: Collection<Uri>, favorite: Boolean) {
+    fun setFavorite(uris: Collection<String>, favorite: Boolean) {
         _items.update { list -> list?.map { if (it.uri in uris) it.copy(favorite = favorite) else it } }
         scope.launch {
             for (uri in uris) {
-                runCatching { context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_FAVORITE, if (favorite) 1 else 0) }, null, null) }
+                runCatching { context.contentResolver.update(Uri.parse(uri), ContentValues().apply { put(MediaStore.MediaColumns.IS_FAVORITE, if (favorite) 1 else 0) }, null, null) }
             }
         }
     }
@@ -153,7 +140,7 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
                     // A video keeps its frame unturned and plays it turned by ORIENTATION: a quarter turn swaps the sides.
                     val turned = video && c.getInt(9) % 180 != 0
                     out += PhoneItem(
-                        uri = ContentUris.withAppendedId(collection, c.getLong(0)),
+                        uri = ContentUris.withAppendedId(collection, c.getLong(0)).toString(),
                         video = video,
                         takenAt = taken,
                         size = c.getLong(3),

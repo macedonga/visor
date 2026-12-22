@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import com.macedonga.visor.ui.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,9 +34,7 @@ import com.macedonga.visor.ui.VisorIcons
 @Composable
 fun TopicScreen(name: String, open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewModel()) {
     val topic = Topic.valueOf(name)
-    val known = model.settings.specs.keys
-    val product = rememberProduct(model.settings, model.lastSeen)
-    SettingsPage(stringResource(topic.title)) {
+    TopicPage(topic) {
         when (topic) {
             Topic.NOTIFICATIONS -> item(key = "visor") {
                 val on by model.notifyChoice.enabled.collectAsStateWithLifecycle()
@@ -54,23 +53,11 @@ fun TopicScreen(name: String, open: (NavKey) -> Unit, model: SettingsViewModel =
             }
             Topic.CAMERA -> item(key = "visor") { Rows({ VisorToggleRow(model.toggles.byId("phone_steady")!!) }) }
             Topic.PHOTOS -> item(key = "visor") { PhotosPart(model) }
-            Topic.BAND -> item(key = "visor") { BandPart(model) }
+            Topic.BAND -> item(key = "visor") { BandPart(model.bandModel) }
             else -> Unit
         }
         // Hearing is nothing but features, so they need no heading of their own there.
         featureSection(topic, open, heading = topic != Topic.HEARING)
-        for ((i, section) in topic.sections.withIndex()) {
-            // Rows the Meta app keeps for other glasses are left to Advanced.
-            val keys = section.second.filter { it in known && specOf(model.settings, it).offeredOn(product) }
-            if (keys.isEmpty()) continue
-            item(key = "section-$i") {
-                Column {
-                    val heading = section.first
-                    if (heading != null) SectionLabel(stringResource(heading))
-                    Rows(keys) { GlassesRow(it) }
-                }
-            }
-        }
     }
 }
 

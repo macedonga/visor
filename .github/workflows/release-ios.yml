@@ -1,7 +1,8 @@
 # Builds the iPhone app for an iPhone version tag (ios-v1.2.3) and publishes it as a GitHub release of its own.
 # Run it by hand for a draft release of the branch it runs on.
 #
-# The IPA is not signed: AltStore, SideStore or Sideloadly sign it with the Apple account of whoever installs it.
+# The IPA is signed ad hoc only, to carry its entitlement: AltStore, SideStore or Sideloadly sign it again with the
+# Apple account of whoever installs it.
 # The release is never the latest one, since the phone and the computer read releases/latest for their own updates.
 # visor-site reads these releases, and the .ipa.json next to each IPA, to write visor.macedonga.com/altstore.json.
 #
@@ -107,7 +108,7 @@ jobs:
           -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ios"
           MARKETING_VERSION="$NAME" CURRENT_PROJECT_VERSION="$BUILD" CODE_SIGNING_ALLOWED=NO build
 
-      - name: Check the app and pack the IPA
+      - name: Check the app, sign it ad hoc and pack the IPA
         env:
           NAME: ${{ steps.version.outputs.name }}
           BUILD: ${{ steps.version.outputs.build }}
@@ -131,19 +132,30 @@ jobs:
             exit 1
           fi
 
+          # The tools read the app's entitlements from its signature, and ask the person's account for each; a free
+          # account's signature leaves Hotspot Configuration out, and the import then joins the glasses as before.
+          ents=iosApp/Visor/Visor.entitlements
+          find "$app" -mindepth 1 \( -name '*.framework' -o -name '*.dylib' \) -prune | while read -r nested; do codesign --force --sign - "$nested"; done
+          codesign --force --sign - --entitlements "$ents" "$app"
+          if ! codesign -d --entitlements - "$app" 2>/dev/null | grep -q com.apple.developer.networking.HotspotConfiguration; then
+            echo "error: the app's signature carries no Hotspot Configuration entitlement" >&2
+            exit 1
+          fi
+
           mkdir -p dist/Payload
           cp -R "$app" dist/Payload/
           (cd dist && zip -qry "visor-$NAME.ipa" Payload && rm -rf Payload)
           (cd dist && shasum -a 256 "visor-$NAME.ipa" > "visor-$NAME.ipa.sha256")
 
-          # What AltStore checks an IPA against: its two versions and every permission text. Nothing signs the app
-          # here, so it carries no entitlements.
+          # What AltStore and SideStore check an IPA against: its two versions, its entitlements and every permission
+          # text. SideStore refuses an app with one its source does not list.
           jq -n \
             --arg version "$NAME" --arg build "$BUILD" --arg min "$(read_plist MinimumOSVersion)" \
             --argjson size "$(stat -f %z "dist/visor-$NAME.ipa")" \
             --arg sha256 "$(cut -d ' ' -f 1 "dist/visor-$NAME.ipa.sha256")" \
+            --argjson entitlements "$(plutil -convert json -o - "$ents" | jq -c keys)" \
             --argjson privacy "$(plutil -convert json -o - "$plist" | jq 'with_entries(select(.key | endswith("UsageDescription")))')" \
-            '{version: $version, buildVersion: $build, minOSVersion: $min, size: $size, sha256: $sha256, entitlements: [], privacy: $privacy}' \
+            '{version: $version, buildVersion: $build, minOSVersion: $min, size: $size, sha256: $sha256, entitlements: $entitlements, privacy: $privacy}' \
             > "dist/visor-$NAME.ipa.json"
           cat "dist/visor-$NAME.ipa.json"
 

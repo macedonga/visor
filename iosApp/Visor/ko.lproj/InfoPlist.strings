@@ -1,0 +1,10 @@
+"NSBluetoothAlwaysUsageDescription" = "Visor는 Bluetooth로 안경과 통신합니다.";
+"NSLocalNetworkUsageDescription" = "Visor는 Wi-Fi로 안경의 사진과 동영상을 가져오고, 연결한 컴퓨터가 Visor에 접속할 수 있게 합니다.";
+"NSPhotoLibraryAddUsageDescription" = "Visor는 안경의 사진과 동영상을 사진 앱에 저장합니다.";
+"NSMicrophoneUsageDescription" = "후속 질문 및 라이브 AI를 위해 필요합니다.";
+"NSSpeechRecognitionUsageDescription" = "후속 질문, 라이브 AI 및 Meta AI에게 하는 말을 이해하기 위해 필요합니다.";
+"NSContactsUsageDescription" = "안경이 메시지 발신자를 알려주고 Meta AI가 전화나 문자를 보낼 수 있도록 합니다.";
+"NSCalendarsFullAccessUsageDescription" = "Meta AI가 캘린더 일정을 알려줄 수 있도록 합니다.";
+"NSLocationWhenInUseUsageDescription" = "사진 촬영 위치를 기록하고 Meta AI가 현재 위치에 관한 질문에 답할 수 있도록 합니다.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Visor가 닫혀 있을 때도 위치를 기록합니다.";
+"NSCameraUsageDescription" = "컴퓨터를 연결할 때 화면에 표시되는 코드를 읽습니다.";

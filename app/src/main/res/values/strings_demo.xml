@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_try">Try without glasses</string>
+    <string name="demo_mark">Demo</string>
+    <string name="demo_text">These glasses are made up, so you can look around without a pair. Nothing here reaches real glasses, and nothing is kept.</string>
+    <string name="demo_leave">Leave the demo</string>
+    <string name="demo_unavailable">Not available in the demo.</string>
+    <string name="demo_answer">This is a made-up answer. With your glasses and your own model, the real one comes here.</string>
+</resources>

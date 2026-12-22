@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What SignPath signs for .github/workflows/windows.yml: Visor.exe inside the MSI, then the MSI. The Java runtime's
+     files in it are not Visor's, so they stay as they are. The copy in SignPath (project visor) is the one that counts. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <msi-file path="visor-desktop-*.msi" subject="Visor for your computer" author="Visor">
+      <pe-file path="**/Visor.exe" product-name="Visor" product-version="${version}">
+        <authenticode-sign />
+      </pe-file>
+      <authenticode-sign />
+    </msi-file>
+  </zip-file>
+</artifact-configuration>

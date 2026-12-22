@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_wifi_home">Mạng Wi-Fi của điện thoại này</string>
+    <string name="import_wifi_glasses">Dùng mạng của kính</string>
+    <string name="import_wifi_join">Kết nối mạng này trong Cài đặt</string>
+    <string name="import_wifi_waiting">Đang chờ điện thoại kết nối</string>
+    <string name="import_wifi_copy">Sao chép mật khẩu</string>
+</resources>

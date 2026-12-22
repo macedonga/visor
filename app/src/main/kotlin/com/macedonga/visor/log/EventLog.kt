@@ -44,15 +44,15 @@ import kotlinx.coroutines.launch
 
 /** What happened, in order, for as long as the process lives. */
 @Singleton
-class EventLog @Inject constructor(@ApplicationContext context: Context) {
+class EventLog @Inject constructor(@ApplicationContext context: Context) : LogBook {
 
     private val _lines = MutableStateFlow<List<String>>(emptyList())
-    val lines: StateFlow<List<String>> = _lines.asStateFlow()
+    override val lines: StateFlow<List<String>> = _lines.asStateFlow()
 
     // Debug builds keep the log in a file too: the logcat buffer is gone in minutes.
     private val file = if (BuildConfig.DEBUG) File(context.filesDir, "events.log") else null
 
-    fun add(text: String) {
+    override fun add(text: String) {
         // Debug builds mirror the log to logcat, so a run can be followed over adb.
         if (BuildConfig.DEBUG) Log.i("Visor", text)
         val line = LocalTime.now().format(TIME) + "  " + text
@@ -60,11 +60,11 @@ class EventLog @Inject constructor(@ApplicationContext context: Context) {
         file?.let { synchronized(it) { runCatching { it.appendText("${LocalDate.now()} $line\n") } } }
     }
 
-    fun clear() {
+    override fun clear() {
         _lines.value = emptyList()
     }
 
-    fun text(): String = _lines.value.joinToString("\n")
+    override fun text(): String = _lines.value.joinToString("\n")
 
     private companion object {
         const val LIMIT = 1000
@@ -102,7 +102,7 @@ class LogFeed @Inject constructor(
         scope.launch {
             var last = GlassesState()
             connection.state.collect { state ->
-                describeChange(last, state)
+                linkNotes(last, state) { connection.handshake }.forEach(::add)
                 last = state
             }
         }
@@ -137,28 +137,6 @@ class LogFeed @Inject constructor(
     }
 
     private fun add(text: String) = log.add(text)
-
-    private fun describeChange(before: GlassesState, now: GlassesState) {
-        val t = now.target
-        if (t != null && t != before.target) add("Glasses: ${t.serial} at ${t.link}")
-        if (now.noGlasses && !before.noGlasses) add("No glasses set up")
-        if (now.link != before.link) add("Link: ${now.link.words()} [${now.link}]")
-        if (now.link == LinkState.READY && before.link != LinkState.READY) connection.handshake?.let { add("Link handshake: $it") }
-        if (now.reason != before.reason && now.reason.isNotBlank()) add("Reason: ${now.reason}")
-        if (now.failure != before.failure) now.failure?.let { add("Connect failed: ${it.words()} [$it]") }
-        if (now.diagnosis != before.diagnosis) now.diagnosis?.let { add("Verdict: ${it.words()} [$it]") }
-        if (now.info != before.info) now.info?.let { add("Glasses build: ${it.build}, model ${it.model}") }
-        if (before.device == null && now.device != null) add("Device status arrived")
-        val old = before.device
-        val d = now.device
-        if (d != null) {
-            if (d.hinge != old?.hinge) add("Hinge: ${d.hinge}")
-            d.battery?.let { b -> if (b.charging != old?.battery?.charging) add("Charging: ${b.charging} (${b.percent}%)") }
-            if (d.deepSleepPending != old?.deepSleepPending || d.inDeepSleep != old?.inDeepSleep) {
-                add("Power: deep sleep pending ${d.deepSleepPending}, in deep sleep ${d.inDeepSleep}")
-            }
-        }
-    }
 
     private companion object {
         val QUIET = setOf(SVC_ASSISTANT, DataFetcher.SVC, PhoneInternet.SVC, SVC_HN_SCREENCAST)

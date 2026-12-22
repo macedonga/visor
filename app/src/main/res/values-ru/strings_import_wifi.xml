@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_wifi_home">Сеть Wi-Fi этого телефона</string>
+    <string name="import_wifi_glasses">Использовать сеть очков</string>
+    <string name="import_wifi_join">Подключитесь к этой сети в Настройках</string>
+    <string name="import_wifi_waiting">Ожидание подключения телефона</string>
+    <string name="import_wifi_copy">Скопировать пароль</string>
+</resources>

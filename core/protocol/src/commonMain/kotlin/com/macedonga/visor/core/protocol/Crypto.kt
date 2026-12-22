@@ -5,10 +5,10 @@ package com.macedonga.visor.core.protocol
 /** SHA-256 over [parts] in order. */
 expect fun sha256(vararg parts: ByteArray): ByteArray
 
-internal expect fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray
+expect fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray
 
 /** AES-CBC without padding: [data] is whole 16-byte blocks. */
-internal expect fun aesCbc(key: ByteArray, iv: ByteArray, data: ByteArray, encrypt: Boolean): ByteArray
+expect fun aesCbc(key: ByteArray, iv: ByteArray, data: ByteArray, encrypt: Boolean): ByteArray
 
 /** Equal contents, in a time that does not depend on where they differ. */
 internal fun constantTimeEquals(a: ByteArray, b: ByteArray): Boolean {

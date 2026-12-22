@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_wifi_home">Red Wi-Fi de este móvil</string>
+    <string name="import_wifi_glasses">Usar la red de las gafas</string>
+    <string name="import_wifi_join">Conéctate a esta red en Ajustes</string>
+    <string name="import_wifi_waiting">Esperando a que el móvil se conecte</string>
+    <string name="import_wifi_copy">Copiar contraseña</string>
+</resources>

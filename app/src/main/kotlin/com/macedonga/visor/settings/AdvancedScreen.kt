@@ -29,51 +29,21 @@ import com.macedonga.visor.core.settings.GlassesSettings
 import com.macedonga.visor.core.settings.SettingsState
 import com.macedonga.visor.ui.VisorIcons
 
-/** Every setting by firmware group, other models' groups last and dimmed, then the tools. */
+/** Every setting by firmware group, then this phone's tools. */
 @Composable
-fun AdvancedScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewModel()) {
+fun AdvancedScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewModel()) = AdvancedPage(onGroup = { open(SettingsGroupKey(it)) }) {
     val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val state by model.settings.state.collectAsStateWithLifecycle()
-    val display = isDisplayProduct(rememberProduct(model.settings, model.lastSeen))
-    val byGroup = allKeys(model.settings, state).groupBy { specOf(model.settings, it).group }
-    val (own, others) = ALL_GROUPS.filter { byGroup[it] != null }.partition { display || it !in DISPLAY_GROUPS }
-
-    SettingsPage(
-        stringResource(R.string.advanced_title),
-        light = 0.3f,
-        actions = {
-            if (state.reading) Spinner(Modifier.padding(horizontal = 13.dp))
-            else if (glasses.link == LinkState.READY) RoundIcon(VisorIcons.Refresh, stringResource(R.string.advanced_read_again), { model.settings.read(full = true) })
-        },
-    ) {
-        item(key = "groups") {
-            Rows(own) { group -> GroupRow(group, byGroup[group].orEmpty(), state, model, open) }
-        }
-        if (others.isNotEmpty()) {
-            item(key = "others") {
-                Column {
-                    SectionLabel(stringResource(R.string.advanced_other_models))
-                    Rows(others) { group -> GroupRow(group, byGroup[group].orEmpty(), state, model, open, dim = true) }
-                }
-            }
-        }
-        item(key = "tools") {
-            Column {
-                SectionLabel(stringResource(R.string.advanced_tools))
-                Rows(
-                    { NavRow(VisorIcons.Flag, stringResource(R.string.settings_flags), null, onClick = { open(FlagsKey) }, onCard = true) },
-                    { NavRow(VisorIcons.Pulse, stringResource(R.string.settings_diagnostics), null, onClick = { open(DeviceKey) }, onCard = true) },
-                    { NavRow(VisorIcons.Lines, stringResource(R.string.settings_event_log), null, onClick = { open(EventLogKey) }, onCard = true) },
-                    { NavRow(VisorIcons.Globe, stringResource(R.string.requests_title), null, onClick = { open(RequestLogKey) }, onCard = true) },
-                    { BugReportRow(model) },
-                )
-                // The bond needs a Display connected now.
-                if (isDisplayBuild(glasses.info?.build) && classicBondOffered) {
-                    Spacer(Modifier.height(12.dp))
-                    Rows({ ClassicBondRows() })
-                }
-            }
-        }
+    Rows(
+        { NavRow(VisorIcons.Flag, stringResource(R.string.settings_flags), null, onClick = { open(FlagsKey) }, onCard = true) },
+        { NavRow(VisorIcons.Pulse, stringResource(R.string.settings_diagnostics), null, onClick = { open(DeviceKey) }, onCard = true) },
+        { NavRow(VisorIcons.Lines, stringResource(R.string.settings_event_log), null, onClick = { open(EventLogKey) }, onCard = true) },
+        { NavRow(VisorIcons.Globe, stringResource(R.string.requests_title), null, onClick = { open(RequestLogKey) }, onCard = true) },
+        { BugReportRow(model) },
+    )
+    // The bond needs a Display connected now.
+    if (isDisplayBuild(glasses.info?.build) && classicBondOffered) {
+        Spacer(Modifier.height(12.dp))
+        Rows({ ClassicBondRows() })
     }
 }
 
@@ -92,61 +62,6 @@ private fun BugReportRow(model: SettingsViewModel) {
     )
 }
 
-@Composable
-private fun GroupRow(group: String, keys: List<String>, state: SettingsState, model: SettingsViewModel, open: (NavKey) -> Unit, dim: Boolean = false) {
-    val changed = keys.count { state.changed(it, model.settings.catalogue[it]) }
-    NavRow(
-        null, groupTitle(group),
-        if (changed > 0) pluralStringResource(R.plurals.advanced_group_sum_changed, keys.size, keys.size, changed) else pluralStringResource(R.plurals.advanced_group_sum, keys.size, keys.size),
-        onClick = { open(SettingsGroupKey(group)) }, dim = dim, onCard = true,
-    )
-}
-
 /** One firmware group, every key in it. */
 @Composable
-fun SettingsGroupScreen(group: String, model: SettingsViewModel = hiltViewModel()) {
-    val state by model.settings.state.collectAsStateWithLifecycle()
-    val dim = group in DISPLAY_GROUPS && !isDisplayProduct(rememberProduct(model.settings, model.lastSeen))
-    val keys = groupKeys(model.settings, state, group).sortedBy { specOf(model.settings, it).label }
-
-    SettingsPage(groupTitle(group), light = 0.3f, engineering = true) {
-        item(key = "keys") {
-            Column(Modifier.alpha(if (dim) 0.55f else 1f)) {
-                Rows(keys) { GlassesRow(it) }
-            }
-        }
-    }
-}
-
-/** All of a firmware group's keys. */
-internal fun groupKeys(settings: GlassesSettings, state: SettingsState, group: String): List<String> =
-    allKeys(settings, state).filter { specOf(settings, it).group == group }
-
-internal val ALL_GROUPS = GROUPS + OTHER
-
-// The catalogue's English group names stay the ids.
-private val GROUP_TITLES = mapOf(
-    "Glasses" to R.string.group_glasses,
-    "Sound" to R.string.group_sound,
-    "Touch and gestures" to R.string.group_touch,
-    "Camera" to R.string.group_camera,
-    "Video and live" to R.string.group_video,
-    "Meta AI" to R.string.group_meta_ai,
-    "Live AI and translation" to R.string.group_live_ai,
-    "Calls and messages" to R.string.group_calls,
-    "Notifications" to R.string.group_notifications,
-    "Music and media" to R.string.group_media,
-    "Connectivity" to R.string.group_connectivity,
-    "Health and fitness" to R.string.group_health,
-    "Accessibility" to R.string.group_accessibility,
-    "Privacy and data" to R.string.group_privacy,
-    "Updates and system" to R.string.group_updates,
-    "Display" to R.string.group_display,
-    "Neural band gestures" to R.string.group_band,
-    "Developer and tests" to R.string.group_developer,
-    OTHER to R.string.group_other,
-)
-
-/** A group's name in the phone's language. */
-@Composable
-internal fun groupTitle(group: String): String = GROUP_TITLES[group]?.let { stringResource(it) } ?: group
+fun SettingsGroupScreen(group: String) = SettingsGroupPage(group)

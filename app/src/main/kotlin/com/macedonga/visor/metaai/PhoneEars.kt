@@ -8,18 +8,9 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import java.util.Locale
 
 /** The phone's speech recogniser while the mic is held, on the phone when it has the language. Main thread only. */
-class PhoneEars(private val context: Context, private val listener: Listener) {
-
-    interface Listener {
-        fun ready()
-        fun heard(text: String)
-        fun level(value: Float)
-        /** The words when the mic was let go; null when nothing was understood. */
-        fun done(text: String?)
-    }
+class PhoneEars(private val context: Context, private val listener: HeldEars.Listener) : HeldEars {
 
     private val main = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
@@ -30,20 +21,19 @@ class PhoneEars(private val context: Context, private val listener: Listener) {
     private var resumed = false
     private val giveUp = Runnable { finish(last.ifBlank { null }) }
 
-    fun start(locale: Locale) {
+    override fun start(language: String) {
         cancel()
-        listen(locale.toLanguageTag(), SpeechRecognizer.isOnDeviceRecognitionAvailable(context))
+        listen(language, SpeechRecognizer.isOnDeviceRecognitionAvailable(context))
     }
 
-    /** The mic was let go: the last words come back through [Listener.done]. */
-    fun stop() {
+    override fun stop() {
         val r = recognizer ?: return
         stopping = true
         r.stopListening()
         main.postDelayed(giveUp, GIVE_UP_MS)
     }
 
-    fun cancel() {
+    override fun cancel() {
         main.removeCallbacks(giveUp)
         recognizer?.cancel()
         recognizer?.destroy()

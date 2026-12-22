@@ -1,0 +1,136 @@
+# Archives the App Store's iPhone build (VisorAppStore in iosApp/project.yml), signs it with the team's certificates
+# through an App Store Connect API key, and uploads it to App Store Connect for TestFlight and review. By hand only.
+#
+# Secrets: APPLE_TEAM_ID; the API key's ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (the .p8 file's text); Meta's app
+# tokens VISOR_META_HW_TOKEN, VISOR_META_AR_TOKEN and VISOR_META_FRL_TOKEN, as release-ios.yml has them.
+name: App Store
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appstore
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      # App Store Connect takes each build number once, rising: the run number past this. Raise it above any build
+      # uploaded another way.
+      BUILD_OFFSET: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Work out the build number
+        run: echo "BUILD_NUMBER=$(( GITHUB_RUN_NUMBER + BUILD_OFFSET ))" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Gradle configures the Android modules too, so it needs the SDK.
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-37.0
+          log-accepted-android-sdk-licenses: false
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+
+      # The kit's multiplatform modules, from source until its next release carries them.
+      - name: Get the VDK
+        run: git clone --quiet https://github.com/macedonga/visor-kit.git ../visor-kit && git -C ../visor-kit checkout --quiet --detach 3a67b3b5a460926736e56256f04f4404f5036767
+
+      - name: Check the secrets
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          META_HW_TOKEN: ${{ secrets.VISOR_META_HW_TOKEN }}
+          META_AR_TOKEN: ${{ secrets.VISOR_META_AR_TOKEN }}
+          META_FRL_TOKEN: ${{ secrets.VISOR_META_FRL_TOKEN }}
+        run: |
+          for secret in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 META_HW_TOKEN META_AR_TOKEN META_FRL_TOKEN; do
+            if [ -z "${!secret}" ]; then
+              echo "error: the ${secret/META_/VISOR_META_} secret is not set" >&2
+              exit 1
+            fi
+          done
+
+      # The key lives in a file for this job only; the last step deletes it.
+      - name: Write the App Store Connect key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          key="$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          (umask 077 && mkdir -p "$RUNNER_TEMP/keys" && printf '%s\n' "$ASC_KEY_P8" > "$key")
+          echo "ASC_KEY_PATH=$key" >> "$GITHUB_ENV"
+
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen --spec iosApp/project.yml
+
+      # Xcode's VisorCore phase runs Gradle, which reads Meta's tokens from this environment. The key lets Xcode make
+      # and fetch the certificates and profiles the team's automatic signing needs.
+      - name: Archive the App Store's build
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          VISOR_META_HW_TOKEN: ${{ secrets.VISOR_META_HW_TOKEN }}
+          VISOR_META_AR_TOKEN: ${{ secrets.VISOR_META_AR_TOKEN }}
+          VISOR_META_FRL_TOKEN: ${{ secrets.VISOR_META_FRL_TOKEN }}
+        run: >
+          xcodebuild -project iosApp/Visor.xcodeproj -scheme VisorAppStore -configuration Release
+          -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/VisorAppStore.xcarchive"
+          -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH"
+          -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive
+
+      - name: Check the archive
+        run: |
+          app="$RUNNER_TEMP/VisorAppStore.xcarchive/Products/Applications/VisorAppStore.app"
+          read_plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
+          echo "Visor $(read_plist CFBundleShortVersionString) ($(read_plist CFBundleVersion)), $(read_plist CFBundleIdentifier)"
+          if [ "$(read_plist CFBundleIdentifier)" != "com.macedonga.visor.iphone" ] || [ "$(read_plist CFBundleVersion)" != "$BUILD_NUMBER" ]; then
+            echo "error: not the App Store's build, or not build $BUILD_NUMBER" >&2
+            exit 1
+          fi
+          [ "$(read_plist VisorAppStore)" = "true" ] || { echo "error: the build does not say it is the App Store's" >&2; exit 1; }
+          codesign -d --entitlements - "$app" 2>/dev/null | grep -q HotspotConfiguration || { echo "error: the Hotspot Configuration entitlement is missing" >&2; exit 1; }
+          # An empty token here means the environment did not reach Gradle: the app would build and never log in.
+          tokens=core/identity/build/generated/buildConfig/com/macedonga/visor/core/identity/BuildConfig.kt
+          if ! [ -f "$tokens" ] || grep -q 'String = ""' "$tokens"; then
+            echo "error: the app was built without one of Meta's tokens" >&2
+            exit 1
+          fi
+
+      - name: Sign and upload to App Store Connect
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Add :method string app-store-connect" \
+            -c "Add :destination string upload" \
+            -c "Add :teamID string $APPLE_TEAM_ID" \
+            -c "Add :signingStyle string automatic" \
+            -c "Add :manageAppVersionAndBuildNumber bool false" \
+            -c "Add :uploadSymbols bool true" "$options" >/dev/null
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/VisorAppStore.xcarchive" \
+            -exportOptionsPlist "$options" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Delete the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

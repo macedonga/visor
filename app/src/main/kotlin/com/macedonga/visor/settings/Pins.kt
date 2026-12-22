@@ -24,14 +24,14 @@ import kotlinx.coroutines.flow.stateIn
 
 /** The quick tiles, in order: "g:<key>" for a glasses setting, "v:<id>" for one of Visor's own, "f:<id>" for a feature. */
 @Singleton
-class Pins @Inject constructor(@ApplicationContext context: Context) {
+class Pins @Inject constructor(@ApplicationContext context: Context) : PinBook {
     private val prefs = context.getSharedPreferences("pins", Context.MODE_PRIVATE)
     private val _ids = MutableStateFlow(prefs.getString(KEY, null)?.split(',')?.filter { it.isNotEmpty() } ?: DEFAULT)
     val ids: StateFlow<List<String>> = _ids.asStateFlow()
 
-    fun has(id: String) = id in _ids.value
+    override fun has(id: String) = id in _ids.value
 
-    fun toggle(id: String) = save(if (has(id)) _ids.value - id else _ids.value + id)
+    override fun toggle(id: String) = save(if (has(id)) _ids.value - id else _ids.value + id)
 
     fun move(from: Int, to: Int) {
         val list = _ids.value.toMutableList()
@@ -51,26 +51,10 @@ class Pins @Inject constructor(@ApplicationContext context: Context) {
         private const val KEY = "ids"
         val DEFAULT = listOf("g:sg_do_not_disturb", "g:wakeword_enabled", "v:notifications", "g:battery_saver_mode_enabled", "g:wear_detection_enabled")
 
-        fun glasses(key: String) = "g:$key"
+        fun glasses(key: String) = glassesPin(key)
         fun visor(id: String) = "v:$id"
         fun feature(id: String) = "f:$id"
     }
-}
-
-/** A pin id taken apart. */
-sealed interface Pin
-
-data class GlassesPin(val key: String) : Pin
-
-data class TogglePin(val id: String) : Pin
-
-data class FeaturePin(val id: String) : Pin
-
-fun pinOf(id: String): Pin? = when {
-    id.startsWith("g:") -> GlassesPin(id.drop(2))
-    id.startsWith("v:") -> TogglePin(id.drop(2))
-    id.startsWith("f:") -> FeaturePin(id.drop(2))
-    else -> null
 }
 
 /** One of Visor's own switches, as a tile or a search result can show it. */

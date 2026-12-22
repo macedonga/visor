@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_try">无需眼镜试用</string>
+    <string name="demo_mark">演示</string>
+    <string name="demo_text">这副眼镜是虚构的，让你没有眼镜也能四处看看。这里的操作不会传到真实的眼镜，也不会保存任何内容。</string>
+    <string name="demo_leave">退出演示</string>
+    <string name="demo_unavailable">演示中不可用。</string>
+    <string name="demo_answer">这是一个虚构的回答。连接你的眼镜并使用你自己的模型后，真正的回答会显示在这里。</string>
+</resources>

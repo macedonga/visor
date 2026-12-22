@@ -11,21 +11,35 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
 - `core/transport`: Android's LE L2CAP, RFCOMM and TCP byte pipes, and the wire log file.
 - `core/session`: the link: the `Transport` interface, handshake, channel mux, reconnect ladder. Multiplatform.
 - `core/identity`: owner key store, svc36 trust, Meta login (`token/`), change owner (`provision/`). Multiplatform:
-  bundles, trust, the store, the web login and change owner in common code; the Bloks login, the look, language
-  packs and the app catalogue are JVM only.
+  bundles, trust, the store, the web login, change owner, the constellation manifest, the look and the language packs in common code; the Bloks
+  login and the app catalogue still in `jvmMain`.
 - `core/connection`: `GlassesConnection` and `GlassesState`, svc100 canary, svc28 device status. Multiplatform.
 - `core/media`: airship (svc20) file receiver, the svc18 capture list, and `GlassesConfig` (MobileConfig flags
-  read from a bug report, written back as mctables on airship `mobileconfig`).
+  read from a bug report, written back as mctables on airship `mobileconfig`). Multiplatform: what a capture is, the
+  import, the file receiver and the ATC messages in common code, over each phone's own network with the glasses and
+  its own place to save (`ImportSeams.kt`). The Live's stream (svc51350), its quality ladder and settings, the RTMP
+  client and its queue, `GlassesConfig` and the Display's screencast are common too, each phone bringing the Wi-Fi,
+  the picture, its recorder, its sockets, its H.264 encoder and its zips (`AndroidLiveStream`, `IosLiveStream`,
+  `LiveOutputs`, `RtmpLink`, `AvcTranscoder`, `ConfigFiles`). The Motion Photo, the frame match and the sensor logs
+  are common, each phone developing a capture with its own pictures (`Develop.kt`, `StillDevelop.kt`).
 - `core/settings`: glasses settings over svc31 and RLDrive (svc33), the catalogue `settings_ui.json`, contacts.
-- `core/assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model.
-- `core/design`: colours, type and the light, shared with the desktop (Kotlin Multiplatform).
+  Multiplatform, with the phone's contacts and app permissions still in `jvmMain`.
+- `core/assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model. Multiplatform: the
+  assistant, the brain, the diary and the MCP servers in common code; Android's speech, voice and Opus in `androidMain`.
+- `core/design`: colours, type and the light, and the reader of the glasses' model, shared by both phones and the
+  desktop (Kotlin Multiplatform).
 - `core/link`: the link to Visor on a computer: pairing by a code, the phone's door (TLS, port 7334), the
   computer's dialer. Plain JVM. Its wire surface is kept in `core/link/api/link.api`.
-- `app`: `GlassesService`, the screens (`VisorNav`), the event log, setup, media import, the door for computers (`link/`).
+- `app`: `GlassesService`, the screens not yet shared (`VisorNav`), the event log, media import, the door for computers
+  (`link/`). A shared screen is shown through a model the app's services answer and a wrapper for what only Android asks
+  (`HomeRoute`, `OnboardingRoute`, `GalleryRoute`).
 - `desktop`: Visor for Windows, macOS and Linux (Compose Multiplatform). A client of the phone, which keeps the glasses.
-- `shared`: the iPhone app's framework, `VisorCore`: `VisorClient` over the multiplatform modules, and the iPhone's
-  CoreBluetooth link.
-- `iosApp`: the SwiftUI app. Its Xcode project is generated from `project.yml`.
+- `shared`: the screens both phones show, written once in Compose (the stage, the rows, the home, the setup, the
+  settings' pages, the gallery, the band, the Live), each over a model interface or, for the settings, a deck the app provides at its root.
+  The band's link, pairing, lease and Visor's manifest for the pair are common code too (`band/`). The places the screens lead to (`Places.kt`) are one
+  set: Android's back stack holds them as its keys, the iPhone's as a list. On an iPhone it is also the app's framework, `VisorCore`:
+  `IosPhone` over the multiplatform modules, the CoreBluetooth links to the glasses and the band, and the pair drawn with Metal. Its words are the Android app's string files.
+- `iosApp`: the Swift shell that hosts the shared Compose screens. Its Xcode project is generated from `project.yml`.
 
 ## Working on it
 
@@ -83,7 +97,11 @@ iPhone: the Kotlin compiles on any host (`./gradlew :shared:compileKotlinIosArm6
 
     cd iosApp && xcodegen && open Visor.xcodeproj
 
-Xcode's build runs `:shared:embedAndSignAppleFrameworkForXcode` for `VisorCore`. CI builds it for the simulator.
+Xcode's build runs `:shared:embedAndSignAppleFrameworkForXcode` for `VisorCore`. CI builds it for the simulator, starts it
+there on a made-up phone (`-fake home`, `setup`, `nearby`, `owning`, `away`, `settings`, `topic`, `glasses`, `switches`, `advanced`, `log`, `requests`, `about`, `accounts`,
+`network`, `join`, `live`, `livesettings`, `mirror`, `wifi`, `access`, `flags`, `backup`, `hearing-topic`, `display`, `prompter`, `captions`, `gestures`, `focus`, `correction`, `hearing`, `language`, `login`, `login-steps`, `update`,
+`gallery`, `viewer`, `editor`, `band`, `bandpair`, `bandstep`, `meta-ai`, `memories`,
+`live-session`, `assistant`, `integrations`, `integration`, `wake-word`, `computers`) and keeps pictures as the artifact `iphone-screens-<sha>`.
 
 Desktop: `./gradlew :desktop:run`, with `--args="--fake"` for a phone made of nothing. `:desktop:packageExe`
 (`packageDmg`, `packageDeb`) builds an unsigned installer on the system it is for. After a change to the link that is
@@ -93,7 +111,8 @@ Releases: push a tag `vX.Y.Z`. `.github/workflows/release.yml` builds the APK, s
 secrets and publishes it. Run it by hand for a draft. A release key never goes in the repo.
 
 iPhone releases: push a tag `ios-vX.Y.Z`. `release-ios.yml` builds the IPA, unsigned, and publishes it as a release
-that is never the latest, since the phone and the computer read `releases/latest`. People sign it themselves, with
+that is never the latest, since the phone and the computer read `releases/latest`. The iPhone app reads the release list
+for the newest `ios-v` tag. People sign it themselves, with
 AltStore, SideStore or Sideloadly. visor-site writes visor.macedonga.com/altstore.json from these releases when it
 deploys, once a day or by hand, so run its Deploy after a release. What AltStore checks an IPA against (versions,
 permission texts) comes from the `.ipa.json` the workflow puts next to it.
