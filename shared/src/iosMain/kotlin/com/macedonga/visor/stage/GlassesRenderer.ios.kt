@@ -13,7 +13,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.asComposeImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import com.macedonga.visor.core.design.LightFrame
@@ -206,7 +207,7 @@ actual class GlassesRenderer(private val light: LightFrame, private val pose: Gl
             ) { drawn ->
                 drawing = false
                 // A frame the GPU did not finish, as in the background, leaves the last picture up.
-                if (drawn != null && !destroyed) picture = drawn
+                if (drawn != null) show(drawn)
                 if (askedMeanwhile) {
                     askedMeanwhile = false
                     draw()
@@ -217,6 +218,20 @@ actual class GlassesRenderer(private val light: LightFrame, private val pose: Gl
             println("Stage: the pair stopped drawing: ${e.message}")
             broken = true
         }
+    }
+
+    // The picture before the one on show, freed with the next: what Compose draws now is never freed under it.
+    private var previous: ImageBitmap? = null
+
+    /**
+     * Puts [drawn] on show and frees the picture two before it. Their pixels are Skia's, out of the garbage collector's
+     * sight: left to it, a few seconds of frames take gigabytes and iOS ends the app.
+     */
+    private fun show(drawn: ImageBitmap) {
+        if (destroyed) return drawn.asSkiaBitmap().close()
+        previous?.asSkiaBitmap()?.close()
+        previous = picture
+        picture = drawn
     }
 
     actual fun partOnScreen(name: String): Pair<Float, Float>? {
@@ -508,7 +523,11 @@ private class Gpu(private val device: MTLDeviceProtocol, val model: Model) {
             val drawn = if (buffer?.error != null) null else {
                 pixels.usePinned { target.getBytes(it.addressOf(0), (w * 4).toULong(), region(w, h), 0u) }
                 // A picture of its own: Skia copies what it is given here, so the next frame may be read into the same place.
-                Image.makeRaster(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.PREMUL), pixels, w * 4).toComposeImageBitmap()
+                val picture = Bitmap()
+                picture.installPixels(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.PREMUL), pixels, w * 4)
+                // Never written again, so Compose draws these pixels and not a copy of them.
+                picture.setImmutable()
+                picture.asComposeImageBitmap()
             }
             dispatch_async(dispatch_get_main_queue()) { done(drawn) }
         }
