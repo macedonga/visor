@@ -2,11 +2,9 @@
 # demo runs on (shared FakePhone.kt), with the status bar as build.yml sets it. Kept as an artifact.
 name: App Store screenshots
 
+# By hand only: each run waits for one of GitHub's macOS runners, which are often short.
 on:
   workflow_dispatch:
-  # Also when this file changes: a branch can take them before main has the workflow to run by hand.
-  push:
-    paths: [.github/workflows/appstore-screens.yml]
 
 permissions:
   contents: read
