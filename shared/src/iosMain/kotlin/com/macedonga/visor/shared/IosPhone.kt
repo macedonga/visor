@@ -460,6 +460,7 @@ class IosPhone(appVersion: String) : Phone {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                log.add("Setup failed at ${setup.value?.step}: ${error.message}")
                 setup.update { SetupProgress(it?.step, error.message ?: "", wrongOwner = error is WrongOwnerError, bond = bondProblem(error)) }
             }
         }
