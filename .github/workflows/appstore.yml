@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   upload:
-    runs-on: macos-latest
+    # macOS 26 brings Xcode 26: since April 2026 App Store Connect takes no build made with an older SDK.
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       # App Store Connect takes each build number once, rising: the run number past this. Raise it above any build
