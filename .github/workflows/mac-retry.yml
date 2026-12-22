@@ -5,7 +5,7 @@ name: Mac retry
 
 on:
   workflow_run:
-    workflows: [Build, Release for iPhone, App Store, App Store screenshots]
+    workflows: [Build, Release for iPhone, App Store, App Store screenshots, macOS]
     types: [completed]
 
 permissions:
