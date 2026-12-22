@@ -7,6 +7,10 @@ name: App Store
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, such as 3.6.2. Empty: the Android app's, from the latest release"
+        required: false
 
 permissions:
   contents: read
@@ -26,8 +30,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Work out the build number
-        run: echo "BUILD_NUMBER=$(( GITHUB_RUN_NUMBER + BUILD_OFFSET ))" >> "$GITHUB_ENV"
+      # The iPhone app carries the Android app's version: the latest release is always the Android one.
+      - name: Work out the version and the build number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')}"
+          version="${version#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "error: '$version' is not a version like 1.2.3" >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$(( GITHUB_RUN_NUMBER + BUILD_OFFSET ))" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
@@ -93,15 +109,16 @@ jobs:
           -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/VisorAppStore.xcarchive"
           -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH"
           -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive
+          DEVELOPMENT_TEAM="$APPLE_TEAM_ID" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive
 
       - name: Check the archive
         run: |
           app="$RUNNER_TEMP/VisorAppStore.xcarchive/Products/Applications/VisorAppStore.app"
           read_plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
           echo "Visor $(read_plist CFBundleShortVersionString) ($(read_plist CFBundleVersion)), $(read_plist CFBundleIdentifier)"
-          if [ "$(read_plist CFBundleIdentifier)" != "com.macedonga.visor.iphone" ] || [ "$(read_plist CFBundleVersion)" != "$BUILD_NUMBER" ]; then
-            echo "error: not the App Store's build, or not build $BUILD_NUMBER" >&2
+          if [ "$(read_plist CFBundleIdentifier)" != "com.macedonga.visor.iphone" ] || [ "$(read_plist CFBundleVersion)" != "$BUILD_NUMBER" ] \
+            || [ "$(read_plist CFBundleShortVersionString)" != "$VERSION" ]; then
+            echo "error: not the App Store's build, or not $VERSION ($BUILD_NUMBER)" >&2
             exit 1
           fi
           [ "$(read_plist VisorAppStore)" = "true" ] || { echo "error: the build does not say it is the App Store's" >&2; exit 1; }
