@@ -1,5 +1,6 @@
 # Builds the signed release APK for a version tag (v1.2.3) and publishes it as a GitHub release, then adds Visor for
-# Windows to it once SignPath has signed it (windows.yml). Run it by hand for a draft release of the branch it runs on.
+# Windows to it once SignPath has signed it (windows.yml), and Visor for macOS, signed and notarized (macos.yml).
+# Run it by hand for a draft release of the branch it runs on.
 #
 # Secrets: VISOR_KEYSTORE_BASE64 (the PKCS12 keystore, base64), VISOR_KEYSTORE_PASSWORD, VISOR_KEY_ALIAS,
 # and Meta's app tokens VISOR_META_HW_TOKEN, VISOR_META_AR_TOKEN and VISOR_META_FRL_TOKEN (README, Build from source);
@@ -162,6 +163,32 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: visor-desktop-windows
+          path: dist
+
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.release.outputs.name }}
+        run: gh release upload "v$NAME" dist/visor-desktop-* --repo "$GITHUB_REPOSITORY"
+
+  # Visor for macOS on Apple silicon, signed with the Developer ID certificate and notarized by Apple.
+  macos:
+    needs: release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/macos.yml
+    with:
+      version: ${{ needs.release.outputs.name }}
+    secrets: inherit
+
+  macos-asset:
+    needs: [release, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: visor-desktop-macos
           path: dist
 
       - name: Add it to the release
