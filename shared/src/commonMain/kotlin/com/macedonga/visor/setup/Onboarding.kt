@@ -661,6 +661,7 @@ private fun LinkingPage(model: SetupModel, host: SetupHost, status: ProvisionSta
                     BondProblem.NO_ANSWER -> stringResource(Res.string.onboard_bond_no_answer)
                     BondProblem.BLUETOOTH_OFF -> stringResource(Res.string.onboard_bluetooth_off)
                     BondProblem.UNANSWERED -> stringResource(Res.string.onboard_bond_unanswered)
+                    BondProblem.FORGOTTEN -> stringResource(Res.string.forget_phone_text)
                     null -> if (failure?.wrongOwner == true) {
                         stringResource(Res.string.onboard_wrong_owner)
                     } else {

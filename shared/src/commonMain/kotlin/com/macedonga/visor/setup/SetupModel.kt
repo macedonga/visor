@@ -27,8 +27,8 @@ data class NearbyPair(
 enum class LoginState { LOGGED_OUT, WORKING, LOGGED_IN, FAILED }
 
 /** Why the phone and the glasses did not bond. */
-/** [UNANSWERED]: the phone asked the person to pair and got no answer. */
-enum class BondProblem { REFUSED, NO_ANSWER, BLUETOOTH_OFF, UNANSWERED }
+/** [UNANSWERED]: the phone asked the person to pair and got no answer. [FORGOTTEN]: the iPhone keeps a pairing the glasses dropped. */
+enum class BondProblem { REFUSED, NO_ANSWER, BLUETOOTH_OFF, UNANSWERED, FORGOTTEN }
 
 /** The switches a phone keeps for a pair in its own Settings: texts and contacts, and for a Display the phone's notifications. */
 enum class PhoneSwitches { TEXTS_AND_CONTACTS, WITH_NOTIFICATIONS }

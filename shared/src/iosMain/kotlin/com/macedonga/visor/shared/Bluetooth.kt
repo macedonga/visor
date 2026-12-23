@@ -8,6 +8,7 @@ import platform.CoreBluetooth.CBATTErrorInsufficientAuthentication
 import platform.CoreBluetooth.CBATTErrorInsufficientAuthorization
 import platform.CoreBluetooth.CBATTErrorInsufficientEncryption
 import platform.CoreBluetooth.CBATTErrorInsufficientEncryptionKeySize
+import platform.CoreBluetooth.CBErrorConnectionFailed
 import platform.CoreBluetooth.CBErrorDomain
 import platform.CoreBluetooth.CBErrorEncryptionTimedOut
 import platform.CoreBluetooth.CBErrorPeerRemovedPairingInformation
@@ -173,6 +174,7 @@ internal object Bluetooth {
             disconnect(peripheral)
             throw TransportConnectException(ConnectFailure.NO_ANSWER, "nothing answered: asleep, in the case or out of range")
         }
+        error?.pairingEnded()?.let { throw it }
         if (error != null) throw TransportConnectException(ConnectFailure.NO_ANSWER, "the glasses would not connect: ${error.localizedDescription}")
     }
 
@@ -299,7 +301,8 @@ internal object Bluetooth {
 
         @ObjCSignatureOverride
         override fun centralManager(central: CBCentralManager, didFailToConnectPeripheral: CBPeripheral, error: NSError?) {
-            connects[didFailToConnectPeripheral.identifier.UUIDString]?.complete(error)
+            // iOS may give no reason, and null here means connected.
+            connects[didFailToConnectPeripheral.identifier.UUIDString]?.complete(error ?: NSError.errorWithDomain(CBErrorDomain, CBErrorConnectionFailed, null))
             LeHold.failed(didFailToConnectPeripheral, error)
         }
 
@@ -419,7 +422,13 @@ internal object Bluetooth {
 
     private fun notPaired(error: NSError) = TransportConnectException(
         ConnectFailure.NOT_PAIRED, "the iPhone did not pair: ${error.localizedDescription}",
-        PairingEnded(unanswered = error.domain == CBErrorDomain && error.code == CBErrorEncryptionTimedOut),
+        PairingEnded(
+            when {
+                error.domain == CBErrorDomain && error.code == CBErrorPeerRemovedPairingInformation -> BondProblem.FORGOTTEN
+                error.domain == CBErrorDomain && error.code == CBErrorEncryptionTimedOut -> BondProblem.UNANSWERED
+                else -> BondProblem.REFUSED
+            },
+        ),
     )
 
     // `00 00` and the PSM.
@@ -433,9 +442,8 @@ internal object Bluetooth {
 
 }
 
-/** The iPhone asked the person to pair and it came to nothing: [unanswered] when the question was left, else it was refused. */
-internal class PairingEnded(val unanswered: Boolean) : Exception()
+/** The iPhone's own pairing with the glasses came to nothing, or is gone from their side: [problem] says which. */
+internal class PairingEnded(val problem: BondProblem) : Exception()
 
 /** How the iPhone's own pairing ended a connect, when that is why [error] came. */
-internal fun bondProblem(error: Throwable?): BondProblem? = generateSequence(error) { it.cause }.filterIsInstance<PairingEnded>().firstOrNull()
-    ?.let { if (it.unanswered) BondProblem.UNANSWERED else BondProblem.REFUSED }
+internal fun bondProblem(error: Throwable?): BondProblem? = generateSequence(error) { it.cause }.filterIsInstance<PairingEnded>().firstOrNull()?.problem
