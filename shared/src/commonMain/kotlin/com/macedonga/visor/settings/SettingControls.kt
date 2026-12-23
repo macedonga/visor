@@ -316,7 +316,7 @@ fun SettingDetails(id: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun Reading(label: String, value: String) {
+internal fun Reading(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = Visor.type.label, color = Visor.colors.textSecondary)
         Text(value, style = Visor.type.body, color = Visor.colors.textPrimary)

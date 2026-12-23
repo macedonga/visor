@@ -174,9 +174,24 @@ class FakePhone(val scene: String, library: CaptureLibrary? = null) : Phone {
     override val flags = object : FlagsModel {
         override val view = MutableStateFlow(
             FlagsView(
-                values = mapOf("hearing_on_sn.cf_enabled" to true, "hearing_on_sn.hc_device_supported" to false, "wearables_language_tutor.enabled" to false),
-                types = mapOf("hearing_on_sn.cf_enabled" to 1, "hearing_on_sn.hc_device_supported" to 1, "wearables_language_tutor.enabled" to 1),
+                values = mapOf(
+                    "hearing_on_sn.cf_enabled" to true, "hearing_on_sn.hc_device_supported" to false, "wearables_language_tutor.enabled" to false,
+                    "hearing_on_sn.cf_min_lager_soc_version" to 0L, "hearing_on_sn.cf_min_lager_soc_version_string" to "-1",
+                    "hearing_on_sn.cf_min_zebra_soc_version" to -1L, "audio_on_xn.xn_speech_gain" to 0.8,
+                ),
+                types = mapOf(
+                    "hearing_on_sn.cf_enabled" to 1, "hearing_on_sn.hc_device_supported" to 1, "wearables_language_tutor.enabled" to 1,
+                    "hearing_on_sn.cf_min_lager_soc_version" to 2, "hearing_on_sn.cf_min_lager_soc_version_string" to 3,
+                    "hearing_on_sn.cf_min_zebra_soc_version" to 2, "hearing_on_sn.cf_min_silvertip_soc_version_string" to 3,
+                    "audio_on_xn.xn_speech_gain" to 4,
+                ),
                 readAt = 1_766_350_000_000,
+                // Visor turned focus on and gave lager its floor, where Meta had set neither.
+                original = mapOf(
+                    "hearing_on_sn.cf_enabled" to false, "hearing_on_sn.hc_device_supported" to false, "wearables_language_tutor.enabled" to false,
+                    "hearing_on_sn.cf_min_lager_soc_version_string" to "-1", "hearing_on_sn.cf_min_zebra_soc_version" to -1L,
+                    "audio_on_xn.xn_speech_gain" to 0.8,
+                ),
             ),
         )
         override val notes = MutableStateFlow(
@@ -186,8 +201,7 @@ class FakePhone(val scene: String, library: CaptureLibrary? = null) : Phone {
             ),
         )
         override fun read() = Unit
-        override fun apply(changes: Map<String, Any>) = Unit
-        override fun restore() = Unit
+        override fun apply(changes: Map<String, Any>, unset: Set<String>) = Unit
     }
     override val bugReports: BugReports? = if (demo) null else object : BugReports {
         override val arrived = MutableSharedFlow<String>()

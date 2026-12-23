@@ -959,6 +959,8 @@ fun SheetField(
     modifier: Modifier = Modifier,
     // What the field is for, when the hint is only an example.
     label: String = hint,
+    // The whole keyboard, where [keyboard] alone is not enough.
+    options: KeyboardOptions = KeyboardOptions(keyboardType = keyboard),
 ) {
     val focusRequester = remember { FocusRequester() }
     if (focus) LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -978,7 +980,7 @@ fun SheetField(
             textStyle = Visor.type.body.copy(color = Visor.colors.textPrimary),
             cursorBrush = SolidColor(Color.White),
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+            keyboardOptions = options,
             modifier = Modifier.fillMaxWidth().heightIn(min = if (singleLine) 0.dp else 140.dp).focusRequester(focusRequester).fieldLabel(label),
         )
     }

@@ -432,7 +432,6 @@
     <string name="flags_last_read">Last read</string>
     <string name="flags_busy_reading">Reading from the glasses…</string>
     <string name="flags_busy_reading_full">Reading from the glasses. They send their whole bug report, which takes about 10 minutes over Bluetooth.</string>
-    <string name="flags_all">Every flag</string>
     <string name="flags_search">Search by name</string>
     <plurals name="flags_more">
         <item quantity="one">%d more</item>
@@ -442,6 +441,14 @@
     <string name="flags_send">Send to the glasses</string>
     <string name="flags_discard">Discard</string>
     <string name="flags_restore">Restore the original values</string>
+    <string name="flags_set">Set</string>
+    <string name="flags_original">Original</string>
+    <string name="flags_restore_original">Restore original</string>
+    <string name="flags_changed">Changed</string>
+    <string name="flags_not_whole">Not a whole number</string>
+    <string name="flags_out_of_range">Out of range</string>
+    <string name="flags_not_number">Not a number</string>
+    <string name="flags_change">%1$s → %2$s</string>
     <string name="flags_note_not_read">The glasses sent no configuration.</string>
     <string name="flags_note_sent">Sent. Restart the glasses to apply.</string>
     <string name="flags_note_resent">Lost values sent back. Restart the glasses to apply.</string>

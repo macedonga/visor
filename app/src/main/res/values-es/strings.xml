@@ -430,7 +430,6 @@
     <string name="flags_last_read">Última lectura</string>
     <string name="flags_busy_reading">Leyendo de las gafas…</string>
     <string name="flags_busy_reading_full">Leyendo de las gafas. Envían el informe de errores completo, que por Bluetooth tarda unos 10 minutos.</string>
-    <string name="flags_all">Todos los indicadores</string>
     <string name="flags_search">Buscar por nombre</string>
     <plurals name="flags_more">
         <item quantity="one">%d más</item>
@@ -440,6 +439,14 @@
     <string name="flags_send">Enviar a las gafas</string>
     <string name="flags_discard">Descartar</string>
     <string name="flags_restore">Restaurar los valores originales</string>
+    <string name="flags_set">Establecer</string>
+    <string name="flags_original">Original</string>
+    <string name="flags_restore_original">Restaurar el original</string>
+    <string name="flags_changed">Cambiados</string>
+    <string name="flags_not_whole">No es un número entero</string>
+    <string name="flags_out_of_range">Fuera de rango</string>
+    <string name="flags_not_number">No es un número</string>
+    <string name="flags_change">%1$s → %2$s</string>
     <string name="flags_note_not_read">Las gafas no enviaron ninguna configuración.</string>
     <string name="flags_note_sent">Enviado. Reinicia las gafas para aplicarlo.</string>
     <string name="flags_note_resent">Se han reenviado los valores perdidos. Reinicia las gafas para aplicarlo.</string>

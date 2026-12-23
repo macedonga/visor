@@ -423,7 +423,6 @@
     <string name="flags_last_read">마지막 읽음</string>
     <string name="flags_busy_reading">안경에서 읽는 중…</string>
     <string name="flags_busy_reading_full">안경에서 읽는 중입니다. 전체 버그 리포트를 보내므로 블루투스로는 10분 정도 걸립니다.</string>
-    <string name="flags_all">모든 플래그</string>
     <string name="flags_search">이름으로 검색</string>
     <plurals name="flags_more">
         <item quantity="other">%d개 더 보기</item>
@@ -432,6 +431,14 @@
     <string name="flags_send">안경으로 전송</string>
     <string name="flags_discard">버리기</string>
     <string name="flags_restore">원래 값 복원</string>
+    <string name="flags_set">설정</string>
+    <string name="flags_original">원래 값</string>
+    <string name="flags_restore_original">원래 값으로 복원</string>
+    <string name="flags_changed">변경됨</string>
+    <string name="flags_not_whole">정수가 아님</string>
+    <string name="flags_out_of_range">범위를 벗어남</string>
+    <string name="flags_not_number">숫자가 아님</string>
+    <string name="flags_change">%1$s → %2$s</string>
     <string name="flags_note_not_read">안경이 설정을 보내지 않았습니다.</string>
     <string name="flags_note_sent">전송됨. 적용하려면 안경을 재시작하세요.</string>
     <string name="flags_note_resent">누락된 값을 다시 보냈습니다. 적용하려면 안경을 재시작하세요.</string>

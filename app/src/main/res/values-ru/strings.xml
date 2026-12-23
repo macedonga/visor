@@ -448,7 +448,6 @@
     <string name="flags_last_read">Последнее чтение</string>
     <string name="flags_busy_reading">Чтение с очков…</string>
     <string name="flags_busy_reading_full">Чтение с очков. Они отправляют полный отчёт об ошибке, по Bluetooth это занимает около 10 минут.</string>
-    <string name="flags_all">Все флаги</string>
     <string name="flags_search">Поиск по имени</string>
     <plurals name="flags_more">
         <item quantity="one">Ещё %d</item>
@@ -460,6 +459,14 @@
     <string name="flags_send">Отправить на очки</string>
     <string name="flags_discard">Отменить</string>
     <string name="flags_restore">Вернуть исходные значения</string>
+    <string name="flags_set">Задать</string>
+    <string name="flags_original">Исходное</string>
+    <string name="flags_restore_original">Вернуть исходное</string>
+    <string name="flags_changed">Изменённые</string>
+    <string name="flags_not_whole">Не целое число</string>
+    <string name="flags_out_of_range">Вне диапазона</string>
+    <string name="flags_not_number">Не число</string>
+    <string name="flags_change">%1$s → %2$s</string>
     <string name="flags_note_not_read">Очки не прислали конфигурацию.</string>
     <string name="flags_note_sent">Отправлено. Перезапустите очки, чтобы применить.</string>
     <string name="flags_note_resent">Потерянные значения отправлены снова. Перезапустите очки, чтобы применить.</string>

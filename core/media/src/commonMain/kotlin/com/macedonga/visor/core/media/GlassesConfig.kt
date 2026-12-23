@@ -176,30 +176,25 @@ class GlassesConfig(
         got
     }.also { reading = it }
 
-    /** Write [changes] (param name to value) over the glasses' current values. */
-    fun apply(changes: Map<String, Any>) {
-        scope.launch { send(changes) }
+    /** Write [changes] (param name to value) over the glasses' current values; [unset] go back to the firmware's own. */
+    fun apply(changes: Map<String, Any>, unset: Set<String> = emptySet()) {
+        scope.launch { send(changes, unset) }
     }
 
     /** [apply], waited for: null once the glasses have the table, else why it did not go. */
-    suspend fun send(changes: Map<String, Any>): String? = write(changes, ConfigNote.Kind.SENT)
+    suspend fun send(changes: Map<String, Any>, unset: Set<String> = emptySet()): String? = write(changes, ConfigNote.Kind.SENT, unset)
 
     /** The zip [apply] would send for [changes], for checking it by hand. */
     fun preview(changes: Map<String, Any>): Pair<String, ByteArray> = tables(state.value.values + changes)
 
-    /** Put back the values from before Visor's first write. */
-    fun restore() {
-        val base = state.value.baseline ?: return
-        scope.launch { write(base, ConfigNote.Kind.SENT) }
-    }
-
-    private suspend fun write(changes: Map<String, Any>, done: ConfigNote.Kind): String? {
+    private suspend fun write(changes: Map<String, Any>, done: ConfigNote.Kind, unset: Set<String> = emptySet()): String? {
         // A read on its way finishes first: the table goes over what it brings.
         reading?.takeIf { it.isActive }?.await()
         return writes.withLock {
             val s = state.value
             if (s.params.isEmpty()) return@withLock "the glasses' configuration has not been read yet"
-            val values = s.values + changes
+            // A param left out of the table runs on the firmware's default.
+            val values = s.values - unset + changes
             _state.update { it.copy(busy = ConfigBusy.SENDING, note = null) }
             val why = runCatching {
                 val (name, zip) = tables(values)

@@ -28,8 +28,7 @@ class ConfigFlags(private val config: GlassesConfig, scope: CoroutineScope, note
     }
 
     override fun read() = config.read(asked = true)
-    override fun apply(changes: Map<String, Any>) = config.apply(changes)
-    override fun restore() = config.restore()
+    override fun apply(changes: Map<String, Any>, unset: Set<String>) = config.apply(changes, unset)
 }
 
 fun flagsViewOf(state: ConfigState) = FlagsView(
@@ -43,7 +42,7 @@ fun flagsViewOf(state: ConfigState) = FlagsView(
         null -> null
     },
     note = state.note?.let { FlagsNote(FlagsNote.Kind.valueOf(it.kind.name), it.why) },
-    restorable = state.baseline != null,
+    original = state.baseline,
 )
 
 /** mobileconfig_notes.json: each checked param's product, what it does and what a change needs. */

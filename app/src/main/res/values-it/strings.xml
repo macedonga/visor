@@ -430,7 +430,6 @@
     <string name="flags_last_read">Ultima lettura</string>
     <string name="flags_busy_reading">Lettura dagli occhiali…</string>
     <string name="flags_busy_reading_full">Lettura dagli occhiali. Inviano l\'intero bug report: via Bluetooth ci vogliono circa 10 minuti.</string>
-    <string name="flags_all">Tutti i flag</string>
     <string name="flags_search">Cerca per nome</string>
     <plurals name="flags_more">
         <item quantity="one">%d altro</item>
@@ -440,6 +439,14 @@
     <string name="flags_send">Invia agli occhiali</string>
     <string name="flags_discard">Scarta</string>
     <string name="flags_restore">Ripristina i valori originali</string>
+    <string name="flags_set">Imposta</string>
+    <string name="flags_original">Originale</string>
+    <string name="flags_restore_original">Ripristina l\'originale</string>
+    <string name="flags_changed">Modificati</string>
+    <string name="flags_not_whole">Non è un numero intero</string>
+    <string name="flags_out_of_range">Fuori intervallo</string>
+    <string name="flags_not_number">Non è un numero</string>
+    <string name="flags_change">%1$s → %2$s</string>
     <string name="flags_note_not_read">Gli occhiali non hanno inviato la configurazione.</string>
     <string name="flags_note_sent">Inviato. Riavvia gli occhiali per applicare.</string>
     <string name="flags_note_resent">Valori persi reinviati. Riavvia gli occhiali per applicare.</string>

@@ -39,8 +39,7 @@ class FlagsViewModel @Inject constructor(
     }
 
     override fun read() = config.read(asked = true)
-    override fun apply(changes: Map<String, Any>) = config.apply(changes)
-    override fun restore() = config.restore()
+    override fun apply(changes: Map<String, Any>, unset: Set<String>) = config.apply(changes, unset)
 }
 
 /** The shared page over the glasses' configuration as Android reads it from a bug report, and Visor's notes on it. */
