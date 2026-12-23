@@ -121,7 +121,7 @@ fun FeatureDetails(feature: Feature, onDismiss: () -> Unit, model: FeaturesModel
     val state by model.features.state.collectAsStateWithLifecycle()
     val config by model.config.state.collectAsStateWithLifecycle()
     FeatureSheet(
-        feature, feature.gatesFor(state.device), state.standings[feature] ?: Standing.UNKNOWN, on = state.wanted[feature] == true, config = config,
+        feature, feature.gatesFor(state.device, config.params.keys), state.standings[feature] ?: Standing.UNKNOWN, on = state.wanted[feature] == true, config = config,
         settings = model.settings, toggle = { model.features.set(feature, it) }, onDismiss = onDismiss,
     )
 }

@@ -131,8 +131,8 @@ class Features @Inject constructor(
             val device = connection.state.map { parseBuild(it.info?.build)?.device }.distinctUntilChanged()
             combine(config.state, settings.state, queued, marks, device) { c, s, q, m, d ->
                 FeaturesState(
-                    standings = Feature.entries.associateWith { standing(it.gatesFor(d), c, s, q, m, it in m.refused) },
-                    wanted = Feature.entries.associateWith { wants(it.gatesFor(d), c, s, q) },
+                    standings = Feature.entries.associateWith { standing(it.gatesFor(d, c.params.keys), c, s, q, m, it in m.refused) },
+                    wanted = Feature.entries.associateWith { wants(it.gatesFor(d, c.params.keys), c, s, q) },
                     busy = c.busy != null || m.checking,
                     configRead = c.params.isNotEmpty(),
                     restart = m.restart,
@@ -151,7 +151,7 @@ class Features @Inject constructor(
     /** Turn [feature] on or off. False when the glasses are not there to take it. */
     fun set(feature: Feature, on: Boolean): Boolean {
         if (!ready) return false
-        val gates = feature.gatesFor(parseBuild(connection.state.value.info?.build)?.device)
+        val gates = feature.gatesFor(parseBuild(connection.state.value.info?.build)?.device, config.state.value.params.keys)
         if (gates.any { it is Gate.Config } && config.state.value.params.isEmpty()) return false
         problem.value = null
         refused.update { it - feature }

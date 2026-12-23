@@ -10,13 +10,17 @@ import com.macedonga.visor.ui.VisorIcons
 
 /** A switch a feature needs, and the value that turns the feature on. */
 sealed interface Gate {
-    /** A MobileConfig param. [live]: applies without a restart. [device]: that build only. [floor]: a minimum build, sent only where none is set. */
+    /**
+     * A MobileConfig param. [live]: applies without a restart. [device]: that build only. [floor]: a minimum build, sent
+     * only where none is set. [optional]: counts only where the glasses' configuration has it.
+     */
     data class Config(
         val name: String,
         val on: Any,
         val live: Boolean = false,
         val device: String? = null,
         val floor: Boolean = false,
+        val optional: Boolean = false,
     ) : Gate {
         fun needsRestart(params: Map<String, McParam>) = !live && params[name]?.sessionless == false
 
@@ -41,8 +45,12 @@ private val FOCUS_FLOORS =
         "hammerhead" to "min_rbm_soc_version", "mako" to "min_paloma_soc_version",
         "greathammerhead" to "min_rbm2_soc_version", "pylades" to "min_paloma_lifestyle_soc_version",
     ).map { (device, param) -> Gate.Config("hearing_on_sn.$param", "0", live = true, device = device, floor = true) } +
-        listOf("zebra", "silvertip", "lager").map {
-            Gate.Config("hearing_on_sn.cf_min_${it}_soc_version", 0L, live = true, device = it, floor = true)
+        listOf("zebra", "silvertip", "lager").flatMap {
+            listOf(
+                Gate.Config("hearing_on_sn.cf_min_${it}_soc_version", 0L, live = true, device = it, floor = true),
+                // Newer firmware has a string twin too, which may be the one it reads (#212).
+                Gate.Config("hearing_on_sn.cf_min_${it}_soc_version_string", "0", live = true, device = it, floor = true, optional = true),
+            )
         }
 
 /** A feature Meta keeps off: its words, switches, topic and the products it cannot run on. */
@@ -65,10 +73,16 @@ enum class Feature(
     @StringRes val note: Int? = null,
 ) {
     // The Display's image has no hearingservice.
-    // Without cf_enabled the glasses answer NO_ACCESS and ask for early access.
+    // Without cf_enabled the glasses answer NO_ACCESS and ask for early access. On one lager pair the region refusal
+    // went away with cf_geogate_allowed and cf_eap_enabled on too (#212).
     CONVERSATION_FOCUS(
         "conversation_focus", R.string.feature_cf, R.string.feature_cf_about, R.string.feature_cf_use, VisorIcons.Ear,
-        listOf(Gate.Setting("hearing_boost_nux_completed", "true"), Gate.Config("hearing_on_sn.cf_enabled", true, live = true)) + FOCUS_FLOORS,
+        listOf(
+            Gate.Setting("hearing_boost_nux_completed", "true"),
+            Gate.Config("hearing_on_sn.cf_enabled", true, live = true),
+            Gate.Config("hearing_on_sn.cf_geogate_allowed", true, live = true, optional = true),
+            Gate.Config("hearing_on_sn.cf_eap_enabled", true, live = true, optional = true),
+        ) + FOCUS_FLOORS,
         Topic.HEARING,
         page = true,
         onDisplay = false,
@@ -122,8 +136,9 @@ enum class Feature(
 
     val needsConfig: Boolean get() = gates.any { it is Gate.Config }
 
-    /** The gates for glasses whose build names [device]. */
-    fun gatesFor(device: String?): List<Gate> = gates.filter { it !is Gate.Config || it.device == null || it.device == device }
+    /** The gates for glasses whose build names [device], with an optional one only where [params] names it. */
+    fun gatesFor(device: String?, params: Set<String>): List<Gate> =
+        gates.filter { it !is Gate.Config || ((it.device == null || it.device == device) && (!it.optional || it.name in params)) }
 
     /** Whether [product] has it at all; unknown glasses are given the benefit. */
     fun offeredOn(product: Int?): Boolean = product == null || (product !in absentOn && (onDisplay || !isDisplayProduct(product)))
