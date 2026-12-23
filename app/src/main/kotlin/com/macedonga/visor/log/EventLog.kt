@@ -107,10 +107,11 @@ class LogFeed @Inject constructor(
             }
         }
         scope.launch {
+            val lines = MessageLines()
             connection.serviceData.collect { data ->
                 // svc15 logs itself; the tunnel, the fetcher and screencast chunks are too many to list.
                 if (data.serviceId in QUIET) return@collect
-                add("Message from service ${data.serviceId}, type ${data.messageType}, ${data.payload.size} bytes")
+                lines.line(data.serviceId, data.messageType, data.payload.size)?.let(::add)
                 // Debug builds also print the bytes, so a service Visor does not answer can be read over adb.
                 if (BuildConfig.DEBUG) {
                     Log.i("VisorSvc", "svc ${data.serviceId} type ${data.messageType} " + data.payload.toHexString(0, minOf(400, data.payload.size)))

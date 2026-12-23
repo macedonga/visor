@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
 
 /** What happened, in order: each line is `HH:mm:ss.SSS`, two spaces, and what happened. */
 interface LogBook {
@@ -66,6 +67,33 @@ fun linkNotes(before: GlassesState, now: GlassesState, handshake: () -> String?)
     }
 }
 
+/**
+ * The log's lines for the glasses' messages, one a second per service and type with how many came since the last: a
+ * stream (the glasses' audio, 50 a second) would push everything else out of the log.
+ */
+class MessageLines {
+    private val start = TimeSource.Monotonic.markNow()
+    private val heard = HashMap<Pair<Int, Int>, LongArray>()
+
+    /** The line for a message, or null while one like it was written less than a second ago. */
+    fun line(service: Int, type: Int, bytes: Int): String? {
+        val now = start.elapsedNow().inWholeMilliseconds
+        val seen = heard.getOrPut(service to type) { longArrayOf(now - EVERY_MS, 0) }
+        if (now - seen[0] < EVERY_MS) {
+            seen[1]++
+            return null
+        }
+        val since = if (seen[1] > 0) " (${seen[1]} more since)" else ""
+        seen[0] = now
+        seen[1] = 0
+        return "Message from service $service, type $type, $bytes bytes$since"
+    }
+
+    private companion object {
+        const val EVERY_MS = 1_000L
+    }
+}
+
 /** Writes into [log] what the link does: its changes, the messages of services but the [quiet] ones, and each of [notes] under its tag. */
 fun CoroutineScope.feed(log: LogBook, connection: GlassesConnection, quiet: Set<Int>, notes: List<Pair<String, Flow<String>>>) {
     launch {
@@ -76,8 +104,9 @@ fun CoroutineScope.feed(log: LogBook, connection: GlassesConnection, quiet: Set<
         }
     }
     launch {
+        val lines = MessageLines()
         connection.serviceData.collect { data ->
-            if (data.serviceId !in quiet) log.add("Message from service ${data.serviceId}, type ${data.messageType}, ${data.payload.size} bytes")
+            if (data.serviceId !in quiet) lines.line(data.serviceId, data.messageType, data.payload.size)?.let(log::add)
         }
     }
     (listOf("Warning: " to connection.warnings) + notes).forEach { (tag, lines) -> launch { lines.collect { log.add(tag + it) } } }
