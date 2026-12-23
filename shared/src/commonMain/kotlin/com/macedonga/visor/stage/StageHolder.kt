@@ -34,6 +34,8 @@ class StageHolder(markAtLaunch: Boolean, private val makeRenderer: (LightFrame, 
     val slide = Animatable(0f)
     /** A pair Visor has no model for, or one not connected, shows as Meta pictures it; null shows the model. */
     var picture by mutableStateOf<ImageBitmap?>(null)
+    /** A pair Visor has no model of and no picture of: only the light. */
+    var bare by mutableStateOf(false)
 
     /** The pair slides out [direction] (1 to the left), [swap] puts the next one up, and it slides in from the far side. */
     suspend fun page(direction: Int, swap: () -> Unit) {

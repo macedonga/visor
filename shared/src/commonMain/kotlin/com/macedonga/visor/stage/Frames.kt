@@ -7,8 +7,12 @@ enum class FrameModel(val asset: String, val styles: Set<String>) {
     WAYFARER("glasses.glb", setOf("wayfarer", "wayfarer_large"))
 }
 
-/** Whether Visor has a model of [look]'s frame; an unknown look gets the one there is. */
-fun modelled(look: GlassesLook?): Boolean = look?.style?.lowercase()?.let { style -> FrameModel.entries.any { style in it.styles } } ?: true
+/** Whether Visor has a model of [look]'s frame. With no look, a Ray-Ban [product], or an unknown one, gets the one there is. */
+fun modelled(look: GlassesLook?, product: Int?): Boolean =
+    look?.style?.lowercase()?.let { style -> FrameModel.entries.any { style in it.styles } } ?: (product == null || product in RAY_BAN_PRODUCTS)
+
+// Ray-Ban Stories, Ray-Ban Meta and its Gen 2.
+private val RAY_BAN_PRODUCTS = setOf(257, 258, 266)
 
 /** [look]'s material variants, best first: colour and lens, colour and tint, then the finish and tint every model has. */
 fun variantsOf(look: GlassesLook?): List<String> {

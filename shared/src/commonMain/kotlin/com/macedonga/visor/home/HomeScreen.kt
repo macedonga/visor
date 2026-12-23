@@ -236,22 +236,31 @@ fun HomeScreen(
     StageLight(if (adding) ghostLook(colors) else lookOf(mood, colors))
     val look by model.look.collectAsStateWithLifecycle()
     val shownLook = if (other) shown?.let { looks[it.serial] } else look
-    // The model is a Wayfarer: another frame, or a pair not connected, shows as Meta pictures it, once Meta has.
-    val currentPicture = current?.takeIf { !modelled(looks[it]) }?.let(pictures::get)
+    val currentProduct = productId(state.info?.build) ?: selectedProduct
+    val shownModelled = modelled(shownLook, if (other) shownSeen?.product else currentProduct)
+    val currentModelled = current?.let { modelled(looks[it], currentProduct) } ?: true
+    // The model is a Wayfarer: another frame, or a pair not connected, shows as Meta pictures it, once Meta has; a frame
+    // with neither, as the light alone.
+    val currentPicture = current?.takeIf { !currentModelled }?.let(pictures::get)
     val picture = when {
         other -> shown?.let { pictures[it.serial] }
-        !modelled(shownLook) -> currentPicture
+        !shownModelled -> currentPicture
         else -> null
     }
     SideEffect {
         // The ghost is any new pair: the plain frame, not this pair's.
         stage.pose.variants = variant?.let(::listOf) ?: variantsOf(shownLook.takeIf { !adding })
         stage.picture = picture.takeIf { !adding }
+        stage.bare = !adding && picture == null && !shownModelled
     }
     // Other screens show the pair Visor is for; from the add page, a new pair's setup, where the ghost fills in as the model.
     val leavingPicture = rememberUpdatedState(currentPicture.takeIf { !adding })
+    val leavingBare = rememberUpdatedState(!adding && currentPicture == null && !currentModelled)
     DisposableEffect(Unit) {
-        onDispose { stage.picture = leavingPicture.value }
+        onDispose {
+            stage.picture = leavingPicture.value
+            stage.bare = leavingBare.value
+        }
     }
     // A pair shown that is not connected gets a quick look at its batteries.
     LaunchedEffect(shown?.serial, other) {

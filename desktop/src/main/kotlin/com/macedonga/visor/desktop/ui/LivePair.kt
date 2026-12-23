@@ -64,13 +64,13 @@ import kotlin.math.sqrt
  * to one side. The phone turns the pair about the middle of its volume, and so does this.
  */
 @Composable
-fun LivePair(look: GlassesLook?, closed: Boolean, mood: Mood, light: LightFrame, follow: Follower?, modifier: Modifier = Modifier) {
-    if (!modelled(look)) return
+fun LivePair(look: GlassesLook?, product: Int?, closed: Boolean, mood: Mood, light: LightFrame, follow: Follower?, modifier: Modifier = Modifier) {
+    if (!modelled(look, product)) return
     val stage by LiveStage.state.collectAsState()
     if (stage == LiveStage.State.GONE) {
         // From its pictures: the same place, as near as a picture that does not know its own framing can be put.
         val folded by animateFloatAsState(if (closed) 1f else 0f, tween(FRAMING_MS))
-        return Pair(look, closed, mood, light, modifier.graphicsLayer { translationX = size.width * (0.5f - STILL_POOL_X + bridge(folded) * STILL_METRE) })
+        return Pair(look, product, closed, mood, light, modifier.graphicsLayer { translationX = size.width * (0.5f - STILL_POOL_X + bridge(folded) * STILL_METRE) })
     }
     val variants = remember(look) { variantsOf(look) }
 

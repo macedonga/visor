@@ -75,8 +75,8 @@ import kotlin.math.sqrt
  * Nothing for a frame there is no model of.
  */
 @Composable
-fun Pair(look: GlassesLook?, closed: Boolean, mood: Mood, light: LightFrame, modifier: Modifier = Modifier) {
-    if (!modelled(look)) return
+fun Pair(look: GlassesLook?, product: Int?, closed: Boolean, mood: Mood, light: LightFrame, modifier: Modifier = Modifier) {
+    if (!modelled(look, product)) return
     val variant = remember(look) { variantsOf(look).firstOrNull { it in VARIANTS } ?: VARIANTS.first() }
     val open = remember(variant) { still(variant, closed = false) }
     val shut = remember(variant) { still(variant, closed = true) }
@@ -455,8 +455,12 @@ private fun still(variant: String, closed: Boolean): ImageBitmap? {
 
 private object Pictures
 
-/** Whether there is a model of [look]'s frame; an unknown look gets the one there is. The phone's rule (stage/Frames.kt). */
-fun modelled(look: GlassesLook?): Boolean = look?.style?.lowercase()?.let { it in STYLES } ?: true
+/**
+ * Whether there is a model of [look]'s frame. With no look, a Ray-Ban [product], or an unknown one, gets the one there
+ * is. The phone's rule (stage/Frames.kt).
+ */
+fun modelled(look: GlassesLook?, product: Int?): Boolean =
+    look?.style?.lowercase()?.let { it in STYLES } ?: (product == null || product in RAY_BAN_PRODUCTS)
 
 /** [look]'s stills, best first: colour and lens, colour and tint, then the finish and tint every model has. */
 internal fun variantsOf(look: GlassesLook?): List<String> {
@@ -484,6 +488,8 @@ private fun lensTint(lens: String?): String = lens?.lowercase().let {
 }
 
 private val STYLES = setOf("wayfarer", "wayfarer_large")
+// Ray-Ban Stories, Ray-Ban Meta and its Gen 2.
+private val RAY_BAN_PRODUCTS = setOf(257, 258, 266)
 private val TORTOISE = listOf("havana", "habana", "tortoise")
 private val VARIANTS = listOf("shiny", "matte", "havana").flatMap { frame -> listOf("graphite", "clear", "green", "blue").map { "${frame}_$it" } }
 

@@ -235,7 +235,7 @@ fun SharedStage(stage: StageHolder, shown: Boolean) {
     LaunchedEffect(stage) { snapshotFlow { stage.slide.value }.collect { stage.pose.slide = it; stage.renderer.invalidate() } }
     // At once, not faded: a page changes while the pair is out of sight, and a fade would show both as it slides in.
     val picture = stage.picture
-    val hidden = picture != null
+    val hidden = picture != null || stage.bare
     val curtain by animateFloatAsState(if (shown && newest != null) 1f else 0f, if (shown) snap() else tween(CURTAIN_MS), label = "stage")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -264,7 +264,8 @@ fun SharedStage(stage: StageHolder, shown: Boolean) {
                         transformOrigin = TransformOrigin(p.pivotX, p.pivotY)
                         translationY = p.shift
                         alpha = p.alpha
-                        // Nothing is drawn while the model is out of sight: behind another screen, under the Live's picture or Meta's picture.
+                        // Nothing is drawn while the model is out of sight: behind another screen, under the Live's picture or Meta's
+                        // picture, or for a frame it is not.
                         stage.renderer.paused = curtain == 0f || p.alpha <= 0f || hidden
                         stage.renderer.followed = newest?.followed == true
                     },

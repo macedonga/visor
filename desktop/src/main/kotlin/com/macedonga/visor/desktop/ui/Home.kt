@@ -117,7 +117,7 @@ fun Home(app: App, serial: String?, onPage: (Page) -> Unit) {
                     if (inUse) app.phone.watch(true)
                     onDispose { if (inUse) app.phone.watch(false) }
                 }
-                LivePair(pair.pair?.look, pair.closed, pair.mood, light, app.phone.poses.takeIf { inUse }, Modifier.fillMaxSize())
+                LivePair(pair.pair?.look, pair.pair?.product, pair.closed, pair.mood, light, app.phone.poses.takeIf { inUse }, Modifier.fillMaxSize())
             }
             Text(
                 pair.name, style = Visor.type.display, color = Visor.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
