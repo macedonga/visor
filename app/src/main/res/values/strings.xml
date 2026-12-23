@@ -942,6 +942,8 @@
     <string name="onboard_paired_here">Paired with this phone</string>
     <string name="onboard_set_up_here">Set up on this phone</string>
     <string name="onboard_not_pairing">Not in pairing mode</string>
+    <string name="onboard_not_pairing_body">They will probably refuse this phone. Fold both arms and hold the capture button for 5 seconds, until the light inside blinks blue.</string>
+    <string name="onboard_try_anyway">Try anyway</string>
     <string name="onboard_bluetooth_off">Bluetooth is off.</string>
     <string name="onboard_turn_on">Turn on</string>
     <string name="onboard_linking_title">Pairing</string>

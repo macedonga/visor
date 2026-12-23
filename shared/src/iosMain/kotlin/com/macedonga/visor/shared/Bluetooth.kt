@@ -99,6 +99,9 @@ internal object Bluetooth {
     private val disconnects = HashMap<String, (String) -> Unit>()
     private var onFound: ((NearbyGlasses) -> Unit)? = null
 
+    // As last reported in this scan, by identifier.
+    private val heard = HashMap<String, NearbyGlasses>()
+
     // With a restore identifier, iOS keeps the links it holds for Visor when it ends the app, and relaunches it for them.
     private fun central(): CBCentralManager = manager
         ?: CBCentralManager(delegate, null, mapOf(CBCentralManagerOptionRestoreIdentifierKey to RESTORE_ID)).also { manager = it }
@@ -254,12 +257,13 @@ internal object Bluetooth {
         Unit
     }
 
-    /** Report every pair of glasses heard, until [stopScan]. */
+    /** Report every pair of glasses heard, and again when they enter or leave pairing mode, until [stopScan]. */
     suspend fun scan(found: (NearbyGlasses) -> Unit) {
         val central = ready()
         withContext(Dispatchers.Main) {
             onFound = found
-            central.scanForPeripheralsWithServices(listOf(CBUUID.UUIDWithString(META_SERVICE)), mapOf(CBCentralManagerScanOptionAllowDuplicatesKey to false))
+            heard.clear()
+            central.scanForPeripheralsWithServices(listOf(CBUUID.UUIDWithString(META_SERVICE)), mapOf(CBCentralManagerScanOptionAllowDuplicatesKey to true))
         }
     }
 
@@ -320,7 +324,12 @@ internal object Bluetooth {
             // After the company id: the product (0x0102 is Ray-Ban Meta Gen 2) and whether they take a new phone.
             val advert = if (maker.size > 2) glassesAdvert(maker.copyOfRange(2, maker.size)) else null
             val name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?: didDiscoverPeripheral.name ?: "Meta glasses"
-            found(NearbyGlasses(didDiscoverPeripheral.identifier.UUIDString, name, RSSI.intValue, advert?.product ?: 0, advert?.pairing == true))
+            val glasses = NearbyGlasses(didDiscoverPeripheral.identifier.UUIDString, name, RSSI.intValue, advert?.product ?: 0, advert?.pairing == true)
+            val before = heard[glasses.identifier]
+            // One advertisement may come without the maker's data: it says nothing of the pairing mode.
+            if (before != null && (advert == null || (before.pairing == glasses.pairing && before.productId == glasses.productId))) return
+            heard[glasses.identifier] = glasses
+            found(glasses)
         }
     }
 

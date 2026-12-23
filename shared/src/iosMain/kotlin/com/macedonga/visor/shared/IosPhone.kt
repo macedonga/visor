@@ -387,7 +387,7 @@ class IosPhone(appVersion: String) : Phone {
             // A phone with Bluetooth off or refused hears nothing; the list stays empty.
             Bluetooth.state.collect { state ->
                 if (state == CBManagerStatePoweredOn) runCatching {
-                    Bluetooth.scan { found -> nearby.update { list -> if (list.any { it.identifier == found.identifier }) list else list + found } }
+                    Bluetooth.scan { found -> nearby.update { list -> if (list.any { it.identifier == found.identifier }) list.map { if (it.identifier == found.identifier) found else it } else list + found } }
                 }
             }
         }

@@ -84,6 +84,7 @@ import com.macedonga.visor.core.identity.provision.ProvisionStep
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.settings.CARD_RADIUS
+import com.macedonga.visor.settings.ConfirmSheet
 import com.macedonga.visor.settings.Hairline
 import com.macedonga.visor.settings.ProgressBar
 import com.macedonga.visor.settings.Spinner
@@ -492,6 +493,8 @@ private fun PairingPage(model: SetupModel, host: SetupHost, clock: MutableFloatS
         heard.sortedByDescending { it.pairing } +
             model.bonded.filter { it.address !in byAddress }
     }
+    // Chosen while not in pairing mode: asked about first, until they enter it.
+    var early by remember { mutableStateOf<String?>(null) }
     var waited by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(HELP_AFTER_MS)
@@ -529,12 +532,19 @@ private fun PairingPage(model: SetupModel, host: SetupHost, clock: MutableFloatS
                     Column(Modifier.clip(RoundedCornerShape(CARD_RADIUS)).background(Visor.colors.raised)) {
                         pairs.forEachIndexed { i, pair ->
                             if (i > 0) Hairline()
-                            PairRow(pair, pair.address.uppercase() in model.setUpHere, linking) { model.choose(pair) }
+                            val here = pair.address.uppercase() in model.setUpHere
+                            PairRow(pair, here, linking) { if (linking || pair.pairing || pair.bonded || here) model.choose(pair) else early = pair.address }
                         }
                     }
                 }
             }
         }
+    }
+    pairs.firstOrNull { it.address == early && !it.pairing }?.let { pair ->
+        ConfirmSheet(
+            stringResource(Res.string.onboard_not_pairing), stringResource(Res.string.onboard_not_pairing_body),
+            stringResource(Res.string.onboard_try_anyway), onConfirm = { model.choose(pair) }, onDismiss = { early = null },
+        )
     }
 }
 

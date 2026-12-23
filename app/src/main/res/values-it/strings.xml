@@ -937,6 +937,8 @@
     <string name="onboard_paired_here">Già accoppiati a questo telefono</string>
     <string name="onboard_set_up_here">Già configurati su questo telefono</string>
     <string name="onboard_not_pairing">Non in modalità di accoppiamento</string>
+    <string name="onboard_not_pairing_body">Probabilmente rifiuteranno questo telefono. Chiudi le stanghette e tieni premuto il pulsante di acquisizione per 5 secondi, finché la luce interna lampeggia di blu.</string>
+    <string name="onboard_try_anyway">Prova lo stesso</string>
     <string name="onboard_bluetooth_off">Il Bluetooth è spento.</string>
     <string name="onboard_turn_on">Accendi</string>
     <string name="onboard_linking_title">Accoppiamento</string>
