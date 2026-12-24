@@ -55,7 +55,9 @@ jobs:
 
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
-          distribution: temurin
+          # Azul's build: Adoptium's API, which a Mac runner without Java 21 downloads Temurin from, was offline on
+          # 2026-12-24.
+          distribution: zulu
           java-version: 21
 
       # Gradle configures the Android modules too.
