@@ -72,6 +72,10 @@ jobs:
         with:
           cache-read-only: true
 
+      # The kit's multiplatform modules, from source until its next release carries them.
+      - name: Get the VDK
+        run: git clone --quiet https://github.com/macedonga/visor-kit.git ../visor-kit && git -C ../visor-kit checkout --quiet --detach 3a67b3b5a460926736e56256f04f4404f5036767
+
       - name: Check the secrets
         env:
           META_HW_TOKEN: ${{ secrets.VISOR_META_HW_TOKEN }}
