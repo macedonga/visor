@@ -76,6 +76,11 @@ jobs:
       - name: Get the VDK
         run: git clone --quiet https://github.com/macedonga/visor-kit.git ../visor-kit && git -C ../visor-kit checkout --quiet --detach 3a67b3b5a460926736e56256f04f4404f5036767
 
+      # The release link of VisorCore runs out of the repo's 4 GB heap here. The user's gradle.properties wins over
+      # the project's.
+      - name: Give Gradle more memory
+        run: echo "org.gradle.jvmargs=-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8" >> ~/.gradle/gradle.properties
+
       - name: Check the secrets
         env:
           META_HW_TOKEN: ${{ secrets.VISOR_META_HW_TOKEN }}
