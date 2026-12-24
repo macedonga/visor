@@ -115,6 +115,10 @@ tools and the glasses' settings. No Meta account, no Meta AI app, no developer r
 
 ### iPhone
 
+Get Visor on the [App Store](https://apps.apple.com/app/id6850585532), then open it and follow the setup: Meta login, then pick your glasses.
+
+Or sign it yourself:
+
 1. With a computer, install AltStore Classic ([Mac](https://faq.altstore.io/altstore-classic/how-to-install-altstore-macos), [Windows](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows)) or [SideStore](https://docs.sidestore.io/docs/installation/prerequisites).
 2. On the iPhone, open [visor.macedonga.com/iphone](https://visor.macedonga.com/iphone/) and tap Add to AltStore or Add to SideStore. Or add the source by hand: `https://visor.macedonga.com/altstore.json`.
 3. Install Visor from the source.
