@@ -903,6 +903,8 @@
     <string name="onboard_paired_here">Đã ghép đôi với điện thoại này</string>
     <string name="onboard_set_up_here">Đã thiết lập trên điện thoại này</string>
     <string name="onboard_not_pairing">Chưa ở chế độ ghép đôi</string>
+    <string name="onboard_not_pairing_body">Kính có thể sẽ từ chối điện thoại này. Gập cả hai gọng kính và giữ nút chụp trong 5 giây, cho đến khi đèn bên trong nhấp nháy màu xanh dương.</string>
+    <string name="onboard_try_anyway">Vẫn thử</string>
     <string name="onboard_bluetooth_off">Bluetooth đang tắt.</string>
     <string name="onboard_turn_on">Bật</string>
     <string name="onboard_linking_title">Đang ghép đôi</string>
