@@ -894,6 +894,8 @@
     <string name="onboard_paired_here">Emparejadas con este móvil</string>
     <string name="onboard_set_up_here">Configuradas en este móvil</string>
     <string name="onboard_not_pairing">No están en modo de emparejamiento</string>
+    <string name="onboard_not_pairing_body">Probablemente rechazarán este móvil. Pliega las dos patillas y mantén pulsado el botón de captura durante 5 segundos, hasta que la luz del interior parpadee en azul.</string>
+    <string name="onboard_try_anyway">Intentar de todos modos</string>
     <string name="onboard_bluetooth_off">El Bluetooth está desactivado.</string>
     <string name="onboard_turn_on">Activar</string>
     <string name="onboard_linking_title">Emparejando</string>

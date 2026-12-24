@@ -919,6 +919,8 @@
     <string name="onboard_paired_here">이 휴대전화와 페어링됨</string>
     <string name="onboard_set_up_here">이 휴대전화에 설정됨</string>
     <string name="onboard_not_pairing">페어링 모드가 아님</string>
+    <string name="onboard_not_pairing_body">이 휴대전화를 거부할 가능성이 높습니다. 양쪽 다리를 접고, 안쪽 불빛이 파란색으로 깜빡일 때까지 촬영 버튼을 5초간 길게 누르세요.</string>
+    <string name="onboard_try_anyway">그래도 시도</string>
     <string name="onboard_bluetooth_off">블루투스가 꺼져 있습니다.</string>
     <string name="onboard_turn_on">켜기</string>
     <string name="onboard_linking_title">페어링 중</string>

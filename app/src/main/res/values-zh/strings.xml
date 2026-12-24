@@ -903,6 +903,8 @@
     <string name="onboard_paired_here">已与本手机配对</string>
     <string name="onboard_set_up_here">在本手机上设置</string>
     <string name="onboard_not_pairing">未进入配对模式</string>
+    <string name="onboard_not_pairing_body">眼镜可能会拒绝这部手机。折起两侧镜腿，长按拍摄按钮 5 秒，直到内侧指示灯闪烁蓝光。</string>
+    <string name="onboard_try_anyway">仍然尝试</string>
     <string name="onboard_bluetooth_off">蓝牙已关闭。</string>
     <string name="onboard_turn_on">开启</string>
     <string name="onboard_linking_title">正在配对</string>

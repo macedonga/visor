@@ -977,6 +977,8 @@
     <string name="onboard_paired_here">Сопряжены с этим телефоном</string>
     <string name="onboard_set_up_here">Настроены на этом телефоне</string>
     <string name="onboard_not_pairing">Не в режиме сопряжения</string>
+    <string name="onboard_not_pairing_body">Скорее всего, они откажут этому телефону. Сложите обе дужки и удерживайте кнопку съёмки 5 секунд, пока индикатор внутри не замигает синим.</string>
+    <string name="onboard_try_anyway">Всё равно попробовать</string>
     <string name="onboard_bluetooth_off">Bluetooth выключен.</string>
     <string name="onboard_turn_on">Включить</string>
     <string name="onboard_linking_title">Сопряжение</string>

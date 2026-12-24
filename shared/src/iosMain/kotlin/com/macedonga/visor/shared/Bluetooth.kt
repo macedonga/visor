@@ -8,6 +8,7 @@ import platform.CoreBluetooth.CBATTErrorInsufficientAuthentication
 import platform.CoreBluetooth.CBATTErrorInsufficientAuthorization
 import platform.CoreBluetooth.CBATTErrorInsufficientEncryption
 import platform.CoreBluetooth.CBATTErrorInsufficientEncryptionKeySize
+import platform.CoreBluetooth.CBErrorConnectionFailed
 import platform.CoreBluetooth.CBErrorDomain
 import platform.CoreBluetooth.CBErrorEncryptionTimedOut
 import platform.CoreBluetooth.CBErrorPeerRemovedPairingInformation
@@ -99,6 +100,9 @@ internal object Bluetooth {
     private val disconnects = HashMap<String, (String) -> Unit>()
     private var onFound: ((NearbyGlasses) -> Unit)? = null
 
+    // As last reported in this scan, by identifier.
+    private val heard = HashMap<String, NearbyGlasses>()
+
     // With a restore identifier, iOS keeps the links it holds for Visor when it ends the app, and relaunches it for them.
     private fun central(): CBCentralManager = manager
         ?: CBCentralManager(delegate, null, mapOf(CBCentralManagerOptionRestoreIdentifierKey to RESTORE_ID)).also { manager = it }
@@ -170,6 +174,7 @@ internal object Bluetooth {
             disconnect(peripheral)
             throw TransportConnectException(ConnectFailure.NO_ANSWER, "nothing answered: asleep, in the case or out of range")
         }
+        error?.pairingEnded()?.let { throw it }
         if (error != null) throw TransportConnectException(ConnectFailure.NO_ANSWER, "the glasses would not connect: ${error.localizedDescription}")
     }
 
@@ -254,12 +259,13 @@ internal object Bluetooth {
         Unit
     }
 
-    /** Report every pair of glasses heard, until [stopScan]. */
+    /** Report every pair of glasses heard, and again when they enter or leave pairing mode, until [stopScan]. */
     suspend fun scan(found: (NearbyGlasses) -> Unit) {
         val central = ready()
         withContext(Dispatchers.Main) {
             onFound = found
-            central.scanForPeripheralsWithServices(listOf(CBUUID.UUIDWithString(META_SERVICE)), mapOf(CBCentralManagerScanOptionAllowDuplicatesKey to false))
+            heard.clear()
+            central.scanForPeripheralsWithServices(listOf(CBUUID.UUIDWithString(META_SERVICE)), mapOf(CBCentralManagerScanOptionAllowDuplicatesKey to true))
         }
     }
 
@@ -295,7 +301,8 @@ internal object Bluetooth {
 
         @ObjCSignatureOverride
         override fun centralManager(central: CBCentralManager, didFailToConnectPeripheral: CBPeripheral, error: NSError?) {
-            connects[didFailToConnectPeripheral.identifier.UUIDString]?.complete(error)
+            // iOS may give no reason, and null here means connected.
+            connects[didFailToConnectPeripheral.identifier.UUIDString]?.complete(error ?: NSError.errorWithDomain(CBErrorDomain, CBErrorConnectionFailed, null))
             LeHold.failed(didFailToConnectPeripheral, error)
         }
 
@@ -320,7 +327,12 @@ internal object Bluetooth {
             // After the company id: the product (0x0102 is Ray-Ban Meta Gen 2) and whether they take a new phone.
             val advert = if (maker.size > 2) glassesAdvert(maker.copyOfRange(2, maker.size)) else null
             val name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?: didDiscoverPeripheral.name ?: "Meta glasses"
-            found(NearbyGlasses(didDiscoverPeripheral.identifier.UUIDString, name, RSSI.intValue, advert?.product ?: 0, advert?.pairing == true))
+            val glasses = NearbyGlasses(didDiscoverPeripheral.identifier.UUIDString, name, RSSI.intValue, advert?.product ?: 0, advert?.pairing == true)
+            val before = heard[glasses.identifier]
+            // One advertisement may come without the maker's data: it says nothing of the pairing mode.
+            if (before != null && (advert == null || (before.pairing == glasses.pairing && before.productId == glasses.productId))) return
+            heard[glasses.identifier] = glasses
+            found(glasses)
         }
     }
 
@@ -410,7 +422,13 @@ internal object Bluetooth {
 
     private fun notPaired(error: NSError) = TransportConnectException(
         ConnectFailure.NOT_PAIRED, "the iPhone did not pair: ${error.localizedDescription}",
-        PairingEnded(unanswered = error.domain == CBErrorDomain && error.code == CBErrorEncryptionTimedOut),
+        PairingEnded(
+            when {
+                error.domain == CBErrorDomain && error.code == CBErrorPeerRemovedPairingInformation -> BondProblem.FORGOTTEN
+                error.domain == CBErrorDomain && error.code == CBErrorEncryptionTimedOut -> BondProblem.UNANSWERED
+                else -> BondProblem.REFUSED
+            },
+        ),
     )
 
     // `00 00` and the PSM.
@@ -424,9 +442,8 @@ internal object Bluetooth {
 
 }
 
-/** The iPhone asked the person to pair and it came to nothing: [unanswered] when the question was left, else it was refused. */
-internal class PairingEnded(val unanswered: Boolean) : Exception()
+/** The iPhone's own pairing with the glasses came to nothing, or is gone from their side: [problem] says which. */
+internal class PairingEnded(val problem: BondProblem) : Exception()
 
 /** How the iPhone's own pairing ended a connect, when that is why [error] came. */
-internal fun bondProblem(error: Throwable?): BondProblem? = generateSequence(error) { it.cause }.filterIsInstance<PairingEnded>().firstOrNull()
-    ?.let { if (it.unanswered) BondProblem.UNANSWERED else BondProblem.REFUSED }
+internal fun bondProblem(error: Throwable?): BondProblem? = generateSequence(error) { it.cause }.filterIsInstance<PairingEnded>().firstOrNull()?.problem
