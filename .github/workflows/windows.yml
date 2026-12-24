@@ -28,7 +28,9 @@ on:
         type: choice
         options: [test-signing, release-signing, none]
         default: test-signing
+  # Branches only: a version tag gets its Windows build from release.yml.
   push:
+    branches: ["**"]
     paths: [.github/workflows/windows.yml]
 
 permissions:
