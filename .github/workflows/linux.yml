@@ -1,0 +1,79 @@
+# Builds Visor for Linux on x86-64: a .deb for Debian and Ubuntu, and an .rpm for Fedora and openSUSE.
+#
+# Run it by hand to try the packages; nothing is published. release.yml calls it for a version tag.
+name: Linux
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "The version, without the v"
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, without the v (for example 1.2.0)"
+        required: true
+        default: 1.0.0
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the version
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "error: '$VERSION' is not a version like 1.2.3 or 1.2.3-beta.1" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Gradle configures the Android modules too.
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-37.0
+          log-accepted-android-sdk-licenses: false
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+
+      # The kit's multiplatform modules, from source until its next release carries them.
+      - name: Get the VDK
+        run: git clone --quiet https://github.com/macedonga/visor-kit.git ../visor-kit && git -C ../visor-kit checkout --quiet --detach 3a67b3b5a460926736e56256f04f4404f5036767
+
+      # jpackage makes the .deb under fakeroot and the .rpm with rpmbuild.
+      - name: Get the packaging tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fakeroot rpm
+
+      - name: Build the packages
+        run: VISOR_VERSION_NAME="$VERSION" ./gradlew :desktop:packageDeb :desktop:packageRpm
+
+      - name: Name and check the packages
+        run: |
+          mkdir -p dist
+          cp desktop/build/compose/binaries/main/deb/*.deb "dist/visor-desktop-$VERSION.deb"
+          cp desktop/build/compose/binaries/main/rpm/*.rpm "dist/visor-desktop-$VERSION.rpm"
+          dpkg-deb --field "dist/visor-desktop-$VERSION.deb" Package Version Architecture
+          rpm -qp --queryformat '%{NAME} %{VERSION} %{ARCH}\n' "dist/visor-desktop-$VERSION.rpm"
+          cd dist
+          for package in visor-desktop-*; do sha256sum "$package" > "$package.sha256"; done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visor-desktop-linux
+          path: dist/visor-desktop-*
+          retention-days: 7

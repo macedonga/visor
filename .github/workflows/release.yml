@@ -1,5 +1,6 @@
-# Builds the signed release APK for a version tag (v1.2.3) and publishes it as a GitHub release, then adds Visor for
-# Windows to it once SignPath has signed it (windows.yml), and Visor for macOS, signed and notarized (macos.yml).
+# Builds the signed release APK for a version tag (v1.2.3) and publishes it as a GitHub release, then adds every other
+# platform to it as it is built: the iPhone's IPA (ios.yml), Visor for Windows (windows.yml), Visor for macOS, signed
+# and notarized (macos.yml), and Visor for Linux (linux.yml).
 # Run it by hand for a draft release of the branch it runs on.
 #
 # Secrets: VISOR_KEYSTORE_BASE64 (the PKCS12 keystore, base64), VISOR_KEYSTORE_PASSWORD, VISOR_KEY_ALIAS,
@@ -32,6 +33,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       name: ${{ steps.version.outputs.name }}
+      windows-policy: ${{ steps.version.outputs.windows-policy }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -62,6 +64,9 @@ jobs:
             echo "code=$code"
             echo "draft=$draft"
             echo "prerelease=$([ -n "${BASH_REMATCH[4]}" ] && echo true || echo false)"
+            # SignPath's policy for the Windows installer: none until its release certificate is in, then
+            # release-signing.
+            echo "windows-policy=none"
           } >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -132,9 +137,15 @@ jobs:
           NAME: ${{ steps.version.outputs.name }}
           DRAFT: ${{ steps.version.outputs.draft }}
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          WINDOWS_POLICY: ${{ steps.version.outputs.windows-policy }}
         run: |
           # Written above the generated notes.
-          flags=(--title "Visor $NAME" --generate-notes --notes "Visor for Windows: free code signing provided by SignPath.io, certificate by SignPath Foundation ([code signing policy](https://visor.macedonga.com/code-signing/)).")
+          if [ "$WINDOWS_POLICY" = "none" ]; then
+            windows="The Windows installer is not signed yet, so Windows warns before opening Visor."
+          else
+            windows="Visor for Windows: free code signing provided by SignPath.io, certificate by SignPath Foundation ([code signing policy](https://visor.macedonga.com/code-signing/))."
+          fi
+          flags=(--title "Visor $NAME" --generate-notes --notes "$windows")
           if [ "$DRAFT" = "true" ]; then flags+=(--draft --target "$GITHUB_SHA"); fi
           if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
           gh release create "v$NAME" "dist/visor-$NAME.apk" "dist/visor-$NAME.apk.sha256" "${flags[@]}"
@@ -143,7 +154,35 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/visor-release.p12"
 
-  # Visor for Windows, signed by SignPath once someone approves the signing request there.
+  # The iPhone app, for people who sign it themselves.
+  ios:
+    needs: release
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/ios.yml
+    with:
+      version: ${{ needs.release.outputs.name }}
+    secrets: inherit
+
+  ios-asset:
+    needs: [release, ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: visor-ios
+          path: dist
+
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.release.outputs.name }}
+        run: gh release upload "v$NAME" dist/visor-* --repo "$GITHUB_REPOSITORY"
+
+  # Visor for Windows. With release-signing, SignPath signs it once someone approves the signing request there.
   windows:
     needs: release
     permissions:
@@ -152,7 +191,7 @@ jobs:
     uses: ./.github/workflows/windows.yml
     with:
       version: ${{ needs.release.outputs.name }}
-      signing-policy: release-signing
+      signing-policy: ${{ needs.release.outputs.windows-policy }}
     secrets: inherit
 
   windows-asset:
@@ -189,6 +228,31 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: visor-desktop-macos
+          path: dist
+
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.release.outputs.name }}
+        run: gh release upload "v$NAME" dist/visor-desktop-* --repo "$GITHUB_REPOSITORY"
+
+  # Visor for Linux: the .deb and the .rpm.
+  linux:
+    needs: release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/linux.yml
+    with:
+      version: ${{ needs.release.outputs.name }}
+
+  linux-asset:
+    needs: [release, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: visor-desktop-linux
           path: dist
 
       - name: Add it to the release

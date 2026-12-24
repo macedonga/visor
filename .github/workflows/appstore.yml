@@ -2,7 +2,7 @@
 # through an App Store Connect API key, and uploads it to App Store Connect for TestFlight and review. By hand only.
 #
 # Secrets: APPLE_TEAM_ID; the API key's ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (the .p8 file's text); Meta's app
-# tokens VISOR_META_HW_TOKEN, VISOR_META_AR_TOKEN and VISOR_META_FRL_TOKEN, as release-ios.yml has them.
+# tokens VISOR_META_HW_TOKEN, VISOR_META_AR_TOKEN and VISOR_META_FRL_TOKEN, as ios.yml has them.
 name: App Store
 
 on:

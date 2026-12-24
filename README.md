@@ -76,7 +76,7 @@ Visor for Windows, macOS and Linux links to Visor on your phone. The phone keeps
 
 To link it, open Visor on the computer, then on the phone go to **Settings, Computers, Link a computer** and point the camera at the code. Both must be on the same Wi-Fi.
 
-Download it from the [latest release](https://github.com/macedonga/visor/releases/latest), or [build it from source](#build-from-source). The installers are not signed yet, so Windows and macOS warn before opening Visor. More at [visor.macedonga.com/desktop](https://visor.macedonga.com/desktop/).
+Download it from the [latest release](https://github.com/macedonga/visor/releases/latest), or [build it from source](#build-from-source). The Windows installer is not signed yet, so Windows warns before opening Visor. More at [visor.macedonga.com/desktop](https://visor.macedonga.com/desktop/).
 
 ## Apps for your glasses
 
@@ -192,6 +192,7 @@ Visor for your computer builds from the same clone, with the same tools:
 ./gradlew :desktop:packageExe            # an installer, on Windows
 ./gradlew :desktop:packageDmg            # on macOS
 ./gradlew :desktop:packageDeb            # on Linux
+./gradlew :desktop:packageRpm            # on Linux, for Fedora and openSUSE
 ```
 
 The iPhone app builds on a Mac, with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
@@ -231,9 +232,7 @@ adb exec-out run-as com.macedonga.visor cat files/wire.log
 
 They also have a broadcast receiver that drives the app from adb (`app/src/debug`). Release builds have neither.
 
-A tag like `v1.2.3` builds the signed release APK in CI and publishes it as a GitHub release (`.github/workflows/release.yml`).
-
-A tag like `ios-v1.2.3` builds the iPhone app, unsigned, and publishes the IPA as a release of its own (`.github/workflows/release-ios.yml`).
+A tag like `v1.2.3` builds the signed release APK in CI and publishes it as a GitHub release (`.github/workflows/release.yml`). The same release gets the iPhone app's IPA, unsigned, and Visor for Windows, macOS and Linux.
 
 </details>
 

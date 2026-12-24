@@ -18,8 +18,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import platform.Foundation.NSUserDefaults
 
 /**
- * The iPhone's look for a newer Visor, twice a day while Visor runs: the newest of GitHub's `ios-v` releases, since an
- * iPhone release is never the latest one, and its page to open. A build no release came from never looks.
+ * The iPhone's look for a newer Visor, twice a day while Visor runs: the newest of GitHub's releases that carry an IPA,
+ * and its page to open. A build no release came from never looks.
  */
 internal class IphoneUpdates(private val current: String, override val looks: Boolean, private val scope: CoroutineScope) : UpdateModel {
     private val defaults = NSUserDefaults.standardUserDefaults
@@ -56,6 +56,9 @@ internal class IphoneUpdates(private val current: String, override val looks: Bo
             val r = item.jsonObject
             val tag = r["tag_name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.startsWith(TAG) } ?: return@mapNotNull null
             val page = r["html_url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            // The releases before 4.0.0 were the Android app's alone.
+            val assets = r["assets"]?.jsonArray.orEmpty().mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }
+            if (assets.none { it.endsWith(".ipa") }) return@mapNotNull null
             if (r["draft"]?.jsonPrimitive?.booleanOrNull == true) return@mapNotNull null
             if (r["prerelease"]?.jsonPrimitive?.booleanOrNull == true && !early) return@mapNotNull null
             Release(tag.removePrefix(TAG), page)
@@ -72,9 +75,9 @@ internal class IphoneUpdates(private val current: String, override val looks: Bo
     }
 
     private companion object {
-        // Newest first; a page this long reaches past the Android releases made since.
+        // Newest first.
         const val RELEASES = "https://api.github.com/repos/macedonga/visor/releases?per_page=100"
-        const val TAG = "ios-v"
+        const val TAG = "v"
         const val EVERY_MS = 12 * 60 * 60 * 1000.0
         const val TICK_MS = 60 * 60 * 1000L
         const val KEY_ENABLED = "update.enabled"

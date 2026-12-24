@@ -1,9 +1,9 @@
 # Builds Visor for Windows as an MSI and has SignPath sign it: Visor.exe inside, then the MSI. Free code signing is
-# provided by SignPath.io, the certificate by SignPath Foundation.
+# provided by SignPath.io, the certificate by SignPath Foundation. With the policy none, the MSI stays unsigned.
 #
 # Run it by hand to try the signing with SignPath's test certificate; nothing is published. It runs so too when this
 # file changes, so a branch can try it before main has the workflow to run by hand. release.yml calls it for a version
-# tag with the release certificate, which waits for the signing request to be approved in SignPath.
+# tag with the policy it names: release-signing waits for the signing request to be approved in SignPath.
 #
 # Secret: SIGNPATH_API_TOKEN, the API token of SignPath's CI user for the Visor [OSS] organization.
 name: Windows
@@ -26,7 +26,7 @@ on:
         default: 0.0.1
       signing-policy:
         type: choice
-        options: [test-signing, release-signing]
+        options: [test-signing, release-signing, none]
         default: test-signing
   push:
     paths: [.github/workflows/windows.yml]
@@ -88,6 +88,7 @@ jobs:
           cp desktop/build/compose/binaries/main/msi/*.msi "dist/visor-desktop-$VERSION.msi"
 
       - name: Keep the unsigned MSI for SignPath
+        if: env.POLICY != 'none'
         id: unsigned
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -96,6 +97,7 @@ jobs:
           retention-days: 1
 
       - name: Sign it with SignPath
+        if: env.POLICY != 'none'
         uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -110,6 +112,7 @@ jobs:
           output-artifact-directory: signed
 
       - name: Check the signatures
+        if: env.POLICY != 'none'
         shell: pwsh
         run: |
           $msi = Get-ChildItem signed -Filter *.msi | Select-Object -First 1
@@ -123,6 +126,14 @@ jobs:
           if (-not $inside.SignerCertificate) { throw "Visor.exe in the MSI is not signed" }
           "Visor.exe: $($inside.SignerCertificate.Subject) ($($inside.Status))"
           (Get-FileHash $msi.FullName -Algorithm SHA256).Hash.ToLower() + "  " + $msi.Name | Out-File -Encoding ascii "signed/$($msi.Name).sha256"
+
+      - name: Keep it unsigned
+        if: env.POLICY == 'none'
+        run: |
+          mkdir -p signed
+          cp dist/visor-desktop-*.msi signed/
+          cd signed
+          for msi in visor-desktop-*.msi; do sha256sum "$msi" > "$msi.sha256"; done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

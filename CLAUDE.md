@@ -104,18 +104,19 @@ there on a made-up phone (`-fake home`, `setup`, `nearby`, `owning`, `away`, `se
 `live-session`, `assistant`, `integrations`, `integration`, `wake-word`, `computers`) and keeps pictures as the artifact `iphone-screens-<sha>`.
 
 Desktop: `./gradlew :desktop:run`, with `--args="--fake"` for a phone made of nothing. `:desktop:packageExe`
-(`packageDmg`, `packageDeb`) builds an unsigned installer on the system it is for. After a change to the link that is
+(`packageDmg`, `packageDeb`, `packageRpm`) builds an unsigned installer on the system it is for. After a change to the link that is
 meant, `./gradlew :core:link:linkApiDump` and commit the file; an old method or field stays for released Visors.
 
 Releases: push a tag `vX.Y.Z`. `.github/workflows/release.yml` builds the APK, signs it with the key in the repo
-secrets and publishes it. Run it by hand for a draft. A release key never goes in the repo.
+secrets and publishes it, then adds each platform as it is built: the iPhone's IPA (`ios.yml`), Windows
+(`windows.yml`), macOS (`macos.yml`) and Linux (`linux.yml`). Run it by hand for a draft. A release key never goes in
+the repo. Windows goes through SignPath with the policy `release.yml` names: `none` leaves the MSI unsigned.
 
-iPhone releases: push a tag `ios-vX.Y.Z`. `release-ios.yml` builds the IPA, unsigned, and publishes it as a release
-that is never the latest, since the phone and the computer read `releases/latest`. The iPhone app reads the release list
-for the newest `ios-v` tag. People sign it themselves, with
-AltStore, SideStore or Sideloadly. visor-site writes visor.macedonga.com/altstore.json from these releases when it
+The IPA is unsigned: people sign it themselves, with AltStore, SideStore or Sideloadly. The iPhone app reads the release
+list for the newest release with an IPA. visor-site writes visor.macedonga.com/altstore.json from these releases when it
 deploys, once a day or by hand, so run its Deploy after a release. What AltStore checks an IPA against (versions,
-permission texts) comes from the `.ipa.json` the workflow puts next to it.
+permission texts) comes from the `.ipa.json` the workflow puts next to it. The App Store's build is `appstore.yml`, run
+by hand after the release, which takes the version from it.
 
 Emulator: the `medium_phone` AVD. Close it when done. Debug builds write every Bluetooth frame
 to `files/wire.log`: `adb exec-out run-as com.macedonga.visor cat files/wire.log` (`adb shell` mangles binary).
