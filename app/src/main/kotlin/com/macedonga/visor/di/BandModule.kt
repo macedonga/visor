@@ -60,6 +60,8 @@ object BandModule {
             manifestOf = { glasses -> toolkit.pair(glasses)?.let { pair -> pair.manifest?.let { HeldManifest(pair.authorityPublic, it, pair.salt) } } },
             sharedBefore = prefs.getBoolean(SHARE_KEY, false),
             keepShared = { on -> prefs.edit().putBoolean(SHARE_KEY, on).apply() },
+            relayedBefore = prefs.getStringSet(RELAYED_KEY, null).orEmpty().toSet(),
+            keepRelayed = { serials -> prefs.edit().putStringSet(RELAYED_KEY, serials).apply() },
             log = log,
         )
     }
@@ -98,4 +100,5 @@ object BandModule {
         LinkedBand(connection, link, pair, setup, peers, bands)
 
     private const val SHARE_KEY = "share_with_display"
+    private const val RELAYED_KEY = "told_relay"
 }

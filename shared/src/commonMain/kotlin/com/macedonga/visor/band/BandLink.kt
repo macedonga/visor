@@ -116,11 +116,19 @@ class BandLink(
     /** Whether the band was shared when the app last ran, and where that is kept. */
     sharedBefore: Boolean,
     private val keepShared: (Boolean) -> Unit,
+    /** The glasses told to reach their band through the phone, by serial, when the app last ran, and where that is kept. */
+    relayedBefore: Set<String>,
+    private val keepRelayed: (Set<String>) -> Unit,
     private val log: LogBook,
 ) {
-    // The band the Display let go of for this phone, by its address as the Display names it and its key hint.
-    @Volatile private var lent: Pair<ByteArray, ByteArray>? = null
-    // A borrow ended while the glasses' link was down: the band still has to go back to the Display.
+    /** A band as its Display names it, with its key hint; [held] while the Display has it. */
+    private class DisplayBand(val glasses: String?, val identity: ByteArray, val hint: ByteArray, val held: Boolean)
+
+    // The band the Display let go of for this phone.
+    @Volatile private var lent: DisplayBand? = null
+    // The glasses told RELAY and not yet DIRECT again: they keep reaching for their band through the phone until then.
+    private val relayed = MutableStateFlow(relayedBefore)
+    // A borrow ended while the glasses' link was down, or a DIRECT is owed: the band still has to go back to the Display.
     @Volatile private var pendingBack = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val gate = Mutex()
@@ -196,15 +204,16 @@ class BandLink(
         // While shared, the Display's link and the band's are joined whenever both are up. A band out of reach, or a
         // relay the two never use, ends the sharing, so the Display gets its band back rather than none.
         scope.launch {
-            combine(sharing, _state.map { it.link }, connection.state.map { it.link }) { share, band, glasses ->
+            // Up or not, no more: a band that keeps failing goes through the other states, and each would start the wait again.
+            combine(sharing, _state.map { it.link == LinkState.READY }, connection.state.map { it.link == LinkState.READY }) { share, band, glasses ->
                 Triple(share, band, glasses)
             }.distinctUntilChanged().collectLatest { (share, band, glasses) ->
                 if (!share) return@collectLatest
-                if (glasses != LinkState.READY) {
+                if (!glasses) {
                     _share.value = ShareState.Waiting
                     return@collectLatest
                 }
-                if (band != LinkState.READY) {
+                if (!band) {
                     _share.value = ShareState.Connecting
                     delay(REACH_MS)
                     return@collectLatest stopSharing(ShareProblem.BAND_UNREACHABLE)
@@ -221,7 +230,7 @@ class BandLink(
                                 _share.value = ShareState.On
                                 // As the Meta app does: told RELAY, the Display stops reaching for its band directly,
                                 // which every few minutes took the band off the phone.
-                                preferLink(BtPeer.LINK_RELAY)
+                                lent?.let { preferLink(BtPeer.LINK_RELAY, it) }
                             }
                             is RelayState.Failed -> stopSharing(if (s.silent) ShareProblem.DISPLAY_SILENT else ShareProblem.KEPT_DROPPING)
                         }
@@ -232,7 +241,11 @@ class BandLink(
         // A band given back while the glasses' link was down goes back once it is up again.
         scope.launch {
             connection.state.collect { glasses ->
-                if (glasses.link == LinkState.READY && session == null && pendingBack) gate.withLock { if (session == null) giveBack() }
+                if (glasses.link != LinkState.READY) {
+                    if (owesDirect()) pendingBack = true
+                } else if (session == null && pendingBack) {
+                    gate.withLock { if (session == null) giveBack() }
+                }
             }
         }
     }
@@ -264,17 +277,29 @@ class BandLink(
     }
 
     private fun setSharing(on: Boolean) {
-        if (!on && sharing.value) preferLink(BtPeer.LINK_DIRECT)
+        if (!on && sharing.value) lent?.let { preferLink(BtPeer.LINK_DIRECT, it) }
         keepShared(on)
         sharing.value = on
     }
 
-    // svc41109 SET_PREFERRED_LINK for the band the Display let go of.
-    private fun preferLink(link: Int) {
-        val (identity, hint) = lent ?: return
-        if (connection.state.value.link != LinkState.READY) return
-        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.SET_PREFERRED_LINK, BtPeer.setPreferredLink(link, identity, hint)) }
+    // svc41109 SET_PREFERRED_LINK for [band]. A DIRECT that does not go out stays owed, and goes once the glasses are back.
+    private fun preferLink(link: Int, band: DisplayBand) {
+        val glasses = band.glasses ?: return
+        if (connection.state.value.link != LinkState.READY || connection.pair.value != glasses) return
+        connection.submit {
+            // Before the send for RELAY, after it for DIRECT: a link that goes in between leaves one DIRECT too many, not too few.
+            if (link == BtPeer.LINK_RELAY) noteRelayed { serials -> serials + glasses }
+            it.sendOnService(BtPeer.SERVICE, BtPeer.SET_PREFERRED_LINK, BtPeer.setPreferredLink(link, band.identity, band.hint))
+            if (link == BtPeer.LINK_DIRECT) noteRelayed { serials -> serials - glasses }
+        }
     }
+
+    private fun noteRelayed(change: (Set<String>) -> Set<String>) {
+        relayed.update(change)
+        keepRelayed(relayed.value)
+    }
+
+    private fun owesDirect(): Boolean = !sharing.value && connection.pair.value in relayed.value
 
     /** Holds the band for [block], which needs it for minutes, then gives it back. */
     suspend fun <T> holdFor(block: suspend () -> T): T {
@@ -597,7 +622,7 @@ class BandLink(
         val listed = peers.refresh()?.peers.orEmpty()
         val held = listed.firstOrNull { it.connected } ?: listed.firstOrNull() ?: return log.add("Band: the Display lists no band")
         val hint = band.publicKey?.let(::rawPublicKey)?.let(::keyHint) ?: return log.add("Band: no key to name the band to the Display")
-        lent = held.identity to hint
+        lent = DisplayBand(band.glasses, held.identity, hint, held = false)
         if (!held.connected) return log.add("Band: the Display does not hold the band now")
         // Since firmware 7202 the Display takes a band it let go of back within a second. A RELAY rule first makes it
         // wait about 20 s for a way through the phone, time enough to reach the band; the hand-back undoes it.
@@ -617,7 +642,8 @@ class BandLink(
     /**
      * Hands the band back to the Display after a borrow: the one it let go of, or, when the borrow began before the
      * Display could be asked, the band it lists but does not hold: a LOW rule in place of the borrow's RELAY one, as the
-     * Meta app moves a band to glasses, and CONNECT for firmware before 7202.
+     * Meta app moves a band to glasses, and CONNECT for firmware before 7202. A Display still told RELAY is told DIRECT
+     * first, whether or not it holds the band.
      */
     private suspend fun giveBack() {
         if (connection.state.value.link != LinkState.READY) {
@@ -625,20 +651,22 @@ class BandLink(
             return
         }
         pendingBack = false
-        val (identity, hint) = lent ?: listedBand() ?: return
+        val band = lent?.takeIf { it.glasses == connection.pair.value } ?: listedBand() ?: return
         lent = null
+        if (owesDirect()) preferLink(BtPeer.LINK_DIRECT, band)
+        if (band.held) return
         log.add("Band: handing the band back to the Display")
-        connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(hint)) }
-        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.CONNECT, BtPeer.connect(identity, hint)) }
+        connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(band.hint)) }
+        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.CONNECT, BtPeer.connect(band.identity, band.hint)) }
     }
 
-    // The band the Display lists and does not hold, as the Display names it, with its key hint. With no band set up
-    // here the Display is not asked: glasses without svc41109 answer 0xc001.
-    private suspend fun listedBand(): Pair<ByteArray, ByteArray>? {
-        val band = bands.all.value.firstOrNull { it.serial == _state.value.serial } ?: return null
+    // The band the Display lists. Asked only about one borrowed in this run, or one it still reaches for through the
+    // phone: glasses without svc41109 answer 0xc001.
+    private suspend fun listedBand(): DisplayBand? {
+        val band = bands.forGlasses(connection.pair.value)?.takeIf { it.serial == _state.value.serial || owesDirect() } ?: return null
         val hint = band.publicKey?.let(::rawPublicKey)?.let(::keyHint) ?: return null
-        val peer = peers.refresh()?.peers?.firstOrNull()?.takeIf { !it.connected } ?: return null
-        return peer.identity to hint
+        val peer = peers.refresh()?.peers?.firstOrNull() ?: return null
+        return DisplayBand(band.glasses, peer.identity, hint, held = peer.connected)
     }
 
     // The band pushes battery changes too; a slow read keeps the reading fresh when it does not.
