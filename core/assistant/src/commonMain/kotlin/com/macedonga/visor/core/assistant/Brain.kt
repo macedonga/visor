@@ -11,11 +11,13 @@ import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.assistant.muse.MuseCommands
 import com.macedonga.visor.core.assistant.muse.MuseSession
 import com.macedonga.visor.core.protocol.currentTimeMillis
+import com.macedonga.visor.core.transport.IOException
 import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** One question, its answer and what the tools did for it: the conversation behind the next question. */
@@ -722,7 +724,7 @@ class Brain(
         val key = (if (plan) "plan " else "$url ") + body.optString("model")
         // The plan takes no length limit; it sets its own.
         if (!plan) body.put("max_output_tokens", tokens + THINKING_TOKENS)
-        val call: suspend (JSONObject) -> JSONObject = if (plan) chatGpt::respond else { b -> post(url, bearerHeaders(c.apiKey), b) }
+        val call: suspend (JSONObject) -> JSONObject = if (plan) { b -> patiently { chatGpt.respond(b) } } else { b -> post(url, bearerHeaders(c.apiKey), b) }
         if (key in refused) return call(body)
         return try {
             call(reasoned(JSONObject(body.toString())))
@@ -886,8 +888,31 @@ class Brain(
         if (f.completionTokens) put("max_completion_tokens", remove("max_tokens"))
     }
 
+    /**
+     * [call], tried again after a moment when it failed in passing: the server overloaded, the connection dropped. It
+     * asks the model only, so no tool runs twice; the turn's own time ends it.
+     */
+    private suspend fun <T> patiently(call: suspend () -> T): T {
+        for (wait in RETRY_MS) {
+            try {
+                return call()
+            } catch (error: Exception) {
+                if (!passing(error)) throw error
+            }
+            delay(wait)
+        }
+        return call()
+    }
+
+    private fun passing(error: Exception): Boolean = when (error) {
+        is ModelRefused -> error.why == null && (error.code == 408 || error.code in 500..599)
+        // A server that is not there would only take as long again.
+        is IOException -> !TIMED_OUT.containsMatchIn(error.message.orEmpty())
+        else -> false
+    }
+
     /** Cancelled with its turn. */
-    private suspend fun post(url: String, headers: Map<String, String>, body: JSONObject): JSONObject {
+    private suspend fun post(url: String, headers: Map<String, String>, body: JSONObject): JSONObject = patiently {
         // A local model reading a picture can take a while; each turn still has its own budget above.
         val answer = http(url, mapOf("content-type" to "application/json") + headers, body.toString().encodeToByteArray(), connectMs = 5_000, readMs = 45_000)
         val code = answer.code
@@ -896,7 +921,7 @@ class Brain(
             val message = runCatching { JSONObject(text).getJSONObject("error").getString("message") }.getOrDefault(text.take(200))
             throw ModelRefused(code, message, refusalOf(code, text))
         }
-        return JSONObject(text)
+        JSONObject(text)
     }
 
     private fun claudeImage(image: ByteArray): JSONObject = JSONObject().put("type", "image").put("source",
@@ -944,6 +969,8 @@ class Brain(
         val REASONING_REFUSED = Regex("reasoning|encrypted|include|thinking", RegexOption.IGNORE_CASE)
         val EFFORT_REFUSED = Regex("effort|output_config", RegexOption.IGNORE_CASE)
         val NAMESPACE_REFUSED = Regex("namespace", RegexOption.IGNORE_CASE)
+        val RETRY_MS = listOf(500L, 1_500L)
+        val TIMED_OUT = Regex("time(d )?out|after \\d+ ?ms", RegexOption.IGNORE_CASE)
         const val NAMESPACE = "visor"
         const val PLAN_FLAT = "plan flat tools"
         const val GEMINI_API = "https://generativelanguage.googleapis.com/v1beta"

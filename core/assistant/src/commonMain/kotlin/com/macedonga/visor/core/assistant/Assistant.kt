@@ -2257,7 +2257,7 @@ class Assistant(
         if (error is NotAllowed) return (NOT_ALLOWED[language] ?: NOT_ALLOWED.getValue("en")).replace("%s", error.service.name)
         if (error is MetaLoginEnded) return LOGIN_ENDED[language] ?: LOGIN_ENDED.getValue("en")
         val (none, sorry) = FALLBACKS[language] ?: FALLBACKS.getValue("en")
-        return if (store.config.value.hasModel) sorry else none
+        return if (!store.config.value.hasModel) none else excuse(language, error) ?: sorry
     }
 
     /** Ask the model from the phone, without the glasses or the diary. */
