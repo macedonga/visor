@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,7 +18,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.macedonga.visor.core.media.localNetworkAllowed
@@ -120,27 +118,6 @@ class AppAssistantPhone(private val context: Context) : AssistantPhone {
             onPauseOrDispose { }
         }
         return Access(allowed) { if (Build.VERSION.SDK_INT >= 37) ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
-    }
-
-    @Composable
-    override fun advertise(): Access {
-        val activity = LocalActivity.current
-        val needed = arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
-        var allowed by rememberOnResume { needed.all(context::allows) }
-        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-            allowed = granted.values.all { it }
-            if (!allowed && activity?.shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_ADVERTISE) == false) openAppPage(context)
-        }
-        return Access(allowed) { ask.launch(needed) }
-    }
-
-    @Composable
-    override fun KeepAwake() {
-        val view = LocalView.current
-        DisposableEffect(view) {
-            view.keepScreenOn = true
-            onDispose { view.keepScreenOn = false }
-        }
     }
 
     override suspend fun reachesLocalNetwork(url: String): Boolean = com.macedonga.visor.settings.reachesLocalNetwork(url)

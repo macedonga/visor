@@ -110,7 +110,7 @@ tools and the glasses' settings. No Meta account, no Meta AI app, no developer r
 - **Glasses:** a pair of Meta glasses, such as Ray-Ban Meta, Oakley Meta or the Meta Ray-Ban Display. Support for the Display and its Neural Band is newer and does not yet cover everything the Meta AI app does.
 - **Phone:** Android 12 or later, or an iPhone with iOS 17 or later.
 - **Meta account**, for setup. Log in with a password or an email code. Passkeys do not work.
-- **For the assistant:** an API key from your model's provider, your ChatGPT plan, or your Muse with a token from its Gadget SDK.
+- **For the assistant:** an API key from your model's provider, your ChatGPT plan, or your Muse.
 - **For Visor for your computer:** Windows, macOS or Linux, on the same Wi-Fi as the phone.
 
 ## Install
@@ -159,7 +159,7 @@ Visor has no server of its own, no analytics and no crash reporting. It connects
 | Meta (`ar.graph.meta.com`, `graph.facebook.com`, `i.instagram.com`) | When you link a Facebook, Instagram or Threads account to the glasses | That account's tokens and ids, which Visor hands to the glasses |
 | Your model provider | When you ask the assistant | Your question, with your own API key, ChatGPT plan or Muse |
 | OpenAI (`auth.openai.com`) | When you sign in with ChatGPT | The sign-in, and the tokens that let your plan pay for answers |
-| Muse (`api.muse.ai`, `hatch.metaaivm.com`, `api.meta.ai`, `hatch-api.meta.ai`) | When Muse is your provider | The questions, their photos and audio, what the tools answered, the tokens of the pairing with your Muse, and your Meta login to pair and to wake it |
+| Muse (`hatch.metaaivm.com`, `api.meta.ai`, `hatch-api.meta.ai`) | When Muse is your provider | The questions, their photos and audio, what the tools answered, and your Meta login, which opens your Muse |
 | Your RTMP server | When you broadcast from the Live view | The broadcast |
 | OpenStreetMap (`nominatim.openstreetmap.org`, `routing.openstreetmap.de`) | When Maps on the Display searches or plans a route | The search with your position, and the route's start and end |
 | Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`) | When you ask the assistant about the weather | Your position rounded to about a kilometre, or the town you named |

@@ -55,14 +55,6 @@ interface AssistantPhone {
     @Composable
     fun localNetwork(onGranted: () -> Unit = {}): Access
 
-    /** Being found over Bluetooth by another device, which pairing with Muse needs. */
-    @Composable
-    fun advertise(): Access
-
-    /** Keeps the screen on while it is shown. */
-    @Composable
-    fun KeepAwake()
-
     /** [url] is on the home network, by its name or by what it resolves to. */
     suspend fun reachesLocalNetwork(url: String): Boolean
 

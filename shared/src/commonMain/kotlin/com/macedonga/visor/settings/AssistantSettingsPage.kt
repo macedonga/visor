@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -110,9 +109,10 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
     val needsLan by produceState(false, lanAllowed, lanUrls) { value = !lanAllowed && lanUrls.any { phone.reachesLocalNetwork(it) } }
 
     var check by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
-    LaunchedEffect(config.provider, config.apiKey, config.baseUrl, config.chatGpt, config.muse, lanAllowed, allowed) {
-        // A made-up phone's key is not one, and nothing is asked of a model there.
-        if (!config.hasModel || offline || !allowed) {
+    val loginEnded by model.muse.loginEnded.collectAsStateWithLifecycle()
+    LaunchedEffect(config.provider, config.apiKey, config.baseUrl, config.chatGpt, config.muse, loginEnded, lanAllowed, allowed) {
+        // A made-up phone's key is not one, and nothing is asked of a model there. Meta is not asked again with a dead login.
+        if (!config.hasModel || offline || !allowed || config.provider == Provider.MUSE && loginEnded) {
             check = KeyCheck.None
             return@LaunchedEffect
         }
@@ -224,13 +224,15 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
         if (plan && config.chatGpt.isNotEmpty() && !noteShown) sheet = "plan_note"
     }
     val ownMuse = config.provider == Provider.MUSE
-    val pairing by model.muse.pairing.collectAsStateWithLifecycle()
-    val museToken by model.muse.sdkToken.collectAsStateWithLifecycle()
-    val loginEnded by model.muse.loginEnded.collectAsStateWithLifecycle()
-    val advertise = phone.advertise()
-    val pairNearby = { if (advertise.allowed) model.muse.pair() else advertise.ask() }
-    // The Muse app finds the phone only while its screen is on and this page is there.
-    DisposableEffect(Unit) { onDispose { model.muse.stopPairing() } }
+    val museLink by model.muse.link.collectAsStateWithLifecycle()
+    var atLogin by rememberSaveable { mutableStateOf(false) }
+    // Picked, or back from the login: a Muse needs nothing else of the person.
+    LifecycleResumeEffect(ownMuse) {
+        if (atLogin) model.muse.backFromLogin()
+        atLogin = false
+        if (ownMuse && !offline && config.muse.isEmpty() && model.muse.canConnect && model.muse.link.value == MuseAccount.Link.Idle) model.muse.connect()
+        onPauseOrDispose { }
+    }
     val noSearch by model.store.noSearch.collectAsStateWithLifecycle()
     val noAudio by model.store.noAudio.collectAsStateWithLifecycle()
 
@@ -270,9 +272,9 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                     if (plan) row {
                         ChatGptRow(config.chatGpt, signIn, limited, notShared, check, onStart = model.chatGpt::start, onOpen = { sheet = "chatgpt" })
                     } else if (ownMuse) row {
-                        ValueRow(
-                            stringResource(Res.string.ai_muse_token), masked(museToken) ?: stringResource(Res.string.settings_not_set),
-                            onClick = { sheet = "muse_token" },
+                        MuseRow(
+                            config.muse, museLink, check, needsLogin = loginEnded || !model.muse.canConnect,
+                            onConnect = model.muse::connect, onLogin = { atLogin = true; onLogin() },
                         )
                     } else row {
                         val (sub, problem) = keyWords(check)
@@ -288,22 +290,6 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                             Icon(VisorIcons.Chevron, null, Modifier.padding(start = 8.dp).size(16.dp), tint = Visor.colors.textTertiary)
                         }
                     },
-                    if (ownMuse) row {
-                        MuseRow(
-                            config.muse, pairing, check, ready = museToken.isNotEmpty(),
-                            sub = stringResource(if (model.muse.canSignIn) Res.string.ai_muse_sign_in_sub else Res.string.ai_muse_pair_sub),
-                            onPair = { if (model.muse.canSignIn) model.muse.signIn() else pairNearby() }, onOpen = { sheet = "muse" },
-                        )
-                    } else null,
-                    if (ownMuse && loginEnded) row {
-                        RowFrame(stringResource(Res.string.onboard_login_title), onClick = null, problem = stringResource(Res.string.ai_muse_login_ended)) {
-                            ActionPill(stringResource(Res.string.onboard_login_button), { model.muse.loggingIn(); onLogin() }, Modifier.padding(start = 12.dp))
-                        }
-                    } else null,
-                    // For a Muse on another account than the Meta login's.
-                    if (ownMuse && config.muse.isEmpty() && museToken.isNotEmpty() && model.muse.canSignIn && pairing !is MuseAccount.Pairing.Finishing) row {
-                        ValueRow(stringResource(Res.string.ai_muse_pair_app), null, onClick = pairNearby, sub = stringResource(Res.string.ai_muse_pair_sub))
-                    } else null,
                     // Shown while the browser is out too: a refused page tells Visor nothing.
                     if (plan && config.chatGpt.isEmpty() && registered && signIn !is ChatGptPlan.SignIn.Finishing) row {
                         ValueRow(
@@ -581,28 +567,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
         with(model) { features(open) }
     }
 
-    (pairing as? MuseAccount.Pairing.Waiting)?.let { waiting ->
-        VisorSheet(model.muse::stopPairing) {
-            phone.KeepAwake()
-            SheetBody { SheetTitle(stringResource(Res.string.ai_muse_find, waiting.name), stringResource(Res.string.ai_muse_steps, waiting.name)) }
-            ActionPill(stringResource(Res.string.cancel), model.muse::stopPairing, Modifier.padding(horizontal = 20.dp), quiet = true)
-        }
-    }
-
     when (sheet) {
-        "muse_token" -> TextSheet(
-            stringResource(Res.string.ai_muse_token), museToken, onSave = model.muse::keepSdkToken,
-            onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
-            sub = stringResource(Res.string.ai_muse_token_where, webHost(Provider.MUSE.keys)),
-            extra = { set ->
-                ActionPill(stringResource(Res.string.ai_paste), { phone.paste()?.let { set(it.trim()) } }, quiet = true)
-                ActionPill(stringResource(Res.string.ai_muse_get_token), { phone.browse(Provider.MUSE.keys) }, quiet = true)
-            },
-        )
-        "muse" -> ConfirmSheet(
-            config.muse, stringResource(Res.string.ai_muse_forget_text), stringResource(Res.string.memories_forget),
-            onConfirm = model.muse::forget, onDismiss = { sheet = null },
-        )
         "provider" -> ChoiceSheet(
             stringResource(Res.string.ai_provider),
             Provider.entries.map { Triple(it, providerName(it), providerDetail(it)) },
@@ -883,27 +848,31 @@ private fun ChatGptRow(
     }
 }
 
-/** The person's Muse: Pair while there is none, with how the pairing goes; paired, its name and whether it still knows this phone. */
+/** The person's Muse: its name once reached, else what is in the way, with the login where that is what it needs. */
 @Composable
-private fun MuseRow(name: String, pairing: MuseAccount.Pairing, check: KeyCheck, ready: Boolean, sub: String, onPair: () -> Unit, onOpen: () -> Unit) {
-    val title = stringResource(Res.string.ai_muse_account)
-    if (name.isNotEmpty()) {
-        return ValueRow(title, name, onClick = onOpen, problem = keyWords(check).second, busy = check == KeyCheck.Checking)
+private fun MuseRow(
+    name: String, link: MuseAccount.Link, check: KeyCheck, needsLogin: Boolean, onConnect: () -> Unit, onLogin: () -> Unit,
+) {
+    val connecting = link is MuseAccount.Link.Connecting
+    val failed = link as? MuseAccount.Link.Failed
+    val problem = when {
+        needsLogin -> stringResource(Res.string.ai_muse_login_ended)
+        name.isNotEmpty() -> keyWords(check).second
+        failed?.why == MuseAccount.Why.NO_MUSE -> stringResource(Res.string.ai_muse_none)
+        failed?.why == MuseAccount.Why.REMOVED -> stringResource(Res.string.ai_muse_removed)
+        failed != null -> stringResource(Res.string.ai_muse_failed, failed.words)
+        else -> null
     }
-    val busy = pairing is MuseAccount.Pairing.Waiting || pairing is MuseAccount.Pairing.Finishing
+    val action: Pair<String, () -> Unit>? = when {
+        needsLogin -> stringResource(Res.string.onboard_login_button) to onLogin
+        name.isEmpty() && !connecting -> stringResource(Res.string.glasses_connect) to onConnect
+        else -> null
+    }
     RowFrame(
-        title, onClick = null, busy = busy, sub = sub,
-        problem = (pairing as? MuseAccount.Pairing.Failed)?.let {
-            when (it.why) {
-                // The row under this one says it, with the way to log in.
-                MuseAccount.Why.LOGIN -> null
-                MuseAccount.Why.NOBODY_CAME -> stringResource(Res.string.ai_muse_nobody)
-                MuseAccount.Why.REMOVED -> stringResource(Res.string.ai_muse_removed)
-                MuseAccount.Why.OTHER -> stringResource(Res.string.ai_muse_failed, it.words)
-            }
-        },
+        stringResource(Res.string.ai_muse_account), onClick = null, value = name.ifEmpty { null }, problem = problem,
+        busy = connecting || check == KeyCheck.Checking,
     ) {
-        ActionPill(stringResource(Res.string.ai_muse_pair), onPair, Modifier.padding(start = 12.dp), enabled = ready && !busy)
+        action?.let { (label, run) -> ActionPill(label, run, Modifier.padding(start = 12.dp)) }
     }
 }
 

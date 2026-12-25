@@ -37,7 +37,6 @@ import com.macedonga.visor.core.assistant.UserDefaultsPrefs
 import com.macedonga.visor.core.assistant.localeOf
 import com.macedonga.visor.core.assistant.takeFilesFrom
 import com.macedonga.visor.core.assistant.mcp.McpHub
-import com.macedonga.visor.core.assistant.muse.IosGadgetRadio
 import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.assistant.mcp.McpStore
 import com.macedonga.visor.core.assistant.mcp.SignIn
@@ -101,7 +100,7 @@ internal class IosAssistant(
     private val shutter = Shutter(connection)
     override val store = AssistantConfigStore(UserDefaultsPrefs("assistant"))
     internal val chatGpt = ChatGptPlan(UserDefaultsPrefs("chatgpt_plan"), store)
-    private val muse = MuseAccount(UserDefaultsPrefs("muse"), store, IosGadgetRadio(), museLogin)
+    private val muse = MuseAccount(UserDefaultsPrefs("muse"), store, museLogin)
     override val hub = McpHub(McpStore(UserDefaultsPrefs("mcp")), version)
 
     // Every change of network, as Android watches it: a server out of reach may be reachable on the new one.

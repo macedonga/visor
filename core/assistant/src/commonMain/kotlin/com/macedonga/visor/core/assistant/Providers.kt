@@ -28,7 +28,7 @@ enum class WebSearch {
  * Where an answer comes from: a known service with its API address, the page where a key is made, and how it
  * searches the web, and whether its API takes [audio]; or [OPENAI_COMPATIBLE], any server that speaks Chat Completions
  * at the address the person gives. [CHATGPT] is the person's own ChatGPT plan, signed in instead of a key, and
- * [MUSE] their Muse, which takes Visor as a gadget: its [keys] is the page of the Gadget SDK's token. [billing]
+ * [MUSE] their Muse, reached with the Meta login. [billing]
  * is where credit is added and [limits] where the account's limits show, for a [Refusal] to point at.
  */
 enum class Provider(
@@ -42,7 +42,7 @@ enum class Provider(
         "https://console.anthropic.com/settings/billing", "https://console.anthropic.com/settings/limits", audio = false,
     ),
     CHATGPT("ChatGPT", OPENAI_API, "", WebSearch.RESPONSES, billing = CHATGPT_USAGE),
-    MUSE("Muse", "https://api.muse.ai", "https://gadgets.muse.ai/settings/sdk-tokens", null),
+    MUSE("Muse", "", "", null),
     OPENAI(
         "OpenAI", OPENAI_API, "https://platform.openai.com/api-keys", WebSearch.RESPONSES,
         billing = "https://platform.openai.com/settings/organization/billing/overview",

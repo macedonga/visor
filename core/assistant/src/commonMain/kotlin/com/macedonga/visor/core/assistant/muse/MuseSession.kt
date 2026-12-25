@@ -300,6 +300,8 @@ internal class MuseSession(
     }
 
     companion object {
+        // This side of the protocol, not the app.
+        private const val VERSION = "1.0.0"
         private const val REGISTER = "visor-register"
         private const val OPEN_MS = 20_000L
         private const val INLINE = 64 * 1024

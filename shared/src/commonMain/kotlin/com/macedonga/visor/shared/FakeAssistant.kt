@@ -59,7 +59,7 @@ internal class FakeAssistant(glasses: StateFlow<GlassesState>, prefs: (String) -
     }
     private val phase = MutableStateFlow(AssistantPhase.LISTENING)
     private val chatGpt = ChatGptPlan(prefs("chatgpt_plan"), store)
-    private val muse = MuseAccount(prefs("muse"), store, null)
+    private val muse = MuseAccount(prefs("muse"), store)
 
     // Off, so the made-up servers are never reached.
     override val hub = McpHub(
@@ -220,12 +220,6 @@ private object FakeAssistantPhone : AssistantPhone {
 
     @Composable
     override fun localNetwork(onGranted: () -> Unit) = Access(true) {}
-
-    @Composable
-    override fun advertise() = Access(true) {}
-
-    @Composable
-    override fun KeepAwake() = Unit
 
     override suspend fun reachesLocalNetwork(url: String): Boolean = false
 
