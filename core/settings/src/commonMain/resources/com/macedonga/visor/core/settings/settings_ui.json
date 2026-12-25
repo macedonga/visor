@@ -10679,6 +10679,16 @@
 }
 },
 {
+"key":"hatchling_enabled",
+"label":"Muse answers Hey Meta",
+"note":"With Muse on, newer firmware gives Hey Meta to Muse, which Visor cannot answer for. Visor turns this off while it is the assistant.",
+"group":"Meta AI",
+"invert":false,"confidence":"medium",
+"control":{
+"type":"toggle"
+}
+},
+{
 "key":"he_enabled",
 "label":"HE feature",
 "note":"Stored and synced only. Nothing on the glasses reads it.",

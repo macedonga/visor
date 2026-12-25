@@ -55,6 +55,7 @@ import com.macedonga.visor.settings.CWW_KEY
 import com.macedonga.visor.settings.WAKE_WORD_ENROLLED
 import com.macedonga.visor.settings.WAKE_WORD_PREFS
 import com.macedonga.visor.settings.WakeWordEnrolment
+import com.macedonga.visor.settings.keepHeyMeta
 import com.macedonga.visor.settings.WakeWordModel
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
@@ -111,6 +112,7 @@ internal class IosAssistant(
     val photos = GlassesPhotos()
 
     private val wakeNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val heyNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val photoNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val phoneNotes = MutableSharedFlow<String>(extraBufferCapacity = 32)
 
@@ -170,6 +172,10 @@ internal class IosAssistant(
         scope.launch {
             connection.pair.collect { serial -> assistant.customWakePhrase = wakePrefs(serial).getString(WAKE_WORD_ENROLLED, null) }
         }
+        keepHeyMeta(
+            scope, connection, settings, store, UserDefaultsPrefs("hey_meta"),
+            flag = { glassesConfig.state.value.values[it] }, note = { heyNotes.tryEmit(it) },
+        )
         // With a custom phrase on the glasses, hatch_enabled goes on after each read: newer firmware wakes on the phrase only with it.
         scope.launch {
             settings.state.map { it.readAt }.distinctUntilChanged().collect { readAt ->
@@ -209,7 +215,7 @@ internal class IosAssistant(
 
     /** What the assistant says, for the event log. */
     val notes: List<Pair<String, Flow<String>>> =
-        listOf("Assistant: " to assistant.notes, "ChatGPT: " to chatGpt.notes, "Tools: " to hub.notes, "Custom wake word: " to wakeNotes, "Voice photos: " to photoNotes, "" to phoneNotes)
+        listOf("Assistant: " to assistant.notes, "ChatGPT: " to chatGpt.notes, "Tools: " to hub.notes, "Custom wake word: " to wakeNotes, "Hey Meta: " to heyNotes, "Voice photos: " to photoNotes, "" to phoneNotes)
 
     /** A photo or video asked by voice, as Android's AssistantCamera takes it. */
     private suspend fun act(action: CameraAction): Boolean = when (action) {

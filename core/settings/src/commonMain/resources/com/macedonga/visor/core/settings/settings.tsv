@@ -194,6 +194,7 @@ hand_tracking_without_wake_enabled	162	bool	false	individual_device_settings	1
 handwriting_enabled	164	bool	false	individual_device_settings	
 has_unmigrated_threads		bool	false	individual_device_settings	
 hatch_enabled	193	bool	false	individual_device_settings	1
+hatchling_enabled		bool	true	individual_device_settings	
 he_enabled	44	bool	false	individual_device_settings	1
 head_nod_controls_enabled	255	bool			
 hearing_boost_expiration_time	114	int	0	individual_device_settings	1
