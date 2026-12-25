@@ -61,6 +61,7 @@ class PhoneLine @Inject constructor(
     private val confirm: DisplayConfirm,
     private val cards: DisplayCards,
     override val reminders: Reminders,
+    override val datebook: PhoneDatebook,
 ) : Handset {
 
     override suspend fun call(who: String, kind: String, whatsApp: Boolean): HandsetDone = withContext(Dispatchers.IO) {

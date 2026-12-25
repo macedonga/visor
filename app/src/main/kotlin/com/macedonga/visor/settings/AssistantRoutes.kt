@@ -24,6 +24,7 @@ import com.macedonga.visor.features.featureSection
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.metaai.WithAssistantPhone
 import com.macedonga.visor.pairs.pairPrefs
+import com.macedonga.visor.phone.PhoneDatebook
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -41,6 +42,7 @@ class AssistantViewModel @Inject constructor(
     val chatGpt: ChatGptPlan,
     val muse: MuseAccount,
     val login: MetaLogin,
+    val datebook: PhoneDatebook,
 ) : ViewModel()
 
 /** The assistant's settings over the app's services, with Visor's own switches and the features of the assistant. */
@@ -50,6 +52,7 @@ private class AppAssistantSettings(private val model: AssistantViewModel, overri
     override val chatGpt get() = model.chatGpt
     override val muse get() = model.muse
     override val hub get() = model.hub
+    override val datebook get() = model.datebook
 
     override suspend fun ask(prompt: String): String = model.assistant.ask(prompt)
 

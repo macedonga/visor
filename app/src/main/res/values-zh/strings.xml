@@ -342,6 +342,7 @@
     <string name="meta_ai_find_phone">让手机响铃</string>
     <string name="meta_ai_reminder">提醒：%1$s</string>
     <string name="meta_ai_reminder_deleted">已删除提醒：%1$s</string>
+    <string name="meta_ai_event">新日程：%1$s</string>
     <string name="meta_ai_live_ai">实时 AI</string>
     <string name="meta_ai_live_length">实时 AI · %1$d 分钟</string>
     <string name="meta_ai_continues">继续 · %1$s</string>
@@ -704,6 +705,7 @@
     <string name="ai_always_photo">每次提问都附带照片</string>
     <string name="ai_voice_photos">语音拍照</string>
     <string name="ai_web">搜索网页</string>
+    <string name="ai_calendar">新日程使用的日历</string>
     <string name="ai_quiet_actions">操作成功时保持安静</string>
     <string name="ai_memory_window">保持对话上下文</string>
     <string name="ai_minutes">%1$d 分钟</string>
@@ -756,7 +758,7 @@
     <string name="access_location">位置信息</string>
     <string name="access_location_why">用于记录每张照片的拍摄地点，也让 Meta AI 能回答关于你所在位置的问题。</string>
     <string name="access_calendar">日历</string>
-    <string name="access_calendar_why">让 Meta AI 能告诉你日历上的安排。</string>
+    <string name="access_calendar_why">让 Meta AI 能告诉你日历上的安排，并按你的要求添加日程。</string>
     <string name="access_location_always">始终允许位置信息</string>
     <string name="access_location_always_why">这样即使关闭 Visor 也会记录地点。请选择“始终允许”。</string>
     <string name="access_location_always_why_iphone">这样即使关闭 Visor 也会记录地点。请选择“始终”。</string>

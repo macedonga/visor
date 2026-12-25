@@ -47,6 +47,7 @@ import com.macedonga.visor.core.assistant.ChatGptPlan
 import com.macedonga.visor.core.assistant.ModelInfo
 import com.macedonga.visor.core.assistant.ModelRefused
 import com.macedonga.visor.core.assistant.ModelsError
+import com.macedonga.visor.core.assistant.PhoneCalendar
 import com.macedonga.visor.core.assistant.Provider
 import com.macedonga.visor.core.assistant.Refusal
 import com.macedonga.visor.core.assistant.SPEECH_LANGUAGES
@@ -61,6 +62,7 @@ import com.macedonga.visor.language.isPhoneVoice
 import com.macedonga.visor.language.ownLocaleName
 import com.macedonga.visor.metaai.LocalAssistantPhone
 import com.macedonga.visor.ui.VisorIcons
+import com.macedonga.visor.ui.nowMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -107,6 +109,10 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
         config.ttsBaseUrl.takeIf { config.tts == TtsPath.CLOUD },
     )
     val needsLan by produceState(false, lanAllowed, lanUrls) { value = !lanAllowed && lanUrls.any { phone.reachesLocalNetwork(it) } }
+
+    // The one new events go to comes first; read again when the page comes back, for a permission given or an account added.
+    var calendarRead by rememberOnResume { nowMillis() }
+    val calendars by produceState(emptyList<PhoneCalendar>(), calendarRead) { value = model.datebook?.calendars().orEmpty() }
 
     var check by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
     val loginEnded by model.muse.loginEnded.collectAsStateWithLifecycle()
@@ -520,6 +526,9 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                         val refused = config.webSearch && "${config.provider.name} ${config.answerModel}" in noSearch
                         model.Toggle("web", problem = if (refused) stringResource(Res.string.ai_web_unavailable) else null)
                     } else null,
+                    if (calendars.size > 1) row {
+                        ValueRow(stringResource(Res.string.ai_calendar), calendars.first().name, onClick = { sheet = "calendar" })
+                    } else null,
                     { model.Toggle("quiet_actions") },
                     if (model.shows("confirm_on_display")) row { model.Toggle("confirm_on_display") } else null,
                     if (model.shows("cards_on_display")) row { model.Toggle("cards_on_display") } else null,
@@ -626,6 +635,16 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
         "instructions" -> TextSheet(
             stringResource(Res.string.ai_instructions), config.instructions, onSave = { text -> model.store.update { it.copy(instructions = text) } },
             onDismiss = { sheet = null }, singleLine = false,
+        )
+        "calendar" -> ChoiceSheet(
+            stringResource(Res.string.ai_calendar),
+            calendars.map { c -> Triple(c.id, c.name, c.account.takeIf { it.isNotEmpty() && it != c.name }) },
+            calendars.firstOrNull()?.id,
+            onPick = { id ->
+                model.datebook?.choose(id)
+                calendarRead = nowMillis()
+            },
+            onDismiss = { sheet = null },
         )
         "speech" -> ChoiceSheet(
             stringResource(Res.string.ai_speech_language),

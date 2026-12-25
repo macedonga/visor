@@ -348,6 +348,7 @@
     <string name="meta_ai_find_phone">Faire sonner le téléphone</string>
     <string name="meta_ai_reminder">Rappel : %1$s</string>
     <string name="meta_ai_reminder_deleted">Rappel supprimé : %1$s</string>
+    <string name="meta_ai_event">Nouvel événement : %1$s</string>
     <string name="meta_ai_live_ai">Live AI</string>
     <string name="meta_ai_live_length">Live AI · %1$d min</string>
     <string name="meta_ai_continues">Suit · %1$s</string>
@@ -723,6 +724,7 @@
     <string name="ai_always_photo">Photo à chaque question</string>
     <string name="ai_voice_photos">Photos vocales</string>
     <string name="ai_web">Rechercher sur le web</string>
+    <string name="ai_calendar">Calendrier des nouveaux événements</string>
     <string name="ai_quiet_actions">Silencieux quand une action réussit</string>
     <string name="ai_memory_window">Une conversation reste ouverte</string>
     <string name="ai_minutes">%1$d min</string>
@@ -779,7 +781,7 @@
     <string name="access_location">Position</string>
     <string name="access_location_why">Pour noter où les lunettes prennent chaque photo, et permettre à Meta AI de répondre aux questions sur votre position.</string>
     <string name="access_calendar">Calendrier</string>
-    <string name="access_calendar_why">Pour que Meta AI puisse vous indiquer ce qui figure dans votre calendrier.</string>
+    <string name="access_calendar_why">Pour que Meta AI puisse vous indiquer ce qui figure dans votre calendrier et y ajouter les événements que vous demandez.</string>
     <string name="access_location_always">Position, en permanence</string>
     <string name="access_location_always_why">Pour noter le lieu même lorsque Visor est fermé. Choisissez « Toujours autoriser ».</string>
     <string name="access_location_always_why_iphone">Pour noter le lieu même lorsque Visor est fermé. Choisissez « Toujours ».</string>

@@ -7,6 +7,7 @@ import com.macedonga.visor.core.assistant.AssistantConfig
 import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.ChatGptPlan
+import com.macedonga.visor.core.assistant.Datebook
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.muse.MuseAccount
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,9 @@ interface AssistantSettings {
 
     /** The custom wake word's row reads the phrase enrolled from here; null leaves the row out. */
     val wakeWord: WakeWordModel?
+
+    /** Where the assistant puts new events; null leaves its row out. */
+    val datebook: Datebook? get() = null
 
     /** One question to the model, as a test of the key and the model. */
     suspend fun ask(prompt: String): String

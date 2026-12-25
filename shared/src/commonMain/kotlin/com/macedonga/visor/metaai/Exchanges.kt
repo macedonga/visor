@@ -288,6 +288,7 @@ private fun ToolAction.words(): Pair<String, String> {
         kind == "reply_message" -> stringResource(Res.string.meta_ai_reply, subject)
         kind == "find_phone" -> stringResource(Res.string.meta_ai_find_phone)
         kind == "set_reminder" -> stringResource(Res.string.meta_ai_reminder, subject)
+        kind == "add_event" -> stringResource(Res.string.meta_ai_event, subject)
         kind == "delete_reminder" -> stringResource(Res.string.meta_ai_reminder_deleted, subject)
         control != null -> stringResource(
             when (control) {

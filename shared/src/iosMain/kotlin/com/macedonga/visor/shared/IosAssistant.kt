@@ -120,10 +120,11 @@ internal class IosAssistant(
     private val photoNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val phoneNotes = MutableSharedFlow<String>(extraBufferCapacity = 32)
     private val reminders = remindersOnIphone(scope, phoneNotes::tryEmit)
+    private val datebook = IosDatebook(phoneNotes::tryEmit)
 
     val assistant = Assistant(
         connection, speech = PhoneHearing(), voice = PhoneVoice(),
-        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, muse, IosHandset(reminders, phoneNotes::tryEmit), computers),
+        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, muse, IosHandset(reminders, datebook, phoneNotes::tryEmit), computers),
         store = store,
         diary = diary,
         liveSession = live.wifiSession,
@@ -244,7 +245,7 @@ internal class IosAssistant(
     }
 
     override fun settings(wakeWord: WakeWordModel?): AssistantSettings =
-        ConfigAssistantSettings(store, assistant.phase, chatGpt, muse, hub, wakeWord) { assistant.ask(it) }
+        ConfigAssistantSettings(store, assistant.phase, chatGpt, muse, hub, wakeWord, datebook) { assistant.ask(it) }
 
     // Each pair has its own phrase.
     override fun wakeWord(scope: CoroutineScope): WakeWordModel? = WakeWordEnrolment(assistant, settings, wakePrefs(connection.pair.value), scope)

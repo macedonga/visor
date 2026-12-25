@@ -39,6 +39,9 @@ interface Handset {
     /** The wearer's reminders; null on a phone that keeps none. */
     val reminders: Reminders? get() = null
 
+    /** Where new events go; null on a phone without calendars. */
+    val datebook: Datebook? get() = null
+
     /** Whether this phone does [tool], one of [HandsetTools]' names: all of them unless it says. */
     fun offers(tool: String): Boolean = true
 }
@@ -52,7 +55,7 @@ data class HandsetDone(val text: String, val failed: Boolean = false, val subjec
 /** [Handset] and the phone's notifications ([messaging]) as tools for the model. */
 internal class HandsetTools(private val handset: Handset, private val messaging: () -> Messaging?) {
 
-    private val plans = PlanTools(handset.reminders)
+    private val plans = PlanTools(handset.reminders, handset.datebook)
 
     private val own: List<Triple<String, String, JSONObject>> = listOf(
         Triple(

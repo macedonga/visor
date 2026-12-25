@@ -348,6 +348,7 @@
     <string name="meta_ai_find_phone">Fai squillare il telefono</string>
     <string name="meta_ai_reminder">Promemoria: %1$s</string>
     <string name="meta_ai_reminder_deleted">Promemoria eliminato: %1$s</string>
+    <string name="meta_ai_event">Nuovo evento: %1$s</string>
     <string name="meta_ai_live_ai">Live AI</string>
     <string name="meta_ai_live_length">Live AI · %1$d min</string>
     <string name="meta_ai_continues">Continua · %1$s</string>
@@ -723,6 +724,7 @@
     <string name="ai_always_photo">Foto a ogni domanda</string>
     <string name="ai_voice_photos">Foto con la voce</string>
     <string name="ai_web">Cerca sul web</string>
+    <string name="ai_calendar">Calendario per i nuovi eventi</string>
     <string name="ai_quiet_actions">Nessuna risposta se le azioni riescono</string>
     <string name="ai_memory_window">Una conversazione resta aperta</string>
     <string name="ai_minutes">%1$d min</string>
@@ -779,7 +781,7 @@
     <string name="access_location">Posizione</string>
     <string name="access_location_why">Per annotare dove gli occhiali hanno fatto ogni foto, e perché Meta AI possa rispondere a domande su dove ti trovi.</string>
     <string name="access_calendar">Calendario</string>
-    <string name="access_calendar_why">Così Meta AI può dirti cosa hai in calendario.</string>
+    <string name="access_calendar_why">Così Meta AI può dirti cosa hai in calendario e aggiungere gli eventi che chiedi.</string>
     <string name="access_location_always">Posizione, sempre</string>
     <string name="access_location_always_why">Così il luogo viene annotato anche con Visor chiusa. Scegli “Consenti sempre”.</string>
     <string name="access_location_always_why_iphone">Così il luogo viene annotato anche con Visor chiusa. Scegli “Sempre”.</string>

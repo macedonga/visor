@@ -8,13 +8,13 @@ import com.macedonga.visor.core.assistant.mcp.ToolResult
 import com.macedonga.visor.core.protocol.currentTimeMillis
 
 /** What [PlanTools] did that is right only with its day and time, so the answer that says them is spoken. */
-internal val SAID_BACK = setOf("set_reminder")
+internal val SAID_BACK = setOf("set_reminder", "add_event")
 
 /**
- * The wearer's [reminders] as tools for the model. It says a day and a time as the wearer did; which date that is, and
- * whether it is still to come, is worked out here and said back.
+ * The wearer's [reminders] and new events in their [datebook] as tools for the model. It says a day and a time as the
+ * wearer did; which date that is, and whether it is still to come, is worked out here and said back.
  */
-internal class PlanTools(private val reminders: Reminders?) {
+internal class PlanTools(private val reminders: Reminders?, private val datebook: Datebook?) {
 
     val tools: List<Triple<String, String, JSONObject>> = listOfNotNull(
         reminders?.let {
@@ -41,15 +41,37 @@ internal class PlanTools(private val reminders: Reminders?) {
                 schema("id" to text("Its id, as reminders lists it."), required = listOf("id")),
             )
         },
+        datebook?.let {
+            Triple(
+                "add_event",
+                "Add a new event to the wearer's calendar. It cannot change or delete events, or add one that repeats. When the " +
+                    "wearer said no day, or no time and it does not last all day, or the time could be morning or evening, do not " +
+                    "guess: ask, then call this once. The result says the day and time: say them back.",
+                schema(
+                    "title" to text("The event's name, in the wearer's words and language."),
+                    "day" to text("The day it starts: $DAY_HELP"),
+                    "time" to text("When it starts, as HH:MM on 24 hours. Leave it out for an event that lasts all day."),
+                    "end" to text("When it ends, as HH:MM on 24 hours, only when the wearer said it."),
+                    "minutes" to prop("integer", "How long it lasts, only when the wearer said it. One hour otherwise."),
+                    "all_day" to prop("boolean", "True when it lasts all day, such as a birthday or a holiday."),
+                    "days" to prop("integer", "For how many days, when it lasts all day for more than one."),
+                    "place" to text("Where it is, only when the wearer said it."),
+                    "zone" to text("The time zone of the time, such as Europe/Rome, only when the wearer gave the time of another place."),
+                    required = listOf("title", "day"),
+                ),
+            )
+        },
     )
 
-    val prompt = if (reminders == null) "" else " set_reminder, reminders and delete_reminder keep the wearer's reminders."
+    val prompt = (if (reminders == null) "" else " set_reminder, reminders and delete_reminder keep the wearer's reminders.") +
+        (if (datebook == null) "" else " add_event puts an event on the wearer's calendar.")
 
     /** Runs [name] when it is one of these tools, as [HandsetTools.run]. */
     suspend fun run(name: String, input: JSONObject): Pair<ToolResult, ToolAction?>? = when (name) {
         "set_reminder" -> reminders?.let { set(it, input) }
         "reminders" -> reminders?.let { told(listed(it)) }
         "delete_reminder" -> reminders?.let { delete(it, input.words("id")) }
+        "add_event" -> datebook?.let { add(it, input) }
         else -> null
     }
 
@@ -133,6 +155,59 @@ internal class PlanTools(private val reminders: Reminders?) {
         }
     }
 
+    private suspend fun add(datebook: Datebook, input: JSONObject): Pair<ToolResult, ToolAction?> {
+        val title = input.words("title")
+        if (title.isEmpty()) return told("Nothing was added. Ask the wearer what the event is.")
+        val event = try {
+            event(input, title)
+        } catch (missing: NotSet) {
+            return told("Nothing was added. ${missing.why}")
+        }
+        val added = try {
+            datebook.add(event)
+        } catch (e: NotAdded) {
+            return ToolResult("The event was not added: ${e.why}", true) to ToolAction("", "Event · $title", false, kind = "add_event", subject = title)
+        }
+        val there = if (event.zone.isEmpty()) "" else " by the wearer's own clock"
+        if (added.already != null) {
+            val start = if (event.allDay) dayWords(event.day) else moment(event.start)
+            return told("Nothing was added: \"${added.already}\" is already on the calendar ${added.calendar}, $start$there.")
+        }
+        val span = when {
+            event.allDay && event.day == event.lastDay -> "${dayWords(event.day)}, all day"
+            event.allDay -> "from ${dayWords(event.day)} to ${dayWords(event.lastDay)}, all day"
+            else -> "${moment(event.start)} to ${if (dayOf(event.end) == dayOf(event.start)) timeWords(event.end) else moment(event.end)}"
+        }
+        return ToolResult("Added to the calendar ${added.calendar}: \"$title\", $span$there. Say the day and the time to the wearer.", false) to
+            ToolAction("", "Event · $title", true, kind = "add_event", subject = title)
+    }
+
+    private fun event(input: JSONObject, title: String): NewEvent {
+        val dayWord = input.words("day")
+        if (dayWord.isEmpty()) throw NotSet("Ask the wearer on which day.")
+        val day = dayNamed(dayWord) ?: throw NotSet("\"$dayWord\" is no day. Give $DAY_HELP")
+        val place = input.words("place")
+        if (input.optBoolean("all_day")) {
+            val last = dayAfter(day, input.optInt("days", 1).coerceIn(1, 366) - 1)
+            if (epochAt(last, LAST_MINUTE) < currentTimeMillis()) throw NotSet("${dayWords(day).capital()} is past. Ask the wearer when they mean.")
+            return NewEvent(title, place, epochAt(day, 0), epochAt(last, LAST_MINUTE), "", true, day, last)
+        }
+        val timeWord = input.words("time")
+        if (timeWord.isEmpty()) throw NotSet("Ask the wearer at what time, or whether it lasts all day.")
+        val minute = minuteNamed(timeWord) ?: throw NotSet("\"$timeWord\" is no time of the day as HH:MM.")
+        val zone = input.words("zone")
+        val start = runCatching { epochAt(day, minute, zone) }.getOrNull() ?: throw NotSet("\"$zone\" is no time zone. Give a name such as Europe/Rome.")
+        if (start <= currentTimeMillis()) throw NotSet("${moment(start).capital()} is past. Ask the wearer when they mean.")
+        val endWord = input.words("end")
+        val end = if (endWord.isEmpty()) {
+            start + input.optInt("minutes", 0).let { if (it > 0) it.coerceAtMost(YEAR_MIN) else 60 } * 60_000L
+        } else {
+            val until = minuteNamed(endWord) ?: throw NotSet("\"$endWord\" is no time of the day as HH:MM.")
+            epochAt(if (until > minute) day else dayAfter(day, 1), until, zone)
+        }
+        return NewEvent(title, place, start, end, zone, false, day, day)
+    }
+
     /** What is missing before anything can be set, in words for the model. */
     private class NotSet(val why: String) : Exception(why)
 
@@ -146,5 +221,6 @@ internal class PlanTools(private val reminders: Reminders?) {
     private companion object {
         val REPEATS = Repeat.entries.map { it.name.lowercase() }.toTypedArray()
         const val YEAR_MIN = 366 * 24 * 60
+        const val LAST_MINUTE = 23 * 60 + 59
     }
 }

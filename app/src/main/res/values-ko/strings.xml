@@ -342,6 +342,7 @@
     <string name="meta_ai_find_phone">휴대전화 벨 울리기</string>
     <string name="meta_ai_reminder">리마인더: %1$s</string>
     <string name="meta_ai_reminder_deleted">리마인더 삭제: %1$s</string>
+    <string name="meta_ai_event">새 일정: %1$s</string>
     <string name="meta_ai_live_ai">라이브 AI</string>
     <string name="meta_ai_live_length">라이브 AI · %1$d분</string>
     <string name="meta_ai_continues">계속됨 · %1$s</string>
@@ -711,6 +712,7 @@
     <string name="ai_always_photo">모든 질문에 사진 첨부</string>
     <string name="ai_voice_photos">음성 사진</string>
     <string name="ai_web">웹 검색</string>
+    <string name="ai_calendar">새 일정을 추가할 캘린더</string>
     <string name="ai_quiet_actions">작업 성공 시 무음</string>
     <string name="ai_memory_window">대화 유지 시간</string>
     <string name="ai_minutes">%1$d분</string>
@@ -766,7 +768,7 @@
     <string name="access_location">위치</string>
     <string name="access_location_why">사진 촬영 위치를 기록하고 Meta AI가 현재 위치에 관한 질문에 답할 수 있도록 합니다.</string>
     <string name="access_calendar">캘린더</string>
-    <string name="access_calendar_why">Meta AI가 캘린더 일정을 알려줄 수 있도록 합니다.</string>
+    <string name="access_calendar_why">Meta AI가 캘린더 일정을 알려주고 요청한 일정을 추가할 수 있도록 합니다.</string>
     <string name="access_location_always">항상 위치 허용</string>
     <string name="access_location_always_why">Visor가 닫혀 있을 때도 위치를 기록합니다. “항상 허용”을 선택하세요.</string>
     <string name="access_location_always_why_iphone">Visor가 닫혀 있을 때도 위치를 기록합니다. “항상”을 선택하세요.</string>

@@ -349,6 +349,7 @@
     <string name="meta_ai_find_phone">Ring the phone</string>
     <string name="meta_ai_reminder">Reminder: %1$s</string>
     <string name="meta_ai_reminder_deleted">Reminder deleted: %1$s</string>
+    <string name="meta_ai_event">New event: %1$s</string>
     <string name="meta_ai_live_ai">Live AI</string>
     <string name="meta_ai_live_length">Live AI · %1$d min</string>
     <string name="meta_ai_continues">Continues · %1$s</string>
@@ -727,6 +728,7 @@
     <string name="ai_always_photo">Photo with every question</string>
     <string name="ai_voice_photos">Voice photos</string>
     <string name="ai_web">Search the web</string>
+    <string name="ai_calendar">Calendar for new events</string>
     <string name="ai_quiet_actions">Silent when actions succeed</string>
     <string name="ai_memory_window">A conversation stays open</string>
     <string name="ai_minutes">%1$d min</string>
@@ -783,7 +785,7 @@
     <string name="access_location">Location</string>
     <string name="access_location_why">To note where the glasses took each photo, and so Meta AI can answer questions about where you are.</string>
     <string name="access_calendar">Calendar</string>
-    <string name="access_calendar_why">So Meta AI can tell you what is on your calendar.</string>
+    <string name="access_calendar_why">So Meta AI can tell you what is on your calendar and add events you ask for.</string>
     <string name="access_location_always">Location, all the time</string>
     <string name="access_location_always_why">So the place is noted even with Visor closed. Choose “Allow all the time”.</string>
     <string name="access_location_always_why_iphone">So the place is noted even with Visor closed. Choose “Always”.</string>
