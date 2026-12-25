@@ -3,22 +3,17 @@ package com.macedonga.visor.core.assistant
 import kotlin.concurrent.Volatile
 
 /**
- * Unpacks and decodes the glasses' s0 Opus microphone stream to 16 kHz 16-bit mono PCM. Chunks carry repeated records
- * of either `[u32 LE len][u32 LE ms][u32 BE opus len][u32 BE range][opus]` (a follow-up or Live AI) or `[u32 BE len][opus]`
- * (a plain question, with no time: each packet's own length is counted). A bare record can also be
- * `[u32 BE len][u32 range][opus]`, len counting both. Audio-only glasses group their packets:
- * `[u32 LE len][u32 LE ms][5 bytes]`, then `[u32 LE opus len][opus]` up to len (#80).
+ * Unpacks and decodes the glasses' s0 Opus microphone stream to 16 kHz 16-bit mono PCM: [MicRecords] cuts the chunks
+ * into packets, and a packet that carries two microphones as two Opus streams plays the first.
  */
 internal class MicOpusDecoder(private val codec: OpusDecoder, private val onProblem: (String) -> Unit) {
-    private var odd: ByteArray? = null
+    private val records = MicRecords()
     private var formatSaid = false
     private var dropped = 0
 
-    // Where a bare record's Opus starts: 0 until the stream's first records choose, then 0 or past the range word.
-    private var bareSkip = -1
-    private var bareProbes = 0
-    private var lastConfig = NO_CONFIG
-    private var lastRangedConfig = NO_CONFIG
+    // The Opus streams in each packet: 0 until the stream's first packets, held meanwhile, have told.
+    private var streams = 0
+    private val held = ArrayList<MicPacket>()
     @Volatile
     private var closed = false
 
@@ -28,40 +23,208 @@ internal class MicOpusDecoder(private val codec: OpusDecoder, private val onProb
 
     fun decode(chunk: ByteArray, onSamples: (samples: ShortArray, clockMs: Long) -> Unit): Unit = synchronized(this) {
         if (closed) return
-        var at = 0
-        // A little-endian length read big-endian is far larger than the chunk, so this tells the two apart.
-        if (chunk.size >= 5 && chunk.be32At(0) in 1..chunk.size - 4) {
-            while (chunk.size - at >= 5) {
-                val n = chunk.be32At(at)
-                at += 4
-                if (n <= 0 || n > chunk.size - at) {
-                    if (odd == null) odd = chunk
-                    return
-                }
-                val packet = bareOpus(chunk.copyOfRange(at, at + n))
-                at += n
-                decodePacket(packet, clockMs, onSamples)
-                clockMs += opusDurationUs(packet) / 1000
+        for (packet in records.packets(chunk)) {
+            if (streams == 0) {
+                held += packet
+                val two = firstOpusStream(packet.opus) != null
+                if (two && held.size < PROBES) continue
+                streams = if (two) 2 else 1
+                if (two) onProblem("the glasses' microphone sends two streams; the first is heard")
+                playHeld(onSamples)
+            } else {
+                play(packet, onSamples)
             }
+        }
+    }
+
+    private fun playHeld(onSamples: (samples: ShortArray, clockMs: Long) -> Unit) {
+        held.forEach { play(it, onSamples) }
+        held.clear()
+    }
+
+    private fun play(packet: MicPacket, onSamples: (samples: ShortArray, clockMs: Long) -> Unit) {
+        val opus = if (streams == 2) firstOpusStream(packet.opus) ?: packet.opus else packet.opus
+        if (packet.ms != null) clockMs = packet.ms
+        decodePacket(opus, clockMs, onSamples)
+        if (packet.ms == null) clockMs += opusDurationUs(opus) / 1000
+    }
+
+    private fun decodePacket(packet: ByteArray, ms: Long, onSamples: (samples: ShortArray, clockMs: Long) -> Unit) {
+        var t = ms
+        runCatching {
+            codec.decode(packet, ms * 1000, onDropped = { dropped++ }).forEach {
+                onSamples(it, t)
+                t += it.size * 1000L / 16_000
+            }
+        }
+        // The real output format is known only once the codec has given audio.
+        if (!formatSaid && t > ms) {
+            formatSaid = true
+            runCatching { codec.format() }.getOrNull()?.let { words ->
+                if (words != "48000 Hz, 1 ch, 16-bit") onProblem("the phone's Opus decoder gives $words; converting it to 16 kHz")
+            }
+        }
+    }
+
+    /** The end of the stream: the frames the codec still holds. */
+    fun drain(onSamples: (samples: ShortArray, clockMs: Long) -> Unit): Unit = synchronized(this) {
+        if (closed) return
+        playHeld(onSamples)
+        var t = clockMs
+        runCatching {
+            codec.drain(clockMs * 1000) { pcm ->
+                onSamples(pcm, t)
+                t += pcm.size * 1000L / 16_000
+            }
+        }
+    }
+
+    fun reportOdd() {
+        if (dropped > 0) onProblem("$dropped microphone packets were dropped: the Opus decoder took no input")
+        dropped = 0
+        records.takeOdd()?.let { c ->
+            onProblem("a microphone chunk of ${c.size} bytes did not parse: " + c.toHexString(0, minOf(64, c.size)))
+        }
+    }
+
+    fun close(): Unit = synchronized(this) {
+        if (closed) return
+        closed = true
+        codec.close()
+    }
+
+    private companion object {
+        const val PROBES = 4
+    }
+}
+
+/** One Opus packet of the microphone's, and the glasses' time for it when its record gives one. */
+internal class MicPacket(val opus: ByteArray, val ms: Long?)
+
+/**
+ * Cuts the microphone's chunks into Opus packets. Chunks carry repeated records of either
+ * `[u32 LE len][u32 LE ms][u32 BE opus len][u32 BE range][opus]` (a follow-up or Live AI) or `[u32 BE len][opus]`
+ * (a plain question, with no time: each packet's own length is counted). A bare record can also be
+ * `[u32 BE len][u32 range][opus]`, len counting both. Audio-only glasses group their packets:
+ * `[u32 LE len][u32 LE ms][5 bytes]`, then `[u32 LE opus len][opus]` up to len (#80), or have one packet whose length
+ * is the last four of the five bytes, big-endian (#201). A record cut at a chunk's end goes on in the next one, and
+ * after bytes that are no record the next record is looked for.
+ */
+internal class MicRecords {
+    // A record cut at the last chunk's end, waiting for the rest of it.
+    private var rest = ByteArray(0)
+    private var odd: ByteArray? = null
+
+    // Where a bare record's Opus starts: 0 until the stream's first records choose, then 0 or past the range word.
+    private var bareSkip = -1
+    private var bareProbes = 0
+    private var lastConfig = NO_CONFIG
+    private var lastRangedConfig = NO_CONFIG
+
+    /** At the stream's end: the first bytes that were of no known record, or of one that never went on. */
+    fun takeOdd(): ByteArray? = (odd ?: rest.takeIf { it.isNotEmpty() }).also { odd = null }
+
+    fun packets(chunk: ByteArray): List<MicPacket> {
+        val data = joined(chunk)
+        val out = ArrayList<MicPacket>()
+        var at = 0
+        while (at < data.size) {
+            val end = recordEnd(data, at)
+            if (end == CUT) {
+                rest = data.copyOfRange(at, data.size)
+                break
+            }
+            if (end != BAD) {
+                read(data, at, end, out)
+                at = end
+                continue
+            }
+            if (odd == null) odd = chunk
+            at = nextRecord(data, at + 1)
+        }
+        return out
+    }
+
+    /** [chunk] behind the cut record before it, or alone when that one never went on. */
+    private fun joined(chunk: ByteArray): ByteArray {
+        if (rest.isEmpty()) return chunk
+        val joined = rest + chunk
+        rest = ByteArray(0)
+        val end = recordEnd(joined, 0)
+        // A timed record cut before its Opus length goes on like a bare record would start.
+        val alone = end == BAD || sureRecord(chunk, 0) || (isBare(joined, 0) && isBare(chunk, 0))
+        if (alone && odd == null) odd = joined
+        return if (alone) chunk else joined
+    }
+
+    /** Where the record at [at] ends; [CUT] when the bytes end before it does, [BAD] when no record starts there. */
+    private fun recordEnd(b: ByteArray, at: Int): Int {
+        val left = b.size - at
+        if (left < 4) return CUT
+        // A little-endian length read big-endian is far larger than any record, so this tells the two apart.
+        val bare = b.be32At(at)
+        if (bare in 1..MAX_RECORD) return if (bare <= left - 4) at + 4 + bare else CUT
+        if (left >= TIMED_HEAD && b.be32At(at + 8) in 1..left - TIMED_HEAD) return at + TIMED_HEAD + b.be32At(at + 8)
+        val len = b.le32At(at)
+        return when {
+            len !in GROUP_HEAD..MAX_RECORD -> BAD
+            len > left - 4 -> CUT
+            group(b, at) != null -> at + 4 + len
+            else -> BAD
+        }
+    }
+
+    private fun isBare(b: ByteArray, at: Int): Boolean = b.size - at >= 5 && b.be32At(at) in 1..minOf(MAX_RECORD, b.size - at - 4)
+
+    /** A whole timed or grouped record with audio starts at [at], by both of its lengths. */
+    private fun sureRecord(b: ByteArray, at: Int): Boolean {
+        val left = b.size - at
+        if (left <= TIMED_HEAD) return false
+        val len = b.le32At(at)
+        if (len !in GROUP_HEAD..minOf(MAX_RECORD, left - 4)) return false
+        return b.be32At(at + 8) == len - (TIMED_HEAD - 4) || !group(b, at).isNullOrEmpty()
+    }
+
+    /** The packets of the whole grouped record at [at]: none for a head on its own, null when they do not fill it. */
+    private fun group(b: ByteArray, at: Int): List<ByteArray>? {
+        val end = at + 4 + b.le32At(at)
+        var next = at + 4 + GROUP_HEAD
+        if (next < end && b.be32At(next - 4) == end - next) return listOf(b.copyOfRange(next, end))
+        val packets = ArrayList<ByteArray>()
+        while (next + 4 <= end) {
+            val n = b.le32At(next)
+            next += 4
+            if (n <= 0 || n > end - next) return null
+            packets += b.copyOfRange(next, next + n)
+            next += n
+        }
+        return packets.takeIf { next == end }
+    }
+
+    /** The next record from [from] on; the end when there is none. A bare one has only its length, so it must read as Opus too. */
+    private fun nextRecord(b: ByteArray, from: Int): Int =
+        (from..b.size).firstOrNull { sureRecord(b, it) }
+            ?: (from..b.size).firstOrNull { at ->
+                isOpus(b, at) && (at + 4 + b.be32At(at)).let { it == b.size || isOpus(b, it) }
+            }
+            ?: b.size
+
+    private fun isOpus(b: ByteArray, at: Int): Boolean =
+        isBare(b, at) && opusConfig(b.copyOfRange(at + 4, at + 4 + b.be32At(at))) != NO_CONFIG
+
+    private fun read(b: ByteArray, at: Int, end: Int, out: MutableList<MicPacket>) {
+        if (isBare(b, at)) {
+            out += MicPacket(bareOpus(b.copyOfRange(at + 4, end)), null)
             return
         }
-        while (chunk.size - at >= 16) {
-            val record = at
-            val len = chunk.le32At(at)
-            val ms = chunk.le32At(at + 4).toLong() and 0xFFFFFFFFL
-            val opusLen = chunk.be32At(at + 8)
-            at += 16
-            if (opusLen in 1..chunk.size - at) {
-                val packet = chunk.copyOfRange(at, at + opusLen)
-                at += opusLen
-                clockMs = ms
-                decodePacket(packet, ms, onSamples)
-            } else if (grouped(chunk, record, len, ms, onSamples)) {
-                at = record + 4 + len
-            } else {
-                if (odd == null) odd = chunk
-                return
-            }
+        var ms = b.le32At(at + 4).toLong() and 0xFFFFFFFFL
+        if (end - at > TIMED_HEAD && b.be32At(at + 8) == end - at - TIMED_HEAD) {
+            out += MicPacket(b.copyOfRange(at + TIMED_HEAD, end), ms)
+            return
+        }
+        for (packet in group(b, at).orEmpty()) {
+            out += MicPacket(packet, ms)
+            ms += opusDurationUs(packet) / 1000
         }
     }
 
@@ -85,82 +248,69 @@ internal class MicOpusDecoder(private val codec: OpusDecoder, private val onProb
         return if (bareSkip == RANGE) record.copyOfRange(RANGE, record.size) else record
     }
 
-    private fun grouped(
-        chunk: ByteArray, record: Int, len: Int, ms: Long, onSamples: (samples: ShortArray, clockMs: Long) -> Unit,
-    ): Boolean {
-        val end = record + 4 + len
-        if (len < GROUP_HEAD + 5 || end > chunk.size) return false
-        var at = record + 4 + GROUP_HEAD
-        val packets = ArrayList<ByteArray>()
-        while (at + 4 <= end) {
-            val n = chunk.le32At(at)
-            at += 4
-            if (n <= 0 || n > end - at) return false
-            packets += chunk.copyOfRange(at, at + n)
-            at += n
-        }
-        if (at != end) return false
-        var t = ms
-        for (packet in packets) {
-            clockMs = t
-            decodePacket(packet, t, onSamples)
-            t += opusDurationUs(packet) / 1000
-        }
-        return true
-    }
-
-    private fun decodePacket(packet: ByteArray, ms: Long, onSamples: (samples: ShortArray, clockMs: Long) -> Unit) {
-        var t = ms
-        runCatching {
-            codec.decode(packet, ms * 1000, onDropped = { dropped++ }).forEach {
-                onSamples(it, t)
-                t += it.size * 1000L / 16_000
-            }
-        }
-        // The real output format is known only once the codec has given audio.
-        if (!formatSaid && t > ms) {
-            formatSaid = true
-            runCatching { codec.format() }.getOrNull()?.let { words ->
-                if (words != "48000 Hz, 1 ch, 16-bit") onProblem("the phone's Opus decoder gives $words; converting it to 16 kHz")
-            }
-        }
-    }
-
-    /** The end of the stream: the frames the codec still holds. */
-    fun drain(onSamples: (samples: ShortArray, clockMs: Long) -> Unit): Unit = synchronized(this) {
-        if (closed) return
-        var t = clockMs
-        runCatching {
-            codec.drain(clockMs * 1000) { pcm ->
-                onSamples(pcm, t)
-                t += pcm.size * 1000L / 16_000
-            }
-        }
-    }
-
-    fun reportOdd() {
-        if (dropped > 0) onProblem("$dropped microphone packets were dropped: the Opus decoder took no input")
-        dropped = 0
-        odd?.let { c ->
-            odd = null
-            onProblem("a microphone chunk of ${c.size} bytes did not parse: " + c.toHexString(0, minOf(64, c.size)))
-        }
-    }
-
-    fun close(): Unit = synchronized(this) {
-        if (closed) return
-        closed = true
-        codec.close()
-    }
-
     private companion object {
-        // A grouped record's head after its length: the time and five bytes not decoded yet.
+        const val CUT = -1
+        const val BAD = -2
+        // Far over the largest seen: a length above it is no length.
+        const val MAX_RECORD = 4096
+        const val TIMED_HEAD = 16
+        // A grouped record's head after its length: the time and five bytes.
         const val GROUP_HEAD = 9
         // A bare record's range word, before its Opus.
         const val RANGE = 4
         const val PROBES = 4
         const val NO_CONFIG = -1
     }
+}
+
+/**
+ * The first Opus stream of a packet that carries two, as a packet of its own; null when [packet] does not read as two
+ * streams of the same length and channels. Every stream but the last says its own size (RFC 6716, appendix B).
+ */
+internal fun firstOpusStream(packet: ByteArray): ByteArray? {
+    if (packet.size < 4) return null
+    var at = 1
+    var bad = false
+    fun byte(): Int = if (at < packet.size) packet[at++].toInt() and 0xFF else 0.also { bad = true }
+    fun size(): Int = byte().let { if (it < 252) it else it + 4 * byte() }
+    // The bytes of the stream after its lengths, and where the length a lone packet leaves out lies.
+    val own: Int
+    val ownEnd: Int
+    val body: Int
+    when (packet[0].toInt() and 3) {
+        0, 1 -> {
+            own = at
+            body = size() * (1 + (packet[0].toInt() and 1))
+            ownEnd = at
+        }
+        2 -> {
+            val first = size()
+            own = at
+            body = first + size()
+            ownEnd = at
+        }
+        else -> {
+            val head = byte()
+            val frames = head and 0x3F
+            var padding = 0
+            if (head and 0x40 != 0) do {
+                val more = byte()
+                padding += if (more == 255) 254 else more
+            } while (more == 255 && !bad)
+            var sum = 0
+            if (head and 0x80 != 0) repeat(frames - 1) { sum += size() }
+            own = at
+            val last = size()
+            ownEnd = at
+            body = padding + if (head and 0x80 != 0) sum + last else last * frames
+        }
+    }
+    val end = ownEnd + body
+    if (bad || end >= packet.size) return null
+    val first = packet.copyOfRange(0, own) + packet.copyOfRange(ownEnd, end)
+    val second = packet.copyOfRange(end, packet.size)
+    val alike = (first[0].toInt() xor second[0].toInt()) and 7 == 0 && opusDurationUs(first) == opusDurationUs(second)
+    return first.takeIf { alike && opusConfig(first) >= 0 && opusConfig(second) >= 0 }
 }
 
 /**
