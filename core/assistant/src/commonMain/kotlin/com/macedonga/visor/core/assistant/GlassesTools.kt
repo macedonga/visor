@@ -11,7 +11,10 @@ import com.macedonga.visor.core.assistant.mcp.ToolResult
  * One of the glasses' tools as the model sees it: the short name it calls, the glasses' full name, help and schema.
  * [generic] when Visor knows nothing of it, such as a web app's WebMCP tool.
  */
-class GlassesTool(val short: String, val full: String, val help: String, val schema: JSONObject, val generic: Boolean = false)
+class GlassesTool(val short: String, val full: String, val help: String, val schema: JSONObject, val generic: Boolean = false) {
+    /** What it gives back may be for the wearer to hear: it reads something, or Visor does not know what it does. */
+    internal val tells: Boolean get() = full.substringAfterLast('.').let { it !in KNOWN || it.startsWith("get") || it.startsWith("search") }
+}
 
 /** A tool's help and input schema as the glasses describe it, on MCP tools/list. */
 class ToolDescription(val help: String, val schema: JSONObject)

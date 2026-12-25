@@ -130,6 +130,17 @@ class Deeds {
         underWay.first { it == 0 }
     }
 
+    // Where a result came from that only words can tell.
+    private var untold = emptySet<String>()
+
+    /** A tool gave something the wearer has to hear: a choice to make, a time that is missing, what was looked up. */
+    internal val needsWords: Boolean get() = synchronized(lock) { untold.isNotEmpty() }
+
+    /** What [source] gave [needs] words or, once it did what was asked, no longer does. */
+    internal fun words(source: String, needs: Boolean) = synchronized(lock) {
+        untold = if (needs) untold + source else untold - source
+    }
+
     /** The conversation the question moves to; with [closes] the next question starts another. */
     @Volatile
     internal var movedTo: String? = null
@@ -217,7 +228,7 @@ private class Turn(
     var pictures = 0
     // The model said that its actions need no words if they work.
     var wordless = false
-    val silent: Boolean get() = wordless && !failed && did.actions.isNotEmpty() && did.worked && did.actions.none { it.kind in SAID_BACK }
+    val silent: Boolean get() = wordless && !failed && !did.needsWords && did.actions.isNotEmpty() && did.worked && did.actions.none { it.kind in SAID_BACK }
     // What the model said beside its last tools. Beside a goodbye or a kept fact it is the answer; any other tool clears
     // it, as there it only announces what comes.
     var aside = ""
@@ -660,6 +671,7 @@ class Brain(
             return turn.did.during(action) { camera(cameraAction, turn).let { it to action.copy(ok = !it.isError) } }
         }
         if (name == PHOTO_TOOL) {
+            turn.did.words(name, true)
             return camera(null, turn)
         }
         if (turn.canEnd && name == END_TOOL) {
@@ -672,7 +684,7 @@ class Brain(
             return ToolResult("a new conversation starts with this question; leave out what was said before it", false)
         }
         if (turn.conversation != null && name == CONTINUE_TOOL) {
-            return goBack(input.optString("id").trim(), turn, turn.conversation)
+            return goBack(input.optString("id").trim(), turn, turn.conversation).also { turn.did.words(name, turn.did.movedTo == null) }
         }
         if (turn.quiet && name == QUIET_TOOL) {
             turn.wordless = true
@@ -690,6 +702,7 @@ class Brain(
         }
         // Also when the last one ended since the model was offered it.
         if (name == ERRANDS_TOOL && name !in turn.appNames) {
+            turn.did.words(name, true)
             return errands.ask(input.optString("id").trim())
         }
         val act = PHONE_ACTS[name]?.let { (what, field) ->
@@ -698,6 +711,7 @@ class Brain(
         }
         val onPhone: suspend () -> Pair<ToolResult?, ToolAction?> = {
             val done = phoneTools?.run(name, input) ?: handsetTools?.run(name, input)
+            if (done != null) turn.did.words(name, done.second == null)
             done?.first to done?.second
         }
         // The text may have gone and the call may have started, whoever cuts it off.
@@ -708,14 +722,15 @@ class Brain(
         if (said != null) return said
         turn.glasses?.let { glasses ->
             val tool = glasses.tools.find { it.short == name } ?: return@let
-            return turn.did.acting { glasses.call(tool.full, input) }
+            return turn.did.acting { glasses.call(tool.full, input) }.also { turn.did.words(GLASSES_SOURCE, tool.tells || it.isError) }
         }
         turn.box.find(name)?.let { tool ->
             val photo = turn.photo
             val same = written(input)
             val key = "${tool.server.id}/${tool.tool.name} $same" + if (PHOTO_BASE64 in same) photo.contentHashCode() else ""
             val call = ErrandCall(key, tool.line(input), tool.looksUp, turn.question, turn.locale) { hub.call(tool, input, photo) }
-            return connected(call, turn)
+            // The same server's own act tells that what was looked up was only for it.
+            return connected(call, turn).also { turn.did.words(tool.server.id, tool.looksUp) }
         }
         // An app has 15 seconds to answer, which may be more than the wearer's answer can wait.
         val app = turn.appNames[name] ?: return ToolResult("unknown tool", true)
@@ -1597,6 +1612,7 @@ class Brain(
             "play_media" to ("Play" to "query"), "open_app" to ("Open" to "name"), "set_reminder" to ("Reminder" to "text"),
             "add_event" to ("Event" to "title"),
         )
+        const val GLASSES_SOURCE = "glasses"
         const val PHOTO_TOOL = "look_at_view"
         const val NO_PHOTO = "This model cannot see what the wearer sees. If the question needs it, say so briefly."
         const val PHOTO_HELP = "Look at what the wearer sees through the glasses. Use it when their question " +

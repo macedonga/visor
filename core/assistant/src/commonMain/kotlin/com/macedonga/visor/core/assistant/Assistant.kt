@@ -1827,7 +1827,7 @@ class Assistant(
         if (reply.ends) say("The model ended the conversation: the glasses stop listening after this answer")
         // Every tool did what was asked and that is the answer, such as music that now plays: the turn ends without a word,
         // as after a goodbye the model had nothing to add to.
-        val quiet = !begun && problem.isEmpty() && (text.isEmpty() || mayBeQuiet && store.config.value.quietAfterActions &&
+        val quiet = !begun && problem.isEmpty() && (text.isEmpty() || mayBeQuiet && store.config.value.quietAfterActions && !did.needsWords &&
             reply.actions.isNotEmpty() && reply.actions.all { it.ok && it.kind !in SAID_BACK } && !ASKS.containsMatchIn(text))
         try {
             val sentMs = if (begun) {

@@ -27,7 +27,7 @@ internal fun outcome(language: String, error: Exception?, did: Deeds): String? {
     val words = OUTCOMES[language] ?: OUTCOMES.getValue("en")
     return when {
         did.running -> words.running
-        did.worked -> if (error is NothingSaid) words.done else words.unfinished
+        did.worked -> if (error is NothingSaid && !did.needsWords) words.done else words.unfinished
         did.remembered.isNotEmpty() || did.actions.any { it.ok || it.cut } -> words.unsure
         else -> null
     }
