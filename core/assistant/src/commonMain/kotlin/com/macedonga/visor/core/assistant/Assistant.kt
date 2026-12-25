@@ -1641,8 +1641,9 @@ class Assistant(
         }
         update(turn) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = diaryText, problem = problem, modelMs = modelMs, remembered = reply.remembered, actions = reply.actions) }
         if (reply.ends) say("The model ended the conversation: the glasses stop listening after this answer")
-        // Every tool did what was asked and that is the answer, such as music that now plays: the turn ends without a word.
-        val quiet = mayBeQuiet && problem.isEmpty() && (text.isEmpty() || store.config.value.quietAfterActions &&
+        // Every tool did what was asked and that is the answer, such as music that now plays: the turn ends without a word,
+        // as after a goodbye the model had nothing to add to.
+        val quiet = problem.isEmpty() && (text.isEmpty() || mayBeQuiet && store.config.value.quietAfterActions &&
             reply.actions.isNotEmpty() && reply.actions.all { it.ok } && !ASKS.containsMatchIn(text))
         try {
             val sentMs = if (quiet) {

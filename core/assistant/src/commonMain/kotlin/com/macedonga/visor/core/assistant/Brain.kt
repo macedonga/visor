@@ -138,6 +138,16 @@ private class Turn(
     // The model said that its actions need no words if they work.
     var wordless = false
     val silent: Boolean get() = wordless && !failed && did.actions.isNotEmpty() && did.worked
+    // What the model said beside its last tools. Beside a goodbye or a kept fact it is the answer; any other tool clears
+    // it, as there it only announces what comes.
+    var aside = ""
+
+    /** The answer when [text] is all the model adds; null when it used tools and has yet to say what came of them. */
+    fun answer(text: String): String? = when {
+        text.isNotBlank() || !toolsRan -> text
+        aside.isNotBlank() || (ends && did.actions.isEmpty()) -> aside
+        else -> null
+    }
 }
 
 /**
@@ -489,6 +499,7 @@ class Brain(
     /** A tool run for the model: remember or forget, or one of the person's servers'. What it is told back. */
     private suspend fun runTool(name: String, input: JSONObject, turn: Turn): ToolResult {
         turn.toolsRan = true
+        if (name !in ASIDES) turn.aside = ""
         val out = perform(name, input, turn)
         if (out.isError) turn.failed = true
         if (out.pictures.isEmpty() || name == PHOTO_TOOL) return out
@@ -644,11 +655,13 @@ class Brain(
                 continue
             }
             if (uses.isEmpty() || turn == null || last) {
-                if (text.isNotBlank() || last || turn?.toolsRan != true) return text
+                if (turn == null || last) return text
+                turn.answer(text)?.let { return it }
                 round = MAX_TOOL_ROUNDS
                 continue
             }
             messages.put(JSONObject().put("role", "assistant").put("content", blocks))
+            turn.aside = text
             val results = JSONArray()
             for (use in uses) {
                 val out = runTool(use.getString("name"), use.optJSONObject("input") ?: JSONObject(), turn)
@@ -725,12 +738,14 @@ class Brain(
             check(text.isNotBlank() || choice.optString("finish_reason") != "length") { "the model used its whole answer thinking" }
             val calls = message.optJSONArray("tool_calls")?.objects().orEmpty()
             if (calls.isEmpty() || turn == null || last) {
-                if (text.isNotBlank() || last || turn?.toolsRan != true) return text
+                if (turn == null || last) return text
+                turn.answer(text)?.let { return it }
                 round = MAX_TOOL_ROUNDS
                 continue
             }
             check(tools != null) { "the model requested a tool after tools were disabled" }
             messages.put(message)
+            turn.aside = text
             val pictures = ArrayList<Pair<String, ByteArray>>()
             for (call in calls) {
                 val fn = call.getJSONObject("function")
@@ -812,11 +827,13 @@ class Brain(
             val calls = items.filter { it.optString("type") == "function_call" }
             check(text.isNotBlank() || calls.isNotEmpty() || answer.optString("status") != "incomplete") { "the model used its whole answer thinking" }
             if (calls.isEmpty() || turn == null || last) {
-                if (text.isNotBlank() || last || turn?.toolsRan != true) return text
+                if (turn == null || last) return text
+                turn.answer(text)?.let { return it }
                 round = MAX_TOOL_ROUNDS
                 continue
             }
             items.forEach(input::put)
+            turn.aside = text
             val pictures = ArrayList<Pair<String, ByteArray>>()
             for (call in calls) {
                 // A function from the namespace may come back named with it.
@@ -934,12 +951,14 @@ class Brain(
             val calls = parts.mapNotNull { it.optJSONObject("functionCall") }
             check(text.isNotBlank() || calls.isNotEmpty() || candidate.optString("finishReason") != "MAX_TOKENS") { "the model used its whole answer thinking" }
             if (calls.isEmpty() || turn == null || last) {
-                if (text.isNotBlank() || last || turn?.toolsRan != true) return text
+                if (turn == null || last) return text
+                turn.answer(text)?.let { return it }
                 round = MAX_TOOL_ROUNDS
                 continue
             }
             contents.put(content)
             val results = JSONArray()
+            turn.aside = text
             val pictures = ArrayList<ByteArray>()
             for (call in calls) {
                 val name = call.getString("name")
@@ -1237,6 +1256,7 @@ class Brain(
         const val FORGET_HELP = "Drop a fact you remember that is wrong or outdated, or that the wearer asks you to forget."
         const val FACT_HELP = "One short sentence addressed to the wearer, in their language, e.g. \"Your sister is called Giulia.\""
         const val END_TOOL = "end_conversation"
+        val ASIDES = setOf(END_TOOL, QUIET_TOOL, "remember", "forget")
         const val PHOTO_TOOL = "look_at_view"
         const val NO_PHOTO = "This model cannot see what the wearer sees. If the question needs it, say so briefly."
         const val PHOTO_HELP = "Look at what the wearer sees through the glasses. Use it when their question " +
