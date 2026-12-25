@@ -97,6 +97,9 @@ expect interface Prefs {
 /** A file packed with the assistant's code (events.tsv, varm_template.bin); null when it is missing. */
 internal expect fun resourceBytes(name: String): ByteArray?
 
+/** Whether this platform has an on-device model engine (Android AICore). */
+internal expect val hasLocalModel: Boolean
+
 // --- threads ---------------------------------------------------------------
 
 /** As the JVM's: [block] runs while no other thread is in a block on the same [lock]. */

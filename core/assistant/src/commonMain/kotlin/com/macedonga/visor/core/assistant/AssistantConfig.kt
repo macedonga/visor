@@ -61,6 +61,7 @@ data class AssistantConfig(
     val hasModel: Boolean get() = when (provider) {
         Provider.OPENAI_COMPATIBLE -> true
         Provider.CHATGPT -> chatGpt.isNotEmpty()
+        Provider.AICORE -> hasLocalModel
         else -> apiKey.isNotBlank()
     }
 
@@ -94,13 +95,13 @@ data class AssistantConfig(
 }
 
 /** A service the assistant sends questions to: the person's leave is kept under [id], and [name] is what they read. */
-data class AiService(val id: String, val name: String)
+data class AiService(val id: String, val name: String, val local: Boolean = false)
 
 /** The person has not allowed [service] to get questions, so nothing went to it. */
 class NotAllowed(val service: AiService) : IllegalStateException("${service.name} is not allowed to get questions")
 
 private fun serviceAt(provider: Provider, url: String): AiService =
-    if (provider != Provider.OPENAI_COMPATIBLE) AiService(provider.name, provider.title)
+    if (provider != Provider.OPENAI_COMPATIBLE) AiService(provider.name, provider.title, local = provider.local)
     else url.substringAfter("://").substringBefore('/').let { AiService("server $it", it) }
 
 /** Where the questions go. */
@@ -109,9 +110,9 @@ val AssistantConfig.service: AiService get() = serviceAt(provider, baseUrl)
 /** Where Live AI's audio and camera go, when it has a provider of its own. */
 val AssistantConfig.liveService: AiService? get() = liveProvider?.let { serviceAt(it, effectiveLiveApi) }
 
-/** Every service set up to get questions, each once. */
+/** Every service set up to get questions, each once. On-device models never leave the phone. */
 val AssistantConfig.services: List<AiService> get() = listOfNotNull(
-    service.takeIf { hasModel },
+    service.takeIf { hasModel && !provider.local },
     liveService.takeIf { hasLiveModel },
     phraseConfig?.service,
 ).distinct()
@@ -165,7 +166,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
     /** The person's answer for each service by its id: true to send it questions, false for not now. */
     val consent: StateFlow<Map<String, Boolean>> = _consent.asStateFlow()
 
-    fun allows(service: AiService): Boolean = _consent.value[service.id] == true
+    fun allows(service: AiService): Boolean = service.local || _consent.value[service.id] == true
 
     fun answer(service: AiService, allowed: Boolean) {
         _consent.update { it + (service.id to allowed) }

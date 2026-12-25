@@ -616,6 +616,17 @@
     <string name="ai_provider_other">Khác</string>
     <string name="ai_provider_chatgpt_sub">Gói Plus hoặc Pro của bạn</string>
     <string name="ai_provider_openai_sub">Khóa API</string>
+    <string name="ai_provider_aicore_sub">Gemini Nano trên điện thoại này</string>
+    <string name="ai_aicore_title">Gemini Nano</string>
+    <string name="ai_aicore_checking">Đang kiểm tra mô hình trên máy…</string>
+    <string name="ai_aicore_ready">Chạy trên điện thoại này — không gửi dữ liệu ra ngoài</string>
+    <string name="ai_aicore_downloadable">Tải xuống một lần để trả lời trên điện thoại này</string>
+    <string name="ai_aicore_download">Tải xuống</string>
+    <string name="ai_aicore_downloading">Đang tải xuống…</string>
+    <string name="ai_aicore_downloading_pct">Đang tải xuống… %1$d%%</string>
+    <string name="ai_aicore_downloading_mb">Đang tải xuống… %1$d MB</string>
+    <string name="ai_aicore_retry">Kiểm tra lại</string>
+    <string name="ai_aicore_unavailable">Không khả dụng trên điện thoại này</string>
     <string name="ai_get_key">Lấy khóa</string>
     <string name="ai_chatgpt_not_shared">Gói chưa được chia sẻ với Visor</string>
     <string name="ai_pick_model">Chọn mô hình</string>

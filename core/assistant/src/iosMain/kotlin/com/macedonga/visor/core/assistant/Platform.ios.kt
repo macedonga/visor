@@ -287,6 +287,8 @@ internal actual fun resourceBytes(name: String): ByteArray? {
     return NSData.dataWithContentsOfFile(path)?.toByteArray()
 }
 
+internal actual val hasLocalModel: Boolean = false
+
 // --- threads ---------------------------------------------------------------
 
 // An object here has no monitor of its own, as it has on the JVM, so each one locked gets a lock made for it: found by

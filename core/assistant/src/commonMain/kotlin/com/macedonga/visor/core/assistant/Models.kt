@@ -31,6 +31,7 @@ interface ChatGptAccount {
  */
 suspend fun listModels(config: AssistantConfig, plan: ChatGptAccount? = null): List<ModelInfo> = withContext(Dispatchers.IO) {
     when (config.provider) {
+        Provider.AICORE -> emptyList()
         Provider.CHATGPT -> checkNotNull(plan) { "no ChatGPT sign-in" }.models()
         Provider.CLAUDE -> {
             val headers = anthropicHeaders(config.apiKey)

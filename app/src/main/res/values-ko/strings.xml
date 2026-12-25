@@ -624,6 +624,17 @@
     <string name="ai_provider_other">기타</string>
     <string name="ai_provider_chatgpt_sub">Plus 또는 Pro 요금제</string>
     <string name="ai_provider_openai_sub">API 키</string>
+    <string name="ai_provider_aicore_sub">이 휴대전화의 Gemini Nano</string>
+    <string name="ai_aicore_title">Gemini Nano</string>
+    <string name="ai_aicore_checking">기기 내 모델 확인 중…</string>
+    <string name="ai_aicore_ready">이 휴대전화에서 실행됨 — 기기 밖으로 전송되지 않음</string>
+    <string name="ai_aicore_downloadable">한 번 다운로드하여 이 휴대전화에서 답변</string>
+    <string name="ai_aicore_download">다운로드</string>
+    <string name="ai_aicore_downloading">다운로드 중…</string>
+    <string name="ai_aicore_downloading_pct">다운로드 중… %1$d%%</string>
+    <string name="ai_aicore_downloading_mb">다운로드 중… %1$d MB</string>
+    <string name="ai_aicore_retry">다시 확인</string>
+    <string name="ai_aicore_unavailable">이 휴대전화에서는 사용할 수 없음</string>
     <string name="ai_get_key">키 발급받기</string>
     <string name="ai_chatgpt_not_shared">Visor와 요금제가 공유되지 않음</string>
     <string name="ai_pick_model">모델 선택</string>

@@ -627,6 +627,17 @@
     <string name="ai_provider_other">Otro</string>
     <string name="ai_provider_chatgpt_sub">Tu plan Plus o Pro</string>
     <string name="ai_provider_openai_sub">Clave de API</string>
+    <string name="ai_provider_aicore_sub">Gemini Nano en este móvil</string>
+    <string name="ai_aicore_title">Gemini Nano</string>
+    <string name="ai_aicore_checking">Comprobando el modelo local…</string>
+    <string name="ai_aicore_ready">Funciona en este móvil: nada sale del dispositivo</string>
+    <string name="ai_aicore_downloadable">Descárgalo una vez para responder en este móvil</string>
+    <string name="ai_aicore_download">Descargar</string>
+    <string name="ai_aicore_downloading">Descargando…</string>
+    <string name="ai_aicore_downloading_pct">Descargando… %1$d%%</string>
+    <string name="ai_aicore_downloading_mb">Descargando… %1$d MB</string>
+    <string name="ai_aicore_retry">Comprobar de nuevo</string>
+    <string name="ai_aicore_unavailable">No disponible en este móvil</string>
     <string name="ai_get_key">Obtener una clave</string>
     <string name="ai_chatgpt_not_shared">Plan no compartido con Visor</string>
     <string name="ai_pick_model">Elige un modelo</string>

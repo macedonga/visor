@@ -27,6 +27,7 @@ import com.macedonga.visor.connection.PhoneSharing
 import com.macedonga.visor.connection.PlaceSearch
 import com.macedonga.visor.connection.UserLocation
 import com.macedonga.visor.connection.WebApps
+import com.macedonga.visor.core.assistant.AndroidAiCoreModel
 import com.macedonga.visor.core.assistant.Assistant
 import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.Brain
@@ -34,6 +35,7 @@ import com.macedonga.visor.core.assistant.ChatGptPlan
 import com.macedonga.visor.core.assistant.Diary
 import com.macedonga.visor.core.assistant.GlassesPhotos
 import com.macedonga.visor.core.assistant.Hearing
+import com.macedonga.visor.core.assistant.LocalModel
 import com.macedonga.visor.core.assistant.SVC_ASSISTANT
 import com.macedonga.visor.core.assistant.SVC_GLASSES_PHOTO
 import com.macedonga.visor.core.assistant.SVC_HEARING
@@ -259,6 +261,10 @@ object ConnectionModule {
 
     @Provides
     @Singleton
+    fun localModel(@ApplicationContext context: Context): LocalModel = AndroidAiCoreModel(context)
+
+    @Provides
+    @Singleton
     fun diary(@ApplicationContext context: Context): Diary =
         Diary(File(context.filesDir, "assistant"), File(context.filesDir, "assistant_turns.json"), File(context.cacheDir, "assistant"))
 
@@ -281,11 +287,16 @@ object ConnectionModule {
         kitVoices: KitVoices,
         kitTools: KitTools,
         chatGpt: ChatGptPlan,
+        localModel: LocalModel,
         line: PhoneLine,
         computers: dagger.Lazy<DesktopDoor>,
     ): Assistant = Assistant(
         context, connection, Voice(context),
-        Brain(config, diary, hub, phone, kitTools, chatGpt, line) { computers.get().note(kitTools.computers()) }, config, airship, diary,
+        Brain(
+            config, diary, hub, phone, kitTools, chatGpt, line,
+            computers = { computers.get().note(kitTools.computers()) },
+            localModel = localModel,
+        ), config, airship, diary,
         liveSession = live.wifiSession,
         liveFrame = live::frameNow,
         camera = camera,

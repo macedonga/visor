@@ -7,6 +7,7 @@ import com.macedonga.visor.core.assistant.AssistantConfig
 import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.ChatGptPlan
+import com.macedonga.visor.core.assistant.LocalModel
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import kotlinx.coroutines.flow.StateFlow
 
@@ -16,6 +17,8 @@ interface AssistantSettings {
     val phase: StateFlow<AssistantPhase>
     val chatGpt: ChatGptPlan
     val hub: McpHub
+    /** The phone's on-device model (Android AICore), or null on platforms without one. */
+    val localModel: LocalModel? get() = null
 
     /** The custom wake word's row reads the phrase enrolled from here; null leaves the row out. */
     val wakeWord: WakeWordModel?

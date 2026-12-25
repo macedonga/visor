@@ -44,6 +44,7 @@ import com.macedonga.visor.core.assistant.AssistantConfig
 import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.CHATGPT_USAGE
 import com.macedonga.visor.core.assistant.ChatGptPlan
+import com.macedonga.visor.core.assistant.LocalModelStatus
 import com.macedonga.visor.core.assistant.ModelInfo
 import com.macedonga.visor.core.assistant.ModelRefused
 import com.macedonga.visor.core.assistant.ModelsError
@@ -88,7 +89,17 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
     val config by model.store.config.collectAsStateWithLifecycle()
     // Nothing, not even a key's test, goes to a service the person has not allowed.
     val consent by model.store.consent.collectAsStateWithLifecycle()
-    val allowed = consent[config.service.id] == true
+    val local = config.provider.local
+    val allowed = local || consent[config.service.id] == true
+    val localModel = model.localModel
+    val localStatus: LocalModelStatus = if (localModel != null) {
+        localModel.status.collectAsStateWithLifecycle().value
+    } else {
+        LocalModelStatus.Unsupported
+    }
+    LaunchedEffect(localModel, local) {
+        if (!offline && localModel != null) localModel.refresh()
+    }
     val settingsState by settings.state.collectAsStateWithLifecycle()
     val voice = settingsState.stored[VOICE_KEY] ?: settings.value(VOICE_KEY)
     val partner = isPhoneVoice(voice)
@@ -110,7 +121,7 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
     var check by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
     LaunchedEffect(config.provider, config.apiKey, config.baseUrl, config.chatGpt, lanAllowed, allowed) {
         // A made-up phone's key is not one, and nothing is asked of a model there.
-        if (!config.hasModel || offline || !allowed) {
+        if (!config.hasModel || offline || !allowed || config.provider.local) {
             check = KeyCheck.None
             return@LaunchedEffect
         }
@@ -257,20 +268,30 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
                     if (config.provider == Provider.OPENAI_COMPATIBLE) row {
                         ValueRow(stringResource(Res.string.ai_base_url), config.baseUrl, onClick = { sheet = "url" })
                     } else null,
-                    if (plan) row {
-                        ChatGptRow(config.chatGpt, signIn, limited, notShared, check, onStart = model.chatGpt::start, onOpen = { sheet = "chatgpt" })
-                    } else row {
-                        val (sub, problem) = keyWords(check)
-                        val why = (check as? KeyCheck.Refused)?.why ?: (check as? KeyCheck.Failed)?.why
-                        val fix = why?.let { fixFor(it, config.provider) { sheet = "model" } }
-                        RowFrame(
-                            stringResource(Res.string.ai_key),
-                            onClick = { sheet = "key" },
-                            value = masked(config.apiKey) ?: stringResource(Res.string.settings_not_set),
-                            sub = sub, problem = fix?.words ?: problem, busy = check == KeyCheck.Checking,
-                            below = fix?.action?.let { label -> { ActionPill(label, fix.run, Modifier.padding(top = 8.dp), quiet = true) } },
-                        ) {
-                            Icon(VisorIcons.Chevron, null, Modifier.padding(start = 8.dp).size(16.dp), tint = Visor.colors.textTertiary)
+                    when {
+                        local -> row {
+                            AiCoreRow(
+                                status = localStatus,
+                                onDownload = { scope.launch { localModel?.download() } },
+                                onRetry = localModel?.let { m -> { scope.launch { m.refresh() } } },
+                            )
+                        }
+                        plan -> row {
+                            ChatGptRow(config.chatGpt, signIn, limited, notShared, check, onStart = model.chatGpt::start, onOpen = { sheet = "chatgpt" })
+                        }
+                        else -> row {
+                            val (sub, problem) = keyWords(check)
+                            val why = (check as? KeyCheck.Refused)?.why ?: (check as? KeyCheck.Failed)?.why
+                            val fix = why?.let { fixFor(it, config.provider) { sheet = "model" } }
+                            RowFrame(
+                                stringResource(Res.string.ai_key),
+                                onClick = { sheet = "key" },
+                                value = masked(config.apiKey) ?: stringResource(Res.string.settings_not_set),
+                                sub = sub, problem = fix?.words ?: problem, busy = check == KeyCheck.Checking,
+                                below = fix?.action?.let { label -> { ActionPill(label, fix.run, Modifier.padding(top = 8.dp), quiet = true) } },
+                            ) {
+                                Icon(VisorIcons.Chevron, null, Modifier.padding(start = 8.dp).size(16.dp), tint = Visor.colors.textTertiary)
+                            }
                         }
                     },
                     // Shown while the browser is out too: a refused page tells Visor nothing.
@@ -280,23 +301,23 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
                             sub = stringResource(Res.string.ai_chatgpt_other_sub),
                         )
                     } else null,
-                    {
+                    if (!local) row {
                         ValueRow(
                             stringResource(Res.string.ai_model),
                             modelWords(config.answerModel).ifEmpty { stringResource(Res.string.settings_not_set) },
                             onClick = { sheet = "model" },
                         )
-                    },
-                    {
+                    } else null,
+                    if (!local) row {
                         ValueRow(
                             stringResource(Res.string.ai_lines_model),
                             if (config.linesModel.isBlank()) stringResource(Res.string.ai_same_model) else modelWords(config.linesModel),
                             onClick = { sheet = "lines" },
                         )
-                    },
+                    } else null,
                     {
                         // Tests the key and the model: the answer, or why there is none, comes under the row.
-                        val ready = check !is KeyCheck.Refused && config.hasModel && allowed
+                        val ready = if (local) localStatus is LocalModelStatus.Ready else check !is KeyCheck.Refused && config.hasModel && allowed
                         val prompt = stringResource(Res.string.ai_try_prompt)
                         val fix = (trialError as? ModelRefused)?.why?.let { fixFor(it, config.provider) { sheet = "model" } }
                         RowFrame(
@@ -319,7 +340,7 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
                             busy = trying,
                         )
                     },
-                    if (config.hasModel) row { ConsentRow(model.store, config.service) } else null,
+                    if (config.hasModel && !local) row { ConsentRow(model.store, config.service) } else null,
                 )
             }
         }
@@ -550,13 +571,19 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
     }
 
     when (sheet) {
-        "provider" -> ChoiceSheet(
-            stringResource(Res.string.ai_provider),
-            Provider.entries.map { Triple(it, providerName(it), providerDetail(it)) },
-            config.provider,
-            onPick = model.store::switchProvider,
-            onDismiss = { sheet = null },
-        )
+        "provider" -> {
+            // Offer AICore only on Android phones that support it (or while already selected from a backup).
+            val providers = Provider.available.filter { p ->
+                !p.local || (localModel != null && localStatus.supported) || config.provider == p
+            }
+            ChoiceSheet(
+                stringResource(Res.string.ai_provider),
+                providers.map { Triple(it, providerName(it), providerDetail(it)) },
+                config.provider,
+                onPick = model.store::switchProvider,
+                onDismiss = { sheet = null },
+            )
+        }
         "key" -> TextSheet(
             providerName(config.provider) + " · " + stringResource(Res.string.ai_key), config.apiKey,
             onSave = { key -> model.store.update { it.copy(apiKey = key.trim()) } },
@@ -784,8 +811,63 @@ private fun providerName(p: Provider): String = if (p == Provider.OPENAI_COMPATI
 private fun providerDetail(p: Provider): String? = when (p) {
     Provider.CHATGPT -> stringResource(Res.string.ai_provider_chatgpt_sub)
     Provider.OPENAI -> stringResource(Res.string.ai_provider_openai_sub)
+    Provider.AICORE -> stringResource(Res.string.ai_provider_aicore_sub)
     Provider.OPENAI_COMPATIBLE -> stringResource(Res.string.ai_openai_compatible)
     else -> null
+}
+
+/** On-device Gemini Nano status: ready, downloadable with a one-tap download, progress, or why it cannot run. */
+@Composable
+private fun AiCoreRow(status: LocalModelStatus, onDownload: () -> Unit, onRetry: (() -> Unit)?) {
+    val title = stringResource(Res.string.ai_aicore_title)
+    when (status) {
+        LocalModelStatus.Checking -> RowFrame(
+            title,
+            onClick = null,
+            sub = stringResource(Res.string.ai_aicore_checking),
+            busy = true,
+        )
+        is LocalModelStatus.Ready -> RowFrame(
+            title,
+            onClick = null,
+            value = status.modelName.takeIf { it.isNotBlank() && !it.equals(title, ignoreCase = true) },
+            sub = stringResource(Res.string.ai_aicore_ready),
+        )
+        LocalModelStatus.Downloadable -> RowFrame(
+            title,
+            onClick = null,
+            sub = stringResource(Res.string.ai_aicore_downloadable),
+        ) {
+            ActionPill(stringResource(Res.string.ai_aicore_download), onDownload, Modifier.padding(start = 12.dp))
+        }
+        is LocalModelStatus.Downloading -> {
+            val total = status.totalBytes
+            val sub = when {
+                total != null && total > 0L -> {
+                    val pct = ((status.bytesDownloaded * 100L) / total).coerceIn(0L, 100L).toInt()
+                    stringResource(Res.string.ai_aicore_downloading_pct, pct)
+                }
+                status.bytesDownloaded >= 1024L * 1024L -> {
+                    val mb = (status.bytesDownloaded / (1024L * 1024L)).toInt()
+                    stringResource(Res.string.ai_aicore_downloading_mb, mb)
+                }
+                else -> stringResource(Res.string.ai_aicore_downloading)
+            }
+            RowFrame(title, onClick = null, sub = sub, busy = true)
+        }
+        is LocalModelStatus.Unavailable -> RowFrame(
+            title,
+            onClick = null,
+            problem = status.reason.ifBlank { stringResource(Res.string.ai_aicore_unavailable) },
+            below = onRetry?.let { retry -> { ActionPill(stringResource(Res.string.ai_aicore_retry), retry, quiet = true) } },
+        )
+        LocalModelStatus.Unsupported -> RowFrame(
+            title,
+            onClick = null,
+            problem = stringResource(Res.string.ai_aicore_unavailable),
+            below = onRetry?.let { retry -> { ActionPill(stringResource(Res.string.ai_aicore_retry), retry, quiet = true) } },
+        )
+    }
 }
 
 /**

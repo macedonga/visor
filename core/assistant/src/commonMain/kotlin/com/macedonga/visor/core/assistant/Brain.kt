@@ -19,10 +19,10 @@ import kotlinx.coroutines.withContext
 data class Exchange(val question: String, val answer: String, val actions: List<ToolAction> = emptyList())
 
 /** The question as the model reads it later: a turn sent as audio has no transcript. */
-private fun Exchange.asked(): String = question.ifBlank { "(spoken question)" }
+internal fun Exchange.asked(): String = question.ifBlank { "(spoken question)" }
 
 /** The answer as the model reads it later: with Visor's note of what the tools did, so words alone never pass for an action. */
-private fun Exchange.told(): String = if (actions.isEmpty()) answer else
+internal fun Exchange.told(): String = if (actions.isEmpty()) answer else
     answer + " [Visor: " + actions.joinToString("; ") { "${it.server.ifEmpty { "Phone" }} · ${it.what}, " + if (it.ok) "done" else "failed" } + "]"
 
 /** [past] as the conversation so far: each question and its answer. */
@@ -119,6 +119,8 @@ class Brain(
     private val chatGpt: ChatGptAccount, handset: Handset?,
     /** What the model is told about the wearer's computers while none can be asked; empty while one can. */
     private val computers: () -> String = { "" },
+    /** On-device model for [Provider.AICORE]; null where the platform has none. */
+    private val localModel: LocalModel? = null,
 ) {
     // Only the tools of what the phone gives.
     private val phoneTools = phone?.let(::PhoneTools)
@@ -296,7 +298,11 @@ class Brain(
     }
 
     private fun ready(): AssistantConfig =
-        config().also { check(it.hasModel) { "no API key is set" } }.also(::cleared)
+        config().also {
+            check(it.hasModel) {
+                if (it.provider == Provider.AICORE) "AICore is not available on this phone" else "no API key is set"
+            }
+        }.also(::cleared)
 
     // Nothing goes to a service the person has not allowed.
     private fun cleared(c: AssistantConfig) {
@@ -312,6 +318,7 @@ class Brain(
         return when {
             c.provider == Provider.CLAUDE -> claude(c, model, system, past, question, image, tokens, search, turn)
             c.provider == Provider.CHATGPT -> responses(c, model, system, past, question, image, audio, tokens, search, turn)
+            c.provider == Provider.AICORE -> local(c, system, past, question, image, tokens, turn)
             (search || audio != null) && c.provider.search == WebSearch.GEMINI -> gemini(c, model, system, past, question, image, audio, tokens, search, turn)
             search && c.provider.search == WebSearch.RESPONSES -> responses(c, model, system, past, question, image, audio, tokens, true, turn)
             else -> openAi(c, model, system, past, question, image, audio, tokens, turn, if (search) chatSearch(c.provider) else null)
@@ -321,8 +328,33 @@ class Brain(
     private suspend fun write(c: AssistantConfig, model: String, system: String, text: String, tokens: Int): String = when (c.provider) {
         Provider.CLAUDE -> claude(c, model.ifBlank { DEFAULT_CLAUDE_MODEL }, system, emptyList(), text, null, tokens, false, null)
         Provider.CHATGPT -> responses(c, model.ifBlank { c.answerModel }, system, emptyList(), text, null, null, tokens, false, null)
+        Provider.AICORE -> local(c, system, emptyList(), text, null, tokens, null)
         else -> openAi(c, model, system, emptyList(), text, null, null, tokens, null)
     }.trim().also { check(it.isNotEmpty()) { "the model gave an empty answer" } }
+
+    private suspend fun local(
+        c: AssistantConfig, system: String, past: List<Exchange>, question: String, image: ByteArray?, tokens: Int, turn: Turn?,
+    ): String {
+        val engine = checkNotNull(localModel) { "AICore is not available on this phone" }
+        val tools = turn?.let { specs(c, it) }.orEmpty().map { (name, help, schema) -> LocalTool(name, help, schema) }
+        val noToolsNote = buildString {
+            if (turn?.capturePhoto != null) append(NO_PHOTO)
+            if (turn?.cameraAction != null) {
+                if (isNotEmpty()) append(" ")
+                append(NO_CAMERA_TOOLS)
+            }
+        }
+        val run: (suspend (String, JSONObject) -> LocalToolOutcome)? = turn?.let { active ->
+            { name, args ->
+                val out = runTool(name, args, active)
+                LocalToolOutcome(out.text, out.isError, if (name == PHOTO_TOOL && !out.isError) active.photo else null)
+            }
+        }
+        return engine.generate(system, past, question, image, tokens, tools, noToolsNote, run)
+            .replace(THINKING, "")
+            .trim()
+            .also { check(it.isNotEmpty()) { "the model gave an empty answer" } }
+    }
 
     /** What the model knows of the wearer, and how to keep it. */
     private fun memoryPrompt(): String {
@@ -502,9 +534,7 @@ class Brain(
                 if (searchTool != null || tools == null || turn?.box?.tools.orEmpty().isNotEmpty() || !TOOLS_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
                 tools = null
                 if (turn?.capturePhoto != null) messages.put(JSONObject().put("role", "system").put("content", NO_PHOTO))
-                if (turn?.cameraAction != null) messages.put(JSONObject().put("role", "system").put("content",
-                    "Camera commands are unavailable for this answer. If the wearer asked for a camera action, explain " +
-                        "that this model cannot use camera tools. Otherwise answer normally. Do not claim a camera action succeeded."))
+                if (turn?.cameraAction != null) messages.put(JSONObject().put("role", "system").put("content", NO_CAMERA_TOOLS))
                 send(url, headers, body.apply { remove("tools") })
             }
             val choice = answer.getJSONArray("choices").getJSONObject(0)
@@ -912,6 +942,8 @@ class Brain(
         const val END_TOOL = "end_conversation"
         const val PHOTO_TOOL = "look_at_view"
         const val NO_PHOTO = "This model cannot see what the wearer sees. If the question needs it, say so briefly."
+        const val NO_CAMERA_TOOLS = "Camera commands are unavailable for this answer. If the wearer asked for a camera action, explain " +
+            "that this model cannot use camera tools. Otherwise answer normally. Do not claim a camera action succeeded."
         const val PHOTO_HELP = "Look at what the wearer sees through the glasses. Use it when their question " +
             "needs the current view, such as identifying something, reading text or describing their surroundings. " +
             "Do not use it for general knowledge or a request just to take a photo. The result includes the image; answer from it. " +

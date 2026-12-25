@@ -71,6 +71,8 @@ actual typealias Prefs = android.content.SharedPreferences
 
 internal actual fun resourceBytes(name: String): ByteArray? = Assistant::class.java.getResourceAsStream(name)?.use { it.ioReadBytes() }
 
+internal actual val hasLocalModel: Boolean = true
+
 @OptIn(ExperimentalContracts::class)
 internal actual inline fun <T> synchronized(lock: Any, block: () -> T): T {
     contract { callsInPlace(block, InvocationKind.EXACTLY_ONCE) }

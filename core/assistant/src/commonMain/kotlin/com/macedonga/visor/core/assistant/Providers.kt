@@ -26,9 +26,10 @@ enum class WebSearch {
 
 /**
  * Where an answer comes from: a known service with its API address, the page where a key is made, and how it
- * searches the web, and whether its API takes [audio]; or [OPENAI_COMPATIBLE], any server that speaks Chat Completions
- * at the address the person gives. [CHATGPT] is the person's own ChatGPT plan, signed in instead of a key. [billing]
- * is where credit is added and [limits] where the account's limits show, for a [Refusal] to point at.
+ * searches the web, and whether its API takes [audio]; [AICORE], Gemini Nano on the Android phone itself; or
+ * [OPENAI_COMPATIBLE], any server that speaks Chat Completions at the address the person gives. [CHATGPT] is the
+ * person's own ChatGPT plan, signed in instead of a key. [billing] is where credit is added and [limits] where the
+ * account's limits show, for a [Refusal] to point at.
  */
 enum class Provider(
     val title: String, val api: String, val keys: String, val search: WebSearch?, val defaultModel: String = "",
@@ -66,15 +67,22 @@ enum class Provider(
         billing = "https://openrouter.ai/settings/credits",
     ),
     GROQ("Groq", "https://api.groq.com/openai/v1", "https://console.groq.com/keys", WebSearch.GROQ, billing = "https://console.groq.com/settings/billing"),
+    AICORE("AICore", "", "", null, defaultModel = "Gemini Nano", audio = false),
     OPENAI_COMPATIBLE("", "", "", null, liveDefaultVoice = "marin");
 
+    /** Runs on the phone itself, with no network service or API key. */
+    val local: Boolean get() = this == AICORE
+
     /** Answers come over Chat Completions (when they do not search). */
-    val chat: Boolean get() = this != CLAUDE && this != CHATGPT
+    val chat: Boolean get() = this != CLAUDE && this != CHATGPT && this != AICORE
 
     /** Has a live audio-to-audio WebSocket endpoint for Live AI. */
     val live: Boolean get() = this == OPENAI || this == GEMINI || this == GROK || this == OPENAI_COMPATIBLE
 
     companion object {
+        /** Providers supported on this platform. */
+        val available: List<Provider> get() = entries.filter { !it.local || hasLocalModel }
+
         /** Providers that can run a live audio-to-audio Live AI session. */
         val liveProviders: List<Provider> get() = entries.filter { it.live }
 

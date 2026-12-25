@@ -12,6 +12,7 @@ import com.macedonga.visor.core.assistant.Assistant
 import com.macedonga.visor.core.assistant.AssistantConfig
 import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.ChatGptPlan
+import com.macedonga.visor.core.assistant.LocalModel
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.previewSpeech
 import com.macedonga.visor.core.connection.GlassesConnection
@@ -36,6 +37,7 @@ class AssistantViewModel @Inject constructor(
     val toggles: VisorToggles,
     val hub: McpHub,
     val chatGpt: ChatGptPlan,
+    val localModel: LocalModel,
 ) : ViewModel()
 
 /** The assistant's settings over the app's services, with Visor's own switches and the features of the assistant. */
@@ -44,6 +46,7 @@ private class AppAssistantSettings(private val model: AssistantViewModel, overri
     override val phase get() = model.assistant.phase
     override val chatGpt get() = model.chatGpt
     override val hub get() = model.hub
+    override val localModel get() = model.localModel
 
     override suspend fun ask(prompt: String): String = model.assistant.ask(prompt)
 

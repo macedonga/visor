@@ -33,5 +33,6 @@ kotlin {
         // The photo for a visual question comes over airship.
         implementation(project(":core:media"))
         implementation(libs.okhttp)
+        implementation(libs.mlkit.genai.prompt)
     }
 }

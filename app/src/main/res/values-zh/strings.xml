@@ -617,6 +617,17 @@
     <string name="ai_provider_other">其他</string>
     <string name="ai_provider_chatgpt_sub">你的 Plus 或 Pro 套餐</string>
     <string name="ai_provider_openai_sub">API 密钥</string>
+    <string name="ai_provider_aicore_sub">本机上的 Gemini Nano</string>
+    <string name="ai_aicore_title">Gemini Nano</string>
+    <string name="ai_aicore_checking">正在检查本地模型…</string>
+    <string name="ai_aicore_ready">在本机运行——数据不会离开设备</string>
+    <string name="ai_aicore_downloadable">下载一次即可在本机作答</string>
+    <string name="ai_aicore_download">下载</string>
+    <string name="ai_aicore_downloading">正在下载…</string>
+    <string name="ai_aicore_downloading_pct">正在下载… %1$d%%</string>
+    <string name="ai_aicore_downloading_mb">正在下载… %1$d MB</string>
+    <string name="ai_aicore_retry">重新检查</string>
+    <string name="ai_aicore_unavailable">此手机不支持</string>
     <string name="ai_get_key">获取密钥</string>
     <string name="ai_chatgpt_not_shared">套餐未与 Visor 共享</string>
     <string name="ai_pick_model">选择模型</string>

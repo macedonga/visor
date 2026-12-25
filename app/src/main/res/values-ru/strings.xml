@@ -661,6 +661,17 @@
     <string name="ai_provider_other">Другой</string>
     <string name="ai_provider_chatgpt_sub">Ваш план Plus или Pro</string>
     <string name="ai_provider_openai_sub">API-ключ</string>
+    <string name="ai_provider_aicore_sub">Gemini Nano на этом телефоне</string>
+    <string name="ai_aicore_title">Gemini Nano</string>
+    <string name="ai_aicore_checking">Проверка локальной модели…</string>
+    <string name="ai_aicore_ready">Работает на этом телефоне — данные не покидают устройство</string>
+    <string name="ai_aicore_downloadable">Скачайте один раз, чтобы отвечать на этом телефоне</string>
+    <string name="ai_aicore_download">Скачать</string>
+    <string name="ai_aicore_downloading">Скачивание…</string>
+    <string name="ai_aicore_downloading_pct">Скачивание… %1$d%%</string>
+    <string name="ai_aicore_downloading_mb">Скачивание… %1$d МБ</string>
+    <string name="ai_aicore_retry">Проверить снова</string>
+    <string name="ai_aicore_unavailable">Недоступно на этом телефоне</string>
     <string name="ai_get_key">Получить ключ</string>
     <string name="ai_chatgpt_not_shared">План не доступен Visor</string>
     <string name="ai_pick_model">Выбрать модель</string>
