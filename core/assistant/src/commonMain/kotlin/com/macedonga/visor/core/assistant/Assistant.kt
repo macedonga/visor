@@ -17,6 +17,7 @@ import com.macedonga.visor.core.session.DataXMessage
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.session.Responder
 import kotlin.concurrent.Volatile
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.io.encoding.Base64
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
@@ -30,7 +31,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +45,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -186,6 +190,17 @@ class Assistant(
 
         override suspend fun answer(subInteraction: String, question: String, audio: ByteArray?) {
             link?.let { liveAnswer(it, subInteraction, question, audio) }
+        }
+
+        override fun hush(subInteraction: String) {
+            link?.let { if (it.voiced == subInteraction) it.voiced = "" }
+        }
+
+        override fun saysStop(text: String): Boolean {
+            val words = plain(withoutWakeWord(text))
+            val stops = STOP_WORDS.getValue("en") + STOP_WORDS[link?.let(::spoken)?.toLanguageTag()?.substringBefore('-')].orEmpty()
+            // Said twice counts too.
+            return words.isNotEmpty() && stops.any { words.replace(plain(it), "").isEmpty() }
         }
 
         override fun wantAudio(): Boolean = this@Assistant.wantAudio()
@@ -1696,15 +1711,21 @@ class Assistant(
         val reply = try {
             brain.answer(initialQuestion, spoken(l), pastOf(sub), image, liveAiNote(), audio = audio, fallbackQuestion = question)
         } catch (error: Exception) {
+            if (!currentCoroutineContext().isActive) {
+                update(sub) { it.copy(problem = "stopped before the answer") }
+                throw error
+            }
             problem = error.why() + lanHint(error)
             Reply(fallback(spoken(l), error))
         }
         val text = reply.text
         val shownQuestion = if (audio != null && !reply.heardAudio) question else initialQuestion
         update(sub) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = text, problem = problem, modelMs = currentTimeMillis() - started, remembered = reply.remembered, actions = reply.actions) }
+        currentCoroutineContext().ensureActive()
         try {
             deliver(l, sub, shownQuestion, text, live = true, heardAudio = reply.heardAudio)
         } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
             say("Live AI: the answer did not reach the glasses: ${error.message}")
             update(sub) { it.copy(problem = error.why()) }
         } finally {
@@ -2119,10 +2140,14 @@ class Assistant(
         val packets = synthesise(voice, text, answerLocale)
         // A session turn ends on the VARM; there, and in Live AI, ev60 would end the whole session. A typed one ends on its card.
         val card = if (written && display() && text.isNotEmpty()) answerCard(text) else null
-        stream(
-            l, interaction, transcript, text, packets,
-            complete = written || (!l.sessionTurn && !live && !partner), listen = listen, card = card,
-        )
+        // Live AI's next question cancels this one: once open, its stream still gets its end, and hush stops the voice.
+        if (live) currentCoroutineContext().ensureActive()
+        withContext(if (live) NonCancellable else EmptyCoroutineContext) {
+            stream(
+                l, interaction, transcript, text, packets,
+                complete = written || (!l.sessionTurn && !live && !partner), listen = listen, card = card,
+            )
+        }
         return packets.sumOf { it.durationUs } / 1000
     }
 

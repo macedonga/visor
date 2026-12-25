@@ -77,6 +77,9 @@ class GlassesEars(
     @Volatile
     private var quietSince = 0L
 
+    // A noise that ended without words leaves speechFrom set.
+    override val talking: Boolean get() = speechFrom > 0 && quietSince == 0L
+
     /** How long the recogniser has heard no speech after some, or null. */
     override fun quietMs(): Long? = quietSince.takeIf { it > 0 }?.let { SystemClock.elapsedRealtime() - it }
 
@@ -317,6 +320,7 @@ class GlassesEars(
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
 
         override fun onError(error: Int) {
+            speechFrom = 0
             // The phone has no model for this language yet: ask it to fetch one, and hear on its usual recogniser.
             if (usingOnDevice && (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)) {
                 notOnDevice += tag
@@ -358,6 +362,7 @@ class GlassesEars(
         override fun onSegmentResults(segmentResults: Bundle) = heard(segmentResults)
 
         override fun onEndOfSegmentedSession() {
+            speechFrom = 0
             ended()
         }
     }

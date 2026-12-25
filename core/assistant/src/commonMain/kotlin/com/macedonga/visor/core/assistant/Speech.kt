@@ -71,6 +71,9 @@ interface Ears {
 
     /** How long no speech has been heard after some, or null. */
     fun quietMs(): Long?
+
+    /** Speech is being heard whose utterance has not been given yet. */
+    val talking: Boolean
 }
 
 /** Opus packets, one at a time, to 16 kHz 16-bit mono PCM. */
