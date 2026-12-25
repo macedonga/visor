@@ -129,13 +129,15 @@ class PhoneSensors @Inject constructor(
                 log.add("Phone sensors: $why")
                 return
             }
-            val gapNs = (1_000_000_000L / hz).toLong()
+            // Some phones send faster than asked. A little under the period, or a reading a moment early halves the rate.
+            val gapNs = (750_000_000L / hz).toLong()
             val listener = object : SensorEventListener {
-                private var lastNs = Long.MIN_VALUE
+                private var lastNs: Long? = null
                 private val quaternion = FloatArray(4)
 
                 override fun onSensorChanged(event: SensorEvent) {
-                    if (event.timestamp - lastNs < gapNs) return
+                    val last = lastNs
+                    if (last != null && event.timestamp - last < gapNs) return
                     lastNs = event.timestamp
                     var reading = Wire.fieldVarint(1, sensor.toLong()) + Wire.fieldVarint(2, System.currentTimeMillis())
                     reading += if (sensor == ORIENTATION) {
