@@ -257,10 +257,12 @@ class MuseAccount(
 
     /**
      * Muse's answer to [question] after [past], the questions and answers before it, newest last. [guide] says how to
-     * answer and goes along when it changed. [spoken] asks for the short sentences of a wearable.
+     * answer and goes along when it changed. [pastImage], a photo from [past], goes only to a chat that has not seen it.
+     * [spoken] asks for the short sentences of a wearable.
      */
     internal suspend fun answer(
-        guide: String, past: List<Pair<String, String>>, question: String, image: ByteArray?, audio: ByteArray?, spoken: Boolean, offered: MuseCommands?,
+        guide: String, past: List<Pair<String, String>>, question: String, image: ByteArray?, pastImage: ByteArray?, audio: ByteArray?,
+        spoken: Boolean, offered: MuseCommands?,
     ): String = asking.withLock {
         val last = past.lastOrNull()?.second?.trim()
         val chat = last?.let(chats::remove) ?: Chat(Uuid.random().toString())
@@ -269,7 +271,7 @@ class MuseAccount(
         val text = (if (about.isEmpty()) "" else "[Visor: ${about.trim()}]\n\n") + question
         commands = offered
         try {
-            val said = converse(chat, text, image, audio, spoken, (offered?.specs ?: JSONObject()).toString())
+            val said = converse(chat, text, image ?: pastImage.takeUnless { chat.open }, audio, spoken, (offered?.specs ?: JSONObject()).toString())
             chat.told = guide
             chats[said.trim()] = chat
             while (chats.size > MAX_CHATS) chats.remove(chats.keys.first())

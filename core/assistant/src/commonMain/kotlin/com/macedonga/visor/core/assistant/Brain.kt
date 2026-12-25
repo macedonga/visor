@@ -21,11 +21,16 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** One question, its answer, what the tools did for it and whether the wearer [heard] an answer: the conversation behind the next question. */
-data class Exchange(val question: String, val answer: String, val actions: List<ToolAction> = emptyList(), val heard: Boolean = true)
+/**
+ * One question, its answer, what the tools did for it and whether the wearer [heard] an answer: the conversation behind
+ * the next question. [image]: the photo it was answered from, while a follow-up may still be about it.
+ */
+data class Exchange(
+    val question: String, val answer: String, val actions: List<ToolAction> = emptyList(), val heard: Boolean = true, val image: ByteArray? = null,
+)
 
 /** The question as the model reads it later: a turn sent as audio has no transcript. */
-private fun Exchange.asked(): String = question.ifBlank { "(spoken question)" }
+private fun Exchange.asked(): String = question.ifBlank { "(spoken question)" } + if (image == null) "" else PAST_PHOTO
 
 /** The answer as the model reads it later: with Visor's note of what the tools did, so words alone never pass for an action. */
 private fun Exchange.told(): String = if (actions.isEmpty()) answer else {
@@ -35,10 +40,13 @@ private fun Exchange.told(): String = if (actions.isEmpty()) answer else {
     "$answer [Visor: $did${if (heard) "" else ". The wearer got no answer"}]".trim()
 }
 
-/** [past] as the conversation so far: each question and its answer. */
-private fun JSONArray.putPast(past: List<Exchange>): JSONArray = apply {
+private const val PAST_PHOTO = " [Visor: the photo came with this question; it is not what the wearer sees now]"
+
+/** [past] as the conversation so far: each question, its photo as [picture] writes it, and its answer. */
+private fun JSONArray.putPast(past: List<Exchange>, picture: (ByteArray) -> JSONObject): JSONArray = apply {
     for (e in past) {
-        put(JSONObject().put("role", "user").put("content", e.asked()))
+        val asked: Any = if (e.image == null) e.asked() else JSONArray().put(picture(e.image)).put(JSONObject().put("type", "text").put("text", e.asked()))
+        put(JSONObject().put("role", "user").put("content", asked))
         put(JSONObject().put("role", "assistant").put("content", e.told()))
     }
 }
@@ -193,9 +201,9 @@ class Brain(
 
     /**
      * The answer to [question] (or [audio], a WAV recording of it) after [past], with [image] (a JPEG) when the glasses
-     * sent one; [canEnd] offers the end_conversation tool, and [quiet] lets an action that worked end without words. Should a model refuse [audio], [fallbackQuestion] answers
-     * instead and the model is marked as unable to take audio. Throws on any failure; [did] then still says what the
-     * tools did.
+     * sent one; [canEnd] offers the end_conversation tool, and [quiet] lets an action that worked end without words.
+     * Should a model refuse [audio], [fallbackQuestion] answers instead and the model is marked as unable to take audio.
+     * Throws on any failure; [did] then still says what the tools did.
      */
     suspend fun answer(
         question: String,
@@ -253,25 +261,33 @@ class Brain(
         fun systemFor(withAudio: Boolean) = Prompt(
             lasting, clock + (if (withAudio) audioPrompt() else "") + if (note.isNotBlank()) " $note" else "",
         )
-        val recent = past.takeLast(MAX_EXCHANGES)
+        var recent = past.takeLast(MAX_EXCHANGES)
         val tokens = if (audience == Audience.PHONE) PHONE_TOKENS else GLASSES_TOKENS
         val search = c.webSearch && c.provider.search != null && !store.cannotSearch(c)
         val sentAudio = audio?.takeIf { (c.audioInput || (question.isBlank() && fallbackQuestion.isBlank())) && c.provider.audio && !store.cannotHear(c) }
         var usedAudio = sentAudio != null
         val prompt = if (usedAudio) question.ifBlank { AUDIO_TURN_TEXT } else question.ifBlank { fallbackQuestion }
         check(usedAudio || prompt.isNotBlank()) { "no question was heard" }
-        suspend fun tryAsk(sys: Prompt, q: String, wav: ByteArray?, withSearch: Boolean): String = try {
+        suspend fun askOnce(sys: Prompt, q: String, wav: ByteArray?, withSearch: Boolean): String = try {
             ask(c, sys, recent, q, image, wav, tokens, withSearch, turn)
+        } catch (error: IllegalStateException) {
+            // The model may take no pictures: the photo of an earlier question is no reason to fail this one.
+            if (recent.none { it.image != null } || turn.toolsRan || !refusedAsWritten(error)) throw error
+            recent = recent.map { it.copy(image = null) }
+            ask(c, sys, recent, q, image, wav, tokens, withSearch, turn)
+        }
+        suspend fun tryAsk(sys: Prompt, q: String, wav: ByteArray?, withSearch: Boolean): String = try {
+            askOnce(sys, q, wav, withSearch)
         } catch (error: IllegalStateException) {
             // A model that refuses the search still answers without it, and the settings say so. Not after a tool ran:
             // asking again would run it twice.
-            if (!withSearch || turn.toolsRan || (error as? ModelRefused)?.why != null || !SEARCH_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
-            ask(c, sys, recent, q, image, wav, tokens, false, turn).also { store.markCannotSearch(c) }
+            if (!withSearch || turn.toolsRan || !refusedAsWritten(error)) throw error
+            askOnce(sys, q, wav, false).also { store.markCannotSearch(c) }
         }
         val said = try {
             tryAsk(systemFor(usedAudio), prompt, sentAudio, search)
         } catch (error: IllegalStateException) {
-            if (!usedAudio || turn.toolsRan || (error as? ModelRefused)?.why != null || !SEARCH_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
+            if (!usedAudio || turn.toolsRan || !refusedAsWritten(error)) throw error
             store.markCannotHear(c)
             usedAudio = false
             val fallback = question.ifBlank { fallbackQuestion }.trim()
@@ -426,7 +442,10 @@ class Brain(
                 }
             }
         }
-        return muse.answer(system, past.map { it.asked() to it.answer.ifEmpty { it.told() } }, question, image, audio, turn.audience == Audience.GLASSES, offered)
+        return muse.answer(
+            system, past.map { it.asked() to it.answer.ifEmpty { it.told() } }, question, image, past.firstNotNullOfOrNull { it.image }, audio,
+            turn.audience == Audience.GLASSES, offered,
+        )
     }
 
     /** The tools' instructions as the gadget's guide, which holds 4096 bytes. */
@@ -551,7 +570,7 @@ class Brain(
         c: AssistantConfig, model: String, system: Prompt, past: List<Exchange>, question: String, image: ByteArray?,
         tokens: Int, webSearch: Boolean, turn: Turn?,
     ): String {
-        val messages = JSONArray().putPast(past)
+        val messages = JSONArray().putPast(past, ::claudeImage)
         val content = JSONArray()
         if (image != null) content.put(claudeImage(image))
         content.put(JSONObject().put("type", "text").put("text", question))
@@ -628,7 +647,7 @@ class Brain(
         c: AssistantConfig, model: String, system: String, past: List<Exchange>, question: String, image: ByteArray?,
         audio: ByteArray?, tokens: Int, turn: Turn?, searchTool: JSONObject? = null,
     ): String {
-        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", system)).putPast(past)
+        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", system)).putPast(past, ::openAiImage)
         val user: Any = if (image == null && audio == null) question else JSONArray()
             .put(JSONObject().put("type", "text").put("text", question))
             .apply {
@@ -709,7 +728,7 @@ class Brain(
     ): String {
         val input = JSONArray()
         for (e in past) {
-            input.put(JSONObject().put("role", "user").put("content", e.asked()))
+            input.put(JSONObject().put("role", "user").put("content", if (e.image == null) e.asked() else inputContent(e.asked(), e.image)))
             input.put(JSONObject().put("role", "assistant").put("content", e.told()))
         }
         input.put(JSONObject().put("role", "user").put("content", inputContent(question, image, audio)))
@@ -821,7 +840,7 @@ class Brain(
         val headers = mapOf("x-goog-api-key" to c.apiKey)
         val contents = JSONArray()
         for (e in past) {
-            contents.put(geminiTurn("user", JSONArray().put(JSONObject().put("text", e.asked()))))
+            contents.put(geminiTurn("user", JSONArray().apply { e.image?.let { put(geminiImage(it)) } }.put(JSONObject().put("text", e.asked()))))
             contents.put(geminiTurn("model", JSONArray().put(JSONObject().put("text", e.told()))))
         }
         val first = JSONArray()
@@ -1026,7 +1045,7 @@ class Brain(
         val VISOR_NOTE = Regex("""\s*\[Visor:[^\]]*]""")
         val TOOLS_REFUSED = Regex("tool|function", RegexOption.IGNORE_CASE)
         // A request the server turned down as written, not a key, a limit or an outage.
-        val SEARCH_REFUSED = Regex("^the model answered (400|404|422):")
+        fun refusedAsWritten(error: Exception): Boolean = error is ModelRefused && error.why == null && error.code in setOf(400, 404, 422)
         val REASONING_REFUSED = Regex("reasoning|encrypted|include|thinking", RegexOption.IGNORE_CASE)
         val EFFORT_REFUSED = Regex("effort|output_config", RegexOption.IGNORE_CASE)
         val NAMESPACE_REFUSED = Regex("namespace", RegexOption.IGNORE_CASE)
@@ -1113,7 +1132,7 @@ class Brain(
                 "Everything you write is spoken aloud through the glasses' speakers, so answer in one to three short, " +
                 "natural sentences unless asked for more. No lists, markdown, emoji, URLs or citations. " +
                 NO_PROMISES +
-                "Reply in the language the wearer speaks. When an image is attached, it is what the wearer is looking at " +
+                "Reply in the language the wearer speaks. When an image is attached to the question, it is what the wearer is looking at " +
                 "through the glasses' camera right now."
         const val PHONE_PROMPT =
             "You are the assistant of a person who wears Meta smart glasses, run by their own app, Visor. Right now " +
@@ -1124,11 +1143,13 @@ class Brain(
             "The wearer of Meta smart glasses asks through Visor, their own app. The answer is spoken aloud by the glasses, so give " +
                 "one to three short, natural sentences unless asked for more, without lists, markdown, emoji, URLs or citations, " +
                 "in the language the wearer speaks. " + NO_PROMISES +
-                "An image is what the wearer is looking at right now. This device's commands act on the glasses and the phone; use them for what the wearer asks, and say it was done only when the command says so."
+                "An image with the question is what the wearer is looking at right now. This device's commands act on the glasses and the " +
+                "phone; use them for what the wearer asks, and say it was done only when the command says so."
         const val MUSE_PHONE =
             "A person who wears Meta smart glasses writes through Visor, their own app. The answer is shown on their phone: a few " +
                 "short paragraphs at most, plain text without markdown, in the language they write in. " + NO_PROMISES +
-                "This device's commands act on the glasses and the phone; use them for what they ask, and say it was done only when the command says so."
+                "This device's commands act on the glasses and the phone; use them for what they ask, and say it was done only " +
+                "when the command says so."
         const val MUSE_GUIDE = "device.guide"
         const val MAX_GUIDE = 4_096
         // Under the 256 KiB Muse takes in one message.

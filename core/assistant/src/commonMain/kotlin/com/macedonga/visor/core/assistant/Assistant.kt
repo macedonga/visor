@@ -1611,7 +1611,7 @@ class Assistant(
             val budget = (processingTimeoutS() ?: FACTORY_PROCESSING_S) * 1000 - DELIVERY_MS
             val left = (budget - (currentTimeMillis() - started)).coerceAtLeast(MIN_MODEL_MS)
             withTimeout(left) {
-                brain.answer(withoutCustomWake(transcript), spoken(l), pastOf(turn), image, note, glasses = glasses,
+                brain.answer(withoutCustomWake(transcript), spoken(l), pastOf(turn, image == null), image, note, glasses = glasses,
                     canEnd = interaction !in l.partnerTurns, capturePhoto = capturePhoto, cameraAction = cameraForTurn,
                     audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase, did = did,
                     quiet = mayBeQuiet && store.config.value.quietAfterActions)
@@ -1695,7 +1695,7 @@ class Assistant(
         var problem = ""
         val did = Deeds()
         val reply = try {
-            brain.answer(initialQuestion, spoken(l), pastOf(sub), image, liveAiNote(), audio = audio, fallbackQuestion = question, did = did)
+            brain.answer(initialQuestion, spoken(l), pastOf(sub, image == null), image, liveAiNote(), audio = audio, fallbackQuestion = question, did = did)
         } catch (error: Exception) {
             if (error !is NothingSaid || !did.worked) problem = error.why() + lanHint(error)
             Reply(fallback(spoken(l), error, did), did.remembered, did.actions)
@@ -2327,7 +2327,7 @@ class Assistant(
         try {
             val reply = withTimeout(PHONE_BUDGET_MS) {
                 brain.answer(
-                    turn.question, if (phone) phoneLocale() else locale, pastOf(id), image,
+                    turn.question, if (phone) phoneLocale() else locale, pastOf(id, image == null), image,
                     if (turn.source == TurnSource.LIVE_AI) liveAiNote() else "", if (phone) Audience.PHONE else Audience.GLASSES,
                     audio = audio, did = did,
                 )
@@ -2383,15 +2383,21 @@ class Assistant(
     /** The app's language: what the phone's own words are in. */
     private fun phoneLocale(): Locale = appLocale()
 
-    /** What the model has heard of [id]'s conversation before it. */
-    private fun pastOf(id: String): List<Exchange> {
+    /** What the model has heard of [id]'s conversation before it, with its last photo when [withPhoto]. */
+    private fun pastOf(id: String, withPhoto: Boolean): List<Exchange> {
         val conversation = diary.turn(id)?.conversation ?: return emptyList()
-        return diary.past(conversation, before = id).map {
+        val past = diary.past(conversation, before = id)
+        val seen = if (withPhoto && store.config.value.vision) past.lastOrNull { it.image.isNotEmpty() } else null
+        val photo = seen?.takeIf { it.problem.isEmpty() && currentTimeMillis() - it.at < PHOTO_KEPT_MS }?.let { photoOf(it) }
+        return past.map {
             val heard = it.problem.isEmpty() || it.problem == ON_GLASSES
             // A silent camera turn keeps the actions' names as its diary answer; the model gets only Visor's note of them.
-            Exchange(it.question, if (it.onlyActed || !heard) "" else it.answer, it.actions, heard)
+            Exchange(it.question, if (it.onlyActed || !heard) "" else it.answer, it.actions, heard, if (it === seen) photo else null)
         }
     }
+
+    private fun photoOf(turn: TurnRecord): ByteArray? =
+        runCatching { File(turn.image).readBytes() }.getOrNull()?.takeIf { it.size in 1..MAX_PAST_PHOTO }
 
     /** Into the diary, in the open conversation unless it names its own. */
     private fun record(turn: TurnRecord) {
@@ -2545,6 +2551,9 @@ class Assistant(
         // How long a reply asked for waits for its words.
         const val REPLY_WAIT_MS = 30_000L
         const val PHONE_BUDGET_MS = 60_000L
+        // A follow-up is about the last photo only for a while, and only when it is quick to send again.
+        const val PHOTO_KEPT_MS = 10 * 60_000L
+        const val MAX_PAST_PHOTO = 2_000_000
         // After a conversation closes, a moment before its day's lines are written.
         const val LINES_GRACE_MS = 2_000L
     }
