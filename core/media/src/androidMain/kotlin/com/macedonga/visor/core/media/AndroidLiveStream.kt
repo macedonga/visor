@@ -73,7 +73,10 @@ class AndroidLiveStream(
             activeSsid = ""
             say("The glasses joined at ${result.address}:${result.port}")
             if (live) phase(LivePhase.GLASSES)
-            openWifiSession(target, bundle, checkNotNull(result.address), result.port, live = live)
+            val address = checkNotNull(result.address)
+            val sockets = pastVpn(context, address)
+            if (sockets != null) say("A VPN takes what goes to the glasses; trying the phone's address on its group too")
+            openWifiSession(target, bundle, address, result.port, sockets, live, if (sockets != null) LiveProblem.VPN else LiveProblem.SESSION_FAILED)
         } catch (unavailable: WifiUnavailable) {
             say("Wi-Fi Direct: ${unavailable.message}")
             if (live) failUnlessRestarting(LiveProblem.JOIN_FAILED)

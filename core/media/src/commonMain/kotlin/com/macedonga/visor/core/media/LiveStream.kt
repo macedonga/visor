@@ -878,7 +878,7 @@ abstract class LiveStream(
         }
     }
 
-    /** A session with the glasses at [address]:[port] over Wi-Fi, its socket from [sockets] when given. */
+    /** A session with the glasses at [address]:[port] over Wi-Fi, its socket from [sockets] when given; [refused] is what a Live says when none opens. */
     protected suspend fun openWifiSession(
         target: GlassesTarget,
         bundle: IdentityBundle,
@@ -886,6 +886,7 @@ abstract class LiveStream(
         port: Int,
         sockets: SocketFactory? = null,
         live: Boolean,
+        refused: LiveProblem = LiveProblem.SESSION_FAILED,
     ): Boolean {
         heardLock.locked { heard.clear() }
         val host = hosts.create(GlassesTarget(GlassesLink.Wifi(address, port, sockets), target.serial), bundle)
@@ -923,7 +924,7 @@ abstract class LiveStream(
         connection.pause(if (live) "Paused while the live view runs over Wi-Fi" else "Paused while a transfer runs over Wi-Fi")
         return if (withTimeoutOrNull(45_000) { ready.await() } != true) {
             say("The glasses did not open a session over Wi-Fi")
-            if (live) failUnlessRestarting(LiveProblem.SESSION_FAILED)
+            if (live) failUnlessRestarting(refused)
             false
         } else {
             wifiReady = true

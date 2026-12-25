@@ -20,9 +20,17 @@ import android.telephony.TelephonyManager
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesLink
 import com.macedonga.visor.core.session.DataXConnection
+import java.math.BigInteger
+import java.net.DatagramSocket
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.NetworkInterface
+import java.net.Socket
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.net.SocketFactory
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -133,6 +141,38 @@ fun lanSocketFactory(context: Context): SocketFactory? {
         caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
     } ?: return null
     return wifi.socketFactory.takeIf { runCatching { it.createSocket().close() }.isSuccess }
+}
+
+/**
+ * Sockets for glasses at [address] on this phone's own group when a VPN would take what goes there: by turns a plain
+ * one, which a VPN may pass on, and one bound to the phone's address on the group. Null when the way there is open.
+ */
+fun pastVpn(context: Context, address: String): SocketFactory? {
+    val cm = context.getSystemService(ConnectivityManager::class.java) ?: return null
+    if (cm.activeNetwork?.let(cm::getNetworkCapabilities)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) != true) return null
+    val glasses = InetAddress.getByName(address)
+    val near = runCatching {
+        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isPointToPoint }.flatMap { it.interfaceAddresses }
+            .filter { it.address is Inet4Address && sameNetwork(it.address, glasses, it.networkPrefixLength.toInt()) }.map { it.address }
+    }.getOrDefault(emptyList())
+    // Connecting a datagram socket sends nothing, and shows the address the phone would send from.
+    val from = runCatching { DatagramSocket().use { it.connect(glasses, 9); it.localAddress } }.getOrNull()
+    return if (near.isEmpty() || from in near) null else TurnsBound(near.first())
+}
+
+private fun sameNetwork(a: InetAddress, b: InetAddress, prefix: Int): Boolean {
+    fun network(x: InetAddress) = BigInteger(1, x.address).shiftRight(32 - prefix)
+    return a.address.size == b.address.size && network(a) == network(b)
+}
+
+private class TurnsBound(private val own: InetAddress) : SocketFactory() {
+    private val asked = AtomicInteger()
+
+    override fun createSocket() = Socket().apply { if (asked.getAndIncrement() % 2 == 1) bind(InetSocketAddress(own, 0)) }
+    override fun createSocket(host: String, port: Int) = Socket(host, port, own, 0)
+    override fun createSocket(host: InetAddress, port: Int) = Socket(host, port, own, 0)
+    override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int) = Socket(host, port, localHost, localPort)
+    override fun createSocket(host: InetAddress, port: Int, localHost: InetAddress, localPort: Int) = Socket(host, port, localHost, localPort)
 }
 
 /** The frequency of the network the phone itself is on, or 0. */
@@ -347,7 +387,8 @@ class PhoneGroupNetwork(private val context: Context, private val connection: Gl
                 ?: throw WifiUnavailable("the glasses did not answer the Wi-Fi join", ImportProblem.Kind.GLASSES_DID_NOT_JOIN)
             if (!result.ok) throw WifiUnavailable("the glasses could not join Wi-Fi Direct (${result.statusName})", ImportProblem.Kind.GLASSES_DID_NOT_JOIN)
             say("The glasses joined at ${result.address}")
-            return GlassesLink.Wifi(checkNotNull(result.address), result.port)
+            val address = checkNotNull(result.address)
+            return GlassesLink.Wifi(address, result.port, pastVpn(context, address))
         }
 
         override suspend fun leave() = group.remove()
