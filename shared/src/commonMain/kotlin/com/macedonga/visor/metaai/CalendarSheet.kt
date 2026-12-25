@@ -155,7 +155,7 @@ private fun Month(turns: List<TurnRecord>, shownDay: LocalDate?, onDay: (LocalDa
 private fun Results(turns: List<TurnRecord>, query: String, onTurn: (TurnRecord) -> Unit) {
     val colors = Visor.colors
     val found = remember(turns, query) {
-        turns.asReversed().asSequence().filter { it.question.contains(query, true) || it.answer.contains(query, true) }.take(MAX_RESULTS).toList()
+        turns.asReversed().asSequence().filter { it.question.contains(query, true) || it.answer.contains(query, true) || it.note?.words.orEmpty().contains(query, true) }.take(MAX_RESULTS).toList()
     }
     if (found.isEmpty()) {
         Text(
@@ -171,8 +171,9 @@ private fun Results(turns: List<TurnRecord>, query: String, onTurn: (TurnRecord)
             Column(Modifier.fillMaxWidth().clickable { onTurn(turn) }.padding(horizontal = SIDE, vertical = 12.dp)) {
                 Text(dayTitle(turn.date) + " · " + clockTime(turn.at), style = Visor.type.label, color = colors.textTertiary)
                 Text(marked(turn.questionWords(), query), style = Visor.type.body, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-                if (turn.answer.isNotEmpty()) {
-                    Text(marked(turn.answer, query), style = Visor.type.body, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val under = turn.note?.words?.takeIf { !turn.answer.contains(query, true) } ?: turn.answer
+                if (under.isNotEmpty()) {
+                    Text(marked(under, query), style = Visor.type.body, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

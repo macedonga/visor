@@ -348,6 +348,10 @@
     <string name="meta_ai_find_phone">Hacer sonar el móvil</string>
     <string name="meta_ai_live_ai">Live AI</string>
     <string name="meta_ai_live_length">Live AI · %1$d min</string>
+    <string name="meta_ai_note">Nota de voz</string>
+    <string name="meta_ai_note_recording">Grabando…</string>
+    <string name="meta_ai_note_unheard">No se ha reconocido ninguna palabra</string>
+    <string name="meta_ai_note_no_summary">No se ha podido resumir</string>
     <string name="meta_ai_continues">Continúa · %1$s</string>
     <string name="meta_ai_empty_title">Aún no has preguntado nada</string>
     <string name="meta_ai_set_up">Configurar el modelo</string>
@@ -365,6 +369,14 @@
     <plurals name="meta_ai_questions">
         <item quantity="one">%d pregunta</item>
         <item quantity="other">%d preguntas</item>
+    </plurals>
+    <plurals name="meta_ai_notes">
+        <item quantity="one">%d nota de voz</item>
+        <item quantity="other">%d notas de voz</item>
+    </plurals>
+    <plurals name="meta_ai_notes_deleted">
+        <item quantity="one">%d nota de voz eliminada</item>
+        <item quantity="other">%d notas de voz eliminadas</item>
     </plurals>
     <string name="meta_ai_search">Buscar en todo lo que has preguntado</string>
     <string name="meta_ai_pick_day">Elige un día</string>

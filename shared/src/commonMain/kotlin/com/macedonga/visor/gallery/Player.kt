@@ -7,8 +7,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 
-/** A video in the phone's library, or the [clipBytes] at the end of a photo there: a live photo's clip. */
-data class ClipSource(val uri: String, val clipBytes: Long = 0)
+/**
+ * A video in the phone's library, or the [clipBytes] at the end of a photo there: a live photo's clip. With [sound],
+ * [uri] is the path of a sound file.
+ */
+data class ClipSource(val uri: String, val clipBytes: Long = 0, val sound: Boolean = false)
 
 /** One player, as Compose state: whether it is ready and playing, and where it is. */
 abstract class Playback {

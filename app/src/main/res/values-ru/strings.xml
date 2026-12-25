@@ -362,6 +362,10 @@
     <string name="meta_ai_find_phone">Звонок на телефон</string>
     <string name="meta_ai_live_ai">Live AI</string>
     <string name="meta_ai_live_length">Live AI · %1$d мин</string>
+    <string name="meta_ai_note">Голосовая заметка</string>
+    <string name="meta_ai_note_recording">Идёт запись…</string>
+    <string name="meta_ai_note_unheard">Слова не распознаны</string>
+    <string name="meta_ai_note_no_summary">Не удалось составить сводку</string>
     <string name="meta_ai_continues">Продолжение · %1$s</string>
     <string name="meta_ai_empty_title">Вопросов пока нет</string>
     <string name="meta_ai_set_up">Настроить модель</string>
@@ -383,6 +387,18 @@
         <item quantity="few">%d вопроса</item>
         <item quantity="many">%d вопросов</item>
         <item quantity="other">%d вопроса</item>
+    </plurals>
+    <plurals name="meta_ai_notes">
+        <item quantity="one">%d голосовая заметка</item>
+        <item quantity="few">%d голосовые заметки</item>
+        <item quantity="many">%d голосовых заметок</item>
+        <item quantity="other">%d голосовой заметки</item>
+    </plurals>
+    <plurals name="meta_ai_notes_deleted">
+        <item quantity="one">Удалена %d голосовая заметка</item>
+        <item quantity="few">Удалено %d голосовые заметки</item>
+        <item quantity="many">Удалено %d голосовых заметок</item>
+        <item quantity="other">Удалено %d голосовой заметки</item>
     </plurals>
     <string name="meta_ai_search">Искать по всем вашим вопросам</string>
     <string name="meta_ai_pick_day">Выберите день</string>

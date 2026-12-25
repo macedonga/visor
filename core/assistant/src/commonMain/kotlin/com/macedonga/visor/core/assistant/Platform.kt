@@ -57,6 +57,7 @@ expect class File(pathname: String) {
     fun mkdirs(): Boolean
     fun delete(): Boolean
     fun renameTo(dest: File): Boolean
+    fun length(): Long
 
     /** The files in this folder; null when it is none. */
     fun listFiles(): Array<File>?
@@ -68,6 +69,12 @@ expect val File.parentFile: File?
 expect fun File.readBytes(): ByteArray
 expect fun File.writeBytes(array: ByteArray)
 expect fun File.readText(): String
+
+/** Up to [count] bytes from [at] on; fewer at the end, none past it. Throws when the file cannot be read. */
+internal expect fun File.readAt(at: Long, count: Int): ByteArray
+
+/** [bytes] at [at] over what is there, the file growing as needed. Throws when they cannot be written. */
+internal expect fun File.writeAt(at: Long, bytes: ByteArray)
 expect fun File.writeText(text: String)
 expect fun File.copyTo(target: File, overwrite: Boolean): File
 expect fun File.deleteRecursively(): Boolean

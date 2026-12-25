@@ -38,6 +38,7 @@ import com.macedonga.visor.core.assistant.SVC_ASSISTANT
 import com.macedonga.visor.core.assistant.SVC_GLASSES_PHOTO
 import com.macedonga.visor.core.assistant.SVC_HEARING
 import com.macedonga.visor.core.assistant.SVC_TAR
+import com.macedonga.visor.core.assistant.SVC_VOICE_NOTES
 import com.macedonga.visor.core.assistant.Timers
 import com.macedonga.visor.core.assistant.Voice
 import com.macedonga.visor.core.assistant.mcp.McpHub
@@ -189,6 +190,7 @@ object ConnectionModule {
             SVC_MEDIA_STREAMING_CONTROL to stream,
             SVC_ASSISTANT to later(assistant),
             SVC_GLASSES_PHOTO to photos,
+            SVC_VOICE_NOTES to later { assistant.get().voiceNotes },
             SVC_TAR to timers,
             GlassesNotification.SVC to icons,
             InternetSwitch.SVC to internet,

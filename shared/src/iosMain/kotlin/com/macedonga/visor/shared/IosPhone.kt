@@ -74,6 +74,7 @@ import com.macedonga.visor.core.assistant.SVC_ASSISTANT
 import com.macedonga.visor.core.assistant.SVC_GLASSES_PHOTO
 import com.macedonga.visor.core.assistant.SVC_HEARING
 import com.macedonga.visor.core.assistant.SVC_TAR
+import com.macedonga.visor.core.assistant.SVC_VOICE_NOTES
 import com.macedonga.visor.core.assistant.Timers
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesLink
@@ -172,7 +173,7 @@ class IosPhone(appVersion: String) : Phone {
         },
         responders = mapOf(PeerBuildInfo.SERVICE to PeerInfo(appVersion), SVC_RLDRIVE to drive, SVC_AIRSHIP to airship, SVC_MEDIA_STREAMING_CONTROL to stream, SVC_HEARING to Later { hearing }, ServiceId.CONN_DEVICE_LEASE.value to Later { lease }) +
             iphoneServices(scope, requests, linkAsk, log::add) +
-            mapOf(SVC_ASSISTANT to Later { heyMeta.assistant }, SVC_GLASSES_PHOTO to Later { heyMeta.photos }, SVC_TAR to timers),
+            mapOf(SVC_ASSISTANT to Later { heyMeta.assistant }, SVC_GLASSES_PHOTO to Later { heyMeta.photos }, SVC_VOICE_NOTES to Later { heyMeta.assistant.voiceNotes }, SVC_TAR to timers),
     )
     private val connection = GlassesConnection(store, hosts)
     private val glassesSettings = GlassesSettings(connection, drive)

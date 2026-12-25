@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import com.macedonga.visor.core.assistant.TurnSource as DiarySource
 
-/** The assistant's turns for VDK apps, from the diary Visor keeps on the phone. */
+/** The assistant's turns for VDK apps, from the diary Visor keeps on the phone; never the wearer's voice notes. */
 @Singleton
 class KitConversations @Inject constructor(private val diary: Diary) {
     fun history(query: HistoryQuery): List<AssistantTurn> {
@@ -26,6 +26,7 @@ class KitConversations @Inject constructor(private val diary: Diary) {
         }
         val since = query.since
         return diary.turns.value.asReversed().asSequence()
+            .filter { it.note == null }
             .filter { since == null || it.at > since }
             .take(query.limit)
             .map(::kitTurn)
@@ -35,7 +36,8 @@ class KitConversations @Inject constructor(private val diary: Diary) {
     /** Each turn once it is answered or failed, and again when a new answer replaces it. */
     fun turns(): Flow<AssistantTurn> = flow {
         var before: Map<String, Pair<String, String>>? = null
-        diary.turns.collect { list ->
+        diary.turns.collect { all ->
+            val list = all.filter { it.note == null }
             val now = list.associate { it.interactionId to (it.answer to it.problem) }
             before?.let { old ->
                 for (turn in list) {

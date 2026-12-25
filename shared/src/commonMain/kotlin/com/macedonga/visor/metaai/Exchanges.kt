@@ -96,7 +96,11 @@ internal fun DayHead(day: DiaryDay, first: Boolean, onCalendar: () -> Unit, onPh
     val ago = epochDays(today()) - epochDays(day.date)
     val relative = ago == 0L || ago == 1L
     val full = fullDay(day.date)
-    val sub = listOfNotNull(full.takeIf { relative }, pluralStringResource(Res.plurals.meta_ai_questions, day.questions, day.questions)).joinToString(" · ")
+    val sub = listOfNotNull(
+        full.takeIf { relative },
+        day.questions.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.meta_ai_questions, it, it) },
+        day.notes.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.meta_ai_notes, it, it) },
+    ).joinToString(" · ")
     Column(Modifier.fillMaxWidth().padding(top = if (first) 4.dp else 44.dp).animateContentSize()) {
         Row(
             Modifier
@@ -312,7 +316,7 @@ private fun ToolAction.words(): Pair<String, String> {
 
 /** Three dots breathing one after the other: the model is on it. */
 @Composable
-private fun Thinking() {
+internal fun Thinking() {
     val beat = rememberInfiniteTransition(label = "thinking")
     val t by beat.animateFloat(0f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Restart), label = "t")
     Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -386,6 +390,7 @@ internal fun LiveBlock(conversation: DiaryConversation, onOpen: () -> Unit, onAc
 @Composable
 internal fun TurnRecord.questionWords(): String = when {
     question.isNotBlank() -> question
+    note != null -> stringResource(Res.string.meta_ai_note)
     audio.isNotEmpty() -> stringResource(Res.string.meta_ai_voice_question)
     else -> "…"
 }

@@ -58,6 +58,9 @@ class CustomWakeWord internal constructor(
     @Volatile
     private var take: Take? = null
 
+    /** A sample is being recorded: the stream's audio is its. */
+    internal val recording: Boolean get() = take != null
+
     private val _level = MutableStateFlow(0f)
 
     /** How loud the voice is in the recording under way, 0 to 1; 0 between recordings. */

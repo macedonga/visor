@@ -160,6 +160,9 @@ class Assistant(
         decoder = { checkNotNull(speech) { "none was given" }.opusDecoder() },
     )
 
+    /** The glasses' voice notes: they open one on svc201 and stream it on this session. */
+    val voiceNotes = VoiceNotes(diary, speech, brain, store, { link?.let(::spoken) ?: locale }, scope, ::say)
+
     /**
      * A NetEvent onto the session, at [type]. As the Meta app sends them: over 1 KB, to glasses of assistant protocol 1
      * or later, as a segmented message, a header (1002) {1 type, 2 size, 3 id} then pieces (1003) {1 bytes, 2 id, 3 last}.
@@ -229,6 +232,7 @@ class Assistant(
         if (l.partnerSessions[micInteraction]?.let(l::ended) == true) return
         l.listening?.let { l.partnerSessions[it] }?.takeIf { it.id != micInteraction }?.let(l::end)
         ears?.stop()
+        voiceNotes.makeWay()
         val ended = CompletableDeferred<Unit>().also { micEnded = it }
         val heard = CompletableDeferred<Unit>().also { l.recognitionDone = it }
         l.listening = micInteraction
@@ -854,7 +858,11 @@ class Assistant(
             }
             MT_STREAM_STATUS -> streamStatus(payload.decodeToString())
             // A custom wake word sample, recorded on the glasses for an enrolment.
-            CustomWakeWord.MT_ENROLLMENT_HEADER, CustomWakeWord.MT_STREAMER_DATA, CustomWakeWord.MT_STREAMER_END -> wakeWord.onStream(type, payload)
+            CustomWakeWord.MT_ENROLLMENT_HEADER -> wakeWord.onStream(type, payload)
+            // The same audio messages carry a voice note.
+            CustomWakeWord.MT_STREAMER_DATA, CustomWakeWord.MT_STREAMER_END ->
+                if (wakeWord.recording) wakeWord.onStream(type, payload) else voiceNotes.onStream(type, payload)
+            VoiceNotes.MT_AUDIO_HEADER -> voiceNotes.onStream(type, payload)
             MT_ENVELOPE -> envelope(l, payload)
             // Some glasses send the same messages bare, without the envelope.
             MT_NET_EVENT, MT_START_INTERACTION, MT_SEGMENTED_HEADER, MT_SEGMENTED_BUFFER -> inner(l, type, payload)
@@ -977,6 +985,7 @@ class Assistant(
         if (fields[5] == LIVE_AI_USE_CASE || liveAi.phase.value == LiveAiPhase.STARTING) {
             l.currentPartner?.let(l::end)
             l.currentPartner = null
+            voiceNotes.makeWay()
             liveAi.onStartInteraction(fields, spoken(l))
             return
         }
@@ -2302,7 +2311,8 @@ class Assistant(
 
     /** [id]'s question again, with the model and settings as they are now; the new answer replaces the old one. */
     fun askAgain(id: String) {
-        if (diary.turn(id) == null) return
+        val turn = diary.turn(id) ?: return
+        if (turn.note != null) return voiceNotes.again(id)
         diary.update(id) { it.copy(answer = "", problem = "", remembered = emptyList(), actions = emptyList(), modelMs = 0) }
         scope.launch { answerHere(id) }
     }
@@ -2334,7 +2344,7 @@ class Assistant(
 
     /** [date]'s lines, written again if the day has exchanges they do not cover yet and its last conversation has closed. */
     fun writeLines(date: LocalDate) {
-        val turns = diary.turns.value.filter { it.date == date && it.answer.isNotBlank() && (it.problem.isEmpty() || it.problem == ANSWER_TOO_LATE) }
+        val turns = diary.turns.value.filter { it.date == date && it.note == null && it.answer.isNotBlank() && (it.problem.isEmpty() || it.problem == ANSWER_TOO_LATE) }
         if (turns.isEmpty()) return
         val lastAt = turns.maxOf { it.at }
         val written = diary.lines.value[date]

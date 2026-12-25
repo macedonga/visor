@@ -342,6 +342,10 @@
     <string name="meta_ai_find_phone">让手机响铃</string>
     <string name="meta_ai_live_ai">实时 AI</string>
     <string name="meta_ai_live_length">实时 AI · %1$d 分钟</string>
+    <string name="meta_ai_note">语音备忘</string>
+    <string name="meta_ai_note_recording">正在录音…</string>
+    <string name="meta_ai_note_unheard">未识别到语音内容</string>
+    <string name="meta_ai_note_no_summary">未能生成摘要</string>
     <string name="meta_ai_continues">继续 · %1$s</string>
     <string name="meta_ai_empty_title">还没有提问</string>
     <string name="meta_ai_set_up">设置模型</string>
@@ -357,6 +361,12 @@
     </plurals>
     <plurals name="meta_ai_questions">
         <item quantity="other">%d 个问题</item>
+    </plurals>
+    <plurals name="meta_ai_notes">
+        <item quantity="other">%d 条语音备忘</item>
+    </plurals>
+    <plurals name="meta_ai_notes_deleted">
+        <item quantity="other">已删除 %d 条语音备忘</item>
     </plurals>
     <string name="meta_ai_search">搜索你的所有提问</string>
     <string name="meta_ai_pick_day">选择日期</string>

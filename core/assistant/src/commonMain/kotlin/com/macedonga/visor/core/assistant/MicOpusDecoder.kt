@@ -22,8 +22,12 @@ internal class MicOpusDecoder(private val codec: OpusDecoder, private val onProb
         private set
 
     fun decode(chunk: ByteArray, onSamples: (samples: ShortArray, clockMs: Long) -> Unit): Unit = synchronized(this) {
+        if (!closed) decode(records.packets(chunk), onSamples)
+    }
+
+    fun decode(packets: List<MicPacket>, onSamples: (samples: ShortArray, clockMs: Long) -> Unit): Unit = synchronized(this) {
         if (closed) return
-        for (packet in records.packets(chunk)) {
+        for (packet in packets) {
             if (streams == 0) {
                 held += packet
                 val two = firstOpusStream(packet.opus) != null

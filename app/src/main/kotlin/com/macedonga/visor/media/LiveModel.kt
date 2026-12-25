@@ -85,7 +85,7 @@ class LiveViewModel @Inject constructor(
 
     // The assistant's latest turn that is not the phone's own, once this Live has shown.
     override val caption: StateFlow<LiveCaption?> = combine(assistant.turns, assistant.phase, live.since) { turns, phase, since ->
-        turns.lastOrNull { it.source != TurnSource.PHONE }?.takeIf { since > 0 && it.at >= since }?.let {
+        turns.lastOrNull { it.source != TurnSource.PHONE && it.note == null }?.takeIf { since > 0 && it.at >= since }?.let {
             LiveCaption(it.interactionId, it.question, it.answer, busy = phase == AssistantPhase.THINKING || phase == AssistantPhase.SPEAKING)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)

@@ -42,7 +42,14 @@ data class TurnRecord(
     val remembered: List<String> = emptyList(),
     // What it did with the person's tools.
     val actions: List<ToolAction> = emptyList(),
+    // A voice note rather than a question: its title is the question, its summary the answer, its recording the audio.
+    val note: VoiceNote? = null,
 )
+
+/** A voice note's words as they were recognised, and how long its recording is. */
+data class VoiceNote(val words: String = "", val lengthMs: Long = 0, val state: NoteState = NoteState.DONE)
+
+enum class NoteState { RECORDING, WRITING, DONE }
 
 /** A day's lines, written by the model from that day's exchanges, and when. */
 data class DayLines(val text: String, val writtenAt: Long)
@@ -104,12 +111,12 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
         val gone = _turns.value.filter { it.interactionId in ids }
         if (gone.isEmpty()) return gone
         _turns.update { list -> list.filterNot { it.interactionId in ids } }
-        // A day's lines speak of what was deleted: gone with the day, or to be written again.
-        val left = _turns.value.map { it.date }.toSet()
+        // A day's lines speak of what was deleted, but never of a voice note: gone with the day, or to be written again.
+        val left = _turns.value.filter { it.note == null }.map { it.date }.toSet()
         _lines.update { lines ->
             lines.mapNotNull { (date, l) ->
                 when {
-                    gone.none { it.date == date } -> date to l
+                    gone.none { it.date == date && it.note == null } -> date to l
                     date in left -> date to l.copy(writtenAt = 0)
                     else -> null
                 }
@@ -142,7 +149,7 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
 
     /** The last conversation, while [at] is within [windowMs] of its last question; null otherwise. */
     fun openConversation(at: Long, windowMs: Long): String? {
-        val last = _turns.value.lastOrNull { it.source != TurnSource.LIVE_AI && it.conversation.isNotEmpty() } ?: return null
+        val last = _turns.value.lastOrNull { it.source != TurnSource.LIVE_AI && it.note == null && it.conversation.isNotEmpty() } ?: return null
         return last.conversation.takeIf { at - last.at in 0..windowMs }
     }
 
@@ -297,6 +304,7 @@ private fun TurnRecord.toJson(): JSONObject = JSONObject()
     .put("actions", JSONArray(actions.map {
         JSONObject().put("server", it.server).put("what", it.what).put("ok", it.ok).put("kind", it.kind).put("subject", it.subject)
     }))
+    .apply { note?.let { put("note", JSONObject().put("words", it.words).put("lengthMs", it.lengthMs).put("state", it.state.name)) } }
 
 private fun turnFrom(o: JSONObject): TurnRecord? = runCatching {
     TurnRecord(
@@ -312,5 +320,8 @@ private fun turnFrom(o: JSONObject): TurnRecord? = runCatching {
                 ToolAction(it.optString("server"), it.optString("what"), it.optBoolean("ok", true), it.optString("kind"), it.optString("subject"))
             }
         }.orEmpty(),
+        note = o.optJSONObject("note")?.let {
+            VoiceNote(it.optString("words"), it.optLong("lengthMs"), runCatching { NoteState.valueOf(it.optString("state")) }.getOrDefault(NoteState.DONE))
+        },
     )
 }.getOrNull()

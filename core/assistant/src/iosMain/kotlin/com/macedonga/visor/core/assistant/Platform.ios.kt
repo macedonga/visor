@@ -62,6 +62,14 @@ import platform.Foundation.setValue
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.writeToFile
 import platform.darwin.NSObject
+import platform.posix.SEEK_END
+import platform.posix.SEEK_SET
+import platform.posix.fclose
+import platform.posix.fopen
+import platform.posix.fread
+import platform.posix.fseek
+import platform.posix.ftell
+import platform.posix.fwrite
 import platform.posix.memcpy
 import platform.posix.remove
 import platform.posix.rename
@@ -179,6 +187,13 @@ actual class File actual constructor(pathname: String) {
 
     actual fun renameTo(dest: File): Boolean = rename(location, dest.location) == 0
 
+    // As Java: 0 when there is none.
+    actual fun length(): Long {
+        val file = fopen(location, "rb") ?: return 0
+        fseek(file, 0, SEEK_END)
+        return ftell(file).also { fclose(file) }
+    }
+
     actual fun listFiles(): Array<File>? =
         NSFileManager.defaultManager.contentsOfDirectoryAtPath(location, error = null)?.map { File(this, it as String) }?.toTypedArray()
 
@@ -203,6 +218,23 @@ actual fun File.writeBytes(array: ByteArray) {
 }
 
 actual fun File.readText(): String = readBytes().decodeToString()
+
+internal actual fun File.readAt(at: Long, count: Int): ByteArray {
+    val file = fopen(location, "rb") ?: throw IOException("$location could not be read", null)
+    val out = ByteArray(count)
+    fseek(file, at, SEEK_SET)
+    val n = out.usePinned { fread(it.addressOf(0), 1u, count.toULong(), file) }
+    fclose(file)
+    return out.copyOf(n.toInt())
+}
+
+internal actual fun File.writeAt(at: Long, bytes: ByteArray) {
+    val file = fopen(location, "r+b") ?: throw IOException("$location could not be written", null)
+    fseek(file, at, SEEK_SET)
+    val n = bytes.usePinned { fwrite(it.addressOf(0), 1u, bytes.size.toULong(), file) }
+    // A full disk can show only as the file is closed.
+    if (fclose(file) != 0 || n.toInt() != bytes.size) throw IOException("$location could not be written", null)
+}
 
 actual fun File.writeText(text: String) = writeBytes(text.encodeToByteArray())
 

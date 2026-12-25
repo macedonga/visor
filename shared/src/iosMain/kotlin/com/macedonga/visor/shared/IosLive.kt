@@ -96,7 +96,7 @@ class IosLive(
 
     // The assistant's latest turn that is not the phone's own, once this Live has shown, as on Android.
     override val caption: StateFlow<LiveCaption?> = combine(assistant.turns, assistant.phase, stream.since) { turns, phase, since ->
-        turns.lastOrNull { it.source != TurnSource.PHONE }?.takeIf { since > 0 && it.at >= since }?.let {
+        turns.lastOrNull { it.source != TurnSource.PHONE && it.note == null }?.takeIf { since > 0 && it.at >= since }?.let {
             LiveCaption(it.interactionId, it.question, it.answer, busy = phase == AssistantPhase.THINKING || phase == AssistantPhase.SPEAKING)
         }
     }.stateIn(scope, SharingStarted.Eagerly, null)

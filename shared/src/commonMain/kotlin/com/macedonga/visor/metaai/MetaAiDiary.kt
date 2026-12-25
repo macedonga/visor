@@ -25,11 +25,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** One conversation as a day shows it: its turns of that day, in order. [startedOn] is set when it began on an earlier day. */
-data class DiaryConversation(val id: String, val turns: List<TurnRecord>, val live: Boolean, val startedOn: LocalDate?)
+data class DiaryConversation(val id: String, val turns: List<TurnRecord>, val live: Boolean, val startedOn: LocalDate?) {
+    /** The voice note it is, when it is one rather than questions. */
+    val note: TurnRecord? get() = turns.first().takeIf { it.note != null }
+}
 
 /** One day: its lines, and its conversations, newest first. */
 data class DiaryDay(val date: LocalDate, val lines: DayLines?, val conversations: List<DiaryConversation>) {
-    val questions: Int get() = conversations.sumOf { it.turns.size }
+    val questions: Int get() = conversations.sumOf { c -> c.turns.count { it.note == null } }
+    val notes: Int get() = conversations.count { it.note != null }
 
     /** The photos the glasses took for its questions, in order; Live AI's frames stay in its block. */
     val photos: List<TurnRecord> get() = conversations.filterNot { it.live }.flatMap { it.turns }.filter { it.image.isNotEmpty() }.sortedBy { it.at }
@@ -110,6 +114,7 @@ class MetaAiDiary(
         finishing?.cancel()
         diary.restore(_deleted.value)
         _deleted.value = emptyList()
+        assistant.voiceNotes.settle()
     }
 
     /** The deletion stands: its photos go, and the days it touched are written again. */
