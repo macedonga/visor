@@ -192,8 +192,9 @@ class WebBleScans @Inject constructor(
             val name = record?.deviceName ?: runCatching { r.device.name }.getOrNull()
             var b = Wire.fieldString(1, id) + Wire.fieldString(2, r.device.address)
             if (name != null) b += Wire.fieldString(3, name)
-            b += Wire.fieldVarint(4, r.rssi.toLong()) + Wire.fieldVarint(11, 1)
-            if (r.txPower != ScanResult.TX_POWER_NOT_PRESENT) b += Wire.fieldVarint(5, r.txPower.toLong()) + Wire.fieldVarint(6, 1)
+            // Below zero most of the time, so as protobuf writes a negative int32: sign-extended to ten bytes.
+            b += Wire.fieldVarintUnsigned(4, r.rssi.toLong()) + Wire.fieldVarint(11, 1)
+            if (r.txPower != ScanResult.TX_POWER_NOT_PRESENT) b += Wire.fieldVarintUnsigned(5, r.txPower.toLong()) + Wire.fieldVarint(6, 1)
             record?.serviceUuids.orEmpty().forEach { b += Wire.fieldString(7, it.uuid.toString()) }
             val makers = record?.manufacturerSpecificData
             if (makers != null) {

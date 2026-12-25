@@ -20,6 +20,7 @@
     <string name="mood_low_battery">Batteria quasi scarica</string>
     <string name="home_allow_bluetooth">Consenti il Bluetooth</string>
     <string name="home_set_up">Configura gli occhiali</string>
+    <string name="home_key_lost">Chiave persa, configurali di nuovo</string>
     <string name="home_key_refused_meta_ai">Forse li ha l\'app Meta AI</string>
     <string name="key_refused_meta_ai_title">Forse l\'app Meta AI si è ripresa gli occhiali</string>
     <string name="key_refused_meta_ai_text">Prima disinstallala, altrimenti li riprende.</string>

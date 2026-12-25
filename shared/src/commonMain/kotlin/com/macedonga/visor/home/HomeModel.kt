@@ -45,6 +45,9 @@ interface HomeModel {
 
     /** Null until the store has been read. */
     val paired: StateFlow<Boolean?>
+
+    /** With no pair, whether that is because this phone lost their keys. */
+    val keyLost: StateFlow<Boolean>
     val pairs: StateFlow<List<KnownPair>>
 
     /** The pair a quick look is being taken at. */

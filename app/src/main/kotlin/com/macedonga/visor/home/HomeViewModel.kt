@@ -97,6 +97,7 @@ class HomeViewModel @Inject constructor(
     override val nearby = keeper.connected
     override val paired: StateFlow<Boolean?> = pairBook.stored.map { it?.isNotEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, pairBook.stored.value?.isNotEmpty())
+    override val keyLost get() = pairBook.keyLost
     override val pairs get() = pairBook.all
     override val peeking get() = pairBook.peeking
     override fun peek(serial: String) = pairBook.peek(serial)

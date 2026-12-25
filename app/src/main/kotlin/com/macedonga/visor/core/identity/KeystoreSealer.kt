@@ -4,18 +4,19 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** The blob is not one of ours, or it is damaged. */
 /** Seals data with an AES-GCM key kept in the Android Keystore. */
 class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) : Sealer {
 
     override fun seal(data: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
+        cipher.init(Cipher.ENCRYPT_MODE, key() ?: generate())
         cipher.updateAAD(MAGIC)
         // The keystore picks the IV and refuses one we pick.
         val iv = cipher.iv
@@ -23,32 +24,41 @@ class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) : Sealer {
         return MAGIC + iv + cipher.doFinal(data)
     }
 
-    /** @throws SealingException if the blob is not ours, is damaged, or will not open. */
+    /** @throws SealLostException if the blob is damaged or its key is gone, [SealingException] if the keystore fails, now or for good. */
     override fun unseal(blob: ByteArray): ByteArray {
-        if (!blob.startsWithMagic()) throw SealingException("not a sealed blob")
+        if (!blob.startsWithMagic()) throw SealLostException("not a sealed blob")
         if (blob.size < MAGIC.size + IV_BYTES) {
-            throw SealingException("the store is damaged")
+            throw SealLostException("the store is damaged")
         }
+        val key = key() ?: throw SealLostException("the key of the store is gone")
         return try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(
                 Cipher.DECRYPT_MODE,
-                key(),
+                key,
                 GCMParameterSpec(TAG_BITS, blob, MAGIC.size, IV_BYTES),
             )
             cipher.updateAAD(MAGIC)
             cipher.doFinal(blob, MAGIC.size + IV_BYTES, blob.size - MAGIC.size - IV_BYTES)
+        } catch (error: AEADBadTagException) {
+            throw SealLostException("the store was sealed with another key", error)
         } catch (error: GeneralSecurityException) {
+            throw SealingException("the store will not open", error)
+        } catch (error: ProviderException) {
             throw SealingException("the store will not open", error)
         }
     }
 
     private fun ByteArray.startsWithMagic(): Boolean = size >= MAGIC.size && MAGIC.indices.all { this[it] == MAGIC[it] }
 
-    private fun key(): SecretKey {
-        val store = KeyStore.getInstance(PROVIDER).apply { load(null) }
-        (store.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
-        return generate()
+    // Null only when Android says there is no such key. getEntry says null for a keystore that failed too, and a key made
+    // then would replace the one that opens the store.
+    private fun key(): SecretKey? = try {
+        KeyStore.getInstance(PROVIDER).apply { load(null) }.getKey(alias, null) as SecretKey?
+    } catch (error: GeneralSecurityException) {
+        throw SealingException("the keystore does not give the key", error)
+    } catch (error: ProviderException) {
+        throw SealingException("the keystore does not give the key", error)
     }
 
     private fun generate(): SecretKey {

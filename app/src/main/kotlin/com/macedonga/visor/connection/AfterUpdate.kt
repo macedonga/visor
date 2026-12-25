@@ -25,7 +25,8 @@ class AfterUpdate : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         observeCompanions(context, log)
-        val paired = runBlocking(Dispatchers.IO) { store.all().isNotEmpty() }
+        // A store that does not open right now may hold a pair: the connection asks it again.
+        val paired = runBlocking(Dispatchers.IO) { runCatching { store.all().isNotEmpty() }.getOrDefault(true) }
         if (paired) GlassesService.reconnect(context)
     }
 }

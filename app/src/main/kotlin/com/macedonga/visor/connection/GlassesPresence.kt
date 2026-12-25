@@ -38,7 +38,9 @@ class GlassesPresence : CompanionDeviceService() {
     /** Reaches the pair Visor is for when it is the one at [address]; another pair stays as it is. */
     private fun appeared(address: String?) {
         if (address == null) return
-        val current = runBlocking(Dispatchers.IO) { store.chosen() } ?: return
+        val current = runBlocking(Dispatchers.IO) { runCatching { store.chosen() } }
+            // A store that does not open right now may hold this pair: the connection asks it again.
+            .getOrElse { return GlassesService.reconnect(this) } ?: return
         if (!current.glassesAddress.equals(address, ignoreCase = true)) return
         GlassesService.reconnect(this)
     }

@@ -111,15 +111,17 @@ class Provisioner @Inject constructor(
         if (_status.value !is Status.Running) _status.value = Status.Idle
     }
 
-    /** Stop the service and wait for its socket to close. */
+    /** Stop the service and wait until its session and its LE link are gone: let go later, they would take the setup's with them. */
     private suspend fun releaseTheLink() {
         // An import holds Wi-Fi Direct and pauses Bluetooth: it goes first, and leaves both as they were.
         withTimeoutOrNull(RELEASE_TIMEOUT_MILLIS) { media.stop() }
-        if (!connection.running.value) return
+        if (!connection.running.value && !GlassesService.holding.value) return
         log.add("Setup: stopping the current connection first")
         GlassesService.stop(context)
-        withTimeoutOrNull(RELEASE_TIMEOUT_MILLIS) { connection.running.first { !it } }
-            ?: throw IllegalStateException("the current connection did not let go of the glasses")
+        withTimeoutOrNull(RELEASE_TIMEOUT_MILLIS) {
+            connection.running.first { !it }
+            GlassesService.holding.first { !it }
+        } ?: throw IllegalStateException("the current connection did not let go of the glasses")
     }
 
     private companion object {

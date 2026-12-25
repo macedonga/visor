@@ -361,7 +361,7 @@ class KitRoutes @Inject constructor(
             var gyro: Vector3? = null
             var mag: Vector3? = null
             var quat: Quaternion? = null
-            var sentAt = Long.MIN_VALUE
+            var sentAt: Long? = null
             val gapNs = 1_000_000_000L / rateHz
             merge(stopped, band.motion.transform { m ->
                 val v = m.values
@@ -372,7 +372,8 @@ class KitRoutes @Inject constructor(
                     Band.IMU_QUAT -> quat = Quaternion(v[0], v[1], v[2], v[3])
                 }
                 val now = System.nanoTime()
-                if (now - sentAt < gapNs) return@transform
+                val last = sentAt
+                if (last != null && now - last < gapNs) return@transform
                 sentAt = now
                 emit(MotionSample(now, accel, gyro, mag, quat, MotionSource.BAND))
             }).collect { emit(it) }

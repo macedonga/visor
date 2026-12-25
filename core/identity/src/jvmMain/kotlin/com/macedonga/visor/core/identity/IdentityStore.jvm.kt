@@ -10,10 +10,26 @@ actual class IdentityStore(directory: File, private val sealer: Sealer) {
 
     private val path: File get() = File(directory, STORE_FILE)
 
+    // What the file holds, once read: a keystore that fails later takes no pair away.
+    private var known: List<IdentityBundle>? = null
+
+    /** The store is there but its key is gone from the phone, so its pairs read as none until they are set up or restored again. */
+    @Volatile
+    var lost = false
+        private set
+
+    /** @throws SealingException while the keystore fails: the pairs are there, only not to be read now. */
     @Synchronized
     actual fun all(): List<IdentityBundle> {
+        known?.let { return it }
         if (!path.exists()) return emptyList()
-        return bundlesFromJson(String(sealer.unseal(path.readBytes()), Charsets.UTF_8))
+        val blob = path.readBytes()
+        return try {
+            bundlesFromJson(String(sealer.unseal(blob), Charsets.UTF_8)).also { known = it }
+        } catch (_: SealLostException) {
+            lost = true
+            emptyList()
+        }
     }
 
     /** The bundle for [serial]. */
@@ -65,13 +81,12 @@ actual class IdentityStore(directory: File, private val sealer: Sealer) {
         if (currentSerial() == serial) currentPath.delete()
     }
 
-    /** Merge [bundles] by serial and reseal under this phone's keystore; an unreadable store is replaced. */
+    /** Merge [bundles] by serial and reseal under this phone's keystore. */
     @Synchronized
     fun importAll(bundles: List<IdentityBundle>, current: String? = null) {
         if (bundles.isEmpty()) return
-        val existing = runCatching { all() }.getOrDefault(emptyList())
         val incoming = bundles.map { it.serial }.toSet()
-        write(existing.filter { it.serial !in incoming } + bundles)
+        write(all().filter { it.serial !in incoming } + bundles)
         val serial = current?.takeIf { it.isNotEmpty() } ?: bundles.lastOrNull()?.serial
         if (serial != null) choose(serial)
     }
@@ -79,6 +94,8 @@ actual class IdentityStore(directory: File, private val sealer: Sealer) {
     private fun write(bundles: List<IdentityBundle>) {
         directory.mkdirs()
         writeAtomically(sealer.seal(bundlesToJson(bundles).toByteArray(Charsets.UTF_8)))
+        known = bundles
+        lost = false
     }
 
     /** Write to a temporary file, then rename it over the store. */

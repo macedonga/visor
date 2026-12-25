@@ -68,8 +68,13 @@ class RealSessionHostFactory(
     override fun create(target: GlassesTarget, bundle: IdentityBundle?): SessionHost {
         val transport = transports.create(target.link)
         val trust = bundle?.let { IdentityTrustExchange(BundleCredentials(it)) }
-        val session = GlassesSession(transport, trust)
+        val session = GlassesSession(transport, trust, TRUST_RETRIES)
         responders.forEach { (id, responder) -> session.addResponder(id, responder) }
         return GlassesSessionHost(session, transports::create) { bundle?.let { IdentityTrustExchange(BundleCredentials(it)) } }
+    }
+
+    private companion object {
+        // Glasses can refuse a key by saying nothing: the third silence in a row is taken as that.
+        const val TRUST_RETRIES = 2
     }
 }

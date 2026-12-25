@@ -13,14 +13,14 @@ import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.pm.PackageManager
 import java.io.IOException
-import java.util.Timer
-import java.util.TimerTask
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -48,6 +48,8 @@ class BluetoothLeTransport(
 ) : Transport {
 
     @Volatile private var socket: BluetoothSocket? = null
+    // The socket of an open under way: closing it is what ends the wait.
+    @Volatile private var opening: BluetoothSocket? = null
     @Volatile private var gatt: BluetoothGatt? = null
     @Volatile private var stream: SduStream? = null
 
@@ -88,41 +90,29 @@ class BluetoothLeTransport(
     @SuppressLint("MissingPermission")
     private suspend fun open(device: BluetoothDevice, psm: Int, before: Int) {
         withContext(Dispatchers.IO) {
-            val opening = try {
+            val made = try {
                 device.createInsecureL2capChannel(psm)
             } catch (error: SecurityException) {
                 throw TransportConnectException(ConnectFailure.PERMISSION_REFUSED, "Visor may not use Bluetooth yet", error)
             }
             // A healthy open takes a fraction of a second; after Visor died with a channel open, Android's own wait is
-            // 20 to 30 s for nothing. Closing the socket ends the wait.
-            // Whoever flips [settled] first wins: the timer closes the socket only if it gets there before the connect ends.
-            val settled = AtomicBoolean(false)
-            val timedOut = AtomicBoolean(false)
-            val watchdog = Timer(true).apply {
-                schedule(object : TimerTask() {
-                    override fun run() {
-                        if (!settled.compareAndSet(false, true)) return
-                        timedOut.set(true)
-                        runCatching { opening.close() }
-                    }
-                }, L2CAP_OPEN_MS)
-            }
+            // 20 to 30 s for nothing.
+            opening = made
             try {
-                opening.connect()
-                if (!settled.compareAndSet(false, true)) throw IOException("the watchdog closed the socket")
+                if (closes.get() == before) made.connectWithin(L2CAP_OPEN_MS)
             } catch (error: IOException) {
-                runCatching { opening.close() }
-                val why = if (timedOut.get()) "no answer in ${L2CAP_OPEN_MS / 1000} s" else error.message
-                throw TransportConnectException(ConnectFailure.NO_ANSWER, "the glasses did not open L2CAP psm $psm: $why", error)
+                if (closes.get() == before) {
+                    throw TransportConnectException(ConnectFailure.NO_ANSWER, "the glasses did not open L2CAP psm $psm: ${error.message}", error)
+                }
             } finally {
-                watchdog.cancel()
+                opening = null
             }
             if (closes.get() != before) {
-                runCatching { opening.close() }
+                runCatching { made.close() }
                 throw TransportClosedException("the link was closed while it was opening")
             }
-            socket = opening
-            stream = SduStream(opening.inputStream, opening.outputStream, wireLog)
+            socket = made
+            stream = SduStream(made.inputStream, made.outputStream, wireLog)
         }
     }
 
@@ -140,6 +130,7 @@ class BluetoothLeTransport(
     override fun close() {
         closes.incrementAndGet()
         stream = null
+        opening?.let { runCatching { it.close() } }
         socket?.let { runCatching { it.close() } }
         socket = null
         gatt?.let { runCatching { it.close() } }
@@ -204,11 +195,18 @@ class LeFirstTransport(
 ) : Transport {
     @Volatile private var active: Transport? = null
 
+    // Counts closes: one during a connect ends it, rather than only the try of the moment.
+    private val closes = MutableStateFlow(0)
+
     override suspend fun connect() {
+        val before = closes.value
         // The held link comes up a few seconds after the service starts: worth waiting for.
-        if (withTimeoutOrNull(LE_WAIT_MS) { keeper.connected.first { it } } != null) {
+        val held = withTimeoutOrNull(LE_WAIT_MS) { combine(keeper.connected, closes) { up, count -> up || count != before }.first { it } } != null
+        checkOpen(before)
+        if (held) {
             try {
                 le.connect()
+                checkOpen(before)
                 active = le
                 onLe(true)
                 keeper.note("session over L2CAP")
@@ -217,7 +215,9 @@ class LeFirstTransport(
                 keeper.note("L2CAP refused, trying RFCOMM: ${refused.message}")
             }
         }
+        checkOpen(before)
         rfcomm.connect()
+        checkOpen(before)
         active = rfcomm
         onLe(false)
         keeper.note("session over RFCOMM")
@@ -232,9 +232,17 @@ class LeFirstTransport(
     }
 
     override fun close() {
+        closes.update { it + 1 }
         active = null
         le.close()
         rfcomm.close()
+    }
+
+    private fun checkOpen(before: Int) {
+        if (closes.value == before) return
+        le.close()
+        rfcomm.close()
+        throw TransportClosedException("the link was closed while it was opening")
     }
 
     private companion object {

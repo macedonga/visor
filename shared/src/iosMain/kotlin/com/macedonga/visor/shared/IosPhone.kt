@@ -263,6 +263,8 @@ class IosPhone(appVersion: String) : Phone {
         manifestOf = toolkit::held,
         sharedBefore = NSUserDefaults.standardUserDefaults.boolForKey(BAND_SHARED),
         keepShared = { NSUserDefaults.standardUserDefaults.setBool(it, BAND_SHARED) },
+        relayedBefore = NSUserDefaults.standardUserDefaults.stringArrayForKey(BAND_RELAYED).orEmpty().mapNotNull { it as? String }.toSet(),
+        keepRelayed = { NSUserDefaults.standardUserDefaults.setObject(it.toList(), BAND_RELAYED) },
         log = log,
     )
     private val bandSetup = IosBandSetup(connection, store, bands, bandLink, login, log)
@@ -548,6 +550,7 @@ private class LiveCarrier(private val live: () -> LiveStream, private val airshi
 
 private const val SEEN = "seen."
 private const val BAND_SHARED = "band.shared"
+private const val BAND_RELAYED = "band.relayed"
 
 // The change of owner that reads the glasses' key, and their coming back after it: as long as Android gives each.
 private const val PROVISION_MS = 60_000L

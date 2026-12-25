@@ -66,7 +66,7 @@ class ToolkitReady(val address: String, val appKey: PrivateKey, val appPublicKey
  * Sets the active pair up for Meta's device access toolkit, once, as the Meta app sets one up for a DAT app: the
  * developer toolkit app from Meta's store, a constellation manifest that lists Visor's app key (Visor signs it and
  * becomes its authority, as the Meta app was), and the glasses' grants to Visor (developer mode, motion, display,
- * inputs). The person allows it once; every step shows on [progress].
+ * inputs, speech). The person allows it once; every step shows on [progress].
  */
 @Singleton
 class Toolkit @Inject constructor(
@@ -154,9 +154,20 @@ class Toolkit @Inject constructor(
         val pair = manifests.install(serial, address, build)
 
         step(ToolkitStep.PERMISSIONS)
-        val grants = GRANTS.map { permissionObject(context.packageName, "android.permission.$it", "ALWAYS") }
-        settings.readNamespace(PERMISSIONS_NAMESPACE, grants) ?: throw KitException(ErrorCode.FAILED, "The glasses did not take the toolkit's permissions.")
-        return pair.copy(granted = true).also { store.save(serial, it) }
+        if (!grant(GRANTS)) throw KitException(ErrorCode.FAILED, "The glasses did not take the toolkit's permissions.")
+        return pair.copy(granted = true, speechGranted = grant(SPEECH_GRANTS)).also { store.save(serial, it) }
+    }
+
+    private suspend fun grant(names: List<String>): Boolean =
+        settings.readNamespace(PERMISSIONS_NAMESPACE, names.map { permissionObject(context.packageName, "android.permission.$it", "ALWAYS") }) != null
+
+    /** Gives the active pair the grants for speech if its setup did not. Refused, speech is tried all the same. */
+    suspend fun allowSpeech() {
+        setup.withLock {
+            val serial = connection.state.value.info?.serial ?: return
+            val pair = store.pair(serial)?.takeIf { it.granted && !it.speechGranted } ?: return
+            if (grant(SPEECH_GRANTS)) store.save(serial, pair.copy(speechGranted = true)) else log.add("Toolkit: the glasses did not take the permissions for speech")
+        }
     }
 
     private suspend fun installToolkitApp(serial: String, release: String) {
@@ -258,6 +269,7 @@ class Toolkit @Inject constructor(
 
         /** The glasses' permissions the toolkit app checks for Visor's package. */
         private val GRANTS = listOf("DEV_MODE", "IMU", "DISPLAY", "INPUTS")
+        private val SPEECH_GRANTS = listOf("MICROPHONE", "ASR")
 
         fun stepText(step: ToolkitStep): Int = when (step) {
             ToolkitStep.KEY -> R.string.toolkit_step_key

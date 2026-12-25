@@ -125,6 +125,7 @@ fun HomeScreen(
     val lastPosture by model.seen.posture.collectAsStateWithLifecycle()
     val nearby by model.nearby.collectAsStateWithLifecycle()
     val paired by model.paired.collectAsStateWithLifecycle()
+    val keyLost by model.keyLost.collectAsStateWithLifecycle()
     // Every pair set up here; the stage shows one at a time and a drag goes to the next.
     val pairs by model.pairs.collectAsStateWithLifecycle()
     val seen by model.seen.seen.collectAsStateWithLifecycle()
@@ -447,7 +448,7 @@ fun HomeScreen(
                             model.start()
                         })
                         else -> StatusPill(
-                            state, mood, lastBattery, paired = paired, allowed = allowed,
+                            state, mood, lastBattery, paired = paired, keyLost = keyLost, allowed = allowed,
                             onAllow = host.onAllow, onSetUp = onSetUp ?: {}, onChangeOwner = onChangeOwner,
                             band = state.device?.bandBattery ?: band?.percent,
                             bandCharging = state.device?.bandCharging ?: (band?.charging == true),

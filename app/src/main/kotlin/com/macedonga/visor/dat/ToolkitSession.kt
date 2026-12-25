@@ -155,6 +155,7 @@ class ToolkitSession @Inject constructor(
      * the flow with `closed`.
      */
     fun speech(app: String, label: String): Flow<SpeechHeard> = channelFlow {
+        toolkit.allowSpeech()
         val session = acquire(app)
         var listening = false
         try {
@@ -167,7 +168,15 @@ class ToolkitSession @Inject constructor(
             launch { speeches.filter { it.first === session }.collect { send(SpeechHeard.Event(it.second)) } }
             // One recognition serves every app that listens: the first starts it, the last stops it.
             val first = opening.withLock { session.listeners++ == 0 }
-            if (first) session.locale = Dat.speechLocale(session.request(Dat.SPEECH, Dat.speechStart()).payload)
+            if (first) {
+                try {
+                    session.locale = Dat.speechLocale(session.request(Dat.SPEECH, Dat.speechStart()).payload)
+                } catch (e: KitException) {
+                    // An app that came meanwhile counts on this start.
+                    if (session.listeners > 1) session.deaf(e)
+                    throw e
+                }
+            }
             send(SpeechHeard.Language(session.locale))
             log.add("Toolkit: $label hears the Display's speech${session.locale?.let { " in $it" }.orEmpty()}")
             val why = session.ended.await()
@@ -175,6 +184,7 @@ class ToolkitSession @Inject constructor(
         } finally {
             withContext(NonCancellable) {
                 val last = opening.withLock { session.listeners > 0 && --session.listeners == 0 }
+                if (last) session.restart?.cancel()
                 if (!session.ended.isCompleted) {
                     if (last) runCatching { session.request(Dat.SPEECH, Dat.speechStop()) }
                     if (listening && last && owner.value == null) runCatching { session.request(Dat.DISPLAY, Dat.displayClear()) }
@@ -352,6 +362,13 @@ class ToolkitSession @Inject constructor(
 
         @Volatile
         var locale: String? = null
+
+        // The next utterance's start, on its way, and whether it was sent once.
+        @Volatile
+        var restart: Job? = null
+
+        @Volatile
+        private var restartSent = false
         val ended = CompletableDeferred<String>()
         private val started = CompletableDeferred<Dat.SessionStarted>()
         private val answers = ConcurrentHashMap<String, CompletableDeferred<Dat.Response>>()
@@ -453,12 +470,12 @@ class ToolkitSession @Inject constructor(
             when (e.capability) {
                 Dat.INPUT -> Dat.navigation(payload).forEach { navigations.tryEmit(it) }
                 Dat.SPEECH -> Dat.speech(payload)?.let { heard ->
+                    // An event after a start was sent says it took, whatever became of its answer.
+                    if (heard.done || restartSent) restart?.cancel()
                     // The toolkit app hears one utterance a start, as DAT's: while apps listen, Visor starts the next.
                     if (heard.done && listeners > 0) {
-                        scope.launch {
-                            delay(SPEECH_RESTART_MS)
-                            if (listeners > 0 && !ended.isCompleted) runCatching { request(Dat.SPEECH, Dat.speechStart()) }
-                        }
+                        restartSent = false
+                        restart = scope.launch { hearNext() }
                     }
                     speeches.tryEmit(this to heard)
                 }
@@ -474,6 +491,26 @@ class ToolkitSession @Inject constructor(
                     }
                 }
             }
+        }
+
+        private suspend fun hearNext() {
+            for (wait in SPEECH_RESTART_MS) {
+                delay(wait)
+                if (listeners == 0 || ended.isCompleted) return
+                restartSent = true
+                try {
+                    request(Dat.SPEECH, Dat.speechStart())
+                    return
+                } catch (e: KitException) {
+                    log.add("Toolkit: speech did not start again: ${e.message}")
+                    if (wait == SPEECH_RESTART_MS.last()) deaf(e)
+                }
+            }
+        }
+
+        /** Tells the apps that listen that speech did not start, which ends their streams. */
+        fun deaf(e: KitException) {
+            speeches.tryEmit(this to Dat.Speech(null, final = false, confidence = 0f, error = e.message, done = false))
         }
 
         private fun send7009(type: Int, payload: ByteArray) =
@@ -527,7 +564,8 @@ class ToolkitSession @Inject constructor(
         const val STOP_GRACE_MS = 500L
         const val REOPEN_MS = 3_000L
         const val REPEAT_MS = 30L
-        const val SPEECH_RESTART_MS = 300L
+        // The wait before the next utterance's start, and before each new try when one fails.
+        val SPEECH_RESTART_MS = listOf(300L, 1_000L, 3_000L)
 
         // VideoPlaybackEvent errors: 1 URL_INVALID, 2 ALREADY_PLAYING, 3 PLAYBACK_FAILED, 4 INVALID_DIMENSIONS.
         val VIDEO_ERRORS = mapOf(1 to "invalid_url", 2 to "playback_failed", 3 to "playback_failed", 4 to "invalid_dimensions")

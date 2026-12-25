@@ -78,6 +78,8 @@ suspend fun <T> withLinkDeadline(
 class GlassesSession(
     private val transport: Transport,
     private val trust: TrustExchange? = null,
+    // How many attempts in a row may end with our credential unanswered before that counts as the glasses' answer.
+    private val trustRetries: Int = 0,
 ) {
 
     // An unlimited channel rather than a SharedFlow.
@@ -98,6 +100,8 @@ class GlassesSession(
     // The AirShield the glasses spoke last, so a reconnect opens in it at once.
     @Volatile
     private var legacy = false
+
+    private var trustsUnanswered = 0
 
     private var supervisor: Job? = null
     private var secureLink: SecureLink? = null
@@ -228,6 +232,11 @@ class GlassesSession(
                     if (exchange != null) {
                         publish(LinkStateChanged(LinkState.TRUST))
                         val result = exchange.run(mux, checkNotNull(link.binding))
+                        if (result.unanswered && trustsUnanswered < trustRetries) {
+                            trustsUnanswered++
+                            error("the glasses did not answer our credential in time, trying again")
+                        }
+                        if (result.txOk) trustsUnanswered = 0
                         trustResult = result
                         if (!result.complete) {
                             // Not fatal here, because the glasses decide and they answer the next

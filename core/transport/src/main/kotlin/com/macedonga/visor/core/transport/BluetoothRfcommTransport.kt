@@ -27,6 +27,10 @@ class BluetoothRfcommTransport(
     @Volatile
     private var socket: BluetoothSocket? = null
 
+    // The socket of a connect under way: closing it is what ends the wait.
+    @Volatile
+    private var opening: BluetoothSocket? = null
+
     @Volatile
     private var stream: SduStream? = null
 
@@ -41,32 +45,31 @@ class BluetoothRfcommTransport(
             // Never leave the last socket open.
             shutSocket()
             val device = resolve()
-            val opening = try {
+            val made = try {
                 device.createRfcommSocketToServiceRecord(META_RFCOMM_SERVICE_UUID)
             } catch (error: SecurityException) {
                 throw permissionRefused(error)
             }
             // Discovery and a connect attempt compete for the radio, and discovery wins.
             runCatching { adapter().cancelDiscovery() }
+            opening = made
             try {
-                opening.connect()
+                // A close before this line found no socket to end; one after it does.
+                if (closes.get() == before) made.connectWithin(CONNECT_MS)
             } catch (error: SecurityException) {
-                runCatching { opening.close() }
+                runCatching { made.close() }
                 throw permissionRefused(error)
             } catch (error: IOException) {
-                runCatching { opening.close() }
-                throw TransportConnectException(
-                    ConnectFailure.NO_ANSWER,
-                    "the glasses did not answer",
-                    error,
-                )
+                if (closes.get() == before) throw TransportConnectException(ConnectFailure.NO_ANSWER, "the glasses did not answer", error)
+            } finally {
+                opening = null
             }
             if (closes.get() != before) {
-                runCatching { opening.close() }
+                runCatching { made.close() }
                 throw TransportClosedException("the link was closed while it was opening")
             }
-            socket = opening
-            stream = SduStream(opening.inputStream, opening.outputStream, wireLog)
+            socket = made
+            stream = SduStream(made.inputStream, made.outputStream, wireLog)
         }
     }
 
@@ -82,6 +85,7 @@ class BluetoothRfcommTransport(
 
     override fun close() {
         closes.incrementAndGet()
+        opening?.let { runCatching { it.close() } }
         shutSocket()
     }
 
@@ -146,4 +150,9 @@ class BluetoothRfcommTransport(
         "Visor is not allowed to use Bluetooth yet",
         cause,
     )
+
+    private companion object {
+        // Glasses out of reach fail on their own after the 5 s page; this ends a connect that hangs further on.
+        const val CONNECT_MS = 15_000L
+    }
 }

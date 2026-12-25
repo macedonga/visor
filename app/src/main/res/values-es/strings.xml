@@ -20,6 +20,7 @@
     <string name="mood_low_battery">Batería baja</string>
     <string name="home_allow_bluetooth">Permitir Bluetooth</string>
     <string name="home_set_up">Configurar gafas</string>
+    <string name="home_key_lost">Clave perdida, configúralas de nuevo</string>
     <string name="home_key_refused_meta_ai">Puede que las tenga la app Meta AI</string>
     <string name="key_refused_meta_ai_title">Puede que la app Meta AI las haya recuperado</string>
     <string name="key_refused_meta_ai_text">Desinstálala primero o volverá a quedárselas.</string>

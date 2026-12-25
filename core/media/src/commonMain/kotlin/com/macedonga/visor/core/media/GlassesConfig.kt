@@ -196,6 +196,7 @@ class GlassesConfig(
             // A param left out of the table runs on the firmware's default.
             val values = s.values - unset + changes
             _state.update { it.copy(busy = ConfigBusy.SENDING, note = null) }
+            val startedAt = currentTimeMillis()
             val why = runCatching {
                 val (name, zip) = tables(values)
                 val sent = CompletableDeferred<String?>()
@@ -206,6 +207,8 @@ class GlassesConfig(
                 if (s.baseline == null) {
                     file(BASELINE).put(valuesJson(s.values))
                 }
+                // First: a report that comes in between must not put its own values back.
+                file(LAST_WRITE).put(startedAt.toString())
                 file(VALUES).put(valuesJson(values))
                 _state.update { it.copy(values = values, baseline = it.baseline ?: s.values, busy = null, note = ConfigNote(done)) }
             } else {
@@ -231,14 +234,18 @@ class GlassesConfig(
                     bytes("mobileconfig/params_names_v4_u0.txt")?.let { m to it }
                 } ?: return
                 val values = bytes("mobileconfig/current_mc_values.json")
-                values?.let {
-                    file(VALUES).putBytes(it)
-                    file(REPORTED).putBytes(it)
+                val stamp = (bytes("mobileconfig/current_timestamp.txt") ?: bytes(DUMPED_TIMESTAMP))?.decodeToString()?.trim()
+                if (values != null) {
+                    // One made before the last write and brought over after it would undo that write, here and with the next.
+                    if (!beforeLastWrite(stamp)) file(VALUES).putBytes(values)
+                    file(REPORTED).putBytes(values)
+                } else {
+                    file(LAST_WRITE).delete()
                 }
                 file(MAP).putBytes(map)
                 file(NAMES).putBytes(names)
                 bytes("mobileconfig/session_info.json")?.let { file(SESSION).putBytes(it) }
-                bytes("mobileconfig/current_timestamp.txt")?.let { file(TIMESTAMP).put(it.decodeToString().trim()) }
+                stamp?.let { file(TIMESTAMP).put(it) }
                 boot = bytes("settingsservice/boot_session_id")?.let { it.decodeToString().trim() } ?: boot
                 values == null
             }
@@ -251,6 +258,15 @@ class GlassesConfig(
         } finally {
             waiting?.complete(found)
         }
+    }
+
+    // Whether a report is from before the last write. [stamp] is when the glasses last took a table, in their local
+    // clock; a report without one counts as new.
+    private fun beforeLastWrite(stamp: String?): Boolean {
+        val clock = ArchiveClock(STAMP, currentTimeMillis(), local = true)
+        val taken = stamp?.let { runCatching { clock.parse(it) }.getOrNull() } ?: return false
+        val wrote = file(LAST_WRITE).takeIf { it.isFileOnDisk() }?.text()?.trim()?.toLongOrNull() ?: return false
+        return taken < wrote
     }
 
     private fun load() {
@@ -398,12 +414,16 @@ class GlassesConfig(
         const val REPORTED = "reported.json"
         const val TIMESTAMP = "current_timestamp.txt"
         const val LAST_STAMP = "last_stamp.txt"
+        // When Visor began the last write the glasses took.
+        const val LAST_WRITE = "last_write.txt"
         const val NO_PAIR = "none"
+        // Where a full report has it.
+        const val DUMPED_TIMESTAMP = "dumpstate/FS/data/misc/mobileconfig/current_timestamp.txt"
         // The parts of a bug report the configuration is read from.
         val PARTS = setOf(
             "mobileconfig/maps/current/merged_params_map_v4_u0.txt", "mobileconfig/maps/current/merged_params_names_v4_u0.txt",
             "mobileconfig/params_map_v4_u0.txt", "mobileconfig/params_names_v4_u0.txt", "mobileconfig/current_mc_values.json",
-            "mobileconfig/session_info.json", "mobileconfig/current_timestamp.txt", "settingsservice/boot_session_id",
+            "mobileconfig/session_info.json", "mobileconfig/current_timestamp.txt", DUMPED_TIMESTAMP, "settingsservice/boot_session_id",
         )
         const val BUG_REPORTER = 7006
         const val NOT_SERVED = 0xC001
@@ -559,8 +579,8 @@ internal expect fun zipEntries(file: DiskFile, paths: Set<String>): Map<String, 
 /** A zip of [entries] in order, each a folder when it has no bytes. */
 internal expect fun zipOf(entries: List<Pair<String, ByteArray?>>): ByteArray
 
-/** Dates written as [pattern] in the phone's own zone when it runs ahead of UTC at [now], in UTC otherwise. */
-internal expect class ArchiveClock(pattern: String, now: Long) {
+/** Dates written as [pattern] in the phone's own zone when it runs ahead of UTC at [now] or with [local], in UTC otherwise. */
+internal expect class ArchiveClock(pattern: String, now: Long, local: Boolean = false) {
     fun format(at: Long): String
     fun parse(text: String): Long?
 }

@@ -146,6 +146,7 @@ fun StatusPill(
     remembered: LastBattery?,
     modifier: Modifier = Modifier,
     paired: Boolean? = null,
+    keyLost: Boolean = false,
     allowed: Boolean = true,
     onAllow: () -> Unit = {},
     onSetUp: () -> Unit = {},
@@ -159,6 +160,7 @@ fun StatusPill(
 ) {
     when {
         !allowed -> return ActionPill(stringResource(Res.string.home_allow_bluetooth), onAllow, modifier)
+        paired == false && keyLost -> return RefusedCapsule(stringResource(Res.string.home_key_lost), onSetUp, modifier)
         paired == false -> return ActionPill(stringResource(Res.string.home_set_up), onSetUp, modifier)
         // Nearby and refusing the key would otherwise look asleep, with nothing to do about it.
         state.diagnosis == Diagnosis.EVICTED && state.link != LinkState.READY ->
@@ -634,7 +636,7 @@ private fun RefusedPill(metaAi: Boolean, onRemoveMetaAi: () -> Unit, onChangeOwn
     }
 }
 
-/** The status capsule for a refused key: the error dot, what is wrong, and a tap to the fix. */
+/** The status capsule for a key that is refused or lost: the error dot, what is wrong, and a tap to the fix. */
 @Composable
 private fun RefusedCapsule(text: String, onClick: () -> Unit, modifier: Modifier) {
     Row(

@@ -65,6 +65,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -165,6 +168,7 @@ class GlassesService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel(this)
         running = true
+        _holding.value = true
         if (intent?.action == ACTION_STOP_LIVE) {
             live.stop()
             return START_STICKY
@@ -282,6 +286,7 @@ class GlassesService : Service() {
         if (watchingBluetooth) runCatching { unregisterReceiver(bluetoothBack) }
         keeper.release()
         scope.cancel()
+        _holding.value = false
         super.onDestroy()
     }
 
@@ -442,6 +447,11 @@ class GlassesService : Service() {
 
         @Volatile
         private var running = false
+
+        private val _holding = MutableStateFlow(false)
+
+        /** True until the service has let go of the glasses whole: the session, and then the LE link under it. */
+        val holding: StateFlow<Boolean> = _holding.asStateFlow()
 
         /** With Visor in front: let the running service hear in the background too. */
         fun hearInBackground(context: Context) {

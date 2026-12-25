@@ -60,9 +60,9 @@ class PhoneSharing @Inject constructor(
 
     fun start(owner: CoroutineScope) {
         owner.launch {
-            glasses.get().state.map { it.link == LinkState.READY }.distinctUntilChanged().collect { ready ->
-                // Only the Display's sharing is used; other glasses keep their own.
-                if (!ready || !isDisplayBuild(glasses.get().state.value.info?.build)) return@collect
+            // Only the Display's sharing is used; other glasses keep their own. Which model it is can come after READY.
+            glasses.get().state.map { it.link == LinkState.READY && isDisplayBuild(it.info?.build) }.distinctUntilChanged().collect { ready ->
+                if (!ready) return@collect
                 if (this@PhoneSharing !in airship.extras) airship.extras.add(0, this@PhoneSharing)
                 glasses.get().submit { it.sendOnService(SVC, MT_ENUMERATE_REQUEST, ByteArray(0)) }
             }

@@ -20,6 +20,7 @@
     <string name="mood_low_battery">Batterie faible</string>
     <string name="home_allow_bluetooth">Autoriser le Bluetooth</string>
     <string name="home_set_up">Configurer les lunettes</string>
+    <string name="home_key_lost">Clé perdue, configurez-les à nouveau</string>
     <string name="home_key_refused_meta_ai">L\'application Meta AI les utilise peut-être</string>
     <string name="key_refused_meta_ai_title">L\'application Meta AI a peut-être repris les lunettes</string>
     <string name="key_refused_meta_ai_text">Désinstallez-la d\'abord, sinon elle les reprendra.</string>
