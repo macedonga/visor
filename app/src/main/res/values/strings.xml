@@ -396,6 +396,10 @@
     <string name="meta_ai_action" translatable="false">%1$s · %2$s</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · did not work</string>
     <string name="meta_ai_action_unsure">%1$s · %2$s · not confirmed</string>
+    <string name="meta_ai_action_running">%1$s · %2$s · still running</string>
+    <string name="meta_ai_action_stopped">%1$s · %2$s · stopped</string>
+    <string name="meta_ai_action_done">%1$s · %2$s · done</string>
+    <string name="meta_ai_tasks">Task results</string>
     <string name="meta_ai_pause">Pause</string>
     <string name="meta_ai_resume">Resume</string>
     <string name="meta_ai_next">Next track</string>

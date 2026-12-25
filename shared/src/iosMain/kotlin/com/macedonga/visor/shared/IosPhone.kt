@@ -374,6 +374,7 @@ class IosPhone(appVersion: String) : Phone {
 
     override fun disconnect() {
         stoppedByUser = true
+        heyMeta.assistant.stopErrands()
         scope.launch { connection.stop() }
     }
 

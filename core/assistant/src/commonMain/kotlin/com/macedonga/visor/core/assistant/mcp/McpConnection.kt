@@ -4,12 +4,15 @@ package com.macedonga.visor.core.assistant.mcp
 
 import com.macedonga.visor.core.assistant.JSONArray
 import com.macedonga.visor.core.assistant.JSONObject
+import com.macedonga.visor.core.assistant.synchronized
 import com.macedonga.visor.core.protocol.currentTimeMillis
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.decrementAndFetch
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.io.encoding.Base64
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
@@ -51,6 +54,8 @@ internal class McpConnection(
     private val hint: Transport,
     private val http: Web,
     private val stream: Web,
+    // For requests that may take minutes to answer; each has its own limit.
+    private val slow: Web,
     private val auth: Authorizer,
     private val scope: CoroutineScope,
     private val version: String,
@@ -70,12 +75,27 @@ internal class McpConnection(
         private set
 
     @Volatile
-    var lastUsed = now()
-        private set
+    private var lastUsed = now()
+    private val open = AtomicLong(0)
+
+    // Dropped after one request's failure while others may still wait on them: closed once nothing is asked.
+    private val dropped = ArrayList<RpcTransport>()
+
+    /** Since when nothing was asked of it; now while an answer is still to come. */
+    val idleSince: Long get() = if (open.load() > 0) now() else lastUsed
 
     /** [once]: a request that changes something, which is not sent again when it may have arrived. */
     suspend fun request(method: String, params: JSONObject?, timeoutMs: Long, once: Boolean = false): JSONObject {
-        lastUsed = now()
+        open.incrementAndFetch()
+        try {
+            return requested(method, params, timeoutMs, once)
+        } finally {
+            lastUsed = now()
+            if (open.decrementAndFetch() == 0L) closeDropped()
+        }
+    }
+
+    private suspend fun requested(method: String, params: JSONObject?, timeoutMs: Long, once: Boolean): JSONObject {
         var retried = false
         while (true) {
             var used: RpcTransport? = null
@@ -129,7 +149,10 @@ internal class McpConnection(
         closed = true
         transport?.close()
         transport = null
+        closeDropped()
     }
+
+    private fun closeDropped() = synchronized(dropped) { dropped.toList().also { dropped.clear() } }.forEach { it.close() }
 
     private suspend fun connected(): Pair<RpcTransport, Boolean> = lock.withLock {
         transport?.takeIf { it.alive }?.let { return@withLock it to false }
@@ -146,7 +169,7 @@ internal class McpConnection(
     private fun drop(t: RpcTransport?) {
         t ?: return
         if (transport === t) transport = null
-        t.close()
+        if (open.load() > 1) synchronized(dropped) { dropped += t } else t.close()
     }
 
     /** The transport this server speaks: the learned one first, then the other when the first is plainly wrong. */
@@ -155,7 +178,7 @@ internal class McpConnection(
         val order = if (sseFirst) listOf(Transport.SSE, Transport.STREAMABLE) else listOf(Transport.STREAMABLE, Transport.SSE)
         var first: McpException? = null
         for (kind in order) {
-            val t: RpcTransport = if (kind == Transport.SSE) LegacySse(url, http, stream, { auth.headers() }, ::inbound, scope) else StreamableHttp(url, http, { auth.headers() }, ::inbound)
+            val t: RpcTransport = if (kind == Transport.SSE) LegacySse(url, http, stream, { auth.headers() }, ::inbound, scope) else StreamableHttp(url, http, slow, { auth.headers() }, ::inbound)
             try {
                 if (t is LegacySse) t.open()
                 initialize(t)
@@ -193,14 +216,21 @@ internal class McpConnection(
         val response = try {
             withTimeout(timeoutMs) { t.request(id, rpcMessage(method, params, id)) }
         } catch (late: TimeoutCancellationException) {
-            // Tell the server to stop working on it; nothing waits for that.
-            scope.launch { runCatching { t.send(rpcMessage("notifications/cancelled", JSONObject().put("requestId", id).put("reason", "timed out"))) } }
+            tellStop(t, id, "timed out")
             throw McpException(McpException.Kind.TIMEOUT, "no answer to $method in ${timeoutMs / 1000} s")
+        } catch (stopped: CancellationException) {
+            if (method == "tools/call") tellStop(t, id, "no longer wanted")
+            throw stopped
         }
         response.optJSONObject("error")?.let { e ->
             throw McpException(McpException.Kind.ERROR, e.str("message").ifEmpty { "error ${e.optInt("code")}" })
         }
         return response.optJSONObject("result") ?: JSONObject()
+    }
+
+    /** Tells the server to stop working on request [id]; nothing waits for that. */
+    private fun tellStop(t: RpcTransport, id: Long, why: String) {
+        scope.launch { runCatching { t.send(rpcMessage("notifications/cancelled", JSONObject().put("requestId", id).put("reason", why))) } }
     }
 
     /** The server's own requests: a ping is answered, anything else this client never offered is refused. */

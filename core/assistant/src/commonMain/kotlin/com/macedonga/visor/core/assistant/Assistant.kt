@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -51,9 +52,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -664,6 +667,11 @@ class Assistant(
 
     init {
         brain.toModelPicture = modelJpeg
+        brain.errands.note = ::say
+        brain.errands.talking = combine(_phase, liveAi.phase) { now, live ->
+            now == AssistantPhase.THINKING || now == AssistantPhase.SPEAKING || live != LiveAiPhase.OFF
+        }.stateIn(scope, SharingStarted.Eagerly, false)
+        scope.launch { store.config.map { it.enabled }.distinctUntilChanged().drop(1).collect { if (!it) stopErrands() } }
         scope.launch {
             combine(
                 connection.state.map { it.link == LinkState.READY }.distinctUntilChanged(),
@@ -1739,12 +1747,12 @@ class Assistant(
                 brain.answer(withoutCustomWake(transcript), spoken(l), pastOf(turn, image == null), image, note, glasses = glasses,
                     canEnd = interaction !in l.partnerTurns, capturePhoto = capturePhoto, cameraAction = cameraForTurn,
                     audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase, did = did,
-                    quiet = mayBeQuiet && store.config.value.quietAfterActions, conversation = diary.turn(turn)?.conversation, say = aloud?.let { it::say })
+                    quiet = mayBeQuiet && store.config.value.quietAfterActions, conversation = diary.turn(turn)?.conversation, budgetMs = left, say = aloud?.let { it::say })
             }
         } catch (error: Exception) {
             if (aloud?.begun == true) aloud.stopped(error, did) else {
-                // A model with nothing to say after its tools did what was asked is no failure.
-                if (error !is NothingSaid || !did.worked) problem = error.why() + lanHint(error)
+                // A model with nothing to say after its tools did what was asked, or while one goes on, is no failure.
+                if (error !is NothingSaid || !did.worked && !did.running) problem = error.why() + lanHint(error)
                 Reply(fallback(spoken(l), error, did), did.remembered, did.actions)
             }
         }
@@ -1875,7 +1883,7 @@ class Assistant(
                 throw error
             }
             if (aloud?.begun == true) aloud.stopped(error, did) else {
-                if (error !is NothingSaid || !did.worked) problem = error.why() + lanHint(error)
+                if (error !is NothingSaid || !did.worked && !did.running) problem = error.why() + lanHint(error)
                 Reply(fallback(spoken(l), error, did), did.remembered, did.actions)
             }
         }
@@ -2761,6 +2769,9 @@ class Assistant(
         return if (!store.config.value.hasModel) none else excuse(language, error) ?: sorry
     }
 
+    /** Visor is being turned off: what tools still do for earlier questions is stopped. */
+    fun stopErrands() = brain.errands.stopAll()
+
     /** Ask the model from the phone, without the glasses or the diary. */
     suspend fun ask(question: String): String = brain.answer(question, locale).text
 
@@ -2824,14 +2835,14 @@ class Assistant(
                 brain.answer(
                     turn.question, if (phone) phoneLocale() else locale, pastOf(id, image == null), image,
                     if (turn.source == TurnSource.LIVE_AI) liveAiNote() else "", if (phone) Audience.PHONE else Audience.GLASSES,
-                    audio = audio, did = did,
+                    audio = audio, did = did, budgetMs = PHONE_BUDGET_MS,
                 )
             }
             diary.update(id) { it.copy(answer = reply.text, problem = "", remembered = reply.remembered, actions = reply.actions, modelMs = currentTimeMillis() - started) }
         } catch (error: Exception) {
             val why = if (error is TimeoutCancellationException) "no answer in ${PHONE_BUDGET_MS / 1000} s" else error.why() + lanHint(error)
             say("The model did not answer in the app: $why")
-            val done = error is NothingSaid && did.worked
+            val done = error is NothingSaid && (did.worked || did.running)
             diary.update(id) {
                 it.copy(
                     answer = if (done) fallback(if (phone) phoneLocale() else locale, error, did) else "", problem = if (done) "" else why,

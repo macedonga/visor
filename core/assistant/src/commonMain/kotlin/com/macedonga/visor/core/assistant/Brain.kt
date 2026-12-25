@@ -7,7 +7,8 @@ import com.macedonga.visor.core.assistant.mcp.ToolAction
 import com.macedonga.visor.core.assistant.mcp.ToolResult
 import com.macedonga.visor.core.assistant.mcp.ToolServers
 import com.macedonga.visor.core.assistant.mcp.Toolbox
-import com.macedonga.visor.core.assistant.mcp.action
+import com.macedonga.visor.core.assistant.mcp.line
+import com.macedonga.visor.core.assistant.mcp.looksUp
 import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.assistant.muse.MuseCommands
 import com.macedonga.visor.core.assistant.muse.MuseSession
@@ -40,7 +41,7 @@ private fun Exchange.asked(): String = question.ifBlank { "(spoken question)" } 
 /** The answer as the model reads it later: with Visor's note of what the tools did, so words alone never pass for an action. */
 private fun Exchange.told(): String = if (actions.isEmpty()) answer else {
     val did = actions.joinToString("; ") {
-        "${it.server.ifEmpty { "Phone" }} · ${it.what}, " + if (it.ok) "done" else if (it.cut) "started, not confirmed" else "failed"
+        "${it.server.ifEmpty { "Phone" }} · ${it.what}, ${it.outcome()}"
     }
     "$answer [Visor: $did${if (heard) "" else ". The wearer got no answer"}]".trim()
 }
@@ -75,6 +76,9 @@ internal class NothingSaid : IllegalStateException("the model gave an empty answ
 
 /** What the tools did for one question. Who asks holds it, so it outlives an answer that fails or comes too late. */
 class Deeds {
+    // Muse may run several commands at once.
+    private val lock = Any()
+
     @Volatile
     var remembered: List<String> = emptyList()
         private set
@@ -87,20 +91,24 @@ class Deeds {
     val worked: Boolean get() = (remembered.isNotEmpty() || actions.isNotEmpty()) && actions.all { it.ok }
 
     internal fun keep(fact: String) {
-        remembered = remembered + fact
+        synchronized(lock) { remembered = remembered + fact }
     }
 
     internal fun add(action: ToolAction) {
-        actions = actions + action
+        synchronized(lock) { actions = actions + action }
     }
 
-    /** [run] as [action]: listed as cut off from its start, in case it never says how it went, then as it went. */
-    internal suspend fun during(action: ToolAction, run: suspend () -> Pair<ToolResult, ToolAction?>): ToolResult {
-        val begun = action.copy(ok = false, cut = true)
-        add(begun)
-        val (result, went) = run()
-        actions = actions.mapNotNull { if (it === begun) went else it }
-        return result
+    /** Something goes on after the answer. */
+    val running: Boolean get() = actions.any { it.running }
+
+    /** The errand [action] as it stands now, listed once. */
+    internal fun put(action: ToolAction) = synchronized(lock) {
+        actions = if (actions.any { it.errand == action.errand }) actions.map { if (it.errand == action.errand) action else it } else actions + action
+    }
+
+    /** The errand [id] is over: an action like any other, or none. */
+    internal fun settle(id: String, action: ToolAction?) = synchronized(lock) {
+        actions = actions.mapNotNull { if (it.errand == id) action else it }
     }
 }
 
@@ -123,7 +131,8 @@ private class Prompt(val lasting: String, val now: String = "") {
 /**
  * What one answer may use and what it did with it; [photo] is the glasses' JPEG that came with the question, [canEnd]
  * whether the model may end the conversation, [quiet] whether an action that worked may go without words, [conversation]
- * the diary's one it may leave for another.
+ * the diary's one it may leave for another. [until] is when the answer has to be there, on [Turn.clock]; [live]: the
+ * tools are those of a whole Live AI session.
  */
 private class Turn(
     val box: Toolbox, var photo: ByteArray? = null, val glasses: GlassesToolbox? = null, val canEnd: Boolean = false,
@@ -134,11 +143,32 @@ private class Turn(
     val did: Deeds = Deeds(),
     val quiet: Boolean = false,
     val conversation: String? = null,
+    val question: String = "",
+    val locale: Locale,
+    val until: Long? = null,
+    val live: Boolean = false,
     /** What is said of the answer while it is written; null when it is said once whole. */
     val draft: Draft? = null,
 ) {
     // The model may search the web, so its words may hold sources.
     var searching = false
+
+    // How long the model takes for a step, measured from what it was last handed.
+    private var handed = clock()
+    private var pace = 0L
+
+    fun hand() {
+        handed = clock()
+    }
+
+    fun took() {
+        pace = maxOf(pace, clock() - handed)
+    }
+
+    /** How long the answer can wait for a tool, with time left for the model to say its words. */
+    fun patience(): Long = if (until == null) LIVE_WAIT_MS
+    else (until - clock() - (pace * 3 / 2).coerceIn(MIN_WORDS_MS, MAX_WORDS_MS)).coerceIn(MIN_WAIT_MS, MAX_WAIT_MS)
+
     // Apps' tools by the name the model sees, which [Brain.specs] gives them.
     val appNames = HashMap<String, AppTool>()
     var ends = false
@@ -161,6 +191,18 @@ private class Turn(
         text.isNotBlank() || !toolsRan -> text
         aside.isNotBlank() || (ends && did.actions.isEmpty()) -> aside
         else -> null
+    }
+
+    companion object {
+        // Silence in a conversation is long sooner than after a question.
+        const val LIVE_WAIT_MS = 10_000L
+        const val MIN_WAIT_MS = 1_000L
+        // Under the 40 s a command of Muse's may take.
+        const val MAX_WAIT_MS = 25_000L
+        const val MIN_WORDS_MS = 3_000L
+        const val MAX_WORDS_MS = 7_000L
+
+        fun clock(): Long = monoNanos() / 1_000_000
     }
 }
 
@@ -209,7 +251,10 @@ class Brain(
     private val chatGpt: ChatGptAccount, private val muse: MuseAccount, handset: Handset?,
     /** What the model is told about the wearer's computers while none can be asked; empty while one can. */
     private val computers: () -> String = { "" },
+    errandNotices: ErrandNotices,
 ) {
+    internal val errands = Errands(diary, errandNotices, ::phrase)
+
     // Only the tools of what the phone gives.
     private val phoneTools = phone?.let(::PhoneTools)
     private val handsetTools = handset?.let { HandsetTools(it, { store.config.value.withheld }) { messaging } }
@@ -234,7 +279,8 @@ class Brain(
     /**
      * The answer to [question] (or [audio], a WAV recording of it) after [past], with [image] (a JPEG) when the glasses
      * sent one; [canEnd] offers the end_conversation tool, [quiet] lets an action that worked end without words, and
-     * [conversation], the one the question is in, offers the tools for a new or an earlier one.
+     * [conversation], the one the question is in, offers the tools for a new or an earlier one. The answer has to be there
+     * within [budgetMs]: a tool that takes longer goes on after it.
      * Should a model refuse [audio], [fallbackQuestion] answers instead and the model is marked as unable to take audio.
      * [say] gets the answer piece by piece while it is written, once it is sure to be the answer, and tells whether more
      * is wanted; with it goes whether the model heard [audio]. The reply still has all of the answer.
@@ -257,14 +303,16 @@ class Brain(
         did: Deeds = Deeds(),
         quiet: Boolean = false,
         conversation: String? = null,
+        budgetMs: Long? = null,
         say: ((piece: String, heardAudio: Boolean) -> Boolean)? = null,
     ): Reply = withContext(Dispatchers.IO) {
+        val until = budgetMs?.let { Turn.clock() + it }
         // With the camera off only a stop goes without the model; the model answers the rest, its camera tools withheld.
         val keyword = if (audio == null && cameraAction != null && audience == Audience.GLASSES) {
             cameraKeyword(question, locale)?.takeIf { it in cameraTools(config()) }
         } else null
         if (keyword != null) {
-            val turn = Turn(Toolbox(emptyList(), ""), cameraAction = cameraAction, did = did)
+            val turn = Turn(Toolbox(emptyList(), ""), cameraAction = cameraAction, did = did, locale = locale)
             val result = runTool(keyword.tool, JSONObject(), turn)
             val text = when {
                 !result.isError -> ""
@@ -286,7 +334,8 @@ class Brain(
         }
         var usedAudio = false
         val draft = say?.let { Draft { piece -> it(piece, usedAudio) } }
-        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience, did, quiet && c.provider != Provider.MUSE, conversation, draft)
+        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience, did, quiet && c.provider != Provider.MUSE, conversation,
+            question.ifBlank { fallbackQuestion }, locale, until, draft = draft)
         val lasting = (if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
             (if (audience == Audience.GLASSES) " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." else "") +
             memoryPrompt() +
@@ -298,8 +347,11 @@ class Brain(
             (if (c.lowVision) LOW_VISION else "") +
             if (c.instructions.isNotBlank()) " " + c.instructions else ""
         val clock = if (c.provider == Provider.MUSE) "" else clockPrompt()
+        // Muse gets no notes of what the tools did.
+        val told = if (c.provider == Provider.MUSE) emptySet() else past.takeLast(MAX_EXCHANGES).flatMap { e -> e.actions.map { it.errand } }.toSet()
+        val news = errands.news(told)
         fun systemFor(withAudio: Boolean) = Prompt(
-            lasting, clock + (if (withAudio) audioPrompt() else "") + if (note.isNotBlank()) " $note" else "",
+            lasting, clock + news + (if (withAudio) audioPrompt() else "") + if (note.isNotBlank()) " $note" else "",
         )
         var recent = past.takeLast(MAX_EXCHANGES)
         // Text read out word for word is long.
@@ -309,6 +361,7 @@ class Brain(
         usedAudio = sentAudio != null
         val prompt = if (usedAudio) question.ifBlank { AUDIO_TURN_TEXT } else question.ifBlank { fallbackQuestion }
         check(usedAudio || prompt.isNotBlank()) { "no question was heard" }
+        turn.hand()
         suspend fun askOnce(sys: Prompt, q: String, wav: ByteArray?, withSearch: Boolean): String = try {
             ask(c, sys, recent, q, image, wav, tokens, withSearch, turn)
         } catch (error: IllegalStateException) {
@@ -403,7 +456,7 @@ class Brain(
         }
         val apps = appTools.tools()
         val described = glasses?.described()
-        val seed = Turn(box, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps)
+        val seed = Turn(box, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps, locale = locale, live = true)
         val allSpecs = specs(c, seed)
         val system = SYSTEM_PROMPT +
             " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." +
@@ -413,7 +466,7 @@ class Brain(
             (if ((hasCamera || capturePhoto != null) && box.tools.isNotEmpty()) PHOTO_PROMPT else "") +
             (if (c.lowVision) LOW_VISION else "") +
             (if (c.instructions.isNotBlank()) " " + c.instructions else "") +
-            clockPrompt() +
+            clockPrompt() + errands.news(emptySet()) +
             if (note.isNotBlank()) " $note" else ""
         val openAi = JSONArray()
         val gemini = JSONArray()
@@ -427,7 +480,7 @@ class Brain(
         LiveToolset(system, openAi, gemini) { rawName, input, latestFrame ->
             withContext(Dispatchers.IO) {
                 val name = rawName.removePrefix("$NAMESPACE.").removePrefix("${NAMESPACE}__")
-                val turn = Turn(box, photo = latestFrame, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps)
+                val turn = Turn(box, photo = latestFrame, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps, locale = locale, live = true)
                 turn.appNames.putAll(seed.appNames)
                 val out = runTool(name, input, turn)
                 LiveToolOutcome(out, if (name == PHOTO_TOOL && !out.isError) turn.photo else null, turn.did.remembered, turn.did.actions)
@@ -550,7 +603,9 @@ class Brain(
     private suspend fun runTool(name: String, input: JSONObject, turn: Turn): ToolResult {
         turn.toolsRan = true
         if (name !in ASIDES) turn.aside = ""
+        turn.took()
         val out = perform(name, input, turn)
+        turn.hand()
         if (out.isError) turn.failed = true
         if (out.pictures.isEmpty() || name == PHOTO_TOOL) return out
         // A failure goes back as words alone.
@@ -613,6 +668,8 @@ class Brain(
         if (name == "forget") {
             return if (diary.forget(input.optString("id")) != null) ToolResult("forgotten", false) else ToolResult("no such fact", true)
         }
+        // Also when the last one ended since the model was offered it.
+        if (name == ERRANDS_TOOL && name !in turn.appNames) return errands.ask(input.optString("id").trim())
         val onPhone = try {
             phoneTools?.run(name, input) ?: handsetTools?.run(name, input)
         } catch (cancel: CancellationException) {
@@ -630,13 +687,23 @@ class Brain(
         val glasses = turn.glasses
         if (glasses != null) glasses.tools.find { it.short == name }?.let { return glasses.call(it.full, input) }
         turn.box.find(name)?.let { tool ->
-            val action = tool.action(input, false) ?: return hub.call(tool, input, turn.photo).first
-            return turn.did.during(action) { hub.call(tool, input, turn.photo) }
+            val photo = turn.photo
+            val same = written(input)
+            val key = "${tool.server.id}/${tool.tool.name} $same" + if (PHOTO_BASE64 in same) photo.contentHashCode() else ""
+            val call = ErrandCall(key, tool.line(input), tool.looksUp, turn.question, turn.locale) { hub.call(tool, input, photo) }
+            return errands.run(call, turn.patience(), turn.did)
         }
+        // An app has 15 seconds to answer, which may be more than the wearer's answer can wait.
         val app = turn.appNames[name] ?: return ToolResult("unknown tool", true)
         val action = ToolAction(app.app, app.name, false)
-        return turn.did.during(action) { app.run(input).let { it to action.copy(ok = !it.isError) } }
+        val call = ErrandCall("${app.app}//${app.name} ${written(input)}", action, false, turn.question, turn.locale) {
+            app.run(input).let { it to action.copy(ok = !it.isError, cut = it.unsure) }
+        }
+        return errands.run(call, turn.patience(), turn.did)
     }
+
+    /** A Live AI session keeps the tools it began with, so there it is offered wherever an errand can start. */
+    private fun offersErrands(turn: Turn) = errands.anyRunning || turn.live && (turn.box.tools.isNotEmpty() || turn.apps.isNotEmpty())
 
     /** The wearer's recent conversations to choose from, or with an [id] of theirs that one, where the question then goes. */
     private fun goBack(id: String, turn: Turn, now: String): ToolResult {
@@ -681,6 +748,7 @@ class Brain(
             add(Triple(CONTINUE_TOOL, CONTINUE_HELP, optional("id", "string", "The conversation's id, from the list.")))
         }
         if (turn.quiet) add(Triple(QUIET_TOOL, QUIET_HELP, NO_INPUT))
+        if (offersErrands(turn)) add(Triple(ERRANDS_TOOL, ERRANDS_HELP, optional("id", "string", "The task to stop. Leave it out to only ask how they go.")))
         if (turn.capturePhoto != null) add(Triple(PHOTO_TOOL, PHOTO_HELP, NO_INPUT))
         if (turn.cameraAction != null) cameraTools(c).forEach { add(Triple(it.tool, it.help, NO_INPUT)) }
         phoneTools?.tools?.let(::addAll)
@@ -1406,7 +1474,7 @@ class Brain(
         const val THINKING_TOKENS = 4_000
         const val PHONE_TOKENS = 900
         const val NO_PROMISES = "Never answer that you will check or look something up: use the tool at once, then give what it " +
-            "found, or say that you cannot find it. "
+            "found, or say that you cannot find it. Only when a tool answers that it goes on by itself, say that instead. "
         const val SYSTEM_PROMPT =
             "You are the voice assistant in a pair of Meta smart glasses, run by the wearer's own app, Visor. " +
                 "Everything you write is spoken aloud through the glasses' speakers, so answer in one to three short, " +
@@ -1500,6 +1568,8 @@ class Brain(
         const val LISTED_ID = 8
         const val MAX_LISTED = 30
         const val MAX_LISTED_WORDS = 100
+        const val ERRANDS_TOOL = "running_tasks"
+        const val ERRANDS_HELP = "How the tools go that run on after an answer. With the id of one, stop it: only when the wearer asks to stop or cancel it."
         const val QUIET_TOOL = "nothing_to_say"
         const val QUIET_HELP = "The wearer hears nothing after actions that worked. Call this in the same step as the last action, when " +
             "those actions are all they asked for. Not when they asked a question, or when something is still to be done."
@@ -1512,6 +1582,14 @@ class Brain(
         fun schema(field: String, help: String): JSONObject = JSONObject().put("type", "object")
             .put("properties", JSONObject().put(field, JSONObject().put("type", "string").put("description", help)))
             .put("required", JSONArray().put(field))
+
+        /** [value] as text that is the same whatever order its fields came in. */
+        fun written(value: Any?): String = when (value) {
+            is JSONObject -> value.keys().asSequence().toList().sorted().joinToString(",", "{", "}") { "$it:${written(value.opt(it))}" }
+            is JSONArray -> (0 until value.length()).joinToString(",", "[", "]") { written(value.opt(it)) }
+            is String -> "\"${value.replace("\"", "\\\"")}\""
+            else -> value.toString()
+        }
 
         /** One input the model may leave out. */
         fun optional(field: String, type: String, help: String): JSONObject = JSONObject().put("type", "object")

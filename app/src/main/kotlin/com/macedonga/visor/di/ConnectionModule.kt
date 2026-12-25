@@ -91,6 +91,7 @@ import com.macedonga.visor.notify.NotifyIcons
 import com.macedonga.visor.phone.PhoneActions
 import com.macedonga.visor.phone.PhoneLine
 import com.macedonga.visor.phone.ReminderNotices
+import com.macedonga.visor.phone.TaskNotices
 import com.macedonga.visor.outside.KitTools
 import com.macedonga.visor.outside.KitVoices
 import dagger.Module
@@ -303,9 +304,10 @@ object ConnectionModule {
         line: PhoneLine,
         computers: dagger.Lazy<DesktopDoor>,
         timers: Timers,
+        tasks: TaskNotices,
     ): Assistant = Assistant(
         context, connection, Voice(context),
-        Brain(config, diary, hub, phone, kitTools, chatGpt, muse, line) { computers.get().note(kitTools.computers()) }, config, airship, diary,
+        Brain(config, diary, hub, phone, kitTools, chatGpt, muse, line, { computers.get().note(kitTools.computers()) }, tasks), config, airship, diary,
         liveSession = live.wifiSession,
         liveFrame = live::frameNow,
         camera = camera,

@@ -181,6 +181,7 @@ private data class SetupAsk(val welcome: Boolean = false, val login: Boolean = f
 /** The place a tapped notice names for the accounts. */
 internal const val PLACE_ACCOUNTS = "accounts"
 internal const val PLACE_REMINDERS = "reminders"
+internal const val PLACE_META_AI = "metaai"
 
 /** The places this phone shows; a row that leads anywhere else is not drawn. */
 private fun Phone.has(key: PlaceKey, host: PhoneHost): Boolean = when (key) {
@@ -320,6 +321,7 @@ fun PhoneApp(phone: Phone, host: PhoneHost, mark: Boolean = true, onDemo: (() ->
                 host.opens.value = null
                 if (asked == PLACE_ACCOUNTS) open(AccountsKey)
                 if (asked == PLACE_REMINDERS) open(MemoriesKey)
+                if (asked == PLACE_META_AI) open(MetaAiKey)
             }
         }
         val thisPhone = stringResource(Res.string.adv_this_phone, localeName(host.locale))

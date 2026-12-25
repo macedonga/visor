@@ -814,6 +814,8 @@ internal class LiveModelSession(
             val turn = ensureTurnLocked()
             if (outcome.photo != null) turn.photo = outcome.photo
             turn.remembered += outcome.remembered
+            // The same call asked again while it runs has its line already.
+            turn.actions.removeAll { old -> old.errand.isNotEmpty() && outcome.actions.any { it.errand == old.errand } }
             turn.actions += outcome.actions
             syncTurnLocked(turn)
         }

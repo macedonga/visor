@@ -19,13 +19,14 @@ internal fun excuse(language: String, error: Exception?): String? {
     }
 }
 
-/** What the glasses say when the tools did something and the model then said nothing: all of it done and over, done with the answer lost, or in doubt. */
-private class Outcomes(val done: String, val unfinished: String, val unsure: String)
+/** What the glasses say when the tools did something and the model then said nothing: all of it done and over, done with the answer lost, in doubt, or something still at it. */
+private class Outcomes(val done: String, val unfinished: String, val unsure: String, val running: String)
 
 /** What came of the tools before [error], in [language]; null when they did nothing. */
 internal fun outcome(language: String, error: Exception?, did: Deeds): String? {
     val words = OUTCOMES[language] ?: OUTCOMES.getValue("en")
     return when {
+        did.running -> words.running
         did.worked -> if (error is NothingSaid) words.done else words.unfinished
         did.remembered.isNotEmpty() || did.actions.any { it.ok || it.cut } -> words.unsure
         else -> null
@@ -37,141 +38,169 @@ private val OUTCOMES = mapOf(
         "Done.",
         "Done, but I couldn't get the rest of the answer.",
         "Not everything is confirmed. Open Visor to see what was done.",
+        "It is still running. Visor will show how it went.",
     ),
     "it" to Outcomes(
         "Fatto.",
         "Fatto, ma non sono riuscito ad avere il resto della risposta.",
         "Non tutto è confermato. Apri Visor per vedere cosa è stato fatto.",
+        "È ancora in corso. Visor mostrerà com'è andata.",
     ),
     "es" to Outcomes(
         "Hecho.",
         "Hecho, pero no he podido obtener el resto de la respuesta.",
         "No todo está confirmado. Abre Visor para ver qué se ha hecho.",
+        "Todavía está en marcha. Visor mostrará cómo ha ido.",
     ),
     "fr" to Outcomes(
         "C'est fait.",
         "C'est fait, mais je n'ai pas pu obtenir la suite de la réponse.",
         "Tout n'est pas confirmé. Ouvrez Visor pour voir ce qui a été fait.",
+        "C'est toujours en cours. Visor montrera comment ça s'est passé.",
     ),
     "de" to Outcomes(
         "Erledigt.",
         "Erledigt, aber den Rest der Antwort konnte ich nicht bekommen.",
         "Nicht alles ist bestätigt. Öffne Visor, um zu sehen, was erledigt wurde.",
+        "Das läuft noch. Visor zeigt, wie es ausgegangen ist.",
     ),
     "pt" to Outcomes(
         "Pronto.",
         "Pronto, mas não consegui obter o resto da resposta.",
         "Nem tudo está confirmado. Abra o Visor para ver o que foi feito.",
+        "Ainda está em andamento. O Visor vai mostrar como terminou.",
     ),
     "nl" to Outcomes(
         "Gedaan.",
         "Gedaan, maar ik kon de rest van het antwoord niet krijgen.",
         "Niet alles is bevestigd. Open Visor om te zien wat er gedaan is.",
+        "Het loopt nog. Visor laat zien hoe het is afgelopen.",
     ),
     "tr" to Outcomes(
         "Tamam.",
         "Tamam, ama yanıtın geri kalanını alamadım.",
         "Her şey onaylanmadı. Neyin yapıldığını görmek için Visor'ı açın.",
+        "Hâlâ sürüyor. Sonucu Visor'da görebilirsiniz.",
     ),
     "hi" to Outcomes(
         "हो गया।",
         "हो गया, लेकिन मुझे बाकी जवाब नहीं मिल सका।",
         "सब कुछ पक्का नहीं हुआ है। क्या-क्या हुआ, यह देखने के लिए Visor खोलें।",
+        "यह अभी चल रहा है। नतीजा Visor में दिखेगा।",
     ),
     "ja" to Outcomes(
         "完了しました。",
         "完了しましたが、回答の続きを取得できませんでした。",
         "すべてが確認できたわけではありません。Visorを開いて、実行された内容を確認してください。",
+        "まだ実行中です。結果はVisorに表示されます。",
     ),
     "ko" to Outcomes(
         "완료했습니다.",
         "완료했지만 나머지 답변은 받지 못했습니다.",
         "모두 확인되지는 않았습니다. Visor를 열어 무엇이 처리되었는지 확인하세요.",
+        "아직 진행 중입니다. 결과는 Visor에 표시됩니다.",
     ),
     "zh" to Outcomes(
         "好了。",
         "好了，但我没能获得其余的回答。",
         "并非全部都已确认。请打开 Visor 查看完成了哪些操作。",
+        "仍在进行中。结果会显示在 Visor 中。",
     ),
     "vi" to Outcomes(
         "Xong rồi.",
         "Xong rồi, nhưng tôi không lấy được phần còn lại của câu trả lời.",
         "Chưa xác nhận được tất cả. Hãy mở Visor để xem việc nào đã xong.",
+        "Việc này vẫn đang chạy. Kết quả sẽ hiện trong Visor.",
     ),
     "ru" to Outcomes(
         "Готово.",
         "Готово, но остальную часть ответа получить не удалось.",
         "Не всё подтверждено. Откройте Visor, чтобы увидеть, что сделано.",
+        "Это ещё выполняется. Результат появится в Visor.",
     ),
     "uk" to Outcomes(
         "Готово.",
         "Готово, але решту відповіді отримати не вдалося.",
         "Не все підтверджено. Відкрийте Visor, щоб побачити, що зроблено.",
+        "Це ще виконується. Результат з'явиться у Visor.",
     ),
     "pl" to Outcomes(
         "Gotowe.",
         "Gotowe, ale nie udało mi się uzyskać reszty odpowiedzi.",
         "Nie wszystko jest potwierdzone. Otwórz Visor, aby zobaczyć, co zostało zrobione.",
+        "To jeszcze trwa. Wynik pojawi się w Visorze.",
     ),
     "cs" to Outcomes(
         "Hotovo.",
         "Hotovo, ale zbytek odpovědi se mi nepodařilo získat.",
         "Ne všechno je potvrzené. Otevřete Visor a podívejte se, co se provedlo.",
+        "Ještě to běží. Výsledek se ukáže ve Visoru.",
     ),
     "ro" to Outcomes(
         "Gata.",
         "Gata, dar nu am putut obține restul răspunsului.",
         "Nu totul este confirmat. Deschide Visor ca să vezi ce s-a făcut.",
+        "Încă este în curs. Rezultatul va apărea în Visor.",
     ),
     "hu" to Outcomes(
         "Kész.",
         "Kész, de a válasz többi részét nem sikerült megkapnom.",
         "Nem minden erősíthető meg. Nyisd meg a Visort, hogy lásd, mi készült el.",
+        "Még folyamatban van. Az eredmény a Visorban jelenik meg.",
     ),
     "el" to Outcomes(
         "Έγινε.",
         "Έγινε, αλλά δεν μπόρεσα να λάβω την υπόλοιπη απάντηση.",
         "Δεν έχουν επιβεβαιωθεί όλα. Ανοίξτε το Visor για να δείτε τι έγινε.",
+        "Εκτελείται ακόμα. Το αποτέλεσμα θα εμφανιστεί στο Visor.",
     ),
     "sv" to Outcomes(
         "Klart.",
         "Klart, men jag kunde inte få resten av svaret.",
         "Allt är inte bekräftat. Öppna Visor för att se vad som gjordes.",
+        "Det pågår fortfarande. Visor visar hur det gick.",
     ),
     "da" to Outcomes(
         "Færdig.",
         "Det er gjort, men jeg kunne ikke få resten af svaret.",
         "Ikke alt er bekræftet. Åbn Visor for at se, hvad der blev gjort.",
+        "Det er stadig i gang. Visor viser, hvordan det gik.",
     ),
     "nb" to Outcomes(
         "Ferdig.",
         "Det er gjort, men jeg fikk ikke resten av svaret.",
         "Ikke alt er bekreftet. Åpne Visor for å se hva som ble gjort.",
+        "Det pågår fortsatt. Visor viser hvordan det gikk.",
     ),
     "fi" to Outcomes(
         "Valmis.",
         "Valmis, mutta en saanut loppua vastauksesta.",
         "Kaikkea ei ole vahvistettu. Avaa Visor nähdäksesi, mitä tehtiin.",
+        "Se on vielä kesken. Visor näyttää, miten se päättyi.",
     ),
     "he" to Outcomes(
         "בוצע.",
         "בוצע, אבל לא הצלחתי לקבל את המשך התשובה.",
         "לא הכול אושר. יש לפתוח את Visor כדי לראות מה בוצע.",
+        "זה עדיין מתבצע. התוצאה תופיע ב-Visor.",
     ),
     "ar" to Outcomes(
         "تم.",
         "تم ذلك، لكنني لم أتمكن من الحصول على بقية الإجابة.",
         "لم يتم تأكيد كل شيء. افتح Visor لمعرفة ما تم إنجازه.",
+        "ما زال الأمر قيد التنفيذ. ستظهر النتيجة في Visor.",
     ),
     "id" to Outcomes(
         "Selesai.",
         "Selesai, tetapi saya tidak bisa mendapatkan sisa jawabannya.",
         "Belum semuanya terkonfirmasi. Buka Visor untuk melihat apa yang sudah dilakukan.",
+        "Ini masih berjalan. Hasilnya akan muncul di Visor.",
     ),
     "th" to Outcomes(
         "เรียบร้อยแล้ว",
         "เรียบร้อยแล้ว แต่ฉันรับคำตอบส่วนที่เหลือไม่ได้",
         "ยังไม่ได้ยืนยันทุกอย่าง โปรดเปิด Visor เพื่อดูว่าทำอะไรไปแล้วบ้าง",
+        "ยังทำงานอยู่ ผลลัพธ์จะแสดงใน Visor",
     ),
 )
 
