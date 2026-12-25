@@ -23,10 +23,10 @@ internal actual fun zipOf(entries: List<Pair<String, ByteArray?>>): ByteArray = 
     }
 }.toByteArray()
 
-internal actual class ArchiveClock actual constructor(pattern: String, now: Long) {
+internal actual class ArchiveClock actual constructor(pattern: String, now: Long, local: Boolean) {
     private val fmt = SimpleDateFormat(pattern, Locale.US).apply {
-        val local = TimeZone.getDefault()
-        timeZone = if (local.getOffset(now) > 0) local else TimeZone.getTimeZone("UTC")
+        val own = TimeZone.getDefault()
+        timeZone = if (local || own.getOffset(now) > 0) own else TimeZone.getTimeZone("UTC")
     }
 
     actual fun format(at: Long): String = fmt.format(Date(at))

@@ -184,12 +184,12 @@ private fun deflateRaw(data: ByteArray): ByteArray = memScoped {
     out.copyOf(n)
 }
 
-internal actual class ArchiveClock actual constructor(pattern: String, now: Long) {
+internal actual class ArchiveClock actual constructor(pattern: String, now: Long, local: Boolean) {
     private val fmt = NSDateFormatter().apply {
         locale = NSLocale("en_US_POSIX")
         dateFormat = pattern
-        val local = NSTimeZone.localTimeZone
-        timeZone = if (local.secondsFromGMTForDate(NSDate.dateWithTimeIntervalSince1970(now / 1000.0)) > 0) local else NSTimeZone.timeZoneWithName("UTC")!!
+        val own = NSTimeZone.localTimeZone
+        timeZone = if (local || own.secondsFromGMTForDate(NSDate.dateWithTimeIntervalSince1970(now / 1000.0)) > 0) own else NSTimeZone.timeZoneWithName("UTC")!!
     }
 
     actual fun format(at: Long): String = fmt.stringFromDate(NSDate.dateWithTimeIntervalSince1970(at / 1000.0))
