@@ -98,6 +98,13 @@ class Deeds {
         synchronized(lock) { actions = actions + action }
     }
 
+    /** The conversation the question moves to; with [closes] the next question starts another. */
+    @Volatile
+    internal var movedTo: String? = null
+
+    @Volatile
+    internal var closes = false
+
     /** Something goes on after the answer. */
     val running: Boolean get() = actions.any { it.running }
 
@@ -171,8 +178,6 @@ private class Turn(
     // Apps' tools by the name the model sees, which [Brain.specs] gives them.
     val appNames = HashMap<String, AppTool>()
     var ends = false
-    var closes = false
-    var movedTo: String? = null
     var cameraRequested = false
     // A tool ran: asking again would run it twice.
     var toolsRan = false
@@ -392,7 +397,7 @@ class Brain(
         // A goodbye may go without a word, like an action that needs none.
         if (text.isEmpty() && draft?.begun != true && !turn.silent && !(turn.ends && did.actions.all { it.ok })) throw NothingSaid()
         draft?.finish(text)
-        Reply(text.ifEmpty { draft?.said.orEmpty() }, did.remembered, did.actions, turn.ends, heardAudio = usedAudio, conversation = turn.movedTo, closes = turn.closes)
+        Reply(text.ifEmpty { draft?.said.orEmpty() }, did.remembered, did.actions, turn.ends, heardAudio = usedAudio, conversation = did.movedTo, closes = did.closes)
     }
 
     /** One sentence for the wearer, in [locale]'s language, written from [what]; outside the conversation. */
@@ -570,7 +575,7 @@ class Brain(
             turn.audience == Audience.GLASSES, offered,
         )
         // Its own chat holds what the wearer left: the next question starts one, with what was said where it moved to.
-        if (turn.movedTo != null) muse.leave(said)
+        if (turn.did.movedTo != null) muse.leave(said)
         return said
     }
 
@@ -645,11 +650,11 @@ class Brain(
         }
         if (turn.canEnd && name == END_TOOL) {
             turn.ends = true
-            turn.closes = input.optBoolean("close")
+            turn.did.closes = input.optBoolean("close")
             return ToolResult("the glasses stop listening after your answer", false)
         }
         if (turn.conversation != null && name == NEW_TOOL) {
-            turn.movedTo = Uuid.random().toString()
+            turn.did.movedTo = Uuid.random().toString()
             return ToolResult("a new conversation starts with this question; leave out what was said before it", false)
         }
         if (turn.conversation != null && name == CONTINUE_TOOL) return goBack(input.optString("id").trim(), turn, turn.conversation)
@@ -721,7 +726,7 @@ class Brain(
         }
         val found = earlier.firstOrNull { id.length >= LISTED_ID && it.first().conversation.startsWith(id) }
             ?: return ToolResult("no conversation has that id; call without one for the list", true)
-        turn.movedTo = found.first().conversation
+        turn.did.movedTo = found.first().conversation
         return ToolResult(
             "this question now goes on with that conversation, in which was said:\n" + found.takeLast(MAX_EXCHANGES).joinToString("\n") {
                 "Wearer: ${it.question.ifBlank { "(spoken question)" }}\nYou: ${it.answer}"

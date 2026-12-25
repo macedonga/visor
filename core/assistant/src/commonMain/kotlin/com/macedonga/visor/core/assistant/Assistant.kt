@@ -1753,7 +1753,7 @@ class Assistant(
             if (aloud?.begun == true) aloud.stopped(error, did) else {
                 // A model with nothing to say after its tools did what was asked, or while one goes on, is no failure.
                 if (error !is NothingSaid || !did.worked && !did.running) problem = error.why() + lanHint(error)
-                Reply(fallback(spoken(l), error, did), did.remembered, did.actions)
+                Reply(fallback(spoken(l), error, did), did.remembered, did.actions, conversation = did.movedTo, closes = did.closes)
             }
         }
         val begun = aloud?.begun == true
@@ -2388,7 +2388,7 @@ class Assistant(
         fun stopped(error: Exception, did: Deeds): Reply {
             cutShort = true
             this@Assistant.say("The model stopped half way: ${error.why()}")
-            return Reply(said, did.remembered, did.actions, heardAudio = heardAudio)
+            return Reply(said, did.remembered, did.actions, heardAudio = heardAudio, conversation = did.movedTo, closes = did.closes)
         }
 
         /** [text] is the whole answer: waits until it is played, and tells the milliseconds sent. */
