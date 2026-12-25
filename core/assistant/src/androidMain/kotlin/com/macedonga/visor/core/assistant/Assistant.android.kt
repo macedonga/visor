@@ -28,6 +28,7 @@ fun Assistant(
     glassesPhotos: GlassesPhotos,
     glassesVoice: () -> String?,
     liveAiDetailed: () -> Boolean,
+    followUps: () -> Boolean,
     hearing: Hearing,
     processingTimeoutS: () -> Long?,
     phone: Phone,
@@ -37,7 +38,7 @@ fun Assistant(
 ): Assistant {
     val assistant = Assistant(
         connection, PhoneEars(context), voice, brain, store, diary, liveSession, liveFrame, camera, glassesPhotos, glassesVoice,
-        liveAiDetailed, hearing, processingTimeoutS, phone, display, cameraAction, apps,
+        liveAiDetailed, followUps, hearing, processingTimeoutS, phone, display, cameraAction, apps,
         speechPrefs = context.getSharedPreferences("speech", Context.MODE_PRIVATE),
         appLocale = { context.resources.configuration.locales[0] },
         // Android 17 asks a permission of an app that reaches a home address (#184).

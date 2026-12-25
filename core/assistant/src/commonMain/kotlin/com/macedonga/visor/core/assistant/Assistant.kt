@@ -73,6 +73,8 @@ class Assistant(
     private val glassesVoice: () -> String?,
     /** The wearer asked the glasses for detailed Live AI answers (detailed_responses_live_ai_enabled). */
     private val liveAiDetailed: () -> Boolean,
+    /** "Respond without Hey Meta" on the glasses (assistant_follow_up_enabled): they listen again after an answer. */
+    private val followUps: () -> Boolean,
     /** Conversation focus, which the phone starts when the wearer asks for it by voice. */
     private val hearing: Hearing,
     /** How long the glasses wait for an answer (assistant_on_sn.default_processing_timeout_s), when known. */
@@ -2239,13 +2241,13 @@ class Assistant(
 
     /**
      * ev60. An answer that asks something has the glasses listen for the reply, without the wake word; any other answer
-     * offers a follow-up, as the VARM's own shouldSmartFollowUp does.
+     * offers a follow-up, as the VARM's own shouldSmartFollowUp does, unless the wearer turned those off.
      */
     private fun voiceComplete(interaction: String, text: String, listen: Boolean, card: String?, streamed: Boolean = false) = netEvent(
         EV_MWA_VOICE_INTERACTION_COMPLETE,
         interactionComplete(
-            interaction, text, expectsAnswer = listen && ASKS.containsMatchIn(text), followUp = listen && text.isNotEmpty(), card = card,
-            streamed = streamed,
+            interaction, text, expectsAnswer = listen && ASKS.containsMatchIn(text), followUp = listen && text.isNotEmpty() && followUps(),
+            card = card, streamed = streamed,
         ),
     )
 
