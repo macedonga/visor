@@ -104,6 +104,8 @@ private class RecognizerEars(
 
     override fun quietMs(): Long? = changedAt.takeIf { it > 0 }?.let { nowMs() - it }
 
+    override val talking: Boolean get() = changedAt > 0
+
     override fun start() {
         if (accepting || closed) return
         val r = if (speechAllowed()) recognizerFor(locale)?.takeIf { it.isAvailable() } else null

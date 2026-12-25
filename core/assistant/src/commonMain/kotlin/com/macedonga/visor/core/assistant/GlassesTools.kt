@@ -102,6 +102,13 @@ internal fun glassesToolbox(
     return GlassesToolbox(tools, call, describe)
 }
 
+/** Those of [advertised] a Live AI session can use: no web app's, which closes, nor the camera's, which streams already. */
+internal fun liveAiTools(advertised: List<String>): List<String> =
+    advertised.filter { full -> full.substringAfterLast('.').let { it in KNOWN && it != "camera_capture" } }
+
+/** A call the glasses did not answer. */
+internal val NO_GLASSES_ANSWER = ToolResult("no answer from the glasses", true)
+
 /**
  * A tools/list answer: each tool's description and input schema, by the name the glasses gave, and by its last part
  * too, as field 54 may name it in full.

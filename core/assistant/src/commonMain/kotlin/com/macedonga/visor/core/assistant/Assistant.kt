@@ -17,6 +17,7 @@ import com.macedonga.visor.core.session.DataXMessage
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.session.Responder
 import kotlin.concurrent.Volatile
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -29,7 +30,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +46,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -216,6 +220,17 @@ class Assistant(
             link?.let { liveAnswer(it, subInteraction, question, audio) }
         }
 
+        override fun hush(subInteraction: String) {
+            link?.let { if (it.voiced == subInteraction) it.voiced = "" }
+        }
+
+        override fun saysStop(text: String): Boolean {
+            val words = plain(withoutWakeWord(text))
+            val stops = STOP_WORDS.getValue("en") + STOP_WORDS[link?.let(::spoken)?.toLanguageTag()?.substringBefore('-')].orEmpty()
+            // Said twice counts too.
+            return words.isNotEmpty() && stops.any { words.replace(plain(it), "").isEmpty() }
+        }
+
         override fun wantAudio(): Boolean = this@Assistant.wantAudio()
 
         override val useLiveModel: Boolean
@@ -223,6 +238,10 @@ class Assistant(
 
         override suspend fun openLiveSession(locale: Locale, onFailed: () -> Unit): LiveSession? =
             startLiveModelSession(locale, onFailed)
+
+        override suspend fun sayLiveModelLost() {
+            link?.let { sayLiveModelLost(it) }
+        }
 
         override fun cameraOn() {
             camera.on()
@@ -1461,7 +1480,28 @@ class Assistant(
     private fun toolbox(l: Link, m: Map<Int, Any?>): GlassesToolbox? {
         if (!display()) return null
         val advertised = (m[54] as? List<*>).orEmpty().flatMap { server -> (server.asStruct()[2] as? List<*>).orEmpty().map { it.asText() } }
+        val live = liveAiTools(advertised).joinToString("\n")
+        if (live.isNotEmpty() && live != speechPrefs.getString(LIVE_TOOLS, null)) speechPrefs.edit().putString(LIVE_TOOLS, live).apply()
         return glassesToolbox(advertised, { full, input -> glassesCall(l, full, input) }, { names -> describeTools(l, names) })
+    }
+
+    /** The Display's own tools for Live AI, which names none itself: those the last question brought. */
+    private fun liveToolbox(): GlassesToolbox? {
+        if (!display()) return null
+        val names = speechPrefs.getString(LIVE_TOOLS, null)?.split('\n') ?: return null
+        return glassesToolbox(names, ::liveGlassesCall)
+    }
+
+    // The Live AI interaction in which the glasses left a tool call unanswered.
+    @Volatile
+    private var toolsUnanswered = ""
+
+    /** Whether the glasses take tool calls during Live AI is not known: after one they do not answer, the rest fail at once. */
+    private suspend fun liveGlassesCall(full: String, input: JSONObject): ToolResult {
+        val session = liveAi.interaction
+        val l = link
+        if (l == null || toolsUnanswered == session) return NO_GLASSES_ANSWER
+        return glassesCall(l, full, input).also { if (it === NO_GLASSES_ANSWER) toolsUnanswered = session }
     }
 
     /**
@@ -1530,7 +1570,7 @@ class Assistant(
         if (l.m0 == null) return ToolResult("the glasses are not connected", true)
         val json = mcp(l, "tools/call", JSONObject().put("name", full).put("arguments", input), MCP_WAIT_MS)
         say(if (json == null) "The glasses did not answer $full" else "The glasses answered $full")
-        return json?.let(::glassesResult) ?: ToolResult("no answer from the glasses", true)
+        return json?.let(::glassesResult) ?: NO_GLASSES_ANSWER
     }
 
     // One JSON-RPC request to the glasses' MCP runtime (ev311), and its answer (ev312) with the same id, or null.
@@ -1790,19 +1830,38 @@ class Assistant(
         if (image != null) keepPhoto(sub, image)
         var problem = ""
         val reply = try {
-            brain.answer(initialQuestion, spoken(l), pastOf(sub), image, liveAiNote(), audio = audio, fallbackQuestion = question)
+            brain.answer(initialQuestion, spoken(l), pastOf(sub), image, liveAiNote(), glasses = liveToolbox(), audio = audio, fallbackQuestion = question)
         } catch (error: Exception) {
+            if (!currentCoroutineContext().isActive) {
+                update(sub) { it.copy(problem = "stopped before the answer") }
+                throw error
+            }
             problem = error.why() + lanHint(error)
             Reply(fallback(spoken(l), error))
         }
         val text = reply.text
         val shownQuestion = if (audio != null && !reply.heardAudio) question else initialQuestion
         update(sub) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = text, problem = problem, modelMs = currentTimeMillis() - started, remembered = reply.remembered, actions = reply.actions) }
+        currentCoroutineContext().ensureActive()
         try {
             deliver(l, sub, shownQuestion, text, live = true, heardAudio = reply.heardAudio)
         } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
             say("Live AI: the answer did not reach the glasses: ${error.message}")
             update(sub) { it.copy(problem = error.why()) }
+        } finally {
+            setPhase(l, AssistantPhase.LISTENING)
+        }
+    }
+
+    private suspend fun sayLiveModelLost(l: Link) {
+        val text = LIVE_MODEL_LOST[spoken(l).toLanguageTag().substringBefore('-')] ?: LIVE_MODEL_LOST.getValue("en")
+        try {
+            deliver(l, Uuid.random().toString(), "", text, live = true)
+        } catch (error: Exception) {
+            say("Live AI: could not say that the live model is gone: ${error.message}")
+        } finally {
+            setPhase(l, AssistantPhase.LISTENING)
         }
     }
 
@@ -1822,7 +1881,7 @@ class Assistant(
                     if (liveAiDetailed()) LIVE_AI_DETAILED else LIVE_AI_BRIEF
             else -> liveAiNote()
         }
-        val toolset = brain.liveTools(locale, note, hasCamera = hasCamera, capturePhoto = capturePhoto)
+        val toolset = brain.liveTools(locale, note, glasses = liveToolbox(), hasCamera = hasCamera, capturePhoto = capturePhoto)
         val session = LiveModelSession(scope, c, locale, toolset, LiveAudioPlayout(), frameGrabber, onSessionFailed = { onFailed() })
         // Nothing holds a session whose start failed or was cancelled, so it must close here or Gemini keeps resuming it.
         try {
@@ -1837,11 +1896,14 @@ class Assistant(
     /** Streams a live model's PCM output onto s0 as real-time Opus frames, aborting on barge-in. */
     private inner class LiveAudioPlayout : LivePlayout {
         private val lock = Any()
-        private var activeBurst: AudioBurst? = null
+        // Those not played to their end, in order; audio goes to the last.
+        private val bursts = ArrayList<AudioBurst>()
+        // The newest burst's end: the next one opens its stream only after it, even when that one was interrupted.
+        private var lastDone: CompletableDeferred<Unit>? = null
         private val openedTurns: MutableSet<String> = concurrentSet()
 
         override val isSpeaking: Boolean
-            get() = synchronized(lock) { activeBurst?.done?.isCompleted == false }
+            get() = synchronized(lock) { bursts.isNotEmpty() }
 
         override fun note(text: String) = say(text)
 
@@ -1886,56 +1948,54 @@ class Assistant(
             }
         }
 
-        override fun pushAudio(turnId: String, samples: ShortArray, rate: Int, question: String, answer: String) {
-            val burst = synchronized(lock) {
-                val cur = activeBurst
-                if (cur != null && !cur.closing && cur.turnId == turnId && !cur.interrupted) {
+        override fun pushAudio(turnId: String, samples: ShortArray, rate: Int, question: String, answer: String, item: String) {
+            synchronized(lock) {
+                val cur = bursts.lastOrNull()
+                val burst = if (cur != null && !cur.closing && cur.turnId == turnId && cur.item == item) {
                     if (question.isNotEmpty()) cur.question = question
                     if (answer.isNotEmpty()) cur.answer = answer
                     cur
                 } else {
-                    cur?.let { prev ->
-                        prev.closing = true
-                        prev.chunks.close()
-                    }
+                    cur?.close()
                     val sub = if (openedTurns.add(turnId)) turnId else Uuid.random().toString()
-                    AudioBurst(sub, turnId, rate, question, answer, cur?.done).also {
-                        activeBurst = it
+                    AudioBurst(sub, turnId, item, rate, question, answer, lastDone).also {
+                        bursts += it
+                        lastDone = it.done
                         it.start()
                     }
                 }
+                burst.pushed += samples.size
+                burst.chunks.trySend(samples)
             }
-            burst.chunks.trySend(samples)
         }
 
         override fun finishAudio(turnId: String) {
-            synchronized(lock) {
-                val cur = activeBurst
-                if (cur != null && cur.turnId == turnId) {
-                    cur.closing = true
-                    cur.chunks.close()
-                }
-            }
+            synchronized(lock) { bursts.lastOrNull()?.takeIf { it.turnId == turnId }?.close() }
         }
 
         override suspend fun awaitAudioIdle() {
-            val cur = synchronized(lock) { activeBurst } ?: return
-            cur.closing = true
-            cur.chunks.close()
-            cur.done.await()
+            val last = synchronized(lock) { bursts.lastOrNull()?.also { it.close() } } ?: return
+            last.done.await()
         }
 
-        override fun interrupt() {
-            val cur = synchronized(lock) { activeBurst.also { activeBurst = null } } ?: return
-            cur.interrupted = true
-            cur.closing = true
-            cur.chunks.close()
-            cur.job?.cancel()
+        override fun interrupt(): List<CutAudio> {
+            val cut = synchronized(lock) { bursts.toList().also { bursts.clear() } }
+            return cut.mapNotNull { burst ->
+                val whole = burst.closing
+                burst.interrupted = true
+                burst.close()
+                burst.job?.cancel()
+                // The last packet is padded, so what was sent can be a little longer than the audio.
+                val lengthMs = burst.pushed * 1000 / burst.rate
+                val sentMs = burst.sentUs / 1000
+                if (whole && sentMs >= lengthMs) null else CutAudio(burst.item, minOf(sentMs, lengthMs))
+            }
         }
 
         private inner class AudioBurst(
             val sub: String,
             val turnId: String,
+            val item: String,
             val rate: Int,
             @Volatile var question: String,
             @Volatile var answer: String,
@@ -1945,14 +2005,21 @@ class Assistant(
             val done = CompletableDeferred<Unit>()
             @Volatile var closing = false
             @Volatile var interrupted = false
+            // Samples taken in, and how long what went to the glasses plays.
+            var pushed = 0L
+            @Volatile var sentUs = 0L
             var job: Job? = null
 
+            fun close() {
+                closing = true
+                chunks.close()
+            }
+
             fun start() {
-                job = scope.launch {
+                val run = scope.launch {
                     previousDone?.await()
                     val encoder = runCatching { checkNotNull(voice) { "none was given" }.encoder(rate) }.getOrElse {
                         say("Live AI: no Opus encoder (${it.message})")
-                        done.complete(Unit)
                         return@launch
                     }
                     val pendingPackets = ArrayDeque<OpusPacket>()
@@ -1960,13 +2027,12 @@ class Assistant(
                     var openedLink: Link? = null
                     var openedMono = 0L
                     var startNs = 0L
-                    var dueUs = 0L
-                    var sentUs = 0L
 
                     suspend fun emitBatch(batch: List<OpusPacket>): Boolean {
                         if (!headerSent) {
                             openedMono = monoNanos() / 1_000_000
-                            val l = openSubStream(sub, question, answer, openedMono) ?: return false
+                            // Whole even when interrupted: a stream left open without its end would hold the next one.
+                            val l = withContext(NonCancellable) { openSubStream(sub, question, answer, openedMono) } ?: return false
                             openedLink = l
                             startNs = monoNanos()
                             headerSent = true
@@ -1974,10 +2040,8 @@ class Assistant(
                         } else {
                             sendSubFrame(openedLink ?: return false, batch, first = false, sub = sub, q = question, a = answer)
                         }
-                        val dur = batch.sumOf { it.durationUs }
-                        dueUs += dur
-                        sentUs += dur
-                        val wait = dueUs / 1000 - (monoNanos() - startNs) / 1_000_000
+                        sentUs += batch.sumOf { it.durationUs }
+                        val wait = sentUs / 1000 - (monoNanos() - startNs) / 1_000_000
                         if (wait > 0 && !interrupted) delay(wait)
                         return true
                     }
@@ -2016,8 +2080,13 @@ class Assistant(
                                 if (answer.isNotBlank()) say("Live AI answered${if (interrupted) " (interrupted)" else ""}: \"$answer\"")
                             }
                         }
-                        done.complete(Unit)
                     }
+                }
+                job = run
+                // Also when it was cancelled before it ran. One cancelled while it waited is done once those before it are.
+                run.invokeOnCompletion {
+                    synchronized(lock) { bursts.remove(this) }
+                    if (previousDone == null) done.complete(Unit) else previousDone.invokeOnCompletion { done.complete(Unit) }
                 }
             }
         }
@@ -2197,10 +2266,14 @@ class Assistant(
         }
         // A session turn ends on the VARM; there, and in Live AI, ev60 would end the whole session. A typed one ends on its card.
         val card = if (written && display() && text.isNotEmpty()) answerCard(text) else null
-        stream(
-            l, interaction, transcript, text, packets,
-            complete = written || (!l.sessionTurn && !live && !partner), listen = listen, card = card,
-        )
+        // Live AI's next question cancels this one: once open, its stream still gets its end, and hush stops the voice.
+        if (live) currentCoroutineContext().ensureActive()
+        withContext(if (live) NonCancellable else EmptyCoroutineContext) {
+            stream(
+                l, interaction, transcript, text, packets,
+                complete = written || (!l.sessionTurn && !live && !partner), listen = listen, card = card,
+            )
+        }
         return packets.sumOf { it.durationUs } / 1000
     }
 
@@ -2623,6 +2696,36 @@ class Assistant(
             "id" to ("Visor sudah terhubung, tetapi belum ada model AI yang disiapkan. Tambahkan kunci API di aplikasi." to "Maaf, saya tidak bisa mendapatkan jawaban."),
             "th" to ("Visor เชื่อมต่อแล้ว แต่ยังไม่ได้ตั้งค่าโมเดล AI โปรดเพิ่มคีย์ API ในแอป" to "ขออภัย ไม่สามารถรับคำตอบได้"),
         )
+        val LIVE_MODEL_LOST = mapOf(
+            "en" to "The live connection was lost. Ask me again, or restart Live AI.",
+            "it" to "Ho perso la connessione. Ripeti la domanda o riavvia Live AI.",
+            "es" to "Se ha perdido la conexión. Repite la pregunta o reinicia Live AI.",
+            "fr" to "La connexion a été perdue. Reposez votre question ou relancez Live AI.",
+            "de" to "Die Verbindung ist abgebrochen. Frag noch einmal oder starte Live AI neu.",
+            "pt" to "A conexão caiu. Repita a pergunta ou reinicie o Live AI.",
+            "nl" to "De verbinding is weggevallen. Vraag het opnieuw of herstart Live AI.",
+            "tr" to "Bağlantı koptu. Sorunuzu tekrarlayın veya Live AI'ı yeniden başlatın.",
+            "hi" to "कनेक्शन टूट गया। फिर से पूछिए या Live AI दोबारा शुरू कीजिए।",
+            "ja" to "接続が切れました。もう一度質問するか、Live AIを再起動してください。",
+            "ko" to "연결이 끊어졌습니다. 다시 질문하거나 Live AI를 다시 시작하세요.",
+            "zh" to "连接已断开。请再问一次，或重新启动 Live AI。",
+            "vi" to "Đã mất kết nối. Hãy hỏi lại hoặc khởi động lại Live AI.",
+            "ru" to "Соединение потеряно. Спросите ещё раз или перезапустите Live AI.",
+            "uk" to "З'єднання втрачено. Запитайте ще раз або перезапустіть Live AI.",
+            "pl" to "Połączenie zostało utracone. Zapytaj ponownie albo uruchom Live AI od nowa.",
+            "cs" to "Spojení se přerušilo. Zeptejte se znovu nebo spusťte Live AI znovu.",
+            "ro" to "Conexiunea s-a întrerupt. Întreabă din nou sau repornește Live AI.",
+            "hu" to "Megszakadt a kapcsolat. Kérdezz újra, vagy indítsd újra a Live AI-t.",
+            "el" to "Η σύνδεση χάθηκε. Ρωτήστε ξανά ή ξεκινήστε πάλι το Live AI.",
+            "sv" to "Anslutningen bröts. Fråga igen eller starta om Live AI.",
+            "da" to "Forbindelsen blev afbrudt. Spørg igen, eller genstart Live AI.",
+            "nb" to "Forbindelsen ble brutt. Spør igjen, eller start Live AI på nytt.",
+            "fi" to "Yhteys katkesi. Kysy uudelleen tai käynnistä Live AI uudelleen.",
+            "he" to "החיבור התנתק. אפשר לשאול שוב או להפעיל מחדש את Live AI.",
+            "ar" to "انقطع الاتصال. اسأل مرة أخرى أو أعد تشغيل Live AI.",
+            "id" to "Koneksi terputus. Tanyakan lagi atau mulai ulang Live AI.",
+            "th" to "การเชื่อมต่อหลุด ลองถามอีกครั้งหรือเริ่ม Live AI ใหม่",
+        )
         const val FACTORY_PROCESSING_S = 20L
         const val DELIVERY_MS = 4_000L
         const val HOLD_ON_MS = 3_000L
@@ -2686,6 +2789,8 @@ class Assistant(
         const val CLOUD_SPEECH_WAIT_MS = 20_000L
         const val PHOTO_MAX_BYTES = 20_000_000L
         const val MCP_WAIT_MS = 8_000L
+        // In speechPrefs: the Display's tools Live AI can use, a name a line.
+        const val LIVE_TOOLS = "live_ai_tools"
         // A turn waits this long at most for the glasses to describe tools it has not seen.
         const val DESCRIBE_WAIT_MS = 1_500L
         const val DESCRIBE_RETRY_MS = 60_000L

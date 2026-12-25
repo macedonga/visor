@@ -96,7 +96,7 @@ class LiveViewModel @Inject constructor(
         live.start(settings.value)
     }
 
-    override fun stop() = live.stop()
+    override fun stop() = live.leave()
 
     override fun listen(on: Boolean) {
         outputs.listening = on

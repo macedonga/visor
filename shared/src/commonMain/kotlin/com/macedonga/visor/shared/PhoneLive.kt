@@ -66,6 +66,8 @@ interface PhoneLive {
     val notice: StateFlow<LiveNotice?>
 
     fun start()
+
+    /** The view is left: the stream stops, unless it is Live AI's camera. */
     fun stop()
 
     /** The glasses' microphones in the phone's speaker, or not. */

@@ -12,6 +12,9 @@ internal interface LiveSession {
     fun close()
 }
 
+/** Audio stopped before its end: the model's id for the item it belongs to, and how much of it the glasses were sent. */
+internal class CutAudio(val item: String, val heardMs: Long)
+
 /** Playout and diary sink for a [LiveSession]. */
 internal interface LivePlayout {
     fun recordTurn(
@@ -24,7 +27,8 @@ internal interface LivePlayout {
         actions: List<ToolAction>,
     )
 
-    fun pushAudio(turnId: String, samples: ShortArray, rate: Int, question: String, answer: String)
+    /** [item] is the model's id for what is said, when it gives one. */
+    fun pushAudio(turnId: String, samples: ShortArray, rate: Int, question: String, answer: String, item: String = "")
 
     fun finishAudio(turnId: String)
 
@@ -32,7 +36,8 @@ internal interface LivePlayout {
 
     val isSpeaking: Boolean
 
-    fun interrupt()
+    /** Everything pushed goes silent, whichever turn it is of. */
+    fun interrupt(): List<CutAudio>
 
     fun note(text: String)
 }

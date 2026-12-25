@@ -12,6 +12,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.decrementAndFetch
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.io.encoding.Base64
+import kotlin.math.abs
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -19,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -31,6 +33,39 @@ internal fun toWsBase(httpBase: String): String {
         s.startsWith("https://", ignoreCase = true) -> "wss://" + s.substring(8)
         s.startsWith("http://", ignoreCase = true) -> "ws://" + s.substring(7)
         else -> "wss://$s"
+    }
+}
+
+/**
+ * Whether the wearer talks, from the microphone's level against the noise around them. It errs towards talking: that
+ * costs a few pictures, where a missed word costs an answer about an old view.
+ */
+private class VoiceLevel {
+    private var noise = QUIET / 2.0
+    @Volatile
+    private var loudAt = nanoTime() / 1_000_000
+
+    /** From the first loud sound until a moment after the last. */
+    val talking: Boolean get() = nanoTime() / 1_000_000 - loudAt < HANG_MS
+
+    /** Takes in 16 kHz audio; true when speech begins with it. */
+    fun hear(samples: ShortArray): Boolean {
+        val level = samples.sumOf { abs(it.toInt()) }.toDouble() / samples.size
+        // Down at once in a pause, and up slowly, so that a long sentence does not count as noise.
+        noise = if (level < noise) (noise + level) / 2 else noise * (1 + samples.size * RISE_A_SAMPLE)
+        noise = noise.coerceAtLeast(FLOOR)
+        if (level < maxOf(QUIET, noise * 1.5)) return false
+        val began = !talking
+        loudAt = nanoTime() / 1_000_000
+        return began
+    }
+
+    private companion object {
+        const val QUIET = 100.0
+        const val FLOOR = 10.0
+        const val HANG_MS = 2_000L
+        // A tenth more each second.
+        const val RISE_A_SAMPLE = 0.1 / 16_000
     }
 }
 
@@ -70,9 +105,13 @@ internal class LiveModelSession(
 
     @Volatile
     private var ws: WebSocket? = null
+    @Volatile
     private var readyDeferred = CompletableDeferred<Unit>()
     @Volatile
     private var ready = false
+    // The tries to get a dropped Gemini session back, counted from the last connection that held.
+    private var reconnects = 0
+    private var readyAtMs = 0L
     private val closed = AtomicBoolean(false)
     private var videoJob: Job? = null
     private var idleTurnJob: Job? = null
@@ -88,6 +127,9 @@ internal class LiveModelSession(
     private var carryByte = -1
     @Volatile
     private var lastVisionSentMs = 0L
+    private val mic = VoiceLevel()
+    // Speech began, or Gemini is ready again: it wants to see the view now.
+    private val wantsFrame = Channel<Unit>(Channel.CONFLATED)
 
     private class TurnState(
         val id: String = Uuid.random().toString(),
@@ -106,6 +148,18 @@ internal class LiveModelSession(
 
     private data class CallSpec(val id: String, val name: String, val arguments: String)
 
+    // Of OpenAI Realtime and those like it: the response being generated, and those the wearer talked over, whose late
+    // events are not a new answer's.
+    @Volatile
+    private var response = ""
+    private val cutResponses = HashSet<String>()
+    // The wearer talks, and the server answers once they stop.
+    @Volatile
+    private var talkedOver = false
+
+    // When Gemini said its reply was interrupted, until that reply's own turnComplete; 0 for none.
+    private var cutAt = 0L
+
     private data class Pushed(val turnId: String, val samples: ShortArray, val question: String, val answer: String)
 
     private val stateLock = Any()
@@ -115,7 +169,7 @@ internal class LiveModelSession(
 
     /** Opens the WebSocket and waits for the session handshake (`setupComplete`, `session.started`, or `session.updated`). */
     override suspend fun start() {
-        connect(resuming = false)
+        connect()
         // A plain error, not a cancellation: the caller falls back to speech recognition on it.
         withTimeoutOrNull(HANDSHAKE_TIMEOUT_MS) { readyDeferred.await() }
             ?: throw IllegalStateException("no handshake in ${HANDSHAKE_TIMEOUT_MS / 1000} s")
@@ -128,6 +182,7 @@ internal class LiveModelSession(
     override fun hearPcm16k(samples: ShortArray) {
         if (closed.load() || samples.isEmpty()) return
         val bytes = synchronized(micLock) {
+            if (mic.hear(samples)) wantsFrame.trySend(Unit)
             val resampled = micResampler.push(samples)
             if (resampled.isEmpty()) return
             micStaging += pcmToBytes(resampled)
@@ -164,12 +219,10 @@ internal class LiveModelSession(
         scope.cancel()
     }
 
-    private fun connect(resuming: Boolean) {
+    private fun connect() {
         if (closed.load()) return
-        if (resuming) {
-            ready = false
-            readyDeferred = CompletableDeferred()
-        }
+        ready = false
+        readyDeferred = CompletableDeferred()
         val url = wsUrlOverride ?: when (protocol) {
             LiveProtocol.GEMINI -> GEMINI_WS_URL
             LiveProtocol.OPENAI_GPT_LIVE -> "${toWsBase(api)}/live/sessions"
@@ -181,7 +234,56 @@ internal class LiveModelSession(
             else -> mapOf("Authorization" to "Bearer $key")
         }
         playout.note("Live AI: connecting to ${provider.title.ifEmpty { "server" }} ($model)")
-        ws = openWebSocket(url, headers, Listener())
+        val socket = openWebSocket(url, headers, Listener())
+        ws = socket
+        // Closed meanwhile: nothing holds this socket any more.
+        if (closed.load()) socket.close(1000, null)
+    }
+
+    /** A session that had started lost its connection. Gemini takes it up again on a new one; any other is over. */
+    private fun dropped(detail: String) {
+        ws = null
+        ready = false
+        cutAt = 0
+        // What the reply had so far is still spoken, and its stream then ends.
+        finishModelTurn()
+        if (protocol != LiveProtocol.GEMINI) {
+            playout.note("Live AI: the live connection is gone ($detail)")
+            onSessionFailed(detail)
+            return
+        }
+        if (nanoTime() / 1_000_000 - readyAtMs > HELD_MS) reconnects = 0
+        playout.note("Live AI: reconnecting to Gemini ($detail)")
+        scope.launch { reconnect(detail) }
+    }
+
+    private suspend fun reconnect(why: String) {
+        var detail = why
+        val since = nanoTime() / 1_000_000
+        while (reconnects < RECONNECT_WAITS_MS.size && nanoTime() / 1_000_000 - since < RECONNECT_MS) {
+            delay(RECONNECT_WAITS_MS[reconnects++])
+            try {
+                connect()
+                if (withTimeoutOrNull(HANDSHAKE_TIMEOUT_MS) { readyDeferred.await() } != null) return
+                detail = "no handshake"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                detail = e.message ?: e::class.simpleName.orEmpty()
+            }
+            val failed = ws
+            ws = null
+            ready = false
+            failed?.close(1000, null)
+            playout.note("Live AI: could not reconnect ($detail)")
+        }
+        onSessionFailed(detail)
+    }
+
+    /** The server turned a handshake down, maybe for its handle: the next try starts a new conversation. */
+    private fun refused(why: String, cause: Throwable? = null) {
+        resumptionHandle = null
+        readyDeferred.completeExceptionally(IllegalStateException(why, cause))
     }
 
     private inner class Listener : WebSocketListener {
@@ -209,34 +311,24 @@ internal class LiveModelSession(
         override fun onMessage(webSocket: WebSocket, text: String) = handleMessage(webSocket, text) { updateSent = true }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-            runCatching { webSocket.close(code, null) }
+            // Not with their code: some, such as 1005, may not be sent, and an unanswered close never ends.
+            webSocket.close(1000, null)
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
             if (closed.load() || ws !== webSocket) return
             val detail = reason.ifBlank { "code $code" }
-            if (!readyDeferred.isCompleted) {
-                readyDeferred.completeExceptionally(IllegalStateException("connection closed ($detail)"))
-                return
-            }
-            if (protocol == LiveProtocol.GEMINI && resumptionHandle != null) {
-                playout.note("Live AI: reconnecting Gemini session ($detail)")
-                connect(resuming = true)
-            } else {
-                playout.note("Live AI: live connection closed ($detail)")
-                onSessionFailed(detail)
-            }
+            if (ready) dropped(detail) else refused("connection closed ($detail)")
         }
 
         override fun onFailure(webSocket: WebSocket, error: Throwable, status: Int?) {
             if (closed.load() || ws !== webSocket) return
             val detail = status?.let { "HTTP $it" } ?: (error.message ?: error::class.simpleName.orEmpty())
-            if (!readyDeferred.isCompleted) {
-                readyDeferred.completeExceptionally(IllegalStateException(detail, error))
-                return
+            when {
+                ready -> dropped(detail)
+                status != null && status in 400..499 && status != 429 -> refused(detail, error)
+                else -> readyDeferred.completeExceptionally(IllegalStateException(detail, error))
             }
-            playout.note("Live AI: live connection failed ($detail)")
-            onSessionFailed(detail)
         }
     }
 
@@ -249,9 +341,11 @@ internal class LiveModelSession(
             earlyBytes = 0
             copy
         }
+        readyAtMs = nanoTime() / 1_000_000
         readyDeferred.complete(Unit)
         playout.note("Live AI: $model is listening")
         for (chunk in pending) sendAudioChunk(chunk)
+        wantsFrame.trySend(Unit)
     }
 
     private fun sendAudioChunk(pcmBytes: ByteArray) {
@@ -269,6 +363,7 @@ internal class LiveModelSession(
         socket.send(msg.toString())
     }
 
+    /** Keeps [latestFrame] fresh. Gemini is sent each: one a second while the wearer talks, fewer in silence, the next at once as they start. */
     private suspend fun refreshFrames() {
         while (scope.isActive && !closed.load()) {
             val jpeg = runCatching { frameProvider() }.getOrNull()
@@ -284,7 +379,8 @@ internal class LiveModelSession(
                     socket.send(msg.toString())
                 }
             }
-            delay(GEMINI_VIDEO_INTERVAL_MS)
+            delay(FRAME_MS)
+            if (protocol == LiveProtocol.GEMINI && !mic.talking) withTimeoutOrNull(SILENT_FRAME_MS) { wantsFrame.receive() }
         }
     }
 
@@ -400,7 +496,7 @@ internal class LiveModelSession(
     // --- Incoming events -----------------------------------------------------
 
     private fun handleMessage(socket: WebSocket, raw: String, markUpdateSent: () -> Unit) {
-        if (closed.load() || raw.isBlank()) return
+        if (closed.load() || socket !== ws || raw.isBlank()) return
         val json = runCatching { JSONObject(raw) }.getOrNull() ?: return
         when (protocol) {
             LiveProtocol.GEMINI -> handleGemini(socket, json)
@@ -416,41 +512,54 @@ internal class LiveModelSession(
         }
         json.optJSONObject("error")?.let { err ->
             val msg = err.optString("message").ifEmpty { err.toString() }
-            if (!readyDeferred.isCompleted) readyDeferred.completeExceptionally(IllegalStateException(msg))
-            else playout.note("Live AI: Gemini error: $msg")
+            if (!readyDeferred.isCompleted) refused(msg) else playout.note("Live AI: Gemini error: $msg")
             return
         }
         json.optJSONObject("sessionResumptionUpdate")?.let { upd ->
             upd.optString("newHandle").takeIf { it.isNotEmpty() }?.let { resumptionHandle = it }
         }
         json.optJSONObject("goAway")?.let {
-            if (resumptionHandle != null) {
-                playout.note("Live AI: server requested reconnect; resuming session")
-                runCatching { socket.close(1000, null) }
-                connect(resuming = true)
+            // Between questions the move costs nothing. During one, the server's own close brings it.
+            val busy = synchronized(stateLock) { currentTurn?.done == false } || activeToolCalls.load() > 0 || playout.isSpeaking || mic.talking
+            if (resumptionHandle != null && !busy) {
+                dropped("the server closes this connection soon")
+                socket.close(1000, null)
                 return
             }
         }
         json.optJSONObject("serverContent")?.let { sc ->
             if (sc.optBoolean("interrupted")) {
                 interruptTurn()
+                cutAt = nanoTime() / 1_000_000
             }
             sc.optJSONObject("inputTranscription")?.optString("text")?.takeIf { it.isNotEmpty() }?.let { delta ->
+                // Speech too quiet for the level.
+                if (!mic.talking) wantsFrame.trySend(Unit)
                 appendUserTranscript(delta, replace = false)
             }
-            sc.optJSONObject("outputTranscription")?.optString("text")?.takeIf { it.isNotEmpty() }?.let { delta ->
-                appendAssistantTranscript(delta, replace = false)
-            }
-            sc.optJSONObject("modelTurn")?.optJSONArray("parts")?.objects()?.forEach { part ->
-                val inline = part.optJSONObject("inlineData") ?: return@forEach
-                if (inline.optString("mimeType").startsWith("audio/pcm")) {
-                    val b64 = inline.optString("data")
-                    if (b64.isNotEmpty()) emitPcmBytes(DECODE.decode(b64), 24_000)
+            // An interrupted reply still ends with a turnComplete of its own; what comes of it before that is dropped.
+            val late = cutAt != 0L && nanoTime() / 1_000_000 - cutAt < LATE_MS
+            if (!late) {
+                sc.optJSONObject("outputTranscription")?.optString("text")?.takeIf { it.isNotEmpty() }?.let { delta ->
+                    cutAt = 0
+                    appendAssistantTranscript(delta, replace = false)
+                }
+                sc.optJSONObject("modelTurn")?.optJSONArray("parts")?.objects()?.forEach { part ->
+                    val inline = part.optJSONObject("inlineData") ?: return@forEach
+                    if (inline.optString("mimeType").startsWith("audio/pcm")) {
+                        val b64 = inline.optString("data")
+                        cutAt = 0
+                        if (b64.isNotEmpty()) emitPcmBytes(DECODE.decode(b64), 24_000)
+                    }
                 }
             }
             if (sc.optBoolean("turnComplete")) {
-                finishModelTurn()
+                if (cutAt == 0L) finishModelTurn()
+                cutAt = 0
             }
+        }
+        json.optJSONObject("toolCallCancellation")?.optJSONArray("ids")?.let { ids ->
+            for (i in 0 until ids.length()) handledCallIds += ids.getString(i)
         }
         json.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.objects()?.takeIf { it.isNotEmpty() }?.let { calls ->
             activeToolCalls.incrementAndFetch()
@@ -460,15 +569,21 @@ internal class LiveModelSession(
                     for (call in calls) {
                         val name = call.optString("name")
                         val id = call.optString("id")
+                        // Gemini took it back: the wearer talked over it.
+                        if (id in handledCallIds) continue
                         val args = call.optJSONObject("args") ?: JSONObject()
                         val outcome = runToolAndRecord(name, args)
+                        if (id in handledCallIds) continue
                         val res = JSONObject()
                             .put("name", name)
                             .put("response", JSONObject().put(if (outcome.result.isError) "error" else "result", outcome.result.text))
                         if (id.isNotEmpty()) res.put("id", id)
                         responses.put(res)
                     }
-                    ws?.send(JSONObject().put("toolResponse", JSONObject().put("functionResponses", responses)).toString())
+                    // On another connection the session knows nothing of these calls.
+                    if (responses.length() > 0 && socket === ws) {
+                        socket.send(JSONObject().put("toolResponse", JSONObject().put("functionResponses", responses)).toString())
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -525,7 +640,9 @@ internal class LiveModelSession(
     }
 
     private fun handleRealtime(socket: WebSocket, json: JSONObject, markUpdateSent: () -> Unit) {
-        when (json.optString("type")) {
+        val type = json.optString("type")
+        if (type.startsWith("response.") && ofCutResponse(type, json)) return
+        when (type) {
             "session.created" -> {
                 markUpdateSent()
                 sendRealtimeUpdate(socket, legacy = false)
@@ -537,9 +654,17 @@ internal class LiveModelSession(
             }
             "session.updated" -> markReady()
             "input_audio_buffer.speech_started" -> {
-                val wasSpeaking = playout.isSpeaking
-                interruptTurn()
-                if (wasSpeaking) socket.send(JSONObject().put("type", "response.cancel").toString())
+                val answering = playout.isSpeaking || response.isNotEmpty()
+                val cut = interruptTurn()
+                if (answering) socket.send(JSONObject().put("type", "response.cancel").toString())
+                if (response.isNotEmpty()) {
+                    cutResponses += response
+                    response = ""
+                    synchronized(stateLock) { pendingCalls.clear() }
+                }
+                talkedOver = true
+                // The model takes what was not heard as said, unless it is told. Only OpenAI's servers are known to take this.
+                if (provider == Provider.OPENAI) cut.filter { it.item.isNotEmpty() }.forEach { sendTruncate(socket, it) }
                 startNewUserTurn()
                 if (vision) sendVisionFrame(socket, "conversation.item.create")
             }
@@ -561,7 +686,7 @@ internal class LiveModelSession(
             }
             "response.output_audio.delta", "response.audio.delta" -> {
                 val b64 = json.optString("delta")
-                if (b64.isNotEmpty()) emitPcmBytes(DECODE.decode(b64), 24_000)
+                if (b64.isNotEmpty()) emitPcmBytes(DECODE.decode(b64), 24_000, json.optString("item_id"))
             }
             "response.output_audio.done", "response.audio.done" -> {
                 synchronized(stateLock) { currentTurn?.id }?.let(playout::finishAudio)
@@ -600,6 +725,29 @@ internal class LiveModelSession(
                 }
             }
         }
+    }
+
+    /** Whether a response.* event is of a response the wearer talked over. Of any other, it says which is being generated. */
+    private fun ofCutResponse(type: String, json: JSONObject): Boolean {
+        val body = json.optJSONObject("response")
+        val id = json.optString("response_id").ifEmpty { body?.optString("id").orEmpty() }
+        val done = type == "response.done"
+        if (id in cutResponses) {
+            if (done) cutResponses -= id
+            return true
+        }
+        response = if (done) "" else id
+        // Cancelled, and so interrupted, even when the server gives no ids.
+        if (done && body?.optString("status") == "cancelled") return true
+        talkedOver = false
+        return false
+    }
+
+    private fun sendTruncate(socket: WebSocket, cut: CutAudio) {
+        socket.send(
+            JSONObject().put("type", "conversation.item.truncate").put("item_id", cut.item).put("content_index", 0)
+                .put("audio_end_ms", cut.heardMs).toString(),
+        )
     }
 
     // --- Turn, vision & tool helpers -----------------------------------------
@@ -643,7 +791,11 @@ internal class LiveModelSession(
                     sendImageItem(socket, itemCreateType, attachedPhoto)
                 }
                 playout.awaitAudioIdle()
-                socket.send(JSONObject().put("type", "response.create").toString())
+                // Another answer can be under way since, after an interruption: the server makes one at a time.
+                withTimeoutOrNull(OTHER_ANSWER_MS) { while (response.isNotEmpty()) delay(100) }
+                playout.awaitAudioIdle()
+                // While the wearer talks the server answers them next, with this result at hand.
+                if (!talkedOver) socket.send(JSONObject().put("type", "response.create").toString())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -755,7 +907,7 @@ internal class LiveModelSession(
         syncTurnLocked(turn)
     }
 
-    private fun emitPcmBytes(raw: ByteArray, rate: Int) {
+    private fun emitPcmBytes(raw: ByteArray, rate: Int, item: String = "") {
         if (raw.isEmpty() || closed.load()) return
         val (turnId, samples, q, a) = synchronized(stateLock) {
             val combined = if (carryByte >= 0) {
@@ -775,7 +927,7 @@ internal class LiveModelSession(
             syncTurnLocked(turn)
             Pushed(turn.id, samples, turn.question.toString().trim(), turn.answer.toString().trim())
         }
-        playout.pushAudio(turnId, samples, rate, q, a)
+        playout.pushAudio(turnId, samples, rate, q, a, item)
     }
 
     private fun finishModelTurn() {
@@ -789,7 +941,7 @@ internal class LiveModelSession(
         playout.finishAudio(turnId)
     }
 
-    private fun interruptTurn() {
+    private fun interruptTurn(): List<CutAudio> {
         idleTurnJob?.cancel()
         synchronized(stateLock) {
             carryByte = -1
@@ -798,7 +950,7 @@ internal class LiveModelSession(
                 cur.done = true
             }
         }
-        playout.interrupt()
+        return playout.interrupt()
     }
 
     private fun ensureTurnLocked(): TurnState {
@@ -827,9 +979,20 @@ internal class LiveModelSession(
             "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
         const val DEFAULT_GPT_LIVE_BACKEND = "gpt-6-luna"
         const val HANDSHAKE_TIMEOUT_MS = 12_000L
-        const val GEMINI_VIDEO_INTERVAL_MS = 1_000L
+        // About a quarter of a minute without a network, such as a lift or the change from Wi-Fi to mobile data.
+        val RECONNECT_WAITS_MS = longArrayOf(0, 1_000, 2_000, 4_000, 8_000)
+        // On a network that answers nothing each try takes its whole handshake wait; no new one starts after this.
+        const val RECONNECT_MS = 25_000L
+        const val HELD_MS = 60_000L
+        // The view once a second, the most Gemini takes; in silence this much later.
+        const val FRAME_MS = 1_000L
+        const val SILENT_FRAME_MS = 2_000L
         const val GPT_LIVE_AUDIO_IDLE_MS = 650L
         const val MIN_VISION_GAP_MS = 2_500L
+        // An interrupted reply's audio already on its way comes within this; a new reply takes longer than that.
+        const val LATE_MS = 2_000L
+        // The longest a tool's result waits for another answer to be made.
+        const val OTHER_ANSWER_MS = 20_000L
         // ~8 seconds of 24 kHz 16-bit mono PCM held while the WebSocket shakes hands.
         const val MAX_EARLY_BYTES = 24_000 * 2 * 8
 

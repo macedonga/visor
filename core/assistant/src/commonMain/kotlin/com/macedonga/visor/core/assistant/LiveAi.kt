@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What Live AI needs from the assistant around it. */
 internal interface LiveAiHost {
@@ -22,6 +23,12 @@ internal interface LiveAiHost {
     /** One turn: the model sees the camera and hears [question] (or [audio]); the answer is spoken as [subInteraction]. */
     suspend fun answer(subInteraction: String, question: String, audio: ByteArray? = null)
 
+    /** [subInteraction]'s answer stops being spoken. */
+    fun hush(subInteraction: String)
+
+    /** Whether [text] only tells the assistant to be quiet, in the language heard. */
+    fun saysStop(text: String): Boolean
+
     /** Whether turns send the recorded microphone audio straight to the model. */
     fun wantAudio(): Boolean
 
@@ -30,6 +37,9 @@ internal interface LiveAiHost {
 
     /** Opens and shakes hands with the configured live audio model, or throws / returns null if unavailable. */
     suspend fun openLiveSession(locale: Locale, onFailed: () -> Unit): LiveSession?
+
+    /** Says to the wearer that the live model went for good. */
+    suspend fun sayLiveModelLost()
 
     /** Opens and closes the [LiveAiCamera]. */
     fun cameraOn()
@@ -79,6 +89,11 @@ internal class LiveAi(
     @Volatile private var startingLive = false
     private val earlyPcm = ArrayDeque<ShortArray>()
 
+    // The question heard without a live model, until its answer has been spoken.
+    private val askLock = Any()
+    private var asked: Asked? = null
+    private var answeredAt = 0L
+
     private var keepalive: Job? = null
     private var heardAudio = false
     private val nonce = AtomicInteger(1)
@@ -112,6 +127,7 @@ internal class LiveAi(
         }
         keepAirSession("AsrStartListening", id)
         stopAudioInputs()
+        dropQuestion()
         if (host.useLiveModel) {
             val decoder = runCatching { MicOpusDecoder(checkNotNull(speech) { "none was given" }.opusDecoder()) { host.note("Live AI: $it") } }.getOrElse {
                 host.note("Live AI: no Opus decoder (${it.message}); falling back to speech recognition")
@@ -125,8 +141,10 @@ internal class LiveAi(
             liveStartJob = scope.launch {
                 val opened = try {
                     host.openLiveSession(locale) {
-                        if (active && interaction == id) {
-                            scope.launch { fallbackToEars(locale, "live audio connection dropped") }
+                        scope.launch {
+                            if (!active || interaction != id) return@launch
+                            fallbackToEars(locale, "live audio connection dropped")
+                            host.sayLiveModelLost()
                         }
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -244,25 +262,78 @@ internal class LiveAi(
         if (type == PAYLOAD_AUDIO && active && interaction == id) _phase.value = LiveAiPhase.LISTENING
     }
 
-    /** An utterance the ears finished: a sub-interaction opens with its speech, then the answer follows. */
-    private fun heard(text: String, startMs: Long, endMs: Long) {
-        if (!active) return
+    /** A question and its answer's sub-interaction. Until it is [sent], what the wearer adds after a pause joins it. */
+    private class Asked(val text: String, val startMs: Long, val endMs: Long) {
         val sub = Uuid.random().toString()
-        val audio = if (host.wantAudio()) ears?.wav(startMs, endMs) else null
+        var sent = false
+        lateinit var job: Job
+    }
+
+    /** An utterance the ears finished. It stops the answer to the last one. */
+    private fun heard(text: String, startMs: Long, endMs: Long): Unit = synchronized(askLock) {
+        if (!active) return
         host.note("Live AI: heard \"$text\" ($startMs to $endMs ms)")
+        val last = asked
+        // Only what answers can be told to stop; otherwise it may be music, which the model stops.
+        if ((last != null || currentTimeMillis() - answeredAt < STOP_LATE_MS) && host.saysStop(text)) {
+            dropQuestion()
+            // Its audio is not the next question's.
+            if (host.wantAudio()) ears?.wav(startMs, endMs)
+            _phase.value = LiveAiPhase.LISTENING
+            return
+        }
+        val held = last?.takeIf { !it.sent }
+        dropQuestion()
+        val question = if (held == null) Asked(text, startMs, endMs) else {
+            // Ears that do not know when speech began give its end for both.
+            Asked(joined(held.text, text), if (held.startMs < held.endMs) held.startMs else endMs, endMs)
+        }
+        asked = question
         val id = interaction
-        scope.launch {
-            host.event(EV_START_OF_USER_SPEECH, ThriftWriter().str(1, sub).i64(2, startMs).done())
-            host.event(EV_FINAL_TRANSCRIPTION, ThriftWriter().str(1, text).i32(2, 0).str(4, "").bool(7, false).str(8, sub).i64(13, endMs).done())
-            // Ended while those went out: the session stays off.
-            if (!active || interaction != id) return@launch
-            _phase.value = LiveAiPhase.THINKING
-            try {
-                host.answer(sub, text, audio)
-            } finally {
+        _phase.value = LiveAiPhase.THINKING
+        question.job = scope.launch {
+            awaitRest()
+            synchronized(askLock) {
+                if (asked !== question) return@launch
+                question.sent = true
+            }
+            answer(question)
+        }
+        question.job.invokeOnCompletion {
+            synchronized(askLock) {
+                if (asked !== question) return@synchronized
+                asked = null
+                answeredAt = currentTimeMillis()
                 if (active && interaction == id) _phase.value = LiveAiPhase.LISTENING
             }
         }
+    }
+
+    /** A sub-interaction opens with the question's speech, then the answer follows. */
+    private suspend fun answer(q: Asked) {
+        val audio = if (host.wantAudio()) ears?.wav(q.startMs, q.endMs) else null
+        host.event(EV_START_OF_USER_SPEECH, ThriftWriter().str(1, q.sub).i64(2, q.startMs).done())
+        host.event(EV_FINAL_TRANSCRIPTION, ThriftWriter().str(1, q.text).i32(2, 0).str(4, "").bool(7, false).str(8, q.sub).i64(13, q.endMs).done())
+        host.answer(q.sub, q.text, audio)
+    }
+
+    /** Waits a moment for the rest of a question the wearer paused in, and longer while they talk on. */
+    private suspend fun awaitRest() {
+        var left = REST_MS
+        withTimeoutOrNull(REST_MAX_MS) {
+            while (left > 0) {
+                delay(REST_POLL_MS)
+                left = if (ears?.talking == true) REST_MS else left - REST_POLL_MS
+            }
+        }
+    }
+
+    /** The question being answered is dropped, and its answer goes quiet. */
+    private fun dropQuestion() = synchronized(askLock) {
+        val q = asked ?: return@synchronized
+        asked = null
+        q.job.cancel()
+        host.hush(q.sub)
     }
 
     /** FrameKeepAlive and KeepWearableAirSessionAlive, as the app keeps a session it is serving. */
@@ -285,10 +356,11 @@ internal class LiveAi(
     fun end(why: String) {
         if (!active) return
         host.note("Live AI: ended ($why)")
-        _phase.value = LiveAiPhase.OFF
+        synchronized(askLock) { _phase.value = LiveAiPhase.OFF }
         keepalive?.cancel()
         keepalive = null
         stopAudioInputs()
+        dropQuestion()
         interaction = ""
         sessionId = ""
         host.cameraOff()
@@ -300,5 +372,51 @@ internal class LiveAi(
         const val KEEPALIVE_MS = 5_000L
         const val AIR_SESSION_MS = 20_000
         const val MAX_EARLY_CHUNKS = 400
+        const val REST_MS = 700L
+        const val REST_POLL_MS = 100L
+        const val REST_MAX_MS = 8_000L
+        // The recogniser gives its words late: a "stop" can come just after the answer it was meant for.
+        const val STOP_LATE_MS = 3_000L
     }
 }
+
+/** Two pieces of one question; Chinese, Japanese and Thai put no space between them. */
+private fun joined(first: String, rest: String): String {
+    val a = first.trimEnd()
+    val b = rest.trimStart()
+    return if (a.lastOrNull()?.unspaced() == true || b.firstOrNull()?.unspaced() == true) a + b else "$a $b"
+}
+
+private fun Char.unspaced() = this in '\u0e00'..'\u0eff' || this in '\u3000'..'\u30ff' || this in '\u3400'..'\u9fff' || this in '\uff00'..'\uffef'
+
+/** What tells the assistant to be quiet, as whole utterances, in each language the wearer can speak. */
+internal val STOP_WORDS = mapOf(
+    "en" to listOf("stop", "stop it", "stop talking", "be quiet", "quiet", "shut up", "enough", "that's enough", "okay stop", "ok stop"),
+    "it" to listOf("basta", "basta così", "fermati", "stop", "silenzio", "zitto", "zitta", "smettila"),
+    "es" to listOf("para", "para ya", "basta", "basta ya", "detente", "stop", "silencio", "cállate", "ya basta"),
+    "fr" to listOf("stop", "arrête", "arrêtez", "arrête-toi", "ça suffit", "silence", "tais-toi", "taisez-vous"),
+    "de" to listOf("stopp", "stop", "halt", "hör auf", "aufhören", "ruhe", "sei still", "sei ruhig", "genug", "es reicht"),
+    "pt" to listOf("para", "pare", "parar", "chega", "basta", "silêncio", "cala a boca", "stop"),
+    "nl" to listOf("stop", "stop maar", "hou op", "houd op", "stil", "wees stil", "genoeg"),
+    "tr" to listOf("dur", "kes", "sus", "yeter", "tamam yeter", "sessiz ol"),
+    "hi" to listOf("रुको", "रुकिए", "रुक जाओ", "बस", "बस करो", "चुप", "चुप रहो", "स्टॉप"),
+    "ja" to listOf("止めて", "やめて", "止まって", "ストップ", "もういい", "静かに", "静かにして", "黙って"),
+    "ko" to listOf("그만", "그만해", "그만해 줘", "멈춰", "멈춰 줘", "스톱", "스탑", "조용히", "조용히 해", "됐어"),
+    "zh" to listOf("停", "停下", "停止", "别说了", "別說了", "不要说了", "不要說了", "安静", "安靜", "够了", "夠了", "闭嘴", "閉嘴"),
+    "vi" to listOf("dừng", "dừng lại", "ngừng", "ngừng lại", "thôi", "im lặng", "im đi", "đủ rồi"),
+    "ru" to listOf("стоп", "хватит", "замолчи", "замолчите", "тихо", "тише", "остановись", "остановитесь", "достаточно", "перестань"),
+    "uk" to listOf("стоп", "досить", "годі", "замовкни", "тихо", "зупинись", "зупиніться"),
+    "pl" to listOf("stop", "przestań", "dość", "wystarczy", "cisza", "cicho"),
+    "cs" to listOf("stop", "dost", "přestaň", "přestaňte", "ticho", "stačí"),
+    "ro" to listOf("stop", "oprește-te", "opriți-vă", "ajunge", "gata", "liniște", "taci"),
+    "hu" to listOf("stop", "állj", "elég", "elég volt", "csend", "hagyd abba"),
+    "el" to listOf("στοπ", "σταμάτα", "σταματήστε", "φτάνει", "αρκετά", "ησυχία"),
+    "sv" to listOf("stopp", "sluta", "tyst", "var tyst", "det räcker"),
+    "da" to listOf("stop", "hold op", "stille", "ti stille", "det er nok"),
+    "nb" to listOf("stopp", "slutt", "stille", "vær stille", "det holder", "det er nok"),
+    "fi" to listOf("seis", "stop", "lopeta", "hiljaa", "ole hiljaa", "riittää"),
+    "he" to listOf("עצור", "עצרי", "תפסיק", "תפסיקי", "די", "מספיק", "שקט"),
+    "ar" to listOf("توقف", "توقفي", "قف", "كفى", "يكفي", "اسكت", "خلاص", "ستوب"),
+    "id" to listOf("stop", "berhenti", "cukup", "sudah cukup", "diam", "hentikan"),
+    "th" to listOf("หยุด", "หยุดพูด", "พอแล้ว", "พอ", "เงียบ"),
+)
