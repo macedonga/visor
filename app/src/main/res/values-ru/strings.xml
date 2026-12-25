@@ -360,6 +360,7 @@
     <string name="meta_ai_unanswered">Нет ответа</string>
     <string name="meta_ai_on_glasses">Выполнено на очках</string>
     <string name="meta_ai_too_late">Слишком поздно для очков</string>
+    <string name="meta_ai_cut_short">Очки произнесли только часть</string>
     <string name="meta_ai_phone">Телефон</string>
     <string name="meta_ai_voice_question">Голосовой вопрос</string>
     <string name="meta_ai_call">Звонок: %1$s</string>

@@ -100,6 +100,8 @@ class Voice(private val context: Context) : SpeechOut {
             withTimeout(15_000) { done.await() }
         } finally {
             pending.remove(id)
+            // Given up: the engine would finish it before it says anything else.
+            if (!done.isCompleted) engine.stop()
         }
         check(ok && out.length() > 44) { "the phone's text to speech failed" }
     }

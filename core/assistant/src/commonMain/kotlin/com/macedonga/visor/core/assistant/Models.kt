@@ -22,8 +22,11 @@ interface ChatGptAccount {
     /** The models the plan offers. */
     suspend fun models(): List<ModelInfo>
 
-    /** One Responses API call paid by the plan: the final response object, or an error worded as the other providers' are. */
-    suspend fun respond(body: JSONObject): JSONObject
+    /**
+     * One Responses API call paid by the plan: the final response object, or an error worded as the other providers' are.
+     * [heard] gets the response as it is so far, each time more of it comes.
+     */
+    suspend fun respond(body: JSONObject, heard: (JSONObject) -> Unit = {}): JSONObject
 }
 
 /**

@@ -346,6 +346,7 @@
     <string name="meta_ai_unanswered">Sans réponse</string>
     <string name="meta_ai_on_glasses">Fait sur les lunettes</string>
     <string name="meta_ai_too_late">Trop tard pour les lunettes</string>
+    <string name="meta_ai_cut_short">Les lunettes n\'en ont dit qu\'une partie</string>
     <string name="meta_ai_phone">Téléphone</string>
     <string name="meta_ai_voice_question">Question vocale</string>
     <string name="meta_ai_call">Appeler %1$s</string>
