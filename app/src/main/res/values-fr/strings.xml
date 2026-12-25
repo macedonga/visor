@@ -726,6 +726,7 @@
     <string name="ai_phase_speaking">Parole sur les lunettes…</string>
     <string name="phone_directions">Itinéraire vers %1$s</string>
     <string name="phone_play">Lire %1$s</string>
+    <string name="phone_open">Ouvrir %1$s</string>
 
     <string name="notify_apps_title">Notifications d\'applications</string>
     <string name="notify_apps_loading">Chargement des applications…</string>

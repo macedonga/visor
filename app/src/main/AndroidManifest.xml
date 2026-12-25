@@ -84,7 +84,7 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />
         </intent>
-        <!-- The apps whose notifications can be muted for the glasses. -->
+        <!-- The apps whose notifications can be muted for the glasses, and which the assistant opens. -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

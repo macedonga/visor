@@ -713,6 +713,7 @@
     <string name="ai_phase_speaking">Hablando en las gafas…</string>
     <string name="phone_directions">Cómo llegar a %1$s</string>
     <string name="phone_play">Reproducir %1$s</string>
+    <string name="phone_open">Abrir %1$s</string>
 
     <string name="notify_apps_title">Notificaciones de apps</string>
     <string name="notify_apps_loading">Listando las apps…</string>

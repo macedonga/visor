@@ -786,11 +786,12 @@ class DebugReceiver : BroadcastReceiver() {
                     else -> line.status().toString()
                 }
             }
-            // --es do directions --es to --es mode | play --es q --es app | media --es c pause|resume|next|... | now.
+            // --es do directions --es to --es mode | play --es q --es app | open --es app | media --es c pause|resume|next|... | now.
             "PHONE" -> answerLater {
                 when (intent.getStringExtra("do")) {
                     "directions" -> phone.directions(intent.getStringExtra("to").orEmpty(), intent.getStringExtra("mode").orEmpty()).toString()
                     "play" -> phone.play(intent.getStringExtra("q").orEmpty(), intent.getStringExtra("app").orEmpty()).toString()
+                    "open" -> phone.openApp(intent.getStringExtra("app").orEmpty()).toString()
                     "media" -> phone.control(MediaControl.valueOf(intent.getStringExtra("c").orEmpty().uppercase())).toString()
                     else -> phone.nowPlaying().toString()
                 }

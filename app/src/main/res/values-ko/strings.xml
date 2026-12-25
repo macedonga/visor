@@ -714,6 +714,7 @@
     <string name="ai_phase_speaking">안경에서 말하는 중…</string>
     <string name="phone_directions">%1$s(으)로 길찾기</string>
     <string name="phone_play">%1$s 재생</string>
+    <string name="phone_open">%1$s 열기</string>
 
     <string name="notify_apps_title">앱 알림</string>
     <string name="notify_apps_loading">앱 목록 불러오는 중…</string>

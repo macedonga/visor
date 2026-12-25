@@ -706,6 +706,7 @@
     <string name="ai_phase_speaking">Đang nói trên kính…</string>
     <string name="phone_directions">Chỉ đường đến %1$s</string>
     <string name="phone_play">Phát %1$s</string>
+    <string name="phone_open">Mở %1$s</string>
     <string name="notify_apps_title">Thông báo ứng dụng</string>
     <string name="notify_apps_loading">Đang liệt kê ứng dụng…</string>
     <string name="notify_apps_all_on">Cho phép tất cả</string>
