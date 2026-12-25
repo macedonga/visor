@@ -26,6 +26,8 @@ class McpException(
     enum class Kind {
         // No connection: off the network it lives on, a wrong address, or down.
         UNREACHABLE,
+        // The connection broke once it was there: the request may have arrived.
+        LOST,
         // Android refused the local network to this app.
         LOCAL_NETWORK,
         UNAUTHORIZED,
@@ -224,7 +226,7 @@ internal class LegacySse(
         scope.launch { for (m in aside) inbound(m)?.let { runCatching { send(it) } } }
         // Closing cancels the stream's read with the scope.
         scope.launch {
-            var why: McpException = McpException(McpException.Kind.UNREACHABLE, "the server closed its event stream")
+            var why: McpException = McpException(McpException.Kind.LOST, "the server closed its event stream")
             try {
                 stream.fetch(request) { response ->
                     response.requireSuccess(false)

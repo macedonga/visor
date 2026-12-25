@@ -91,7 +91,8 @@ internal class McpConnection(
                     McpException.Kind.SESSION_GONE -> true
                     McpException.Kind.UNAUTHORIZED -> auth.recover(error.challenge)
                     // A connection kept from earlier can have gone stale; a new one that fails at once has not.
-                    McpException.Kind.UNREACHABLE -> used != null && !fresh && !once
+                    McpException.Kind.UNREACHABLE -> used != null && !fresh
+                    McpException.Kind.LOST -> used != null && !fresh && !once
                     else -> false
                 }
                 if (!again) throw error
@@ -271,7 +272,7 @@ internal class McpConnection(
         // In base64, some 6 MB.
         private const val MAX_PICTURE = 8_000_000
         private val DROPPING = setOf(
-            McpException.Kind.SESSION_GONE, McpException.Kind.UNAUTHORIZED, McpException.Kind.UNREACHABLE,
+            McpException.Kind.SESSION_GONE, McpException.Kind.UNAUTHORIZED, McpException.Kind.UNREACHABLE, McpException.Kind.LOST,
             McpException.Kind.NOT_MCP, McpException.Kind.LOCAL_NETWORK, McpException.Kind.PROTOCOL,
         )
 

@@ -8,7 +8,7 @@ import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.SSLException
+import javax.net.ssl.SSLHandshakeException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -102,8 +102,8 @@ internal actual fun IOException.asMcp(): McpException = when {
     this is InterruptedIOException -> McpException(McpException.Kind.TIMEOUT, "the server took too long", cause = this)
     this is UnknownHostException -> McpException(McpException.Kind.UNREACHABLE, "no such address (${message.orEmpty()})", cause = this)
     this is ConnectException || this is NoRouteToHostException -> McpException(McpException.Kind.UNREACHABLE, "nothing answers there", cause = this)
-    this is SSLException -> McpException(McpException.Kind.UNREACHABLE, "secure connection failed: ${message.orEmpty()}", cause = this)
-    else -> McpException(McpException.Kind.UNREACHABLE, message ?: javaClass.simpleName, cause = this)
+    this is SSLHandshakeException -> McpException(McpException.Kind.UNREACHABLE, "secure connection failed: ${message.orEmpty()}", cause = this)
+    else -> McpException(McpException.Kind.LOST, message ?: javaClass.simpleName, cause = this)
 }
 
 internal actual fun imageSides(bytes: ByteArray): Pair<Int, Int>? {

@@ -147,11 +147,11 @@ internal actual fun IOException.asMcp(): McpException = when {
     this is NetError -> when (code) {
         -1001L -> McpException(McpException.Kind.TIMEOUT, "the server took too long", cause = this)
         -1003L, -1006L -> McpException(McpException.Kind.UNREACHABLE, "no such address (${message.orEmpty()})", cause = this)
-        -1004L, -1005L, -1009L -> McpException(McpException.Kind.UNREACHABLE, "nothing answers there", cause = this)
+        -1004L, -1009L -> McpException(McpException.Kind.UNREACHABLE, "nothing answers there", cause = this)
         in -1206L..-1200L -> McpException(McpException.Kind.UNREACHABLE, "secure connection failed: ${message.orEmpty()}", cause = this)
-        else -> McpException(McpException.Kind.UNREACHABLE, message.orEmpty(), cause = this)
+        else -> McpException(McpException.Kind.LOST, message.orEmpty(), cause = this)
     }
-    else -> McpException(McpException.Kind.UNREACHABLE, message ?: this::class.simpleName.orEmpty(), cause = this)
+    else -> McpException(McpException.Kind.LOST, message ?: this::class.simpleName.orEmpty(), cause = this)
 }
 
 internal actual fun imageSides(bytes: ByteArray): Pair<Int, Int>? =

@@ -194,7 +194,7 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
         }
         McpException.Kind.FORBIDDEN -> McpStatus.Phase.REFUSED
         McpException.Kind.LOCAL_NETWORK -> McpStatus.Phase.LOCAL_NETWORK
-        McpException.Kind.UNREACHABLE, McpException.Kind.TIMEOUT -> McpStatus.Phase.UNREACHABLE
+        McpException.Kind.UNREACHABLE, McpException.Kind.LOST, McpException.Kind.TIMEOUT -> McpStatus.Phase.UNREACHABLE
         McpException.Kind.NOT_MCP -> McpStatus.Phase.NOT_MCP
         else -> McpStatus.Phase.FAILED
     }
@@ -259,18 +259,18 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
             return ToolResult("The tool did not run: its server is off.", true) to null
         }
         val acts = t.action(arguments, true) != null
-        var late = false
+        var unsure = false
         val result = try {
             connection(s).call(t.tool.name, withPhoto(arguments, photo), CALL_MS, once = acts)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             val kind = (error as? McpException)?.kind
-            late = kind == McpException.Kind.TIMEOUT
-            if (!late) check(s.id)
+            unsure = kind == McpException.Kind.TIMEOUT || kind == McpException.Kind.LOST
+            if (kind != McpException.Kind.TIMEOUT) check(s.id)
             ToolResult(
                 when {
-                    acts && late -> "No answer from the tool: ${error.message}. It may still have done it: say that it is not confirmed, and do not run it again."
+                    acts && unsure -> "No answer from the tool: ${error.message}. It may still have done it: say that it is not confirmed, and do not run it again."
                     kind == McpException.Kind.UNAUTHORIZED ->
                         "The tool did not run: ${s.name} needs signing in or a new key, in Visor under Integrations. Tell the wearer."
                     else -> "The tool did not finish: ${error.message}"
@@ -279,7 +279,7 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
             )
         }
         note("${s.name}: ${t.tool.name} (${arguments.keys().asSequence().joinToString()}) -> ${if (result.isError) "error: " + result.text.take(160) else "ok"}, ${now() - started} ms")
-        return result to t.action(arguments, !result.isError, cut = late)
+        return result to t.action(arguments, !result.isError, cut = unsure)
     }
 
     /** Tries an address before it is saved: whether it answers, and what it needs to. */
