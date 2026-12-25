@@ -41,6 +41,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -106,6 +108,16 @@ class Assistant(
     private val _phase = MutableStateFlow(AssistantPhase.WAITING)
     val phase: StateFlow<AssistantPhase> = _phase.asStateFlow()
 
+    /** When the glasses last began a turn, a question or Live AI. */
+    @Volatile
+    var turnAt = 0L
+        private set
+
+    private val _hears = MutableStateFlow(false)
+
+    /** Whether the glasses stream their microphone here now. */
+    val hears: StateFlow<Boolean> = _hears.asStateFlow()
+
     /** Every turn, oldest first. */
     val turns: StateFlow<List<TurnRecord>> = diary.turns
     private val photos: File get() = diary.photos
@@ -167,13 +179,28 @@ class Assistant(
     private suspend fun sendNetEvent(l: Link, m0: Int, event: ByteArray, type: Int = MT_NET_EVENT) {
         if (event.size <= SEGMENT_BYTES || l.protocol == 0) return l.mux.send(m0, event, messageType = type)
         val id = Uuid.random().toString().encodeToByteArray()
-        l.mux.send(m0, Wire.fieldVarint(1, MT_NET_EVENT.toLong()) + Wire.fieldVarint(2, event.size.toLong()) + Wire.fieldBytes(3, id), messageType = MT_SEGMENTED_HEADER)
+        val inner = if (type == MT_TAR_SYNC) type else MT_NET_EVENT
+        l.mux.send(m0, Wire.fieldVarint(1, inner.toLong()) + Wire.fieldVarint(2, event.size.toLong()) + Wire.fieldBytes(3, id), messageType = MT_SEGMENTED_HEADER)
         var at = 0
         while (at < event.size) {
             val end = minOf(event.size, at + SEGMENT_BYTES)
             val piece = Wire.fieldBytes(1, event.copyOfRange(at, end)) + Wire.fieldBytes(2, id) + Wire.fieldVarint(3, if (end == event.size) 1 else 0)
             l.mux.send(m0, piece, messageType = MT_SEGMENTED_BUFFER)
             at = end
+        }
+    }
+
+    /** Sends the glasses' assistant every new list of [timers], once it is registered: it rings from that list. */
+    fun takeTimersFrom(timers: Timers) {
+        scope.launch {
+            timers.lists.filterNotNull().collect { list ->
+                phase.first { it >= AssistantPhase.LISTENING }
+                val l = link ?: return@collect
+                val m0 = l.m0 ?: return@collect
+                runCatching { sendNetEvent(l, m0, list, MT_TAR_SYNC) }
+                    .onSuccess { say("The timer list went to the glasses' assistant (${list.size} bytes)") }
+                    .onFailure { say("The timer list did not go: ${it.message}") }
+            }
         }
     }
 
@@ -713,6 +740,7 @@ class Assistant(
         if (link != null) start?.stopped()
         ears?.stop()
         ears = null
+        _hears.value = false
         link = null
     }
 
@@ -834,6 +862,7 @@ class Assistant(
                 prepareSpeech(spoken(l))
             }
             MT_STREAM_HEADER -> {
+                _hears.value = true
                 pressTime.pressed()
                 val header = Wire.parse(payload)
                 val stream = header.bytes(1).decodeToString()
@@ -848,6 +877,7 @@ class Assistant(
             // The microphone: Live AI's, or one turn's, which the server may have to recognise itself.
             MT_STREAM_AUDIO, 0 -> if (liveAi.active) liveAi.onMic(payload) else ears?.hear(payload)
             MT_STREAM_END -> {
+                _hears.value = false
                 l.listening?.let { l.partnerSessions[it] }?.microphoneEnded = true
                 micEnded?.complete(Unit)
                 ears?.finish()
@@ -972,6 +1002,7 @@ class Assistant(
 
     /** 1023 StartInteraction: Live AI's, a typed question's, a 3p session's, or a plain turn. */
     private suspend fun startInteraction(l: Link, m0: Int, blob: ByteArray) {
+        turnAt = currentTimeMillis()
         val fields = runCatching { Thrift.loads(blob) }.getOrDefault(emptyMap())
         // After a switch to LIVE_AI the next interaction is the session's.
         if (fields[5] == LIVE_AI_USE_CASE || liveAi.phase.value == LiveAiPhase.STARTING) {

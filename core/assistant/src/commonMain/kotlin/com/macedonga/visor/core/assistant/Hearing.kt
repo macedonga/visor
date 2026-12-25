@@ -109,6 +109,11 @@ class Hearing(private val connection: GlassesConnection) : Responder {
     @Volatile
     private var channel: Pair<DataXConnection, Int>? = null
 
+    /** When the wearer last had the phone stop it, on a screen or by voice. */
+    @Volatile
+    var stoppedAt = 0L
+        private set
+
     // The one tone or fit the phone is waiting on: the Meta app asks for one at a time.
     @Volatile
     private var toneAnswer: CompletableDeferred<Boolean>? = null
@@ -190,6 +195,7 @@ class Hearing(private val connection: GlassesConnection) : Responder {
     }
 
     fun stop() {
+        stoppedAt = currentTimeMillis()
         connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.app(APP_HEARING)) }
         note("Stopping the hearing app")
     }

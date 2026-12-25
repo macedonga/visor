@@ -166,6 +166,7 @@
     <string name="live_step_glasses">眼镜</string>
     <string name="live_step_camera">相机</string>
     <string name="live_failed">未能启动</string>
+    <string name="live_ended">已停止</string>
     <string name="live_problem_not_connected">眼镜未连接。</string>
     <string name="live_problem_wifi_off">Wi-Fi 已关闭</string>
     <string name="live_problem_wifi_busy">与眼镜的 Wi-Fi 连接正忙。</string>
@@ -233,9 +234,11 @@
     <string name="live_settings_on_picture">显示在画面上</string>
     <string name="live_glasses_photo">眼镜拍摄的照片</string>
     <string name="live_photo_failed">眼镜未发送照片</string>
-    <string name="live_stopped_heat">眼镜已停止摄像头：温度过高</string>
-    <string name="live_stopped_battery">眼镜已停止摄像头：电量不足</string>
-    <string name="live_stopped_folded">眼镜已停止摄像头：镜腿已折叠</string>
+    <string name="live_stopped_heat">眼镜温度过高，请等它冷却。</string>
+    <string name="live_stopped_battery">眼镜电量不足，请充电。</string>
+    <string name="live_stopped_folded">眼镜已折叠。</string>
+    <string name="live_stopped_taken_off">眼镜已摘下。</string>
+    <string name="live_stopped_by_wearer">已在眼镜上停止。</string>
     <string name="live_problem_vpn">请将 Visor 从 VPN 中排除。</string>
     <string name="live_drops">画面持续掉线</string>
     <string name="live_use_glasses_host">使用眼镜的 Wi-Fi</string>

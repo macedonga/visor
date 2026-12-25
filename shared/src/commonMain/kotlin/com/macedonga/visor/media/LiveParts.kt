@@ -103,9 +103,6 @@ import com.macedonga.visor.core.media.LivePhase
 import com.macedonga.visor.core.media.LiveProblem
 import com.macedonga.visor.core.media.LiveStatus
 import com.macedonga.visor.core.media.LiveWifi
-import com.macedonga.visor.core.media.STOP_BATTERY_LOW
-import com.macedonga.visor.core.media.STOP_TEMPLES_CLOSED
-import com.macedonga.visor.core.media.STOP_THERMAL
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.res.allow
 import com.macedonga.visor.res.fact_temperature
@@ -125,6 +122,7 @@ import com.macedonga.visor.res.live_broadcast_retrying
 import com.macedonga.visor.res.live_broadcast_server
 import com.macedonga.visor.res.live_broadcast_to
 import com.macedonga.visor.res.live_close
+import com.macedonga.visor.res.live_ended
 import com.macedonga.visor.res.live_failed
 import com.macedonga.visor.res.live_glasses_photo
 import com.macedonga.visor.res.live_heat_critical
@@ -161,8 +159,10 @@ import com.macedonga.visor.res.live_step_glasses
 import com.macedonga.visor.res.live_step_wifi
 import com.macedonga.visor.res.live_stop_recording
 import com.macedonga.visor.res.live_stopped_battery
+import com.macedonga.visor.res.live_stopped_by_wearer
 import com.macedonga.visor.res.live_stopped_folded
 import com.macedonga.visor.res.live_stopped_heat
+import com.macedonga.visor.res.live_stopped_taken_off
 import com.macedonga.visor.res.live_use_glasses_host
 import com.macedonga.visor.res.live_wifi_on
 import com.macedonga.visor.res.settings_title
@@ -357,7 +357,8 @@ internal fun Arrival(
         ) {
             if (!leaving) {
                 if (failed) {
-                    Text(stringResource(Res.string.live_failed), style = Visor.type.heading, color = colors.textPrimary, modifier = Modifier.asHeading())
+                    val ran = allowed && (status.problem == LiveProblem.GAVE_UP || status.problem?.byGlasses == true)
+                    Text(stringResource(if (ran) Res.string.live_ended else Res.string.live_failed), style = Visor.type.heading, color = colors.textPrimary, modifier = Modifier.asHeading())
                     val problem = if (!allowed) {
                         if (wifi == LiveWifi.DIRECT) LiveProblem.WIFI_DIRECT_DENIED else LiveProblem.LOCAL_NETWORK_DENIED
                     } else status.problem
@@ -435,6 +436,11 @@ private fun problemWords(problem: LiveProblem?): StringResource = when (problem)
     LiveProblem.GAVE_UP -> Res.string.live_problem_gave_up
     LiveProblem.VPN -> Res.string.live_problem_vpn
     LiveProblem.WIFI_BUSY -> Res.string.live_problem_wifi_busy
+    LiveProblem.TOO_HOT -> Res.string.live_stopped_heat
+    LiveProblem.LOW_BATTERY -> Res.string.live_stopped_battery
+    LiveProblem.FOLDED -> Res.string.live_stopped_folded
+    LiveProblem.TAKEN_OFF -> Res.string.live_stopped_taken_off
+    LiveProblem.STOPPED_BY_WEARER -> Res.string.live_stopped_by_wearer
 }
 
 // ---- Over the picture ----
@@ -641,7 +647,7 @@ fun spanWords(seconds: Long): String = when {
     else -> stringResource(Res.string.span_seconds, seconds)
 }
 
-/** Stops, heat and broadcast changes, said once as they happen. */
+/** Heat and broadcast changes, said once as they happen. */
 @Composable
 internal fun LiveWatchers(model: PhoneLive) {
     val device by model.device.collectAsStateWithLifecycle()
@@ -649,15 +655,6 @@ internal fun LiveWatchers(model: PhoneLive) {
     val broadcast by model.broadcast.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     val health = device?.thermal?.health ?: stream.thermal
-    LaunchedEffect(model) {
-        model.stopped.collect { reason ->
-            when (reason) {
-                STOP_THERMAL -> model.say(Res.string.live_stopped_heat, warning = true, icon = VisorIcons.Heat)
-                STOP_BATTERY_LOW -> model.say(Res.string.live_stopped_battery, warning = true, icon = VisorIcons.Battery)
-                STOP_TEMPLES_CLOSED -> model.say(Res.string.live_stopped_folded, warning = true, icon = VisorIcons.Glasses)
-            }
-        }
-    }
     // Only heat that may stop the camera is worth a word, and only once the picture is up.
     val status by model.status.collectAsStateWithLifecycle()
     val severe = health == "SEVERE" || health == "CRITICAL"

@@ -185,6 +185,7 @@
     <string name="live_step_glasses">Очки</string>
     <string name="live_step_camera">Камера</string>
     <string name="live_failed">Не удалось запустить</string>
+    <string name="live_ended">Остановлено</string>
     <string name="live_problem_not_connected">Очки не подключены.</string>
     <string name="live_problem_wifi_off">Wi-Fi выключен.</string>
     <string name="live_problem_wifi_busy">Wi-Fi-связь с очками занята.</string>
@@ -252,9 +253,11 @@
     <string name="live_settings_on_picture">На изображении</string>
     <string name="live_glasses_photo">Фото с очков</string>
     <string name="live_photo_failed">Очки не передали фото</string>
-    <string name="live_stopped_heat">Очки отключили камеру: они слишком горячие</string>
-    <string name="live_stopped_battery">Очки отключили камеру: низкий заряд батареи</string>
-    <string name="live_stopped_folded">Очки отключили камеру: их сложили</string>
+    <string name="live_stopped_heat">Очки слишком горячие. Дайте им остыть.</string>
+    <string name="live_stopped_battery">Очки почти разряжены. Зарядите их.</string>
+    <string name="live_stopped_folded">Очки сложили.</string>
+    <string name="live_stopped_taken_off">Очки сняли.</string>
+    <string name="live_stopped_by_wearer">Остановлено на очках.</string>
     <string name="live_problem_vpn">Исключите Visor из VPN.</string>
     <string name="live_drops">Видео с очков часто обрывается</string>
     <string name="live_use_glasses_host">Использовать Wi-Fi очков</string>

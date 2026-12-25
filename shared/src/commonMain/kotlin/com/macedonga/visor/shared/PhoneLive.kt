@@ -16,7 +16,6 @@ import com.macedonga.visor.core.media.StreamHealth
 import com.macedonga.visor.core.media.StreamStats
 import com.macedonga.visor.core.media.VideoSize
 import com.macedonga.visor.core.protocol.currentTimeMillis
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.StringResource
 
@@ -53,7 +52,6 @@ interface PhoneLive {
     val rung: StateFlow<Rung?>
     val auto: StateFlow<Boolean>
     val stats: StateFlow<StreamStats>
-    val stopped: SharedFlow<Long>
 
     val recording: StateFlow<RecordingState?>
     val broadcast: StateFlow<BroadcastState>

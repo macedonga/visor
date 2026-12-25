@@ -82,7 +82,11 @@ class QualityPilot {
 
         // Heat or the glasses' ceiling come first.
         if (!holdSize && index < lowest) return move(now, lowest, 0)
-        if (holdSize && index < lowest && share < SHARES.lastIndex && settled) return move(now, index, share + 1)
+        if (holdSize && index < lowest) {
+            // The size cannot go down, so the bitrate does, and stays down until they cool.
+            calmSince = now
+            if (share < SHARES.lastIndex && settled) return move(now, index, share + 1)
+        }
 
         if (bad >= 2 && settled) {
             if (upAt > 0 && now - upAt < FAILED_UP_MS) blocked[index] = now + BLOCK_MS

@@ -44,6 +44,7 @@ import com.macedonga.visor.gallery.importOnItsOwn
 import com.macedonga.visor.gallery.notePlaces
 import com.macedonga.visor.home.moodWords
 import com.macedonga.visor.features.Features
+import com.macedonga.visor.features.bringFocusBack
 import com.macedonga.visor.features.keepFocusOnWear
 import com.macedonga.visor.language.keepAssistantConfig
 import com.macedonga.visor.log.EventLog
@@ -217,6 +218,7 @@ class GlassesService : Service() {
             )
             keepCustomWakePhrase(scope, this, connection, assistant)
             keepFocusOnWear(scope, connection, features, hearing, log)
+            bringFocusBack(scope, this, connection, features, hearing, assistant, log)
             keepLandscape(scope, connection, glassesSettings, glassesConfig, log)
             media.steadiedOnGlasses = steadiedOnGlasses(glassesSettings)
             media.steadyOnPhone = { steady.on.value }

@@ -171,6 +171,7 @@
     <string name="live_step_glasses">Gafas</string>
     <string name="live_step_camera">Cámara</string>
     <string name="live_failed">No se inició</string>
+    <string name="live_ended">Se detuvo</string>
     <string name="live_problem_not_connected">Las gafas no están conectadas.</string>
     <string name="live_problem_wifi_off">El Wi-Fi está desactivado.</string>
     <string name="live_problem_wifi_busy">El Wi-Fi hacia las gafas está ocupado.</string>
@@ -238,9 +239,11 @@
     <string name="live_settings_on_picture">Sobre la imagen</string>
     <string name="live_glasses_photo">Foto desde las gafas</string>
     <string name="live_photo_failed">Las gafas no enviaron ninguna foto</string>
-    <string name="live_stopped_heat">Las gafas detuvieron la cámara: están demasiado calientes</string>
-    <string name="live_stopped_battery">Las gafas detuvieron la cámara: la batería está baja</string>
-    <string name="live_stopped_folded">Las gafas detuvieron la cámara: se plegaron</string>
+    <string name="live_stopped_heat">Las gafas están demasiado calientes. Deja que se enfríen.</string>
+    <string name="live_stopped_battery">A las gafas les queda poca batería. Cárgalas.</string>
+    <string name="live_stopped_folded">Las gafas se plegaron.</string>
+    <string name="live_stopped_taken_off">Te quitaste las gafas.</string>
+    <string name="live_stopped_by_wearer">Se detuvo desde las gafas.</string>
     <string name="live_problem_vpn">Excluye Visor de la VPN.</string>
     <string name="live_drops">La transmisión se corta continuamente</string>
     <string name="live_use_glasses_host">Usar el Wi-Fi de las gafas</string>

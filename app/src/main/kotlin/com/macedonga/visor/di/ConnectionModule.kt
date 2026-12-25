@@ -293,6 +293,7 @@ object ConnectionModule {
         muse: MuseAccount,
         line: PhoneLine,
         computers: dagger.Lazy<DesktopDoor>,
+        timers: Timers,
     ): Assistant = Assistant(
         context, connection, Voice(context),
         Brain(config, diary, hub, phone, kitTools, chatGpt, muse, line) { computers.get().note(kitTools.computers()) }, config, airship, diary,
@@ -308,7 +309,7 @@ object ConnectionModule {
         display = { isDisplayBuild(connection.state.value.info?.build) },
         cameraAction = camera::act,
         apps = kitVoices,
-    )
+    ).also { it.takeTimersFrom(timers) }
 
     @Provides
     @Singleton

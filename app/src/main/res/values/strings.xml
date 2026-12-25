@@ -172,6 +172,7 @@
     <string name="live_step_glasses">Glasses</string>
     <string name="live_step_camera">Camera</string>
     <string name="live_failed">It did not start</string>
+    <string name="live_ended">It stopped</string>
     <string name="live_problem_not_connected">The glasses are not connected.</string>
     <string name="live_problem_wifi_off">Wi-Fi is off.</string>
     <string name="live_problem_wifi_busy">Wi-Fi to the glasses is busy.</string>
@@ -239,9 +240,11 @@
     <string name="live_settings_on_picture">On the picture</string>
     <string name="live_glasses_photo">Photo from the glasses</string>
     <string name="live_photo_failed">The glasses sent no photo</string>
-    <string name="live_stopped_heat">The glasses stopped the camera: they are too hot</string>
-    <string name="live_stopped_battery">The glasses stopped the camera: the battery is low</string>
-    <string name="live_stopped_folded">The glasses stopped the camera: they were folded</string>
+    <string name="live_stopped_heat">The glasses are too hot. Let them cool down.</string>
+    <string name="live_stopped_battery">The glasses\' battery is low. Charge them.</string>
+    <string name="live_stopped_folded">The glasses were folded.</string>
+    <string name="live_stopped_taken_off">The glasses were taken off.</string>
+    <string name="live_stopped_by_wearer">It was stopped on the glasses.</string>
     <string name="live_problem_vpn">Exclude Visor from the VPN.</string>
     <string name="live_drops">The stream keeps dropping</string>
     <string name="live_use_glasses_host">Use the glasses\' Wi-Fi</string>
