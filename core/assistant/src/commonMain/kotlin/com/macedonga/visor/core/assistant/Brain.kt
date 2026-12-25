@@ -510,11 +510,16 @@ class Brain(
         // A short think keeps a spoken answer quick; some models have no such setting and refuse it.
         val effortKey = "effort $model"
         val quick = turn?.audience != Audience.PHONE
-        var said = ""
-        repeat(MAX_TOOL_ROUNDS) {
+        var round = 0
+        while (true) {
+            // The last round is for words only: the tools are off, and what was said before them is no answer.
+            val last = round++ >= MAX_TOOL_ROUNDS
+            if (last) messages.put(JSONObject().put("role", "user").put("content", ANSWER_NOW))
             // Current models think before they answer, and the thinking counts toward max_tokens.
             fun body() = JSONObject().put("model", model).put("max_tokens", tokens + THINKING_TOKENS).put("system", told).put("messages", messages).apply {
                 if (tools.length() > 0) put("tools", tools)
+                // The tools stay: the model's thinking goes back only with the request it came from.
+                if (last) put("tool_choice", JSONObject().put("type", "none"))
                 if (quick && effortKey !in refused) put("output_config", JSONObject().put("effort", "low"))
             }
             val answer = try {
@@ -526,12 +531,22 @@ class Brain(
             }
             val blocks = answer.getJSONArray("content")
             val list = blocks.objects()
-            // With web search the answer is split into several text blocks around the citations.
-            val text = list.filter { it.optString("type") == "text" }.joinToString("") { it.getString("text") }
-            if (text.isNotBlank()) said = text
+            // With web search the answer is split into several text blocks around the citations, after the last search.
+            val searched = list.indexOfLast { it.optString("type") in SEARCH_BLOCKS }
+            val text = list.drop(searched + 1).filter { it.optString("type") == "text" }.joinToString("") { it.getString("text") }
             val uses = list.filter { it.optString("type") == "tool_use" }
-            check(said.isNotBlank() || answer.optString("stop_reason") != "max_tokens") { "the model used its whole answer thinking" }
-            if (answer.optString("stop_reason") != "tool_use" || uses.isEmpty() || turn == null) return said
+            val stop = answer.optString("stop_reason")
+            check(stop != "max_tokens" || (text.isNotBlank() && uses.isEmpty())) { "the model used its whole answer thinking" }
+            // A long search is handed back half done, to be sent again as it is.
+            if (stop == "pause_turn" && !last) {
+                messages.put(JSONObject().put("role", "assistant").put("content", blocks))
+                continue
+            }
+            if (uses.isEmpty() || turn == null || last) {
+                if (text.isNotBlank() || last || turn?.toolsRan != true) return text
+                round = MAX_TOOL_ROUNDS
+                continue
+            }
             messages.put(JSONObject().put("role", "assistant").put("content", blocks))
             val results = JSONArray()
             for (use in uses) {
@@ -547,7 +562,6 @@ class Brain(
             }
             messages.put(JSONObject().put("role", "user").put("content", results))
         }
-        return said
     }
 
     private suspend fun openAi(
@@ -571,10 +585,16 @@ class Brain(
                 put(function(name, help, JSONObject(input.toString()).apply { remove("\$schema") }))
             }
         }.takeIf { it.length() > 0 }
-        var said = ""
-        repeat(MAX_TOOL_ROUNDS) {
+        var round = 0
+        while (true) {
+            // The last round is for words only: the tools are off, and what was said before them is no answer.
+            val last = round++ >= MAX_TOOL_ROUNDS
+            if (last) messages.put(JSONObject().put("role", "user").put("content", ANSWER_NOW))
             val body = JSONObject().put("model", model).put("messages", messages).put("max_tokens", tokens)
-            tools?.let { body.put("tools", it) }
+            tools?.let {
+                body.put("tools", it)
+                if (last) body.put("tool_choice", "none")
+            }
             val answer = try {
                 send(url, headers, body)
             } catch (error: IllegalStateException) {
@@ -587,20 +607,23 @@ class Brain(
                 if (turn?.cameraAction != null) messages.put(JSONObject().put("role", "system").put("content",
                     "Camera commands are unavailable for this answer. If the wearer asked for a camera action, explain " +
                         "that this model cannot use camera tools. Otherwise answer normally. Do not claim a camera action succeeded."))
-                send(url, headers, body.apply { remove("tools") })
+                send(url, headers, body.apply { remove("tools"); remove("tool_choice") })
             }
             val choice = answer.getJSONArray("choices").getJSONObject(0)
             val message = choice.getJSONObject("message")
             val text = (message.optString("content").takeUnless { message.isNull("content") }.orEmpty()
                 .ifBlank { message.optJSONObject("audio")?.optString("transcript").orEmpty() }).replace(THINKING, "")
             check(text.isNotBlank() || choice.optString("finish_reason") != "length") { "the model used its whole answer thinking" }
-            if (text.isNotBlank()) said = text
-            val calls = message.optJSONArray("tool_calls")
-            if (calls == null || calls.length() == 0 || turn == null) return said
+            val calls = message.optJSONArray("tool_calls")?.objects().orEmpty()
+            if (calls.isEmpty() || turn == null || last) {
+                if (text.isNotBlank() || last || turn?.toolsRan != true) return text
+                round = MAX_TOOL_ROUNDS
+                continue
+            }
             check(tools != null) { "the model requested a tool after tools were disabled" }
             messages.put(message)
             var photo: ByteArray? = null
-            for (call in calls.objects()) {
+            for (call in calls) {
                 val fn = call.getJSONObject("function")
                 val input = runCatching { JSONObject(fn.optString("arguments")) }.getOrDefault(JSONObject())
                 val out = runTool(fn.getString("name"), input, turn)
@@ -613,7 +636,6 @@ class Brain(
                     .put(openAiImage(it))))
             }
         }
-        return said
     }
 
     /**
@@ -644,10 +666,17 @@ class Brain(
                     .put("tools", JSONArray(functions)))
             } else functions.forEach(::put)
         }
-        fun body() = JSONObject().put("model", model).put("instructions", system).put("input", input).put("store", false)
-            .apply { tools().takeIf { it.length() > 0 }?.let { put("tools", it) } }
-        var said = ""
-        repeat(MAX_TOOL_ROUNDS) {
+        var round = 0
+        while (true) {
+            // The last round is for words only: the tools are off, and what was said before them is no answer.
+            val last = round++ >= MAX_TOOL_ROUNDS
+            if (last) input.put(JSONObject().put("role", "user").put("content", ANSWER_NOW))
+            fun body() = JSONObject().put("model", model).put("instructions", system).put("input", input).put("store", false).apply {
+                tools().takeIf { it.length() > 0 }?.let {
+                    put("tools", it)
+                    if (last) put("tool_choice", "none")
+                }
+            }
             val answer = try {
                 respond(c, body(), tokens)
             } catch (error: IllegalStateException) {
@@ -656,14 +685,18 @@ class Brain(
                 respond(c, body(), tokens)
             }
             val items = answer.optJSONArray("output")?.objects().orEmpty()
-            val text = items.filter { it.optString("type") == "message" }
+            val searched = items.indexOfLast { it.optString("type") == "web_search_call" }
+            val text = items.drop(searched + 1).filter { it.optString("type") == "message" && it.optString("phase") != "commentary" }
                 .flatMap { it.optJSONArray("content")?.objects().orEmpty() }
                 .filter { it.optString("type") == "output_text" }
                 .joinToString("") { it.optString("text") }.replace(THINKING, "")
-            if (text.isNotBlank()) said = text
             val calls = items.filter { it.optString("type") == "function_call" }
-            check(said.isNotBlank() || calls.isNotEmpty() || answer.optString("status") != "incomplete") { "the model used its whole answer thinking" }
-            if (calls.isEmpty() || turn == null) return said
+            check(text.isNotBlank() || calls.isNotEmpty() || answer.optString("status") != "incomplete") { "the model used its whole answer thinking" }
+            if (calls.isEmpty() || turn == null || last) {
+                if (text.isNotBlank() || last || turn?.toolsRan != true) return text
+                round = MAX_TOOL_ROUNDS
+                continue
+            }
             items.forEach(input::put)
             var photo: ByteArray? = null
             for (call in calls) {
@@ -676,7 +709,6 @@ class Brain(
             }
             photo?.let { input.put(JSONObject().put("role", "user").put("content", inputContent("The current view from the glasses.", it))) }
         }
-        return said
     }
 
     /**
@@ -745,8 +777,11 @@ class Brain(
         // Gemini 2 thinks as it sees fit; from Gemini 3 a level keeps a spoken answer quick.
         val thinkingKey = "gemini $id"
         val levels = !id.startsWith("gemini-2") && thinkingKey !in refused
-        var said = ""
-        repeat(MAX_TOOL_ROUNDS) {
+        var round = 0
+        while (true) {
+            // The last round is for words only: the tools are off, and what was said before them is no answer.
+            val last = round++ >= MAX_TOOL_ROUNDS
+            if (last) contents.put(geminiTurn("user", JSONArray().put(JSONObject().put("text", ANSWER_NOW))))
             val body = JSONObject()
                 .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
                 .put("contents", contents)
@@ -755,7 +790,7 @@ class Brain(
             if (functions.length() > 0) {
                 body.put("toolConfig", JSONObject().apply {
                     if (search) put("includeServerSideToolInvocations", true)
-                    put("functionCallingConfig", JSONObject().put("mode", "VALIDATED"))
+                    put("functionCallingConfig", JSONObject().put("mode", if (last) "NONE" else "VALIDATED"))
                 })
             }
             val answer = if (!levels || thinkingKey in refused) post(url, headers, body) else try {
@@ -772,10 +807,13 @@ class Brain(
             val content = candidate.optJSONObject("content") ?: JSONObject().put("role", "model").put("parts", JSONArray())
             val parts = content.optJSONArray("parts")?.objects().orEmpty()
             val text = parts.filter { it.has("text") && !it.optBoolean("thought") }.joinToString("") { it.getString("text") }
-            if (text.isNotBlank()) said = text
             val calls = parts.mapNotNull { it.optJSONObject("functionCall") }
-            check(said.isNotBlank() || calls.isNotEmpty() || candidate.optString("finishReason") != "MAX_TOKENS") { "the model used its whole answer thinking" }
-            if (calls.isEmpty() || turn == null) return said
+            check(text.isNotBlank() || calls.isNotEmpty() || candidate.optString("finishReason") != "MAX_TOKENS") { "the model used its whole answer thinking" }
+            if (calls.isEmpty() || turn == null || last) {
+                if (text.isNotBlank() || last || turn?.toolsRan != true) return text
+                round = MAX_TOOL_ROUNDS
+                continue
+            }
             contents.put(content)
             val results = JSONArray()
             var photo: ByteArray? = null
@@ -790,7 +828,6 @@ class Brain(
             photo?.let { results.put(geminiImage(it)) }
             contents.put(geminiTurn("user", results))
         }
-        return said
     }
 
     private fun geminiTurn(role: String, parts: JSONArray) = JSONObject().put("role", role).put("parts", parts)
@@ -974,30 +1011,36 @@ class Brain(
         const val MAX_EXCHANGES = 12
         // A tool often looks something up, acts, then answers: room for a few of those.
         const val MAX_TOOL_ROUNDS = 6
+        // Asked when the rounds run out, or when the model has nothing to say after its tools.
+        const val ANSWER_NOW = "[Visor: no more tools now. Tell the wearer what you found or did, in their language.]"
+        val SEARCH_BLOCKS = setOf("server_tool_use", "web_search_tool_result")
         const val MAX_TOOL_HELP = 1_024
         const val GLASSES_TOKENS = 400
         const val THINKING_TOKENS = 4_000
         const val PHONE_TOKENS = 900
+        const val NO_PROMISES = "Never answer that you will check or look something up: use the tool at once, then give what it " +
+            "found, or say that you cannot find it. "
         const val SYSTEM_PROMPT =
             "You are the voice assistant in a pair of Meta smart glasses, run by the wearer's own app, Visor. " +
                 "Everything you write is spoken aloud through the glasses' speakers, so answer in one to three short, " +
                 "natural sentences unless asked for more. No lists, markdown, emoji, URLs or citations. " +
+                NO_PROMISES +
                 "Reply in the language the wearer speaks. When an image is attached, it is what the wearer is looking at " +
                 "through the glasses' camera right now."
         const val PHONE_PROMPT =
             "You are the assistant of a person who wears Meta smart glasses, run by their own app, Visor. Right now " +
                 "they are writing to you in the app on their phone, often to continue what they asked the glasses; your " +
                 "answer is shown there as text, not spoken. Be direct and brief: a few short paragraphs at most, plain " +
-                "text without markdown or emoji. Reply in the language they write in."
+                "text without markdown or emoji. " + NO_PROMISES + "Reply in the language they write in."
         const val MUSE_GLASSES =
             "The wearer of Meta smart glasses asks through Visor, their own app. The answer is spoken aloud by the glasses, so give " +
                 "one to three short, natural sentences unless asked for more, without lists, markdown, emoji, URLs or citations, " +
-                "in the language the wearer speaks. An image is what the wearer is looking at right now. This device's commands act " +
-                "on the glasses and the phone; use them for what the wearer asks, and say it was done only when the command says so."
+                "in the language the wearer speaks. " + NO_PROMISES +
+                "An image is what the wearer is looking at right now. This device's commands act on the glasses and the phone; use them for what the wearer asks, and say it was done only when the command says so."
         const val MUSE_PHONE =
             "A person who wears Meta smart glasses writes through Visor, their own app. The answer is shown on their phone: a few " +
-                "short paragraphs at most, plain text without markdown, in the language they write in. This device's commands act on " +
-                "the glasses and the phone; use them for what they ask, and say it was done only when the command says so."
+                "short paragraphs at most, plain text without markdown, in the language they write in. " + NO_PROMISES +
+                "This device's commands act on the glasses and the phone; use them for what they ask, and say it was done only when the command says so."
         const val MUSE_GUIDE = "device.guide"
         const val MAX_GUIDE = 4_096
         // Under the 256 KiB Muse takes in one message.
