@@ -105,7 +105,7 @@ private class Prompt(val lasting: String, val now: String = "") {
 
 /**
  * What one answer may use and what it did with it; [photo] is the glasses' JPEG that came with the question, [canEnd]
- * whether the model may end the conversation.
+ * whether the model may end the conversation, [quiet] whether an action that worked may go without words.
  */
 private class Turn(
     val box: Toolbox, var photo: ByteArray? = null, val glasses: GlassesToolbox? = null, val canEnd: Boolean = false,
@@ -114,6 +114,7 @@ private class Turn(
     val apps: List<AppTool> = emptyList(),
     val audience: Audience = Audience.GLASSES,
     val did: Deeds = Deeds(),
+    val quiet: Boolean = false,
 ) {
     // Apps' tools by the name the model sees, which [Brain.specs] gives them.
     val appNames = HashMap<String, AppTool>()
@@ -121,6 +122,10 @@ private class Turn(
     var cameraRequested = false
     // A tool ran: asking again would run it twice.
     var toolsRan = false
+    var failed = false
+    // The model said that its actions need no words if they work.
+    var wordless = false
+    val silent: Boolean get() = wordless && !failed && did.actions.isNotEmpty() && did.worked
 }
 
 /**
@@ -188,7 +193,7 @@ class Brain(
 
     /**
      * The answer to [question] (or [audio], a WAV recording of it) after [past], with [image] (a JPEG) when the glasses
-     * sent one; [canEnd] offers the end_conversation tool. Should a model refuse [audio], [fallbackQuestion] answers
+     * sent one; [canEnd] offers the end_conversation tool, and [quiet] lets an action that worked end without words. Should a model refuse [audio], [fallbackQuestion] answers
      * instead and the model is marked as unable to take audio. Throws on any failure; [did] then still says what the
      * tools did.
      */
@@ -207,6 +212,7 @@ class Brain(
         fallbackQuestion: String = "",
         byPhrase: Boolean = false,
         did: Deeds = Deeds(),
+        quiet: Boolean = false,
     ): Reply = withContext(Dispatchers.IO) {
         // With the camera off only a stop goes without the model; the model answers the rest, its camera tools withheld.
         val keyword = if (audio == null && cameraAction != null && audience == Audience.GLASSES) {
@@ -233,12 +239,13 @@ class Brain(
         } catch (_: Exception) {
             Toolbox(emptyList(), "")
         }
-        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience, did)
+        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience, did, quiet && c.provider != Provider.MUSE)
         val lasting = (if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
             (if (audience == Audience.GLASSES) " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." else "") +
             memoryPrompt() +
             phoneTools?.prompt.orEmpty() + handsetTools?.prompt.orEmpty() + computers() +
             (if (canEnd) END_PROMPT else "") +
+            (if (turn.quiet) QUIET_PROMPT else "") +
             turn.box.prompt +
             (if ((image != null || capturePhoto != null) && turn.box.tools.isNotEmpty()) PHOTO_PROMPT else "")) +
             if (c.instructions.isNotBlank()) " " + c.instructions else ""
@@ -273,8 +280,8 @@ class Brain(
         }
         val searched = search && !store.cannotSearch(c)
         val text = (if (searched) spoken(said) else said).replace(VISOR_NOTE, "").trim()
-        // A goodbye may go without a word.
-        if (text.isEmpty() && !(turn.ends && did.actions.all { it.ok })) throw NothingSaid()
+        // A goodbye may go without a word, like an action that needs none.
+        if (text.isEmpty() && !turn.silent && !(turn.ends && did.actions.all { it.ok })) throw NothingSaid()
         Reply(text, did.remembered, did.actions, turn.ends, heardAudio = usedAudio)
     }
 
@@ -449,6 +456,10 @@ class Brain(
     /** A tool run for the model: remember or forget, or one of the person's servers'. What it is told back. */
     private suspend fun runTool(name: String, input: JSONObject, turn: Turn): ToolResult {
         turn.toolsRan = true
+        return perform(name, input, turn).also { if (it.isError) turn.failed = true }
+    }
+
+    private suspend fun perform(name: String, input: JSONObject, turn: Turn): ToolResult {
         val cameraAction = CameraAction.entries.firstOrNull { it.tool == name }
         if (name == PHOTO_TOOL || cameraAction != null) {
             val result = if (turn.cameraRequested) ToolResult("a camera request was already made for this question; use that result", true) else {
@@ -478,6 +489,10 @@ class Brain(
         if (turn.canEnd && name == END_TOOL) {
             turn.ends = true
             return ToolResult("the glasses stop listening after your answer", false)
+        }
+        if (turn.quiet && name == QUIET_TOOL) {
+            turn.wordless = true
+            return ToolResult("understood; if an action failed, say so", false)
         }
         if (name == "remember") {
             val fact = input.optString("fact").trim()
@@ -516,6 +531,7 @@ class Brain(
         add(Triple("remember", REMEMBER_HELP, schema("fact", FACT_HELP)))
         add(Triple("forget", FORGET_HELP, schema("id", "The fact's id.")))
         if (turn.canEnd) add(Triple(END_TOOL, END_HELP, NO_INPUT))
+        if (turn.quiet) add(Triple(QUIET_TOOL, QUIET_HELP, NO_INPUT))
         if (turn.capturePhoto != null) add(Triple(PHOTO_TOOL, PHOTO_HELP, NO_INPUT))
         if (turn.cameraAction != null) cameraTools(c).forEach { add(Triple(it.tool, it.help, NO_INPUT)) }
         phoneTools?.tools?.let(::addAll)
@@ -603,6 +619,7 @@ class Brain(
                         .apply { if (out.isError) put("is_error", true) },
                 )
             }
+            if (turn.silent) return ""
             messages.put(JSONObject().put("role", "user").put("content", results))
         }
     }
@@ -673,6 +690,7 @@ class Brain(
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.getString("id")).put("content", out.text))
                 if (fn.getString("name") == PHOTO_TOOL && !out.isError) photo = turn.photo
             }
+            if (turn.silent) return ""
             photo?.let {
                 messages.put(JSONObject().put("role", "user").put("content", JSONArray()
                     .put(JSONObject().put("type", "text").put("text", "The current view from the glasses."))
@@ -750,6 +768,7 @@ class Brain(
                 input.put(JSONObject().put("type", "function_call_output").put("call_id", call.getString("call_id")).put("output", out.text))
                 if (name == PHOTO_TOOL && !out.isError) photo = turn.photo
             }
+            if (turn.silent) return ""
             photo?.let { input.put(JSONObject().put("role", "user").put("content", inputContent("The current view from the glasses.", it))) }
         }
     }
@@ -868,6 +887,7 @@ class Brain(
                 results.put(JSONObject().put("functionResponse", response))
                 if (name == PHOTO_TOOL && !out.isError) photo = turn.photo
             }
+            if (turn.silent) return ""
             photo?.let { results.put(geminiImage(it)) }
             contents.put(geminiTurn("user", results))
         }
@@ -1152,6 +1172,11 @@ class Brain(
         const val END_HELP = "After each answer the glasses keep listening for another question. Call this when the wearer is " +
             "done: they say no, that's all, thanks, stop or goodbye, or they turn down what you offered. The glasses then " +
             "stop listening after this answer. Still answer, in a few words."
+        const val QUIET_TOOL = "nothing_to_say"
+        const val QUIET_HELP = "The wearer hears nothing after actions that worked. Call this in the same step as the last action, when " +
+            "those actions are all they asked for. Not when they asked a question, or when something is still to be done."
+        const val QUIET_PROMPT = " The wearer wants no words after an action that worked: call nothing_to_say in the same step as the " +
+            "last action they asked for."
         val NO_INPUT: JSONObject get() = JSONObject().put("type", "object").put("properties", JSONObject())
         const val END_PROMPT = " After each answer the glasses keep listening. When the wearer thanks you, says goodbye, " +
             "says they need nothing more or turns down what you offered, call end_conversation and answer in a few words."

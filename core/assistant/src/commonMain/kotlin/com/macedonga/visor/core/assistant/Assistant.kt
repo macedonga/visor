@@ -1604,6 +1604,7 @@ class Assistant(
             (l.byPhrase.containsKey(interaction) || customStart?.containsMatchIn(transcript.trim()) == true)
         if (byPhrase && !l.byPhrase.containsKey(interaction)) say("The question starts with \"$customWakePhrase\": it goes to ${store.config.value.phraseBaseUrl}")
         val waiting = scope.launch { holdOn(l, interaction) }
+        val mayBeQuiet = !l.sessionTurn || partner
         val did = Deeds()
         val reply = try {
             // The glasses give up after their processing timeout; speech and streaming need the last seconds of it.
@@ -1612,7 +1613,8 @@ class Assistant(
             withTimeout(left) {
                 brain.answer(withoutCustomWake(transcript), spoken(l), pastOf(turn), image, note, glasses = glasses,
                     canEnd = interaction !in l.partnerTurns, capturePhoto = capturePhoto, cameraAction = cameraForTurn,
-                    audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase, did = did)
+                    audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase, did = did,
+                    quiet = mayBeQuiet && store.config.value.quietAfterActions)
             }
         } catch (error: Exception) {
             // A model with nothing to say after its tools did what was asked is no failure.
@@ -1639,8 +1641,8 @@ class Assistant(
         update(turn) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = diaryText, problem = problem, modelMs = modelMs, remembered = reply.remembered, actions = reply.actions) }
         if (reply.ends) say("The model ended the conversation: the glasses stop listening after this answer")
         // Every tool did what was asked and that is the answer, such as music that now plays: the turn ends without a word.
-        val quiet = store.config.value.quietAfterActions && problem.isEmpty() && (!l.sessionTurn || interaction in l.partnerTurns) &&
-            reply.actions.isNotEmpty() && reply.actions.all { it.ok } && !ASKS.containsMatchIn(text)
+        val quiet = mayBeQuiet && problem.isEmpty() && (text.isEmpty() || store.config.value.quietAfterActions &&
+            reply.actions.isNotEmpty() && reply.actions.all { it.ok } && !ASKS.containsMatchIn(text))
         try {
             val sentMs = if (quiet) {
                 speakOnGlasses(l, interaction, shownQuestion, "")
