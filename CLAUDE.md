@@ -25,7 +25,9 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
 - `core/settings`: glasses settings over svc31 and RLDrive (svc33), the catalogue `settings_ui.json`, contacts.
   Multiplatform, with the phone's contacts and app permissions still in `jvmMain`.
 - `core/assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model. Multiplatform: the
-  assistant, the brain, the diary and the MCP servers in common code; Android's speech, voice and Opus in `androidMain`.
+  assistant, the brain, the diary, the voice notes (svc201) and the MCP servers in common code; Android's speech, voice and Opus in
+  `androidMain`. An answer in the phone's or the cloud's voice is said piece by piece (`Sentences.kt`) while it is written (`Writing.kt`).
+  A connected tool slower than the answer goes on by itself (`Errands.kt`).
 - `core/design`: colours, type and the light, and the reader of the glasses' model, shared by both phones and the
   desktop (Kotlin Multiplatform).
 - `core/link`: the link to Visor on a computer: pairing by a code, the phone's door (TLS, port 7334), the
