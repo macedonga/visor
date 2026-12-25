@@ -297,6 +297,7 @@ class IosPhone(appVersion: String) : Phone {
     init {
         scope.keepInBackground(connection, log)
         door.start()
+        heyMeta.assistant.takeTimersFrom(timers)
         scope.feed(log, connection, quiet = emptySet(), notes = listOf("Settings: " to glassesSettings.notes, "Media: " to importer.notes, "Live: " to liveStream.notes, "Timers: " to timers.notes) + heyMeta.notes)
         // Each session: the glasses read this iPhone's notifications themselves, over ANCS.
         scope.launch {

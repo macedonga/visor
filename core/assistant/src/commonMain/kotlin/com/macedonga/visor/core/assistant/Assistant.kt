@@ -41,6 +41,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -167,13 +169,28 @@ class Assistant(
     private suspend fun sendNetEvent(l: Link, m0: Int, event: ByteArray, type: Int = MT_NET_EVENT) {
         if (event.size <= SEGMENT_BYTES || l.protocol == 0) return l.mux.send(m0, event, messageType = type)
         val id = Uuid.random().toString().encodeToByteArray()
-        l.mux.send(m0, Wire.fieldVarint(1, MT_NET_EVENT.toLong()) + Wire.fieldVarint(2, event.size.toLong()) + Wire.fieldBytes(3, id), messageType = MT_SEGMENTED_HEADER)
+        val inner = if (type == MT_TAR_SYNC) type else MT_NET_EVENT
+        l.mux.send(m0, Wire.fieldVarint(1, inner.toLong()) + Wire.fieldVarint(2, event.size.toLong()) + Wire.fieldBytes(3, id), messageType = MT_SEGMENTED_HEADER)
         var at = 0
         while (at < event.size) {
             val end = minOf(event.size, at + SEGMENT_BYTES)
             val piece = Wire.fieldBytes(1, event.copyOfRange(at, end)) + Wire.fieldBytes(2, id) + Wire.fieldVarint(3, if (end == event.size) 1 else 0)
             l.mux.send(m0, piece, messageType = MT_SEGMENTED_BUFFER)
             at = end
+        }
+    }
+
+    /** Sends the glasses' assistant every new list of [timers], once it is registered: it rings from that list. */
+    fun takeTimersFrom(timers: Timers) {
+        scope.launch {
+            timers.lists.filterNotNull().collect { list ->
+                phase.first { it >= AssistantPhase.LISTENING }
+                val l = link ?: return@collect
+                val m0 = l.m0 ?: return@collect
+                runCatching { sendNetEvent(l, m0, list, MT_TAR_SYNC) }
+                    .onSuccess { say("The timer list went to the glasses' assistant (${list.size} bytes)") }
+                    .onFailure { say("The timer list did not go: ${it.message}") }
+            }
         }
     }
 

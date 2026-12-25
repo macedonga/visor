@@ -9,11 +9,17 @@ import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** The phone's timers and alarms service ("tar"), which the glasses open when they are asked for a timer. */
 const val SVC_TAR = 53210
+
+/** TARSyncRequest: 1 the timers, repeated, 2 a request id. */
+internal const val MT_TAR_SYNC = 1100
 
 /**
  * A timer, alarm or reminder the glasses asked the phone to keep (their TAR). [raw] is the message as they sent it,
@@ -63,7 +69,8 @@ enum class TarType(val number: Long) {
 /**
  * The glasses' timers and alarms, kept on the phone as the Meta app keeps them: the glasses send create, update,
  * delete and query requests on svc 53210 and wait a few seconds for each answer; after every change the phone sends
- * them the whole list (TARSyncRequest, type 1100), and they ring each one themselves when its time comes.
+ * them the whole list (TARSyncRequest, type 1100), and they ring each one themselves when its time comes. Their
+ * assistant is what reads that list, on its own message channel, so [lists] goes there too ([Assistant.takeTimersFrom]).
  */
 class Timers(private val file: File) : Responder {
     // Everything kept, oldest first.
@@ -72,6 +79,11 @@ class Timers(private val file: File) : Responder {
 
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
+
+    private val _lists = MutableStateFlow<ByteArray?>(null)
+
+    /** The latest TARSyncRequest; null until the glasses change or ask for the list. */
+    internal val lists: StateFlow<ByteArray?> = _lists.asStateFlow()
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         val reply = DataXConnection.mirror(message.info.channelId)
@@ -129,7 +141,8 @@ class Timers(private val file: File) : Responder {
         keep(kept.filterNot { t -> t.completed || (t.fireAt != null && !t.repeats && t.fireAt < now - STALE_MS) })
         val body = kept.fold(ByteArray(0)) { acc, t -> acc + Wire.fieldBytes(1, t.raw) } +
             Wire.fieldString(2, Uuid.random().toString())
-        connection.sendOnService(SVC_TAR, MT_SYNC_TO_GLASSES, body)
+        _lists.value = body
+        connection.sendOnService(SVC_TAR, MT_TAR_SYNC, body)
     }
 
     /** What a TARQuery picks out: by ids, else by type and title. */
@@ -175,7 +188,6 @@ class Timers(private val file: File) : Responder {
         const val MT_QUERY = 7
         const val MT_ALERT = 9
         const val MT_SYNC_ON_DEMAND = 10
-        const val MT_SYNC_TO_GLASSES = 1100
         const val ERROR_UPDATE = 4L
         const val ERROR_NO_MATCHES = 7L
         const val STALE_MS = 60 * 60_000L
