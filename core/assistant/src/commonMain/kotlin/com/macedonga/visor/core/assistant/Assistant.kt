@@ -1363,10 +1363,10 @@ class Assistant(
     ) {
         val waiting = awaitingReply?.takeIf { currentTimeMillis() < it.until }
         when {
-            // The glasses' own words for giving up.
-            waiting != null && intent in CANCEL_INTENTS -> {
-                awaitingReply = null
-                say("Reply to ${waiting.conversation.sender} cancelled ($intent)")
+            // Given up, in the glasses' understanding or in the wearer's words.
+            waiting != null && (intent in CANCEL_INTENTS || saysNeverMind(withoutWakeWord(transcript))) -> {
+                say("The reply asked for was cancelled")
+                scope.launch { giveUp(l, interaction, transcript) }
             }
             // The message itself, as the glasses heard it: their content slot, else the whole utterance.
             waiting != null -> scope.launch {
@@ -1562,12 +1562,14 @@ class Assistant(
         audio: ByteArray? = null, fallbackTranscript: String = "",
     ) {
         if (!awaitPartnerWake(l, interaction)) return
+        val words = transcript.ifEmpty { fallbackTranscript }
+        // One typed in the app or on the Display is a question like any other.
+        if (turn == interaction && interaction !in l.written && saysNeverMind(withoutWakeWord(words))) return giveUp(l, interaction, words)
         val started = currentTimeMillis()
         if (turn == interaction) record(TurnRecord(interaction, started, transcript))
         if (audio != null) keepAudio(turn, audio)
         if (interaction in l.partnerTurns) {
             try {
-                val words = transcript.ifEmpty { fallbackTranscript }
                 preamble(l, interaction, words, words)
                 say("3p: sent final transcription for $interaction")
             } catch (error: Exception) {
@@ -1682,6 +1684,30 @@ class Assistant(
             update(turn) { it.copy(problem = error.why()) }
         } finally {
             waiting.cancel()
+            setPhase(l, AssistantPhase.LISTENING)
+        }
+    }
+
+    /**
+     * The wearer gave up what they were asking, saying [words]: the turn ends without the model and without a word, and
+     * nothing of it goes in the diary. In a session the ev60 that ends it ends the session too, which is what they want.
+     */
+    private suspend fun giveUp(l: Link, interaction: String, words: String) {
+        // Else what they say next would be sent as the reply.
+        awaitingReply = null
+        l.voiced = interaction
+        say("The wearer gave up: ending the turn")
+        try {
+            if (interaction in l.partnerTurns) preamble(l, interaction, words, words)
+            speakOnGlasses(l, interaction, words, "", listen = false)
+            l.answered.add(interaction)
+            l.sessionOf[interaction]?.let { l.answered.add(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            l.partnerSession(interaction)?.let(l::end)
+            say("The turn could not be ended: ${e.message}")
+        } finally {
             setPhase(l, AssistantPhase.LISTENING)
         }
     }
@@ -2205,7 +2231,7 @@ class Assistant(
         }
         l.mux.send(m0, answerAlive(monoNanos() / 1_000_000), messageType = MT_NET_EVENT)
         pressTime.answered(ANSWERED_HOLD_MS)
-        say(if (text.isEmpty()) "Ended the turn without a word: every tool did what was asked" else "Answered in the glasses' voice${voiceId?.let { " ($it)" }.orEmpty()}: \"$text\"")
+        say(if (text.isEmpty()) "Ended the turn without a word" else "Answered in the glasses' voice${voiceId?.let { " ($it)" }.orEmpty()}: \"$text\"")
     }
 
     /** Stream phone speech; partner turns with simplified forwarding send the VARM before audio. */
@@ -2676,7 +2702,7 @@ private fun parseLocale(payload: ByteArray): Locale {
 private fun isUuid(s: String) = s.length == 36 && s.count { it == '-' } == 4
 
 /** Letters and digits only, lower case: typed text and the glasses' words for it compare equal. */
-private fun plain(s: String) = s.filter(Char::isLetterOrDigit).lowercase()
+internal fun plain(s: String) = s.filter(Char::isLetterOrDigit).lowercase()
 
 private fun hex(b: ByteArray): String = b.toHexString(0, minOf(24, b.size))
 
