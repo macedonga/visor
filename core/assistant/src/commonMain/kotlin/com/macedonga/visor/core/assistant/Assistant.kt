@@ -1737,11 +1737,14 @@ class Assistant(
     /** Streams a live model's PCM output onto s0 as real-time Opus frames, aborting on barge-in. */
     private inner class LiveAudioPlayout : LivePlayout {
         private val lock = Any()
-        private var activeBurst: AudioBurst? = null
+        // Those not played to their end, in order; audio goes to the last.
+        private val bursts = ArrayList<AudioBurst>()
+        // The newest burst's end: the next one opens its stream only after it, even when that one was interrupted.
+        private var lastDone: CompletableDeferred<Unit>? = null
         private val openedTurns: MutableSet<String> = concurrentSet()
 
         override val isSpeaking: Boolean
-            get() = synchronized(lock) { activeBurst?.done?.isCompleted == false }
+            get() = synchronized(lock) { bursts.isNotEmpty() }
 
         override fun note(text: String) = say(text)
 
@@ -1788,19 +1791,17 @@ class Assistant(
 
         override fun pushAudio(turnId: String, samples: ShortArray, rate: Int, question: String, answer: String) {
             val burst = synchronized(lock) {
-                val cur = activeBurst
-                if (cur != null && !cur.closing && cur.turnId == turnId && !cur.interrupted) {
+                val cur = bursts.lastOrNull()
+                if (cur != null && !cur.closing && cur.turnId == turnId) {
                     if (question.isNotEmpty()) cur.question = question
                     if (answer.isNotEmpty()) cur.answer = answer
                     cur
                 } else {
-                    cur?.let { prev ->
-                        prev.closing = true
-                        prev.chunks.close()
-                    }
+                    cur?.close()
                     val sub = if (openedTurns.add(turnId)) turnId else Uuid.random().toString()
-                    AudioBurst(sub, turnId, rate, question, answer, cur?.done).also {
-                        activeBurst = it
+                    AudioBurst(sub, turnId, rate, question, answer, lastDone).also {
+                        bursts += it
+                        lastDone = it.done
                         it.start()
                     }
                 }
@@ -1809,28 +1810,21 @@ class Assistant(
         }
 
         override fun finishAudio(turnId: String) {
-            synchronized(lock) {
-                val cur = activeBurst
-                if (cur != null && cur.turnId == turnId) {
-                    cur.closing = true
-                    cur.chunks.close()
-                }
-            }
+            synchronized(lock) { bursts.lastOrNull()?.takeIf { it.turnId == turnId }?.close() }
         }
 
         override suspend fun awaitAudioIdle() {
-            val cur = synchronized(lock) { activeBurst } ?: return
-            cur.closing = true
-            cur.chunks.close()
-            cur.done.await()
+            val last = synchronized(lock) { bursts.lastOrNull()?.also { it.close() } } ?: return
+            last.done.await()
         }
 
         override fun interrupt() {
-            val cur = synchronized(lock) { activeBurst.also { activeBurst = null } } ?: return
-            cur.interrupted = true
-            cur.closing = true
-            cur.chunks.close()
-            cur.job?.cancel()
+            val cut = synchronized(lock) { bursts.toList().also { bursts.clear() } }
+            for (burst in cut) {
+                burst.interrupted = true
+                burst.close()
+                burst.job?.cancel()
+            }
         }
 
         private inner class AudioBurst(
@@ -1847,12 +1841,16 @@ class Assistant(
             @Volatile var interrupted = false
             var job: Job? = null
 
+            fun close() {
+                closing = true
+                chunks.close()
+            }
+
             fun start() {
-                job = scope.launch {
+                val run = scope.launch {
                     previousDone?.await()
                     val encoder = runCatching { checkNotNull(voice) { "none was given" }.encoder(rate) }.getOrElse {
                         say("Live AI: no Opus encoder (${it.message})")
-                        done.complete(Unit)
                         return@launch
                     }
                     val pendingPackets = ArrayDeque<OpusPacket>()
@@ -1866,7 +1864,8 @@ class Assistant(
                     suspend fun emitBatch(batch: List<OpusPacket>): Boolean {
                         if (!headerSent) {
                             openedMono = monoNanos() / 1_000_000
-                            val l = openSubStream(sub, question, answer, openedMono) ?: return false
+                            // Whole even when interrupted: a stream left open without its end would hold the next one.
+                            val l = withContext(NonCancellable) { openSubStream(sub, question, answer, openedMono) } ?: return false
                             openedLink = l
                             startNs = monoNanos()
                             headerSent = true
@@ -1916,8 +1915,13 @@ class Assistant(
                                 if (answer.isNotBlank()) say("Live AI answered${if (interrupted) " (interrupted)" else ""}: \"$answer\"")
                             }
                         }
-                        done.complete(Unit)
                     }
+                }
+                job = run
+                // Also when it was cancelled before it ran. One cancelled while it waited is done once those before it are.
+                run.invokeOnCompletion {
+                    synchronized(lock) { bursts.remove(this) }
+                    if (previousDone == null) done.complete(Unit) else previousDone.invokeOnCompletion { done.complete(Unit) }
                 }
             }
         }
