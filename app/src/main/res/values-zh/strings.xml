@@ -363,6 +363,7 @@
     <string name="meta_ai_previous_month">上个月</string>
     <string name="meta_ai_next_month">下个月</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · 未生效</string>
+    <string name="meta_ai_action_unsure">%1$s · %2$s · 未确认</string>
     <string name="meta_ai_pause">暂停</string>
     <string name="meta_ai_resume">继续</string>
     <string name="meta_ai_next">下一首</string>

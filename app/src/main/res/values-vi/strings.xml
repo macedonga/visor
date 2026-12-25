@@ -361,6 +361,7 @@
     <string name="meta_ai_previous_month">Tháng trước</string>
     <string name="meta_ai_next_month">Tháng sau</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · không thành công</string>
+    <string name="meta_ai_action_unsure">%1$s · %2$s · chưa xác nhận</string>
     <string name="meta_ai_pause">Tạm dừng</string>
     <string name="meta_ai_resume">Tiếp tục</string>
     <string name="meta_ai_next">Bài tiếp theo</string>

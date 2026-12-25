@@ -1604,6 +1604,7 @@ class Assistant(
             (l.byPhrase.containsKey(interaction) || customStart?.containsMatchIn(transcript.trim()) == true)
         if (byPhrase && !l.byPhrase.containsKey(interaction)) say("The question starts with \"$customWakePhrase\": it goes to ${store.config.value.phraseBaseUrl}")
         val waiting = scope.launch { holdOn(l, interaction) }
+        val did = Deeds()
         val reply = try {
             // The glasses give up after their processing timeout; speech and streaming need the last seconds of it.
             val budget = (processingTimeoutS() ?: FACTORY_PROCESSING_S) * 1000 - DELIVERY_MS
@@ -1611,11 +1612,12 @@ class Assistant(
             withTimeout(left) {
                 brain.answer(withoutCustomWake(transcript), spoken(l), pastOf(turn), image, note, glasses = glasses,
                     canEnd = interaction !in l.partnerTurns, capturePhoto = capturePhoto, cameraAction = cameraForTurn,
-                    audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase)
+                    audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase, did = did)
             }
         } catch (error: Exception) {
-            problem = error.why() + lanHint(error)
-            Reply(fallback(spoken(l), error))
+            // A model with nothing to say after its tools did what was asked is no failure.
+            if (error !is NothingSaid || !did.worked) problem = error.why() + lanHint(error)
+            Reply(fallback(spoken(l), error, did), did.remembered, did.actions)
         }
         val text = reply.text
         val diaryText = text.ifEmpty { reply.actions.asAnswer() }
@@ -1689,11 +1691,12 @@ class Assistant(
         val image = runCatching { liveFrame() }.getOrNull()?.let { modelJpeg(it) }
         if (image != null) keepPhoto(sub, image)
         var problem = ""
+        val did = Deeds()
         val reply = try {
-            brain.answer(initialQuestion, spoken(l), pastOf(sub), image, liveAiNote(), audio = audio, fallbackQuestion = question)
+            brain.answer(initialQuestion, spoken(l), pastOf(sub), image, liveAiNote(), audio = audio, fallbackQuestion = question, did = did)
         } catch (error: Exception) {
-            problem = error.why() + lanHint(error)
-            Reply(fallback(spoken(l), error))
+            if (error !is NothingSaid || !did.worked) problem = error.why() + lanHint(error)
+            Reply(fallback(spoken(l), error, did), did.remembered, did.actions)
         }
         val text = reply.text
         val shownQuestion = if (audio != null && !reply.heardAudio) question else initialQuestion
@@ -2252,8 +2255,10 @@ class Assistant(
         if (pcm < (ms - PLAYED_SLACK_MS) * PCM_BYTES_PER_MS) say("The glasses played only ${pcm / PCM_BYTES_PER_MS} ms of $ms ms")
     }
 
-    private fun fallback(locale: Locale, error: Exception? = null): String {
+    /** What is said in place of an answer that failed with [error]: first what the tools [did], which did not fail with it. */
+    private fun fallback(locale: Locale, error: Exception? = null, did: Deeds? = null): String {
         val language = locale.toLanguageTag().substringBefore('-')
+        did?.let { outcome(language, error, it) }?.let { return it }
         if (error is NotAllowed) return (NOT_ALLOWED[language] ?: NOT_ALLOWED.getValue("en")).replace("%s", error.service.name)
         if (error is MetaLoginEnded) return LOGIN_ENDED[language] ?: LOGIN_ENDED.getValue("en")
         val (none, sorry) = FALLBACKS[language] ?: FALLBACKS.getValue("en")
@@ -2316,19 +2321,26 @@ class Assistant(
         val image = turn.image.takeIf { it.isNotEmpty() }?.let { runCatching { File(it).readBytes() }.getOrNull() }
         val audio = turn.audio.takeIf { it.isNotEmpty() }?.let { runCatching { File(it).readBytes() }.getOrNull() }
         val phone = turn.source == TurnSource.PHONE
+        val did = Deeds()
         try {
             val reply = withTimeout(PHONE_BUDGET_MS) {
                 brain.answer(
                     turn.question, if (phone) phoneLocale() else locale, pastOf(id), image,
                     if (turn.source == TurnSource.LIVE_AI) liveAiNote() else "", if (phone) Audience.PHONE else Audience.GLASSES,
-                    audio = audio,
+                    audio = audio, did = did,
                 )
             }
             diary.update(id) { it.copy(answer = reply.text, problem = "", remembered = reply.remembered, actions = reply.actions, modelMs = currentTimeMillis() - started) }
         } catch (error: Exception) {
             val why = if (error is TimeoutCancellationException) "no answer in ${PHONE_BUDGET_MS / 1000} s" else error.why() + lanHint(error)
             say("The model did not answer in the app: $why")
-            diary.update(id) { it.copy(problem = why, modelMs = currentTimeMillis() - started) }
+            val done = error is NothingSaid && did.worked
+            diary.update(id) {
+                it.copy(
+                    answer = if (done) fallback(if (phone) phoneLocale() else locale, error, did) else "", problem = if (done) "" else why,
+                    remembered = did.remembered, actions = did.actions, modelMs = currentTimeMillis() - started,
+                )
+            }
         }
     }
 
@@ -2373,8 +2385,9 @@ class Assistant(
     private fun pastOf(id: String): List<Exchange> {
         val conversation = diary.turn(id)?.conversation ?: return emptyList()
         return diary.past(conversation, before = id).map {
+            val heard = it.problem.isEmpty() || it.problem == ON_GLASSES
             // A silent camera turn keeps the actions' names as its diary answer; the model gets only Visor's note of them.
-            Exchange(it.question, if (it.onlyActed) "" else it.answer, it.actions)
+            Exchange(it.question, if (it.onlyActed || !heard) "" else it.answer, it.actions, heard)
         }
     }
 

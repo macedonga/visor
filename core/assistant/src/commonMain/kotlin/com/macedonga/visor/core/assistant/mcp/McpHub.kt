@@ -253,17 +253,23 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
             note("${t.server.name}: ${t.tool.name} -> not run, the server is off")
             return ToolResult("The tool did not run: its server is off.", true) to null
         }
+        val acts = t.action(arguments, true) != null
+        var late = false
         val result = try {
-            connection(s).call(t.tool.name, withPhoto(arguments, photo), CALL_MS)
+            connection(s).call(t.tool.name, withPhoto(arguments, photo), CALL_MS, once = acts)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            if ((error as? McpException)?.kind != McpException.Kind.TIMEOUT) check(s.id)
-            ToolResult("The tool did not run: ${error.message}", true)
+            late = (error as? McpException)?.kind == McpException.Kind.TIMEOUT
+            if (!late) check(s.id)
+            ToolResult(
+                if (acts && late) "No answer from the tool: ${error.message}. It may still have done it: say that it is not confirmed, and do not run it again."
+                else "The tool did not finish: ${error.message}",
+                true,
+            )
         }
         note("${s.name}: ${t.tool.name} (${arguments.keys().asSequence().joinToString()}) -> ${if (result.isError) "error: " + result.text.take(160) else "ok"}, ${now() - started} ms")
-        val lookup = t.tool.readOnly || LOOKUP.containsMatchIn(t.tool.name)
-        return result to if (lookup) null else ToolAction(s.name, describe(t.tool, arguments), !result.isError)
+        return result to t.action(arguments, !result.isError, cut = late)
     }
 
     /** Tries an address before it is saved: whether it answers, and what it needs to. */
@@ -501,9 +507,6 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
         const val MAX_INSTRUCTIONS = 1_500
         const val MAX_NAME = 64
 
-        // Tools that look things up rather than act: not listed under the answer.
-        val LOOKUP = Regex("^(?i:get|list|search|find|read|fetch|query|lookup|describe|show)(?=[_.\\-A-Z]|$)")
-
         fun now() = currentTimeMillis()
 
         fun bearer(token: String) = if (token.trim().startsWith("Bearer ", ignoreCase = true)) token.trim() else "Bearer ${token.trim()}"
@@ -522,22 +525,6 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
             while (!taken.add(name)) name = name.take(MAX_NAME - 3) + "_" + n++
             return name
         }
-
-        /** "Turn on · Kitchen light": the tool's title, or its name made readable, and what it was given. */
-        fun describe(t: McpTool, arguments: JSONObject): String {
-            val title = t.title.ifEmpty {
-                t.name
-                    .replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").replace('_', ' ').replace('-', ' ').trim()
-                    .lowercase().replaceFirstChar { it.uppercase() }
-            }
-            val words = argumentWords(arguments)
-            return if (words.isEmpty()) title else "$title · $words"
-        }
-
-        fun argumentWords(arguments: JSONObject): String = arguments.keys().asSequence()
-            .mapNotNull { k -> arguments.opt(k)?.takeIf { it is String || it is Number || it is Boolean }?.toString()?.take(40) }
-            .filter { it.isNotBlank() }
-            .take(3).joinToString(", ")
     }
 }
 

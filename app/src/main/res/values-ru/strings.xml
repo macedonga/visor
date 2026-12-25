@@ -389,6 +389,7 @@
     <string name="meta_ai_previous_month">Предыдущий месяц</string>
     <string name="meta_ai_next_month">Следующий месяц</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · не получилось</string>
+    <string name="meta_ai_action_unsure">%1$s · %2$s · не подтверждено</string>
     <string name="meta_ai_pause">Пауза</string>
     <string name="meta_ai_resume">Продолжить</string>
     <string name="meta_ai_next">Следующий трек</string>

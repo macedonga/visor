@@ -363,6 +363,7 @@
     <string name="meta_ai_previous_month">이전 달</string>
     <string name="meta_ai_next_month">다음 달</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · 실패함</string>
+    <string name="meta_ai_action_unsure">%1$s · %2$s · 확인되지 않음</string>
     <string name="meta_ai_pause">일시정지</string>
     <string name="meta_ai_resume">다시 시작</string>
     <string name="meta_ai_next">다음 트랙</string>

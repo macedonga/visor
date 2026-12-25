@@ -7,6 +7,7 @@ import com.macedonga.visor.core.assistant.mcp.ToolAction
 import com.macedonga.visor.core.assistant.mcp.ToolResult
 import com.macedonga.visor.core.assistant.mcp.ToolServers
 import com.macedonga.visor.core.assistant.mcp.Toolbox
+import com.macedonga.visor.core.assistant.mcp.action
 import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.assistant.muse.MuseCommands
 import com.macedonga.visor.core.assistant.muse.MuseSession
@@ -20,15 +21,19 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** One question, its answer and what the tools did for it: the conversation behind the next question. */
-data class Exchange(val question: String, val answer: String, val actions: List<ToolAction> = emptyList())
+/** One question, its answer, what the tools did for it and whether the wearer [heard] an answer: the conversation behind the next question. */
+data class Exchange(val question: String, val answer: String, val actions: List<ToolAction> = emptyList(), val heard: Boolean = true)
 
 /** The question as the model reads it later: a turn sent as audio has no transcript. */
 private fun Exchange.asked(): String = question.ifBlank { "(spoken question)" }
 
 /** The answer as the model reads it later: with Visor's note of what the tools did, so words alone never pass for an action. */
-private fun Exchange.told(): String = if (actions.isEmpty()) answer else
-    answer + " [Visor: " + actions.joinToString("; ") { "${it.server.ifEmpty { "Phone" }} · ${it.what}, " + if (it.ok) "done" else "failed" } + "]"
+private fun Exchange.told(): String = if (actions.isEmpty()) answer else {
+    val did = actions.joinToString("; ") {
+        "${it.server.ifEmpty { "Phone" }} · ${it.what}, " + if (it.ok) "done" else if (it.cut) "started, not confirmed" else "failed"
+    }
+    "$answer [Visor: $did${if (heard) "" else ". The wearer got no answer"}]".trim()
+}
 
 /** [past] as the conversation so far: each question and its answer. */
 private fun JSONArray.putPast(past: List<Exchange>): JSONArray = apply {
@@ -47,6 +52,40 @@ data class Reply(
     val text: String, val remembered: List<String> = emptyList(), val actions: List<ToolAction> = emptyList(), val ends: Boolean = false,
     val heardAudio: Boolean = false,
 )
+
+/** The model ended its answer without a word. */
+internal class NothingSaid : IllegalStateException("the model gave an empty answer")
+
+/** What the tools did for one question. Who asks holds it, so it outlives an answer that fails or comes too late. */
+class Deeds {
+    @Volatile
+    var remembered: List<String> = emptyList()
+        private set
+
+    @Volatile
+    var actions: List<ToolAction> = emptyList()
+        private set
+
+    /** Something was done, and nothing failed. */
+    val worked: Boolean get() = (remembered.isNotEmpty() || actions.isNotEmpty()) && actions.all { it.ok }
+
+    internal fun keep(fact: String) {
+        remembered = remembered + fact
+    }
+
+    internal fun add(action: ToolAction) {
+        actions = actions + action
+    }
+
+    /** [run] as [action]: listed as cut off from its start, in case it never says how it went, then as it went. */
+    internal suspend fun during(action: ToolAction, run: suspend () -> Pair<ToolResult, ToolAction?>): ToolResult {
+        val begun = action.copy(ok = false, cut = true)
+        add(begun)
+        val (result, went) = run()
+        actions = actions.mapNotNull { if (it === begun) went else it }
+        return result
+    }
+}
 
 internal class LiveToolOutcome(
     val result: ToolResult, val photo: ByteArray?, val remembered: List<String>, val actions: List<ToolAction>,
@@ -74,9 +113,8 @@ private class Turn(
     val cameraAction: (suspend (CameraAction) -> Boolean)? = null,
     val apps: List<AppTool> = emptyList(),
     val audience: Audience = Audience.GLASSES,
+    val did: Deeds = Deeds(),
 ) {
-    val remembered = ArrayList<String>()
-    val actions = ArrayList<ToolAction>()
     // Apps' tools by the name the model sees, which [Brain.specs] gives them.
     val appNames = HashMap<String, AppTool>()
     var ends = false
@@ -151,7 +189,8 @@ class Brain(
     /**
      * The answer to [question] (or [audio], a WAV recording of it) after [past], with [image] (a JPEG) when the glasses
      * sent one; [canEnd] offers the end_conversation tool. Should a model refuse [audio], [fallbackQuestion] answers
-     * instead and the model is marked as unable to take audio. Throws on any failure.
+     * instead and the model is marked as unable to take audio. Throws on any failure; [did] then still says what the
+     * tools did.
      */
     suspend fun answer(
         question: String,
@@ -167,13 +206,14 @@ class Brain(
         audio: ByteArray? = null,
         fallbackQuestion: String = "",
         byPhrase: Boolean = false,
+        did: Deeds = Deeds(),
     ): Reply = withContext(Dispatchers.IO) {
         // With the camera off only a stop goes without the model; the model answers the rest, its camera tools withheld.
         val keyword = if (audio == null && cameraAction != null && audience == Audience.GLASSES) {
             cameraKeyword(question, locale)?.takeIf { it in cameraTools(config()) }
         } else null
         if (keyword != null) {
-            val turn = Turn(Toolbox(emptyList(), ""), cameraAction = cameraAction)
+            val turn = Turn(Toolbox(emptyList(), ""), cameraAction = cameraAction, did = did)
             val result = runTool(keyword.tool, JSONObject(), turn)
             val text = when {
                 !result.isError -> ""
@@ -182,7 +222,7 @@ class Brain(
                 locale.language == "vi" -> "Kính chưa xác nhận lệnh camera."
                 else -> "The glasses did not confirm the camera command."
             }
-            return@withContext Reply(text, actions = turn.actions)
+            return@withContext Reply(text, actions = did.actions)
         }
         val c = (if (byPhrase) config().phraseConfig?.also(::cleared) else null) ?: ready()
         // The tools never stand in the way of an answer: without them the model still answers.
@@ -193,7 +233,7 @@ class Brain(
         } catch (_: Exception) {
             Toolbox(emptyList(), "")
         }
-        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience)
+        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience, did)
         val lasting = (if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
             (if (audience == Audience.GLASSES) " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." else "") +
             memoryPrompt() +
@@ -233,8 +273,9 @@ class Brain(
         }
         val searched = search && !store.cannotSearch(c)
         val text = (if (searched) spoken(said) else said).replace(VISOR_NOTE, "").trim()
-        check(text.isNotEmpty()) { "the model gave an empty answer" }
-        Reply(text, turn.remembered, turn.actions, turn.ends, heardAudio = usedAudio)
+        // A goodbye may go without a word.
+        if (text.isEmpty() && !(turn.ends && did.actions.all { it.ok })) throw NothingSaid()
+        Reply(text, did.remembered, did.actions, turn.ends, heardAudio = usedAudio)
     }
 
     /** One sentence for the wearer, in [locale]'s language, written from [what]; outside the conversation. */
@@ -301,7 +342,7 @@ class Brain(
                 val turn = Turn(box, photo = latestFrame, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps)
                 turn.appNames.putAll(seed.appNames)
                 val out = runTool(name, input, turn)
-                LiveToolOutcome(out, if (name == PHOTO_TOOL && !out.isError) turn.photo else null, turn.remembered, turn.actions)
+                LiveToolOutcome(out, if (name == PHOTO_TOOL && !out.isError) turn.photo else null, turn.did.remembered, turn.did.actions)
             }
         }
     }
@@ -378,7 +419,7 @@ class Brain(
                 }
             }
         }
-        return muse.answer(system, past.map { it.asked() to it.answer }, question, image, audio, turn.audience == Audience.GLASSES, offered)
+        return muse.answer(system, past.map { it.asked() to it.answer.ifEmpty { it.told() } }, question, image, audio, turn.audience == Audience.GLASSES, offered)
     }
 
     /** The tools' instructions as the gadget's guide, which holds 4096 bytes. */
@@ -424,12 +465,14 @@ class Brain(
                         else ToolResult("the glasses photo is attached", false)
                     }
                 } catch (cancel: CancellationException) {
+                    // The glasses may still have done it.
+                    if (cameraAction != null) turn.did.add(ToolAction("Glasses", cameraAction.title, false, kind = cameraAction.tool, cut = true))
                     throw cancel
                 } catch (error: Exception) {
                     ToolResult(error.message ?: "the glasses could not complete the camera request", true)
                 }
             }
-            if (cameraAction != null) turn.actions += ToolAction("Glasses", cameraAction.title, !result.isError, kind = cameraAction.tool)
+            if (cameraAction != null) turn.did.add(ToolAction("Glasses", cameraAction.title, !result.isError, kind = cameraAction.tool))
             return result
         }
         if (turn.canEnd && name == END_TOOL) {
@@ -440,27 +483,25 @@ class Brain(
             val fact = input.optString("fact").trim()
             if (fact.isEmpty()) return ToolResult("nothing to remember", true)
             diary.remember(fact)
-            turn.remembered += fact
+            turn.did.keep(fact)
             return ToolResult("kept", false)
         }
         if (name == "forget") {
             return if (diary.forget(input.optString("id")) != null) ToolResult("forgotten", false) else ToolResult("no such fact", true)
         }
         (phoneTools?.run(name, input) ?: handsetTools?.run(name, input))?.let { (result, action) ->
-            action?.let(turn.actions::add)
+            action?.let(turn.did::add)
             return result
         }
         val glasses = turn.glasses
         if (glasses != null) glasses.tools.find { it.short == name }?.let { return glasses.call(it.full, input) }
         turn.box.find(name)?.let { tool ->
-            val (result, action) = hub.call(tool, input, turn.photo)
-            action?.let(turn.actions::add)
-            return result
+            val action = tool.action(input, false) ?: return hub.call(tool, input, turn.photo).first
+            return turn.did.during(action) { hub.call(tool, input, turn.photo) }
         }
         val app = turn.appNames[name] ?: return ToolResult("unknown tool", true)
-        val result = app.run(input)
-        turn.actions += ToolAction(app.app, app.name, !result.isError)
-        return result
+        val action = ToolAction(app.app, app.name, false)
+        return turn.did.during(action) { app.run(input).let { it to action.copy(ok = !it.isError) } }
     }
 
     /** A server's tool, described for the model with where it comes from. */

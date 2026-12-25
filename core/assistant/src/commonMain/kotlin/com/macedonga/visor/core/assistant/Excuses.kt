@@ -19,6 +19,162 @@ internal fun excuse(language: String, error: Exception?): String? {
     }
 }
 
+/** What the glasses say when the tools did something and the model then said nothing: all of it done and over, done with the answer lost, or in doubt. */
+private class Outcomes(val done: String, val unfinished: String, val unsure: String)
+
+/** What came of the tools before [error], in [language]; null when they did nothing. */
+internal fun outcome(language: String, error: Exception?, did: Deeds): String? {
+    val words = OUTCOMES[language] ?: OUTCOMES.getValue("en")
+    return when {
+        did.worked -> if (error is NothingSaid) words.done else words.unfinished
+        did.remembered.isNotEmpty() || did.actions.any { it.ok || it.cut } -> words.unsure
+        else -> null
+    }
+}
+
+private val OUTCOMES = mapOf(
+    "en" to Outcomes(
+        "Done.",
+        "Done, but I couldn't get the rest of the answer.",
+        "Not everything is confirmed. Open Visor to see what was done.",
+    ),
+    "it" to Outcomes(
+        "Fatto.",
+        "Fatto, ma non sono riuscito ad avere il resto della risposta.",
+        "Non tutto è confermato. Apri Visor per vedere cosa è stato fatto.",
+    ),
+    "es" to Outcomes(
+        "Hecho.",
+        "Hecho, pero no he podido obtener el resto de la respuesta.",
+        "No todo está confirmado. Abre Visor para ver qué se ha hecho.",
+    ),
+    "fr" to Outcomes(
+        "C'est fait.",
+        "C'est fait, mais je n'ai pas pu obtenir la suite de la réponse.",
+        "Tout n'est pas confirmé. Ouvrez Visor pour voir ce qui a été fait.",
+    ),
+    "de" to Outcomes(
+        "Erledigt.",
+        "Erledigt, aber den Rest der Antwort konnte ich nicht bekommen.",
+        "Nicht alles ist bestätigt. Öffne Visor, um zu sehen, was erledigt wurde.",
+    ),
+    "pt" to Outcomes(
+        "Pronto.",
+        "Pronto, mas não consegui obter o resto da resposta.",
+        "Nem tudo está confirmado. Abra o Visor para ver o que foi feito.",
+    ),
+    "nl" to Outcomes(
+        "Gedaan.",
+        "Gedaan, maar ik kon de rest van het antwoord niet krijgen.",
+        "Niet alles is bevestigd. Open Visor om te zien wat er gedaan is.",
+    ),
+    "tr" to Outcomes(
+        "Tamam.",
+        "Tamam, ama yanıtın geri kalanını alamadım.",
+        "Her şey onaylanmadı. Neyin yapıldığını görmek için Visor'ı açın.",
+    ),
+    "hi" to Outcomes(
+        "हो गया।",
+        "हो गया, लेकिन मुझे बाकी जवाब नहीं मिल सका।",
+        "सब कुछ पक्का नहीं हुआ है। क्या-क्या हुआ, यह देखने के लिए Visor खोलें।",
+    ),
+    "ja" to Outcomes(
+        "完了しました。",
+        "完了しましたが、回答の続きを取得できませんでした。",
+        "すべてが確認できたわけではありません。Visorを開いて、実行された内容を確認してください。",
+    ),
+    "ko" to Outcomes(
+        "완료했습니다.",
+        "완료했지만 나머지 답변은 받지 못했습니다.",
+        "모두 확인되지는 않았습니다. Visor를 열어 무엇이 처리되었는지 확인하세요.",
+    ),
+    "zh" to Outcomes(
+        "好了。",
+        "好了，但我没能获得其余的回答。",
+        "并非全部都已确认。请打开 Visor 查看完成了哪些操作。",
+    ),
+    "vi" to Outcomes(
+        "Xong rồi.",
+        "Xong rồi, nhưng tôi không lấy được phần còn lại của câu trả lời.",
+        "Chưa xác nhận được tất cả. Hãy mở Visor để xem việc nào đã xong.",
+    ),
+    "ru" to Outcomes(
+        "Готово.",
+        "Готово, но остальную часть ответа получить не удалось.",
+        "Не всё подтверждено. Откройте Visor, чтобы увидеть, что сделано.",
+    ),
+    "uk" to Outcomes(
+        "Готово.",
+        "Готово, але решту відповіді отримати не вдалося.",
+        "Не все підтверджено. Відкрийте Visor, щоб побачити, що зроблено.",
+    ),
+    "pl" to Outcomes(
+        "Gotowe.",
+        "Gotowe, ale nie udało mi się uzyskać reszty odpowiedzi.",
+        "Nie wszystko jest potwierdzone. Otwórz Visor, aby zobaczyć, co zostało zrobione.",
+    ),
+    "cs" to Outcomes(
+        "Hotovo.",
+        "Hotovo, ale zbytek odpovědi se mi nepodařilo získat.",
+        "Ne všechno je potvrzené. Otevřete Visor a podívejte se, co se provedlo.",
+    ),
+    "ro" to Outcomes(
+        "Gata.",
+        "Gata, dar nu am putut obține restul răspunsului.",
+        "Nu totul este confirmat. Deschide Visor ca să vezi ce s-a făcut.",
+    ),
+    "hu" to Outcomes(
+        "Kész.",
+        "Kész, de a válasz többi részét nem sikerült megkapnom.",
+        "Nem minden erősíthető meg. Nyisd meg a Visort, hogy lásd, mi készült el.",
+    ),
+    "el" to Outcomes(
+        "Έγινε.",
+        "Έγινε, αλλά δεν μπόρεσα να λάβω την υπόλοιπη απάντηση.",
+        "Δεν έχουν επιβεβαιωθεί όλα. Ανοίξτε το Visor για να δείτε τι έγινε.",
+    ),
+    "sv" to Outcomes(
+        "Klart.",
+        "Klart, men jag kunde inte få resten av svaret.",
+        "Allt är inte bekräftat. Öppna Visor för att se vad som gjordes.",
+    ),
+    "da" to Outcomes(
+        "Færdig.",
+        "Det er gjort, men jeg kunne ikke få resten af svaret.",
+        "Ikke alt er bekræftet. Åbn Visor for at se, hvad der blev gjort.",
+    ),
+    "nb" to Outcomes(
+        "Ferdig.",
+        "Det er gjort, men jeg fikk ikke resten av svaret.",
+        "Ikke alt er bekreftet. Åpne Visor for å se hva som ble gjort.",
+    ),
+    "fi" to Outcomes(
+        "Valmis.",
+        "Valmis, mutta en saanut loppua vastauksesta.",
+        "Kaikkea ei ole vahvistettu. Avaa Visor nähdäksesi, mitä tehtiin.",
+    ),
+    "he" to Outcomes(
+        "בוצע.",
+        "בוצע, אבל לא הצלחתי לקבל את המשך התשובה.",
+        "לא הכול אושר. יש לפתוח את Visor כדי לראות מה בוצע.",
+    ),
+    "ar" to Outcomes(
+        "تم.",
+        "تم ذلك، لكنني لم أتمكن من الحصول على بقية الإجابة.",
+        "لم يتم تأكيد كل شيء. افتح Visor لمعرفة ما تم إنجازه.",
+    ),
+    "id" to Outcomes(
+        "Selesai.",
+        "Selesai, tetapi saya tidak bisa mendapatkan sisa jawabannya.",
+        "Belum semuanya terkonfirmasi. Buka Visor untuk melihat apa yang sudah dilakukan.",
+    ),
+    "th" to Outcomes(
+        "เรียบร้อยแล้ว",
+        "เรียบร้อยแล้ว แต่ฉันรับคำตอบส่วนที่เหลือไม่ได้",
+        "ยังไม่ได้ยืนยันทุกอย่าง โปรดเปิด Visor เพื่อดูว่าทำอะไรไปแล้วบ้าง",
+    ),
+)
+
 private val EXCUSES = mapOf(
     "en" to Excuses(
         "The AI service refused the API key. Check it in Visor.",

@@ -72,7 +72,8 @@ internal class McpConnection(
     var lastUsed = now()
         private set
 
-    suspend fun request(method: String, params: JSONObject?, timeoutMs: Long): JSONObject {
+    /** [once]: a request that changes something, which is not sent again when it may have arrived. */
+    suspend fun request(method: String, params: JSONObject?, timeoutMs: Long, once: Boolean = false): JSONObject {
         lastUsed = now()
         var retried = false
         while (true) {
@@ -89,7 +90,7 @@ internal class McpConnection(
                     McpException.Kind.SESSION_GONE -> true
                     McpException.Kind.UNAUTHORIZED -> auth.recover(error.challenge)
                     // A connection kept from earlier can have gone stale; a new one that fails at once has not.
-                    McpException.Kind.UNREACHABLE -> used != null && !fresh
+                    McpException.Kind.UNREACHABLE -> used != null && !fresh && !once
                     else -> false
                 }
                 if (!again) throw error
@@ -111,9 +112,9 @@ internal class McpConnection(
         return out
     }
 
-    suspend fun call(name: String, arguments: JSONObject, timeoutMs: Long): ToolResult {
+    suspend fun call(name: String, arguments: JSONObject, timeoutMs: Long, once: Boolean): ToolResult {
         val result = try {
-            request("tools/call", JSONObject().put("name", name).put("arguments", arguments), timeoutMs)
+            request("tools/call", JSONObject().put("name", name).put("arguments", arguments), timeoutMs, once)
         } catch (error: McpException) {
             // Bad arguments or an unknown tool: the model can read that and try again.
             if (error.kind == McpException.Kind.ERROR) return ToolResult("Error: ${error.message}", true)

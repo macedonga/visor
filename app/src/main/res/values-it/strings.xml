@@ -371,6 +371,7 @@
     <string name="meta_ai_previous_month">Mese precedente</string>
     <string name="meta_ai_next_month">Mese successivo</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · non riuscito</string>
+    <string name="meta_ai_action_unsure">%1$s · %2$s · non confermato</string>
     <string name="meta_ai_pause">Pausa</string>
     <string name="meta_ai_resume">Riprendi</string>
     <string name="meta_ai_next">Brano successivo</string>
