@@ -173,7 +173,7 @@ class Timers(private val file: File) : Responder {
 
     private fun words(t: Tar): String = listOfNotNull(
         t.type.name.lowercase(),
-        t.title.takeIf { it.isNotEmpty() }?.let { "\"$it\"" },
+        t.title.takeIf { it.isNotEmpty() }?.let { "with a name" },
         t.durationMs?.let { "${it / 1000}s" },
     ).joinToString(" ")
 

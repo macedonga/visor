@@ -174,7 +174,7 @@ class CustomWakeWord internal constructor(
             transcript = fields[4].asText(),
             enrollmentId = fields[5].asText(),
         )
-        note("${if (result.success) "enrolled \"${result.wakeword}\"" else "refused: ${result.error}"} (heard \"${result.transcript}\")")
+        note("${if (result.success) "enrolled \"${result.wakeword}\"" else "refused: ${result.error}"} (heard ${result.transcript.length} characters)")
         answer?.complete(result)
         _results.tryEmit(result)
     }

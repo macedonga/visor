@@ -329,7 +329,7 @@ class Assistant(
                         interaction in l.answered -> {
                             val sub = Uuid.random().toString()
                             val audio = if (wantAudio()) turnEars.wav(startMs, endMs) else null
-                            say("Heard \"$text\" myself: a follow-up, answered as $sub")
+                            say("Heard ${text.length} characters myself: a follow-up, answered as $sub")
                             val start = netEvent(EV_START_OF_USER_SPEECH, ThriftWriter().str(1, sub).i64(2, startMs).done())
                             runCatching { l.mux.send(checkNotNull(l.m0), start, messageType = MT_NET_EVENT) }
                                 .onFailure { return@launch say("The follow-up did not reach the glasses: ${it.message}") }
@@ -350,7 +350,7 @@ class Assistant(
                             val question = asked().ifEmpty { text }
                             val audio = if (wantAudio()) turnEars.wav() else null
                             l.words.remove(micInteraction)
-                            say("Heard \"$question\" myself: the glasses left this question to the server")
+                            say("Heard ${question.length} characters myself: the glasses left this question to the server")
                             answer(l, interaction, if (audio != null) "" else question, Visual.NONE, audio = audio, fallbackTranscript = question)
                         }
                     }
@@ -462,7 +462,7 @@ class Assistant(
                 return
             }
         }
-        val interaction = l.claim(session, endMs) ?: return say("Dropped while answering: $text")
+        val interaction = l.claim(session, endMs) ?: return say("Dropped ${text.length} characters heard while answering")
         l.sessionOf[interaction] = session.id
         l.partnerTurns.add(interaction)
         if (interaction == session.initialInteraction) l.fresh.add(interaction)
@@ -496,7 +496,7 @@ class Assistant(
                     l.mux.send(m0, netEvent(EV_START_OF_USER_SPEECH, ThriftWriter().str(1, interaction).i64(2, startMs).done()), messageType = MT_NET_EVENT)
                     l.speechStarted.add(interaction)
                 }
-                say("Heard \"$question\" myself in verified 3p session ${session.id}, turn $interaction")
+                say("Heard ${question.length} characters myself in verified 3p session ${session.id}, turn $interaction")
                 answer(l, interaction, if (audio != null) "" else question, Visual.NONE, audio = audio, fallbackTranscript = question)
             } catch (cancel: CancellationException) {
                 synchronized(session) { if (session.joining === held) session.joining = null }
@@ -1216,7 +1216,7 @@ class Assistant(
         }
         val words = f[2].asStruct()[3].asText().trim()
         if (interaction in l.claimed || words.isEmpty() || isWakeWordOnly(words)) return
-        say("The glasses did \"$words\" themselves")
+        say("The glasses did a question of ${words.length} characters themselves")
         val turn = claimTyped(l, interaction, words)
         if (turn != null) return update(turn) { it.copy(problem = ON_GLASSES) }
         record(TurnRecord(interaction, currentTimeMillis(), words, problem = ON_GLASSES))
@@ -1246,7 +1246,7 @@ class Assistant(
         val turn = claimTyped(l, interaction, words)
         if (turn == null) l.fresh.add(interaction)
         l.written.add(interaction)
-        say("Read \"$words\" (${if (f[4] == true) "handwritten" else "typed"}${if (turn != null) " in the app" else ""})")
+        say("Read ${words.length} characters (${if (f[4] == true) "handwritten" else "typed"}${if (turn != null) " in the app" else ""})")
         val question = turn?.let { diary.turn(it)?.question } ?: words
         scope.launch { answer(l, interaction, question, Visual.NONE, turn = turn ?: interaction) }
     }
@@ -1308,7 +1308,7 @@ class Assistant(
     private fun voiceState(body: ByteArray) {
         val f = runCatching { Thrift.loads(body) }.getOrNull() ?: return
         val words = f.values.filterIsInstance<String>().firstOrNull { it.isNotBlank() && !isUuid(it) } ?: return
-        say("Glasses: \"$words\"")
+        say("Glasses: ${words.length} characters")
     }
 
     /** ev57, the question as the glasses heard it; [held] when it waited for the microphone's end in [early]. */
@@ -1340,7 +1340,7 @@ class Assistant(
                 l.sessionOf[interaction] = it
                 l.claimed.add(it)
             }
-            say("Heard \"$transcript\" with the microphone still open: waiting for its end")
+            say("Heard ${transcript.length} characters with the microphone still open: waiting for its end")
             if (!waited) scope.launch { early(l, interaction, stream) }
             return
         }
@@ -1352,7 +1352,7 @@ class Assistant(
         val phrase = store.config.value.phraseConfig
         if (woken.isNotEmpty() && phrase != null && !WAKE_WORD_ONLY.matches(woken.replace('_', ' ')) && !woken.contains("muse", ignoreCase = true)) {
             l.byPhrase[interaction] = woken
-            say("Woken by \"$woken\": the question goes to ${phrase.baseUrl}")
+            say("Woken by the wearer's own phrase: the question goes to ${phrase.baseUrl}")
         }
         // In a session the request has its own id; the microphone's is the session's, and it is the same turn. A held
         // request was matched to its microphone as it came.
@@ -1371,7 +1371,7 @@ class Assistant(
         val slots = m[26] as? Map<*, *> ?: nlu[4]
         // Of a language the glasses do not hear they understand nothing.
         val visual = Visual.from(m, intent.takeUnless { l.foreign || store.config.value.speechLanguage.isNotEmpty() }.orEmpty())
-        say("Heard \"$transcript\" (request ${describe(body)}, understanding ${describeRead(m[2])})")
+        say("Heard ${transcript.length} characters (request ${describe(body)}, understanding ${describeRead(m[2])})")
         // The question typed in the app: no audio, and the model answers it whatever the glasses made of it.
         claimTyped(l, interaction, transcript)?.let { turn ->
             say("The Display asked the question typed in the app")
@@ -1379,7 +1379,7 @@ class Assistant(
             scope.launch { answer(l, interaction, question, visual, toolbox(l, m), turn) }
             return
         }
-        say("Understood $intent, slots ${deep(slots)}")
+        say("Understood $intent, slots ${(slots as? Map<*, *>)?.keys?.joinToString() ?: "none"}")
         if (wantAudio() && awaitingReply?.takeIf { currentTimeMillis() < it.until } == null) {
             if (intent == "IN:START_LIVE_AI" || (intent == "IN:WAKE_WORD" && interaction in l.closed)) {
                 doneWithoutModel(intent)
@@ -1418,7 +1418,7 @@ class Assistant(
                     ?: l.words[mic]?.joinToString(" "))?.trim()
                 l.heard.remove(mic)
                 l.words.remove(mic)
-                if (own.isNullOrEmpty()) say("The phone heard nothing; answering the glasses' words") else say("Heard \"$own\" myself")
+                if (own.isNullOrEmpty()) say("The phone heard nothing; answering the glasses' words") else say("Heard ${own.length} characters myself")
                 answer(l, interaction, own?.takeIf { it.isNotEmpty() } ?: transcript, visual)
             }
             return
@@ -1439,7 +1439,7 @@ class Assistant(
                     say("Heard nothing in $language myself for $interaction")
                     return@launch speakTurn(l, interaction, "", "Tell the wearer you did not catch the question.")
                 }
-                say("Heard \"$text\" myself, in $language")
+                say("Heard ${text.length} characters myself, in $language")
                 dispatch(l, interaction, text, "", null, visual, body, glasses)
             }
             return
@@ -1609,7 +1609,7 @@ class Assistant(
         record(TurnRecord(interaction, currentTimeMillis(), transcript))
         val messenger = messaging
         val why = if (messenger == null) "the notification listener is not running" else messenger.reply(conversation, text)
-        say(if (why == null) "Replied to ${conversation.sender} on ${conversation.app}: \"$text\"" else "Could not reply to ${conversation.sender}: $why")
+        say(if (why == null) "Replied to ${conversation.sender} on ${conversation.app}, ${text.length} characters" else "Could not reply to ${conversation.sender}: $why")
         speakTurn(
             l, interaction, transcript,
             if (why == null) "Tell the wearer the reply to ${conversation.toldAs()} was sent." else "Tell the wearer the reply to ${conversation.toldAs()} could not be sent.",
@@ -2178,7 +2178,7 @@ class Assistant(
                                 runCatching { closeSubStream(l, sub, question, answer, openedMono) }
                                 update(turnId) { it.copy(sentMs = it.sentMs + sentUs / 1000) }
                                 setPhase(l, AssistantPhase.LISTENING)
-                                if (answer.isNotBlank()) say("Live AI answered${if (interrupted) " (interrupted)" else ""}: \"$answer\"")
+                                if (answer.isNotBlank()) say("Live AI answered${if (interrupted) " (interrupted)" else ""} with ${answer.length} characters")
                             }
                         }
                     }
@@ -2598,7 +2598,7 @@ class Assistant(
         }
         l.mux.send(m0, answerAlive(monoNanos() / 1_000_000), messageType = MT_NET_EVENT)
         pressTime.answered(ANSWERED_HOLD_MS)
-        say(if (text.isEmpty()) "Ended the turn without a word" else "Answered in the glasses' voice${voiceId?.let { " ($it)" }.orEmpty()}: \"$text\"")
+        say(if (text.isEmpty()) "Ended the turn without a word" else "Answered in the glasses' voice${voiceId?.let { " ($it)" }.orEmpty()}, ${text.length} characters")
     }
 
     /**
@@ -2627,7 +2627,7 @@ class Assistant(
         }
         val text = words.text
         if (l.voiced != interaction || interaction in l.cut) {
-            say(if (l.voiced != interaction) "A new question stopped this answer: \"$text\"" else "The glasses closed this turn; the answer stopped with it: \"$text\"")
+            say((if (l.voiced != interaction) "A new question stopped this answer" else "The glasses closed this turn; the answer stopped with it") + ", ${text.length} characters")
             return@withLock ms
         }
         if (!l.simplified) sendNetEvent(l, m0, answer())
@@ -2639,7 +2639,7 @@ class Assistant(
             delay(20)
         }
         pressTime.answered(ANSWERED_HOLD_MS)
-        say("Answered: \"$text\"")
+        say("Answered: ${text.length} characters")
         ms
     }
 
@@ -2846,7 +2846,7 @@ class Assistant(
         val t = Typed(id, text)
         typed = t
         connection.submit { if (!t.asked.isCompleted) it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, textQueryIntent(text)) }
-        say("Asked the Display \"$text\"")
+        say("Asked the Display a question of ${text.length} characters")
         scope.launch {
             val started = withTimeoutOrNull(TYPED_WAIT_MS) { t.started.await() } != null
             if (started) withTimeoutOrNull(TYPED_WAIT_MS) { t.asked.await() }
@@ -3198,27 +3198,30 @@ private fun Throwable.why() = message ?: this::class.simpleName.orEmpty()
 // after "from", which is private on any home Wi-Fi.
 private val HOME_ADDRESS = Regex("to \\S*/(10|192\\.168|172\\.(1[6-9]|2\\d|3[01])|169\\.254)\\.\\d+\\.\\d+")
 
-/** A Thrift struct in one line: scalars and short strings shown, structs by their field ids. */
+/** A Thrift struct in one line for the log: scalars shown, structs by their field ids, and strings, which may be someone's words, by their length. */
 internal fun describe(body: ByteArray): String {
     val f = runCatching { Thrift.loads(body) }.getOrNull() ?: return hex(body)
     return describeRead(f)
 }
 
-/** Every value, nested, for reading what the glasses' understanding carries. */
+/** Every value, nested, for the log; a string that may be someone's words by its length. */
 internal fun deep(value: Any?, depth: Int = 0): String = when {
     depth > 6 -> "…"
     value is Map<*, *> -> value.entries.joinToString(", ", "{", "}") { (k, v) -> "$k=${deep(v, depth + 1)}" }
     value is List<*> -> value.joinToString(", ", "[", "]") { deep(it, depth + 1) }
-    value is String -> "\"" + value.take(120) + "\""
+    value is String -> if (NAME.matches(value)) "\"" + value.take(120) + "\"" else "${value.length} characters"
     value is ByteArray -> runCatching { deep(Thrift.loads(value), depth + 1) }.getOrElse { "${value.size}B" }
     else -> value.toString()
 }
+
+// An id, a setting's name or a number, and no sentence.
+private val NAME = Regex("[A-Za-z0-9_.:/+=-]*")
 
 private fun describeRead(value: Any?): String {
     val f = value.asStruct()
     return f.entries.joinToString(" ", "{", "}") { (k, v) ->
         k.toString() + "=" + when (v) {
-            is String -> if (isUuid(v)) "uuid" else "\"" + v.take(40) + "\""
+            is String -> if (isUuid(v)) "uuid" else "${v.length} characters"
             is Map<*, *> -> "{" + v.keys.joinToString(",") + "}"
             is List<*> -> "[${v.size}]"
             is ByteArray -> "${v.size}B"

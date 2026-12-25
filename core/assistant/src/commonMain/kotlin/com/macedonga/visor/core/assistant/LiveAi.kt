@@ -272,7 +272,7 @@ internal class LiveAi(
     /** An utterance the ears finished. It stops the answer to the last one. */
     private fun heard(text: String, startMs: Long, endMs: Long): Unit = synchronized(askLock) {
         if (!active) return
-        host.note("Live AI: heard \"$text\" ($startMs to $endMs ms)")
+        host.note("Live AI: heard ${text.length} characters ($startMs to $endMs ms)")
         val last = asked
         // Only what answers can be told to stop; otherwise it may be music, which the model stops.
         if ((last != null || currentTimeMillis() - answeredAt < STOP_LATE_MS) && host.saysStop(text)) {
