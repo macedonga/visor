@@ -11,10 +11,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** One decoded DataX message: its header and its application payload. On a close, [closedService] is the channel's service. */
@@ -183,19 +185,44 @@ class DataXConnection(
 
     // This connection's one channel per service. The glasses answer on every open channel of a
     // service, so a channel per request multiplied every reply.
-    private val serviceChannels = HashMap<Int, Int>()
+    private val serviceChannels = HashMap<Int, ServiceChannel>()
+    private val opening = HashMap<Int, Mutex>()
     private val serviceLock = Monitor()
 
-    /** Send on this connection's one channel for [serviceId], opening it the first time and again after the glasses close it. */
+    /** A service's channel; [out] once its opening frame went. */
+    private class ServiceChannel(val id: Int) {
+        @Volatile
+        var out = false
+    }
+
+    /**
+     * Send on this connection's one channel for [serviceId], opening it the first time and again after the glasses close
+     * it. Only the opening frame names the service, so another send for it waits until that one is out.
+     */
     suspend fun sendOnService(serviceId: Int, messageType: Int, payload: ByteArray) {
-        val known = serviceLock.locked { serviceChannels[serviceId] }
-        if (known != null && registry.localService(known) == serviceId) {
-            send(known, payload, messageType = messageType)
-            return
+        val channel = serviceChannel(serviceId) ?: serviceLock.locked { opening.getOrPut(serviceId) { Mutex() } }.withLock {
+            serviceChannel(serviceId) ?: return open(serviceId, messageType, payload)
         }
-        val channel = openChannel(serviceId)
-        serviceLock.locked { serviceChannels[serviceId] = channel }
-        send(channel, payload, messageType = messageType, serviceId = serviceId)
+        send(channel, payload, messageType = messageType)
+    }
+
+    private fun serviceChannel(serviceId: Int): Int? {
+        val known = serviceLock.locked { serviceChannels[serviceId] } ?: return null
+        return known.id.takeIf { known.out && registry.localService(it) == serviceId }
+    }
+
+    // Not cancellable: a caller that left between the frame and the note of it would leave the glasses a second channel.
+    private suspend fun open(serviceId: Int, messageType: Int, payload: ByteArray) = withContext(NonCancellable) {
+        // Kept before the frame goes, as the glasses may turn the channel down before the send returns.
+        val made = ServiceChannel(openChannel(serviceId))
+        serviceLock.locked { serviceChannels[serviceId] = made }
+        try {
+            send(made.id, payload, messageType = messageType, serviceId = serviceId)
+            made.out = true
+        } catch (error: Throwable) {
+            forgetServiceChannel(made.id)
+            throw error
+        }
     }
 
     /**
@@ -204,7 +231,7 @@ class DataXConnection(
      */
     fun forgetServiceChannel(channelId: Int) {
         val id = channelId and (ORIGINATOR_BIT - 1)
-        serviceLock.locked { serviceChannels.entries.removeAll { (it.value and (ORIGINATOR_BIT - 1)) == id } }
+        serviceLock.locked { serviceChannels.entries.removeAll { (it.value.id and (ORIGINATOR_BIT - 1)) == id } }
     }
 
     /** Send a bare DataX status frame: an error id tag, zero payload, on [channelId]. */
