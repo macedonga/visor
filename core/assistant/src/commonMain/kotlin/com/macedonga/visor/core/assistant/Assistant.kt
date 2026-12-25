@@ -282,7 +282,7 @@ class Assistant(
                                 if (withTimeoutOrNull(MIC_END_WAIT_MS) { ended.await() } != null) settle(l, interaction, words, heard)
                                 else say("The glasses kept their microphone open: answering without waiting for it")
                             }
-                            if (link !== l || interaction in l.closed || !l.claimed.add(interaction)) return@launch
+                            if (link !== l || interaction in l.closed || interaction in l.lines || !l.claimed.add(interaction)) return@launch
                             l.fresh.add(interaction)
                             val question = asked().ifEmpty { text }
                             val audio = if (wantAudio()) turnEars.wav() else null
@@ -317,7 +317,7 @@ class Assistant(
             }
             val interaction = l.partnerInteraction(micInteraction)
             if (closed == true) settle(l, interaction, words, heard)
-            if (link !== l || interaction in l.closed || interaction in l.partnerTurns || interaction in l.claimed) return@launch
+            if (link !== l || interaction in l.closed || interaction in l.partnerTurns || interaction in l.claimed || interaction in l.lines) return@launch
             val audio = turnEars.wav(minMs = UNCLAIMED_AUDIO_MS) ?: return@launch
             if (!l.claimed.add(interaction)) return@launch
             l.fresh.add(interaction)
@@ -469,6 +469,8 @@ class Assistant(
         // The interaction whose answer may play. A newer one takes its place, and the one playing stops.
         @Volatile var voiced = ""
         val playing = Mutex()
+        // The ids of the lines the glasses asked a voice for: what they say themselves, the phone does not answer too.
+        val lines: MutableSet<String> = concurrentSet()
         // Interactions whose ev71 has gone out.
         val speechStarted: MutableSet<String> = concurrentSet()
         val partnerTurns: MutableSet<String> = concurrentSet()
@@ -977,6 +979,7 @@ class Assistant(
             }
             EV_MWA_VOICE_INTERACTION_CLOSE_REQUEST -> voiceInteractionClosed(l, event.body)
             EV_FULFILLMENT_REQUEST -> fulfillmentRequest(l, event.body)
+            EV_TTS_REQUEST -> scope.launch { speakLine(l, event.body) }
             EV_MMAI_INTERACTION_REQUEST -> mmaiRequest(l, event.body)
             EV_DEVICE_VOICE_STATE -> voiceState(event.body)
             EV_REMOTE_IMAGE_CAPTURE_RESPONSE -> {
@@ -2212,59 +2215,121 @@ class Assistant(
     ) = l.playing.withLock {
         val mux = l.mux
         val m0 = checkNotNull(l.m0)
-        val s0 = checkNotNull(l.s0)
         check(interaction !in l.partnerTurns || (link === l && l.partnerCanAnswer(interaction))) { "The glasses closed this 3p turn before playback" }
         if (interaction !in l.partnerTurns) preamble(l, interaction, transcript, text)
         val answer = netEvent(EV_VOICE_ACTION_RESPONSE, varm(interaction, transcript, text, card = card != null))
         val answerBeforeAudio = l.simplified && interaction in l.partnerTurns
         if (answerBeforeAudio) sendNetEvent(l, m0, answer)
         val mono = monoNanos() / 1_000_000
-        val e388 = ThriftWriter().i64(1, currentTimeMillis()).i64(2, mono).str(3, interaction).done()
-        mux.send(m0, netEvent(EV_TTS_START_INFO, e388), messageType = MT_NET_EVENT)
-        delay(20)
-
-        // Field 1 is the stream the glasses allocated. Without it they drop the stream silently.
-        val streamInteraction = if (interaction in l.partnerTurns) l.sessionOf.getValue(interaction) else interaction
-        val streamId = l.streamIds[interaction] ?: l.streamIds[streamInteraction] ?: l.latestStream
-        val header = (if (streamId.isNotEmpty()) Wire.fieldString(1, streamId) else ByteArray(0)) +
-            Wire.fieldString(2, interaction) + Wire.fieldVarint(4, 1) + Wire.fieldVarint(7, 1) + Wire.fieldVarint(19, 1)
-        if (streamId.isEmpty()) say("No stream id from the glasses for this answer; it may not play")
-        mux.send(s0, header, messageType = MT_STREAM_HEADER)
-
-        setPhase(l, AssistantPhase.SPEAKING)
-        val start = monoNanos()
-        var dueUs = 0L
-        for ((i, chunk) in packets.chunked(2).withIndex()) {
+        play(l, interaction, packets, mono, goes = {
             check(interaction !in l.partnerTurns || (link === l && l.partnerCanAnswer(interaction))) { "The glasses closed this 3p turn during playback" }
-            if (l.voiced != interaction || interaction in l.cut) break
-            val frame = chunk.fold(ByteArray(0)) { acc, p ->
-                acc + le32(p.data.size) + p.data
-            }
-            if (i == 0) {
-                mux.send(s0, frame, messageType = MT_STREAM_AUDIO)
-                if (l.simplified && !answerBeforeAudio) sendNetEvent(l, m0, answer)
-            } else {
-                // A bare header: tagged with type 0, only the first 40 ms would ever play.
-                mux.send(s0, frame)
-            }
-            dueUs += chunk.sumOf { it.durationUs }
-            val wait = dueUs / 1000 - (monoNanos() - start) / 1_000_000
-            if (wait > 0) delay(wait)
+            l.voiced == interaction && interaction !in l.cut
+        }) {
+            if (l.simplified && !answerBeforeAudio) sendNetEvent(l, m0, answer)
         }
-        mux.send(s0, ByteArray(0), messageType = MT_STREAM_END)
         if (l.voiced != interaction) return@withLock say("A new question stopped this answer: \"$text\"")
         if (interaction in l.cut) return@withLock say("The glasses closed this turn; the answer stopped with it: \"$text\"")
         if (!l.simplified) sendNetEvent(l, m0, answer)
         // Without it the glasses stay in their answering state with the mic on, and never offer a follow-up.
         if (complete) sendNetEvent(l, m0, voiceComplete(interaction, text, listen, card, streamed = true))
 
-        val e389 = ThriftWriter().i64(1, currentTimeMillis()).i64(2, mono).i64(3, 7000).str(4, interaction).done()
-        for (event in listOf(netEvent(EV_TTS_END_INFO, e389), answerAlive(mono))) {
+        for (event in listOf(ttsEnd(interaction, mono), answerAlive(mono))) {
             mux.send(m0, event, messageType = MT_NET_EVENT)
             delay(20)
         }
         pressTime.answered(ANSWERED_HOLD_MS)
         say("Answered: \"$text\"")
+    }
+
+    /**
+     * ev388, then [packets] on s0 as the voice of [id], in real time for as long as it [goes]; [started] once the first
+     * piece is out. The milliseconds sent.
+     */
+    private suspend fun play(
+        l: Link, id: String, packets: List<OpusPacket>, mono: Long, goes: () -> Boolean, started: suspend () -> Unit = {},
+    ): Long {
+        val m0 = checkNotNull(l.m0)
+        val s0 = checkNotNull(l.s0)
+        val e388 = ThriftWriter().i64(1, currentTimeMillis()).i64(2, mono).str(3, id).done()
+        l.mux.send(m0, netEvent(EV_TTS_START_INFO, e388), messageType = MT_NET_EVENT)
+        delay(20)
+
+        // Field 1 is the stream the glasses allocated. Without it they drop the stream silently.
+        val streamInteraction = if (id in l.partnerTurns) l.sessionOf.getValue(id) else id
+        val streamId = l.streamIds[id] ?: l.streamIds[streamInteraction] ?: l.latestStream
+        val header = (if (streamId.isNotEmpty()) Wire.fieldString(1, streamId) else ByteArray(0)) +
+            Wire.fieldString(2, id) + Wire.fieldVarint(4, 1) + Wire.fieldVarint(7, 1) + Wire.fieldVarint(19, 1)
+        if (streamId.isEmpty()) say("No stream id from the glasses for this audio; it may not play")
+        l.mux.send(s0, header, messageType = MT_STREAM_HEADER)
+
+        setPhase(l, AssistantPhase.SPEAKING)
+        val start = monoNanos()
+        var dueUs = 0L
+        for ((i, chunk) in packets.chunked(2).withIndex()) {
+            if (!goes()) break
+            val frame = chunk.fold(ByteArray(0)) { acc, p ->
+                acc + le32(p.data.size) + p.data
+            }
+            if (i == 0) {
+                l.mux.send(s0, frame, messageType = MT_STREAM_AUDIO)
+                started()
+            } else {
+                // A bare header: tagged with type 0, only the first 40 ms would ever play.
+                l.mux.send(s0, frame)
+            }
+            dueUs += chunk.sumOf { it.durationUs }
+            val wait = dueUs / 1000 - (monoNanos() - start) / 1_000_000
+            if (wait > 0) delay(wait)
+        }
+        l.mux.send(s0, ByteArray(0), messageType = MT_STREAM_END)
+        return dueUs / 1000
+    }
+
+    /** ev389 TtsEndInfo, for audio that began at [mono]. */
+    private fun ttsEnd(id: String, mono: Long) =
+        netEvent(EV_TTS_END_INFO, ThriftWriter().i64(1, currentTimeMillis()).i64(2, mono).i64(3, 7000).str(4, id).done())
+
+    /**
+     * ev15 TtsRequest {1 text, 2 id, 8 source}: a line the glasses leave to the server's voice, such as a notification
+     * with Muse on. Left without one for about 20 s they say it themselves, so a line that cannot go soon is theirs.
+     */
+    private suspend fun speakLine(l: Link, body: ByteArray) {
+        val f = runCatching { Thrift.loads(body) }.getOrNull() ?: return say("An unreadable TtsRequest, ${body.size} bytes")
+        // Names and messages come in braces.
+        val text = f[1].asText().filter { it != '{' && it != '}' }.trim()
+        val id = f[2].asText()
+        // The log never holds the words: they are someone's message.
+        val line = "a line of ${text.length} characters (${f[8].asText().take(40).ifEmpty { "no source" }})"
+        if (text.isEmpty() || id.isEmpty() || l.s0 == null) return say("The glasses asked for $line; left to them")
+        if (id in l.claimed) return say("The glasses asked for $line in a turn Visor answers; left to them")
+        if (!l.lines.add(id)) return say("The glasses asked again for $line")
+        val voice = voice ?: return say("The phone has no voice for $line; left to the glasses")
+        val voiced = l.voiced
+        val busy = { liveAi.active || (l.voiced != id && _phase.value.let { it == AssistantPhase.THINKING || it == AssistantPhase.SPEAKING }) }
+        if (busy()) return say("The glasses asked for $line during a turn; left to them")
+        val asked = monoNanos()
+        // The phone's own voice: a notification goes to no speech service.
+        val packets = try {
+            withTimeoutOrNull(LINE_VOICE_MS) { voice.speak(text, voice.languageOf(text, spoken(l))) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return say("Could not voice $line, left to the glasses: ${e.message}")
+        }
+        if (packets == null) return say("No voice for $line in ${LINE_VOICE_MS / 1000} s; left to the glasses")
+        val goes = { link === l && l.voiced == voiced && id !in l.closed && id !in l.claimed }
+        if (!goes() || busy() || !l.playing.tryLock()) return say("A turn came, or the glasses ended theirs, before $line; left to them")
+        try {
+            val began = (monoNanos() - asked) / 1_000_000
+            val mono = monoNanos() / 1_000_000
+            val ms = play(l, id, packets, mono, goes)
+            l.mux.send(checkNotNull(l.m0), ttsEnd(id, mono), messageType = MT_NET_EVENT)
+            say("Voiced $line for the glasses: $ms ms of ${packets.sumOf { it.durationUs } / 1000}, begun $began ms after they asked")
+        } finally {
+            l.playing.unlock()
+            // A turn that came meanwhile has a phase of its own.
+            if (l.voiced == voiced) setPhase(l, AssistantPhase.LISTENING)
+        }
     }
 
     /**
@@ -2290,6 +2355,8 @@ class Assistant(
         val ms = parts.last().toLongOrNull() ?: return
         val pcm = parts[parts.size - 2].toLongOrNull() ?: return
         val interaction = parts.subList(1, parts.size - 2).joinToString("_")
+        // For a line, this says whether the glasses took the phone's voice for it.
+        if (link?.let { interaction in it.lines && interaction !in it.claimed } == true) return say("The glasses played ${pcm / PCM_BYTES_PER_MS} ms of $ms ms of the line")
         update(link?.typedOf?.get(interaction) ?: interaction) { it.copy(playedMs = pcm / PCM_BYTES_PER_MS) }
         if (pcm < (ms - PLAYED_SLACK_MS) * PCM_BYTES_PER_MS) say("The glasses played only ${pcm / PCM_BYTES_PER_MS} ms of $ms ms")
     }
@@ -2575,6 +2642,8 @@ class Assistant(
 
         // How long a reply asked for waits for its words.
         const val REPLY_WAIT_MS = 30_000L
+        // The phone's voice for a line the glasses asked for; past it, theirs is near.
+        const val LINE_VOICE_MS = 8_000L
         const val PHONE_BUDGET_MS = 60_000L
         // After a conversation closes, a moment before its day's lines are written.
         const val LINES_GRACE_MS = 2_000L
