@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -444,6 +446,9 @@ class Assistant(
         // The stream id the glasses allocate per interaction, from their own 5002.
         val streamIds = ConcurrentHashMap<String, String>()
         @Volatile var latestStream = ""
+        // The interaction whose answer may play. A newer one takes its place, and the one playing stops.
+        @Volatile var voiced = ""
+        val playing = Mutex()
         // Interactions whose ev71 has gone out.
         val speechStarted: MutableSet<String> = concurrentSet()
         val partnerTurns: MutableSet<String> = concurrentSet()
@@ -1544,6 +1549,8 @@ class Assistant(
                 return
             }
         }
+        // A new question stops the answer still playing.
+        l.voiced = interaction
         setPhase(l, AssistantPhase.THINKING)
         var problem = ""
         // During the Live every question comes with the picture: the wearer is showing it.
@@ -2069,6 +2076,7 @@ class Assistant(
     ): Long {
         // A typed or handwritten question has no stream id for the phone's voice. The glasses' own voice speaks only their language.
         val written = l.typedOf.containsKey(interaction) || interaction in l.written
+        l.voiced = interaction
         val c = store.config.value
         val partner = interaction in l.partnerTurns
         val voice = voice
@@ -2159,7 +2167,7 @@ class Assistant(
     private suspend fun stream(
         l: Link, interaction: String, transcript: String, text: String, packets: List<OpusPacket>, complete: Boolean, listen: Boolean,
         card: String? = null,
-    ) {
+    ) = l.playing.withLock {
         val mux = l.mux
         val m0 = checkNotNull(l.m0)
         val s0 = checkNotNull(l.s0)
@@ -2186,6 +2194,7 @@ class Assistant(
         var dueUs = 0L
         for ((i, chunk) in packets.chunked(2).withIndex()) {
             check(interaction !in l.partnerTurns || (link === l && l.partnerCanAnswer(interaction))) { "The glasses closed this 3p turn during playback" }
+            if (l.voiced != interaction) break
             val frame = chunk.fold(ByteArray(0)) { acc, p ->
                 acc + le32(p.data.size) + p.data
             }
@@ -2201,6 +2210,7 @@ class Assistant(
             if (wait > 0) delay(wait)
         }
         mux.send(s0, ByteArray(0), messageType = MT_STREAM_END)
+        if (l.voiced != interaction) return@withLock say("A new question stopped this answer: \"$text\"")
         if (!l.simplified) sendNetEvent(l, m0, answer)
         // Without it the glasses stay in their answering state with the mic on, and never offer a follow-up.
         if (complete) sendNetEvent(l, m0, voiceComplete(interaction, text, listen, card, streamed = true))
