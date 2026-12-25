@@ -1512,6 +1512,8 @@ class Assistant(
         val started = currentTimeMillis()
         record(TurnRecord(interaction, started, transcript))
         say("${claim.app} answers $interaction")
+        l.voiced = interaction
+        stopAnswer(l, interaction, now = false)
         setPhase(l, AssistantPhase.THINKING)
         val waiting = scope.launch { holdOn(l, interaction) }
         val budget = (processingTimeoutS() ?: FACTORY_PROCESSING_S) * 1000 - DELIVERY_MS
@@ -1522,6 +1524,14 @@ class Assistant(
         } catch (e: Exception) {
             say("${claim.app} failed to answer: ${e.message}")
             null
+        }
+        // Given up, or another question asked meanwhile, which has the voice now.
+        if (l.voiced != interaction) {
+            waiting.cancel()
+            say("The wearer moved on before ${claim.app} answered; not sending it")
+            return update(interaction) {
+                it.copy(answer = reply?.text.orEmpty(), problem = if (reply == null) ANSWER_STOPPED else ANSWER_TOO_LATE, modelMs = currentTimeMillis() - started)
+            }
         }
         if (reply == null) {
             waiting.cancel()
@@ -1540,7 +1550,7 @@ class Assistant(
             update(interaction) { it.copy(problem = error.why()) }
         } finally {
             waiting.cancel()
-            setPhase(l, AssistantPhase.LISTENING)
+            setDone(l, interaction)
         }
     }
 
@@ -1682,17 +1692,18 @@ class Assistant(
     /** Speak, as this interaction's answer, a sentence the model writes from [what] in the glasses' language. */
     private suspend fun speakTurn(l: Link, interaction: String, transcript: String, what: String) {
         if (!awaitPartnerWake(l, interaction)) return update(interaction) { it.copy(problem = "the glasses closed this question") }
+        l.voiced = interaction
         setPhase(l, AssistantPhase.THINKING)
         try {
             val text = brain.phrase(what, spoken(l))
-            val late = interaction in l.closed
+            val late = interaction in l.closed || l.voiced != interaction
             update(interaction) { it.copy(answer = text, problem = if (late) ANSWER_TOO_LATE else it.problem) }
-            if (late) say("The glasses closed this turn before the answer was ready; not sending it") else deliver(l, interaction, transcript, text)
+            if (late) say("The turn was over before the answer was ready; not sending it") else deliver(l, interaction, transcript, text)
         } catch (error: Exception) {
             say("Could not answer: ${error.message}")
             update(interaction) { it.copy(problem = error.why()) }
         } finally {
-            setPhase(l, AssistantPhase.LISTENING)
+            setDone(l, interaction)
         }
     }
 
@@ -1943,6 +1954,7 @@ class Assistant(
         try {
             if (aloud?.begun == true) aloud.end(text, listen = true) else {
                 currentCoroutineContext().ensureActive()
+                l.voiced = sub
                 deliver(l, sub, shownQuestion, text, live = true, heardAudio = reply.heardAudio, asked = started)
             }
         } catch (error: Exception) {
@@ -1957,7 +1969,9 @@ class Assistant(
     private suspend fun sayLiveModelLost(l: Link) {
         val text = LIVE_MODEL_LOST[spoken(l).toLanguageTag().substringBefore('-')] ?: LIVE_MODEL_LOST.getValue("en")
         try {
-            deliver(l, Uuid.random().toString(), "", text, live = true)
+            val id = Uuid.random().toString()
+            l.voiced = id
+            deliver(l, id, "", text, live = true)
         } catch (error: Exception) {
             say("Live AI: could not say that the live model is gone: ${error.message}")
         } finally {
@@ -2347,7 +2361,6 @@ class Assistant(
     ): Long {
         // A typed or handwritten question has no stream id for the phone's voice. The glasses' own voice speaks only their language.
         val written = l.typedOf.containsKey(interaction) || interaction in l.written
-        l.voiced = interaction
         val c = store.config.value
         val partner = interaction in l.partnerTurns
         val voice = voice
