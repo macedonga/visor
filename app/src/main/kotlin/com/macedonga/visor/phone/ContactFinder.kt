@@ -6,14 +6,25 @@ import android.provider.ContactsContract.CommonDataKinds.Nickname
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.Data
 import android.net.Uri
+import com.macedonga.visor.core.assistant.Heard
+import com.macedonga.visor.core.assistant.heardAs
+import com.macedonga.visor.core.assistant.isPhoneNumber
+import com.macedonga.visor.core.assistant.soundsLike
 import com.macedonga.visor.ui.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.text.Normalizer
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** One of a contact's numbers. [kind] is mobile, home, work, the contact's own label, or empty. */
-data class ContactNumber(val contact: Long, val name: String, val number: String, val kind: String, val primary: Boolean) {
+/** One of a contact's numbers. [kind] is mobile, home, work, the contact's own label, or empty; [phonetic] is the name as it sounds. */
+data class ContactNumber(
+    val contact: Long,
+    val name: String,
+    val number: String,
+    val kind: String,
+    val primary: Boolean,
+    val phonetic: String = "",
+) {
     /** "Anna Rossi, mobile", as the model says it. */
     val label: String get() = if (kind.isEmpty()) name else "$name, $kind"
 }
@@ -32,11 +43,15 @@ class ContactFinder @Inject constructor(@ApplicationContext private val context:
 
     /** The number [who] names: a number as it is, else a contact by name or nickname, narrowed by [kind]. */
     fun pick(who: String, kind: String): Pick {
-        if (isNumber(who)) return Pick.One(ContactNumber(0, who, who.filter { it.isDigit() || it == '+' }, "", false))
+        if (isPhoneNumber(who)) return Pick.One(ContactNumber(0, who, who.filter { it.isDigit() || it == '+' }, "", false))
         if (!context.allows(Manifest.permission.READ_CONTACTS)) return Pick.Not(NO_CONTACTS, false)
-        val found = runCatching { byName(who).ifEmpty { byNickname(who) } }.getOrDefault(emptyList())
-        if (found.isEmpty()) {
-            return Pick.Not("No contact matches \"$who\". Ask the wearer for the name as it is saved on the phone, or the number.", false)
+        val found = runCatching { byName(who).ifEmpty { byNickname(who) } }.getOrDefault(emptyList()).ifEmpty {
+            val heard = runCatching { bySound(who) }.getOrNull()
+            if (heard == null || heard.found.isEmpty()) {
+                return Pick.Not("No contact matches \"$who\". Ask the wearer for the name as it is saved on the phone, or the number.", false)
+            }
+            if (!heard.sure) return Pick.Not(soundsLike(who, heard.found.take(MAX_LISTED).map { it.first().name }), true)
+            heard.found.flatten()
         }
         val people = found.groupBy { it.contact }.values
         // Several people match "Anna": the one saved as exactly that, else the wearer picks.
@@ -71,15 +86,20 @@ class ContactFinder @Inject constructor(@ApplicationContext private val context:
         return numbers(Phone.CONTENT_URI, "${Phone.CONTACT_ID} IN (${ids.joinToString(",")})", null)
     }
 
+    /** The people whose name may be [who] in another alphabet or spelling. */
+    private fun bySound(who: String): Heard<List<ContactNumber>> =
+        heardAs(who, numbers(Phone.CONTENT_URI, null, null).groupBy { it.contact }.values) { listOf(it.first().name, it.first().phonetic) }
+
     private fun numbers(uri: Uri, selection: String?, args: Array<String>?): List<ContactNumber> =
         context.contentResolver.query(
-            uri, arrayOf(Phone.CONTACT_ID, Phone.DISPLAY_NAME, Phone.NUMBER, Phone.TYPE, Phone.LABEL, Phone.IS_SUPER_PRIMARY),
+            uri,
+            arrayOf(Phone.CONTACT_ID, Phone.DISPLAY_NAME, Phone.NUMBER, Phone.TYPE, Phone.LABEL, Phone.IS_SUPER_PRIMARY, Phone.PHONETIC_NAME),
             selection, args, "${Phone.STARRED} DESC, ${Phone.DISPLAY_NAME} ASC",
         )?.use { c ->
             buildList {
                 while (c.moveToNext()) {
                     val number = c.getString(2)?.takeIf { it.isNotBlank() } ?: continue
-                    add(ContactNumber(c.getLong(0), c.getString(1).orEmpty(), number, kindOf(c.getInt(3), c.getString(4)), c.getInt(5) != 0))
+                    add(ContactNumber(c.getLong(0), c.getString(1).orEmpty(), number, kindOf(c.getInt(3), c.getString(4)), c.getInt(5) != 0, c.getString(6).orEmpty()))
                 }
             }
         }.orEmpty()
@@ -97,8 +117,6 @@ class ContactFinder @Inject constructor(@ApplicationContext private val context:
             Phone.TYPE_CUSTOM -> label?.trim().orEmpty().lowercase()
             else -> "other"
         }
-
-        fun isNumber(s: String): Boolean = s.count { it.isDigit() } >= 3 && s.all { it.isDigit() || it in "+ -()./" }
 
         fun digits(s: String) = s.filter { it.isDigit() }.takeLast(9)
 

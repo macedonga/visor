@@ -47,6 +47,9 @@ internal expect fun monoNanos(): Long
 internal expect fun String.nfc(): String
 internal expect fun String.nfd(): String
 
+/** [this] in plain Latin letters, whatever alphabet it is in; as it is when the phone cannot. Slow the first time. */
+internal expect fun String.latin(): String
+
 // --- files and settings ----------------------------------------------------
 
 /** A file or a folder, by its path. */

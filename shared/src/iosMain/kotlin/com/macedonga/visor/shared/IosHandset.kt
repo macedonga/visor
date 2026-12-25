@@ -4,6 +4,10 @@ package com.macedonga.visor.shared
 
 import com.macedonga.visor.core.assistant.Handset
 import com.macedonga.visor.core.assistant.HandsetDone
+import com.macedonga.visor.core.assistant.Heard
+import com.macedonga.visor.core.assistant.heardAs
+import com.macedonga.visor.core.assistant.isPhoneNumber
+import com.macedonga.visor.core.assistant.soundsLike
 import com.macedonga.visor.core.media.PhoneAudio
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.res.confirm_call_title
@@ -42,6 +46,8 @@ import platform.Contacts.CNContactFormatter
 import platform.Contacts.CNContactFormatterStyle
 import platform.Contacts.CNContactNicknameKey
 import platform.Contacts.CNContactPhoneNumbersKey
+import platform.Contacts.CNContactPhoneticFamilyNameKey
+import platform.Contacts.CNContactPhoneticGivenNameKey
 import platform.Contacts.CNContactStore
 import platform.Contacts.CNEntityType
 import platform.Contacts.CNLabelHome
@@ -412,13 +418,17 @@ private class IosContacts {
     private val store = CNContactStore()
 
     fun pick(who: String, kind: String): Pick {
-        if (isNumber(who)) return Pick.One(ContactNumber("", who, who.filter { it.isDigit() || it == '+' }, ""))
+        if (isPhoneNumber(who)) return Pick.One(ContactNumber("", who, who.filter { it.isDigit() || it == '+' }, ""))
         val status = CNContactStore.authorizationStatusForEntityType(CNEntityType.CNEntityTypeContacts)
         // 4 is iOS 18's limited access: some contacts, which is a yes.
         if (status != CNAuthorizationStatusAuthorized && status.toInt() != 4) return Pick.Not(NO_CONTACTS, false)
-        val found = runCatching { byName(who).ifEmpty { byNickname(who) } }.getOrDefault(emptyList())
-        if (found.isEmpty()) {
-            return Pick.Not("No contact matches \"$who\". Ask the wearer for the name as it is saved on the phone, or the number.", false)
+        val found = runCatching { byName(who).ifEmpty { byNickname(who) } }.getOrDefault(emptyList()).ifEmpty {
+            val heard = runCatching { bySound(who) }.getOrNull()
+            if (heard == null || heard.found.isEmpty()) {
+                return Pick.Not("No contact matches \"$who\". Ask the wearer for the name as it is saved on the phone, or the number.", false)
+            }
+            if (!heard.sure) return Pick.Not(soundsLike(who, heard.found.take(MAX_LISTED).map(::nameOf)), true)
+            heard.found.flatMap(::numbersOf)
         }
         val people = found.groupBy { it.contact }.values
         val person = people.singleOrNull() ?: people.singleOrNull { plain(it.first().name) == plain(who) }
@@ -441,19 +451,23 @@ private class IosContacts {
 
     private val keys: List<Any?> get() = listOf(
         CNContactFormatter.descriptorForRequiredKeysForStyle(CNContactFormatterStyle.CNContactFormatterStyleFullName),
-        CNContactPhoneNumbersKey, CNContactNicknameKey,
+        CNContactPhoneNumbersKey, CNContactNicknameKey, CNContactPhoneticGivenNameKey, CNContactPhoneticFamilyNameKey,
     )
 
     private fun byName(who: String): List<ContactNumber> =
         store.unifiedContactsMatchingPredicate(CNContact.predicateForContactsMatchingName(who), keys, null)
             ?.mapNotNull { it as? CNContact }?.sortedBy { nameOf(it) }?.flatMap(::numbersOf).orEmpty()
 
-    private fun byNickname(who: String): List<ContactNumber> {
+    private fun byNickname(who: String): List<ContactNumber> = all().filter { it.nickname.trim().equals(who.trim(), ignoreCase = true) }.flatMap(::numbersOf)
+
+    /** The people whose name may be [who] in another alphabet or spelling. */
+    private fun bySound(who: String): Heard<CNContact> =
+        heardAs(who, all().filter { it.phoneNumbers.isNotEmpty() }) { listOf(nameOf(it), "${it.phoneticGivenName} ${it.phoneticFamilyName}") }
+
+    private fun all(): List<CNContact> {
         val all = mutableListOf<CNContact>()
-        store.enumerateContactsWithFetchRequest(CNContactFetchRequest(keysToFetch = keys), null) { contact, _ ->
-            if (contact != null && contact.nickname.trim().equals(who.trim(), ignoreCase = true)) all += contact
-        }
-        return all.flatMap(::numbersOf)
+        store.enumerateContactsWithFetchRequest(CNContactFetchRequest(keysToFetch = keys), null) { contact, _ -> if (contact != null) all += contact }
+        return all
     }
 
     private fun numbersOf(contact: CNContact): List<ContactNumber> = contact.phoneNumbers.mapNotNull { it as? CNLabeledValue }.mapNotNull { labeled ->
@@ -476,8 +490,6 @@ private class IosContacts {
             null -> "other"
             else -> CNLabeledValue.localizedStringForLabel(label).trim().lowercase().ifEmpty { "other" }
         }
-
-        fun isNumber(s: String): Boolean = s.count { it.isDigit() } >= 3 && s.all { it.isDigit() || it in "+ -()./" }
 
         fun digits(s: String) = s.filter { it.isDigit() }.takeLast(9)
 

@@ -1,6 +1,7 @@
 package com.macedonga.visor.core.assistant
 
 import android.content.res.Resources
+import android.icu.text.Transliterator
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.Normalizer
@@ -54,6 +55,12 @@ internal actual fun monoNanos(): Long = System.nanoTime()
 internal actual fun String.nfc(): String = Normalizer.normalize(this, Normalizer.Form.NFC)
 
 internal actual fun String.nfd(): String = Normalizer.normalize(this, Normalizer.Form.NFD)
+
+private val toLatin: Transliterator? by lazy {
+    runCatching { Transliterator.getInstance("Any-Latin; NFD; [:Nonspacing Mark:] Remove; Latin-ASCII") }.getOrNull()
+}
+
+internal actual fun String.latin(): String = toLatin?.transliterate(this) ?: this
 
 actual typealias File = java.io.File
 

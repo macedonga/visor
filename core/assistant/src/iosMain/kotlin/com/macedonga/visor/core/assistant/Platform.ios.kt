@@ -59,6 +59,7 @@ import platform.Foundation.preferredLanguages
 import platform.Foundation.setHTTPBody
 import platform.Foundation.setHTTPMethod
 import platform.Foundation.setValue
+import platform.Foundation.stringByApplyingTransform
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.writeToFile
 import platform.darwin.NSObject
@@ -161,6 +162,10 @@ internal actual fun String.nfc(): String = (this as NSString).precomposedStringW
 
 @Suppress("CAST_NEVER_SUCCEEDS")
 internal actual fun String.nfd(): String = (this as NSString).decomposedStringWithCanonicalMapping
+
+@Suppress("CAST_NEVER_SUCCEEDS")
+internal actual fun String.latin(): String =
+    (this as NSString).stringByApplyingTransform("Any-Latin; NFD; [:Nonspacing Mark:] Remove; Latin-ASCII", reverse = false) ?: this
 
 // --- files and settings ----------------------------------------------------
 
