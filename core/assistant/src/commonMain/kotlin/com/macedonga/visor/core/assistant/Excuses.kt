@@ -262,7 +262,7 @@ private val EXCUSES = mapOf(
     ),
     "vi" to Excuses(
         "Dịch vụ AI đã từ chối khóa API. Hãy kiểm tra lại trong Visor.",
-        "Tài khoản AI đã hết tín dụng.",
+        "Tài khoản AI đã hết số dư.",
         "Dịch vụ AI tạm thời đã đạt giới hạn sử dụng. Hãy thử lại sau.",
         "Tôi không kết nối được với dịch vụ AI. Hãy kiểm tra kết nối của điện thoại.",
         "Dịch vụ AI đã từ chối trả lời. Hãy mở Visor và kiểm tra cài đặt Meta AI.",
@@ -304,7 +304,7 @@ private val EXCUSES = mapOf(
     ),
     "hu" to Excuses(
         "Az AI-szolgáltatás elutasította az API-kulcsot. Ellenőrizd a Visorban.",
-        "Az AI-fiókon nincs több egyenleg.",
+        "Elfogyott az AI-fiók egyenlege.",
         "Az AI-szolgáltatás kerete egyelőre betelt. Próbáld újra később.",
         "Nem érem el az AI-szolgáltatást. Ellenőrizd a telefon kapcsolatát.",
         "Az AI-szolgáltatás nem volt hajlandó válaszolni. Nyisd meg a Visort, és ellenőrizd a Meta AI beállításait.",

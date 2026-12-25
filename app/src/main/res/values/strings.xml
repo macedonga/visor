@@ -715,7 +715,7 @@
     <string name="ai_voice_photos">Voice photos</string>
     <string name="ai_web">Search the web</string>
     <string name="ai_quiet_actions">Silent when actions succeed</string>
-    <string name="ai_low_vision">Answers for blind or low vision</string>
+    <string name="ai_low_vision">Answers for blind and low-vision people</string>
     <string name="ai_memory_window">A conversation stays open</string>
     <string name="ai_minutes">%1$d min</string>
     <string name="ai_answer_wait">The glasses wait for an answer</string>
