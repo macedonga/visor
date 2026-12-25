@@ -7,6 +7,8 @@ import com.macedonga.visor.core.assistant.DayLines
 import com.macedonga.visor.core.assistant.LiveAiPhase
 import com.macedonga.visor.core.assistant.LocalDate
 import com.macedonga.visor.core.assistant.Memory
+import com.macedonga.visor.core.assistant.Reminder
+import com.macedonga.visor.core.assistant.Reminders
 import com.macedonga.visor.core.assistant.TurnRecord
 import com.macedonga.visor.core.assistant.TurnSource
 import com.macedonga.visor.core.assistant.date
@@ -36,11 +38,12 @@ data class DiaryDay(val date: LocalDate, val lines: DayLines?, val conversations
 }
 
 /**
- * The Meta AI pages over the assistant and its diary. A deletion or a forgotten memory can be undone for [UNDO_MS];
- * [spoken] keeps the glasses' pace of speech.
+ * The Meta AI pages over the assistant, its diary and the wearer's [kept] reminders. A deletion or a forgotten memory
+ * can be undone for [UNDO_MS]; [spoken] keeps the glasses' pace of speech.
  */
 class MetaAiDiary(
     private val assistant: Assistant,
+    private val kept: Reminders,
     override val glasses: StateFlow<GlassesState>,
     override val config: StateFlow<AssistantConfig>,
     private val scope: CoroutineScope,
@@ -56,6 +59,7 @@ class MetaAiDiary(
     private val diary = assistant.diary
     override val turns: StateFlow<List<TurnRecord>> = diary.turns
     override val memories: StateFlow<List<Memory>> = diary.memories
+    override val reminders: StateFlow<List<Reminder>> = kept.list
     override val phase: StateFlow<AssistantPhase> = assistant.phase
     override val livePhase: StateFlow<LiveAiPhase> = assistant.liveAiPhase
 
@@ -73,6 +77,10 @@ class MetaAiDiary(
     private val _forgotten = MutableStateFlow<Memory?>(null)
     override val forgotten: StateFlow<Memory?> = _forgotten.asStateFlow()
     private var forgetting: Job? = null
+
+    private val _dropped = MutableStateFlow<Reminder?>(null)
+    override val droppedReminder: StateFlow<Reminder?> = _dropped.asStateFlow()
+    private var dropping: Job? = null
 
     private val _asking = MutableStateFlow<Set<String>>(emptySet())
     override val asking: StateFlow<Set<String>> = _asking.asStateFlow()
@@ -128,6 +136,7 @@ class MetaAiDiary(
 
     override fun forget(memory: Memory) {
         diary.forget(memory.id) ?: return
+        _dropped.value = null
         _forgotten.value = memory
         forgetting?.cancel()
         forgetting = scope.launch {
@@ -140,6 +149,23 @@ class MetaAiDiary(
         forgetting?.cancel()
         _forgotten.value?.let(diary::restoreMemory)
         _forgotten.value = null
+    }
+
+    override fun dropReminder(reminder: Reminder) {
+        val gone = kept.remove(reminder.id) ?: return
+        _forgotten.value = null
+        _dropped.value = gone
+        dropping?.cancel()
+        dropping = scope.launch {
+            delay(UNDO_MS)
+            _dropped.value = null
+        }
+    }
+
+    override fun restoreReminder() {
+        dropping?.cancel()
+        _dropped.value?.let(kept::keep)
+        _dropped.value = null
     }
 
     companion object {

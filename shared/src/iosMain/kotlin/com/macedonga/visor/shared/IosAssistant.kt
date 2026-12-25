@@ -119,10 +119,11 @@ internal class IosAssistant(
     private val heyNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val photoNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val phoneNotes = MutableSharedFlow<String>(extraBufferCapacity = 32)
+    private val reminders = remindersOnIphone(scope, phoneNotes::tryEmit)
 
     val assistant = Assistant(
         connection, speech = PhoneHearing(), voice = PhoneVoice(),
-        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, muse, IosHandset(phoneNotes::tryEmit), computers),
+        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, muse, IosHandset(reminders, phoneNotes::tryEmit), computers),
         store = store,
         diary = diary,
         liveSession = live.wifiSession,
@@ -191,7 +192,7 @@ internal class IosAssistant(
         }
     }
 
-    override val metaAi = MetaAiDiary(assistant, connection.state, store.config, scope, object : MetaAiDiary.SpokenPace {
+    override val metaAi = MetaAiDiary(assistant, reminders, connection.state, store.config, scope, object : MetaAiDiary.SpokenPace {
         private val defaults = NSUserDefaults.standardUserDefaults
         override fun read(): Float = defaults.floatForKey(PACE)
         override fun keep(cps: Float) = defaults.setFloat(cps, PACE)

@@ -663,6 +663,7 @@ private fun pageHits(product: Int?): List<Triple<String, Int?, NavKey>> =
             Triple(stringResource(R.string.settings_diagnostics), R.string.search_words_diagnostics, DeviceKey),
             Triple(stringResource(R.string.settings_event_log), R.string.search_words_event_log, EventLogKey),
             Triple(stringResource(R.string.meta_ai_memories), R.string.search_words_memories, MemoriesKey),
+            Triple(stringResource(R.string.reminders_title), R.string.search_words_reminders, MemoriesKey),
             Triple(stringResource(R.string.mcp_title), R.string.search_words_mcp, IntegrationsKey),
         )
 

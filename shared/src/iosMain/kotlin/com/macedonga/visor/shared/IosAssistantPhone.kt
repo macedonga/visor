@@ -95,6 +95,10 @@ internal class IosAssistantPhone(private val hub: McpHub) : AssistantPhone {
     @Composable
     override fun localNetwork(onGranted: () -> Unit): Access = Access(true) {}
 
+    // iOS keeps a notification's time by itself.
+    @Composable
+    override fun exactAlarms(): Access = Access(true) {}
+
     override suspend fun reachesLocalNetwork(url: String): Boolean = false
 
     @Composable

@@ -30,6 +30,7 @@ import platform.Foundation.NSCalendarUnitMonth
 import platform.Foundation.NSCalendarUnitYear
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
+import platform.Foundation.NSDateComponents
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSHTTPURLResponse
@@ -40,6 +41,7 @@ import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSLock
 import platform.Foundation.NSRecursiveLock
 import platform.Foundation.NSString
+import platform.Foundation.NSTimeZone
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
 import platform.Foundation.NSURLSession
@@ -60,6 +62,7 @@ import platform.Foundation.setHTTPBody
 import platform.Foundation.setHTTPMethod
 import platform.Foundation.setValue
 import platform.Foundation.timeIntervalSince1970
+import platform.Foundation.timeZoneWithName
 import platform.Foundation.writeToFile
 import platform.darwin.NSObject
 import platform.posix.memcpy
@@ -114,7 +117,7 @@ actual val Locale.language: String get() = tag.substringBefore('-')
 
 internal actual fun systemLocale(): Locale? = (NSLocale.preferredLanguages.firstOrNull() as? String)?.let(::localeOf)
 
-actual class LocalDate internal constructor(private val year: Int, private val month: Int, private val day: Int) {
+actual class LocalDate internal constructor(internal val year: Int, internal val month: Int, internal val day: Int) {
     override fun equals(other: Any?): Boolean = other is LocalDate && other.year == year && other.month == month && other.day == day
     override fun hashCode(): Int = (year * 16 + month) * 32 + day
     override fun toString(): String = "${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
@@ -141,6 +144,19 @@ actual fun parseDay(text: String): LocalDate {
 }
 
 private val DAY = Regex("""(\d{4})-(\d{2})-(\d{2})""")
+
+internal actual fun epochAt(day: LocalDate, minute: Int, zone: String): Long {
+    val calendar = NSCalendar(calendarIdentifier = NSCalendarIdentifierGregorian)
+    if (zone.isNotEmpty()) calendar.timeZone = requireNotNull(NSTimeZone.timeZoneWithName(zone)) { "no time zone: $zone" }
+    val parts = NSDateComponents()
+    parts.year = day.year.toLong()
+    parts.month = day.month.toLong()
+    parts.day = day.day.toLong()
+    parts.hour = minute / 60L
+    parts.minute = minute % 60L
+    val at = requireNotNull(calendar.dateFromComponents(parts)) { "no such time: $day, $minute" }
+    return (at.timeIntervalSince1970 * 1000).toLong()
+}
 
 internal actual fun formatTime(epochMillis: Long, pattern: String): String =
     NSDateFormatter().apply {

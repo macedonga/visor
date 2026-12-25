@@ -1,6 +1,7 @@
 package com.macedonga.visor
 
 import android.app.Application
+import com.macedonga.visor.core.assistant.Reminders
 import com.macedonga.visor.core.session.DataXConnection
 import com.macedonga.visor.core.transport.FileTrace
 import com.macedonga.visor.link.DesktopDoor
@@ -11,12 +12,15 @@ import dagger.hilt.android.HiltAndroidApp
 import java.io.File
 import javax.inject.Inject
 
-/** Starts the log feed, so the event log records from the first moment, the update check, the VDK and the door for computers. */
+/** Starts the log feed, so the event log records from the first moment, the reminders, the update check, the VDK and the door for computers. */
 @HiltAndroidApp
 class VisorApp : Application() {
 
     @Inject
     lateinit var logFeed: LogFeed
+
+    @Inject
+    lateinit var reminders: Reminders
 
     @Inject
     lateinit var updates: Updates
@@ -31,6 +35,8 @@ class VisorApp : Application() {
         super.onCreate()
         // Debug builds keep every DataX message in files/datax.log.
         if (BuildConfig.DEBUG) DataXConnection.trace = FileTrace(File(filesDir, "datax.log"))
+        // An update, a force stop or a permission taken away drops the alarms.
+        reminders.check()
         updates.start()
         kit.start()
         computers.start()

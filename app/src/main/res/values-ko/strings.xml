@@ -340,6 +340,8 @@
     <string name="meta_ai_text">%1$s에게 문자 보내기</string>
     <string name="meta_ai_reply">%1$s에게 답장</string>
     <string name="meta_ai_find_phone">휴대전화 벨 울리기</string>
+    <string name="meta_ai_reminder">리마인더: %1$s</string>
+    <string name="meta_ai_reminder_deleted">리마인더 삭제: %1$s</string>
     <string name="meta_ai_live_ai">라이브 AI</string>
     <string name="meta_ai_live_length">라이브 AI · %1$d분</string>
     <string name="meta_ai_continues">계속됨 · %1$s</string>
@@ -375,6 +377,17 @@
     <string name="memories_add">기억할 내용 추가</string>
     <string name="memories_deleted">잊음</string>
     <string name="memories_forget">잊기</string>
+    <string name="reminders_title">리마인더</string>
+    <string name="reminders_daily">매일 %1$s</string>
+    <string name="reminders_weekdays">월요일~금요일 %1$s</string>
+    <string name="reminders_weekly">매주 %1$s %2$s</string>
+    <string name="reminders_rang">울림: %1$s</string>
+    <string name="reminders_deleted">리마인더 삭제됨</string>
+    <string name="reminders_on_time">정확한 시간에 알람</string>
+    <string name="reminders_on_time_why">허용하지 않으면 리마인더가 몇 분 늦게 울릴 수 있습니다.</string>
+    <string name="reminder_title">리마인더</string>
+    <string name="reminder_missed">놓친 리마인더, %1$s</string>
+    <string name="reminder_snooze">%1$d분 후 다시</string>
 
     <!-- Settings -->
     <string name="settings_title">설정</string>
@@ -387,6 +400,7 @@
     <string name="search_words_notify_apps">앱,알림,음소거</string>
     <string name="search_words_hearing">대화 집중,집중,청력 보정,보청기,그룹 대화</string>
     <string name="search_words_memories">메모리,기억</string>
+    <string name="search_words_reminders">알림,리마인더,알람</string>
     <string name="search_words_mcp">mcp,연동,도구,커넥터,서버</string>
     <string name="search_words_backup">내보내기,가져오기,복원,키,암호화,암호,자격 증명</string>
     <string name="search_words_flags">플래그,mobileconfig,게이트</string>
@@ -738,7 +752,7 @@
     <string name="access_listener_channel">안경의 요청</string>
     <string name="access_listener_prompt">알림 접근 허용</string>
     <string name="access_notify">알림</string>
-    <string name="access_notify_why">가져오기, 라이브 뷰 및 연결 상태 표시를 위해 필요합니다.</string>
+    <string name="access_notify_why">리마인더, 가져오기, 라이브 뷰 및 연결 상태 표시를 위해 필요합니다.</string>
     <string name="access_mic">마이크</string>
     <string name="access_mic_why">후속 질문 및 라이브 AI를 위해 필요합니다.</string>
     <string name="access_contacts">연락처</string>

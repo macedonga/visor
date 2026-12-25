@@ -340,6 +340,8 @@
     <string name="meta_ai_text">给%1$s发短信</string>
     <string name="meta_ai_reply">回复%1$s</string>
     <string name="meta_ai_find_phone">让手机响铃</string>
+    <string name="meta_ai_reminder">提醒：%1$s</string>
+    <string name="meta_ai_reminder_deleted">已删除提醒：%1$s</string>
     <string name="meta_ai_live_ai">实时 AI</string>
     <string name="meta_ai_live_length">实时 AI · %1$d 分钟</string>
     <string name="meta_ai_continues">继续 · %1$s</string>
@@ -375,6 +377,17 @@
     <string name="memories_add">添加一条记忆</string>
     <string name="memories_deleted">已遗忘</string>
     <string name="memories_forget">忘记</string>
+    <string name="reminders_title">提醒</string>
+    <string name="reminders_daily">每天 %1$s</string>
+    <string name="reminders_weekdays">周一至周五 %1$s</string>
+    <string name="reminders_weekly">每周 %1$s %2$s</string>
+    <string name="reminders_rang">已提醒：%1$s</string>
+    <string name="reminders_deleted">提醒已删除</string>
+    <string name="reminders_on_time">准点闹钟</string>
+    <string name="reminders_on_time_why">若不允许，提醒可能会晚几分钟。</string>
+    <string name="reminder_title">提醒</string>
+    <string name="reminder_missed">错过的提醒，%1$s</string>
+    <string name="reminder_snooze">%1$d 分钟后再提醒</string>
     <string name="settings_title">设置</string>
     <string name="settings_back">返回</string>
     <string name="settings_search">搜索设置</string>
@@ -385,6 +398,7 @@
     <string name="search_words_notify_apps">应用,通知,静音</string>
     <string name="search_words_hearing">对话专注,专注,听力矫正,助听器,群组对话</string>
     <string name="search_words_memories">记忆,回忆</string>
+    <string name="search_words_reminders">提醒,闹钟</string>
     <string name="search_words_mcp">mcp,集成,工具,连接器,服务器</string>
     <string name="search_words_backup">导出,导入,恢复,密钥,加密,密码,凭据</string>
     <string name="search_words_flags">标记,mobileconfig,开关</string>
@@ -728,7 +742,7 @@
     <string name="access_listener_channel">眼镜发起的请求</string>
     <string name="access_listener_prompt">允许读取通知</string>
     <string name="access_notify">通知</string>
-    <string name="access_notify_why">用于导入、实时画面和连接。</string>
+    <string name="access_notify_why">用于提醒、导入、实时画面和连接。</string>
     <string name="access_mic">麦克风</string>
     <string name="access_mic_why">用于追问和 Live AI。</string>
     <string name="access_contacts">通讯录</string>

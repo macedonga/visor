@@ -346,6 +346,8 @@
     <string name="meta_ai_text">Escribir a %1$s</string>
     <string name="meta_ai_reply">Responder a %1$s</string>
     <string name="meta_ai_find_phone">Hacer sonar el móvil</string>
+    <string name="meta_ai_reminder">Recordatorio: %1$s</string>
+    <string name="meta_ai_reminder_deleted">Recordatorio eliminado: %1$s</string>
     <string name="meta_ai_live_ai">Live AI</string>
     <string name="meta_ai_live_length">Live AI · %1$d min</string>
     <string name="meta_ai_continues">Continúa · %1$s</string>
@@ -383,6 +385,17 @@
     <string name="memories_add">Añade algo que recordar</string>
     <string name="memories_deleted">Olvidado</string>
     <string name="memories_forget">Olvidar</string>
+    <string name="reminders_title">Recordatorios</string>
+    <string name="reminders_daily">Todos los días, %1$s</string>
+    <string name="reminders_weekdays">De lunes a viernes, %1$s</string>
+    <string name="reminders_weekly">Cada semana, %1$s %2$s</string>
+    <string name="reminders_rang">Sonó: %1$s</string>
+    <string name="reminders_deleted">Recordatorio eliminado</string>
+    <string name="reminders_on_time">Alarmas a la hora exacta</string>
+    <string name="reminders_on_time_why">Sin esto, un recordatorio puede sonar unos minutos tarde.</string>
+    <string name="reminder_title">Recordatorio</string>
+    <string name="reminder_missed">Recordatorio perdido, %1$s</string>
+    <string name="reminder_snooze">Repetir en %1$d min</string>
     <!-- Settings -->
     <string name="settings_title">Ajustes</string>
     <string name="settings_back">Atrás</string>
@@ -394,6 +407,7 @@
     <string name="search_words_notify_apps">app,notificación,silenciar,notification,mute</string>
     <string name="search_words_hearing">enfoque en la conversación,enfoque,corrección auditiva,audífono,conversación en grupo,focus,hearing</string>
     <string name="search_words_memories">recuerd,recordar,memor</string>
+    <string name="search_words_reminders">recordatorio,recordar,alarma</string>
     <string name="search_words_mcp">mcp,integra,herramienta,conector,servidor,tool,connector,server</string>
     <string name="search_words_backup">exportar,importar,restaurar,copia,export,import,restore</string>
     <string name="search_words_flags">flag,mobileconfig,gate,indicador</string>
@@ -738,7 +752,7 @@
     <string name="access_listener_channel">Peticiones de las gafas</string>
     <string name="access_listener_prompt">Permitir acceso a notificaciones</string>
     <string name="access_notify">Notificaciones</string>
-    <string name="access_notify_why">Para las importaciones, la vista en directo y la conexión.</string>
+    <string name="access_notify_why">Para los recordatorios, las importaciones, la vista en directo y la conexión.</string>
     <string name="access_mic">Micrófono</string>
     <string name="access_mic_why">Para las preguntas de seguimiento y Live AI.</string>
     <string name="access_contacts">Contactos</string>

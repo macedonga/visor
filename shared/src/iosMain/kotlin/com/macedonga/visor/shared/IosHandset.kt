@@ -4,6 +4,7 @@ package com.macedonga.visor.shared
 
 import com.macedonga.visor.core.assistant.Handset
 import com.macedonga.visor.core.assistant.HandsetDone
+import com.macedonga.visor.core.assistant.Reminders
 import com.macedonga.visor.core.media.PhoneAudio
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.res.confirm_call_title
@@ -113,7 +114,7 @@ import platform.darwin.dispatch_get_main_queue
  * the Phone app, which asks before it dials; texts in Messages' own sheet, which the wearer sends; the iPhone's ring,
  * place, battery, calendar and the weather.
  */
-internal class IosHandset(private val log: (String) -> Unit) : Handset {
+internal class IosHandset(override val reminders: Reminders, private val log: (String) -> Unit) : Handset {
     private val contacts = IosContacts()
     private val ringer = IosRinger()
     private val network = NetworkWatch()

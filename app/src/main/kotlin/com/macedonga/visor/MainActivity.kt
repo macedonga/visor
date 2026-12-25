@@ -116,5 +116,6 @@ class MainActivity : ComponentActivity() {
         const val OPEN_META_AI = "metaai"
         const val OPEN_ACCOUNTS = "accounts"
         const val OPEN_COMPUTERS = "computers"
+        const val OPEN_REMINDERS = "reminders"
     }
 }

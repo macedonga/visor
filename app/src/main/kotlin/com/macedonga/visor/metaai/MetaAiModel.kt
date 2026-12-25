@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.core.assistant.Assistant
 import com.macedonga.visor.core.assistant.AssistantConfigStore
+import com.macedonga.visor.core.assistant.Reminders
 import com.macedonga.visor.core.connection.GlassesConnection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -16,13 +17,14 @@ class MetaAiModel @Inject constructor(
     assistant: Assistant,
     connection: GlassesConnection,
     store: AssistantConfigStore,
+    reminders: Reminders,
     @ApplicationContext context: Context,
 ) : ViewModel() {
 
     private val prefs = context.getSharedPreferences("meta_ai", Context.MODE_PRIVATE)
 
     val diary = MetaAiDiary(
-        assistant, connection.state, store.config, viewModelScope,
+        assistant, reminders, connection.state, store.config, viewModelScope,
         object : MetaAiDiary.SpokenPace {
             override fun read(): Float = prefs.getFloat("speech_cps", 0f)
             override fun keep(cps: Float) = prefs.edit().putFloat("speech_cps", cps).apply()

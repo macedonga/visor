@@ -34,6 +34,12 @@ expect fun dayOf(epochMillis: Long): LocalDate
 /** The day "2026-12-21" names. Throws when it names none. */
 expect fun parseDay(text: String): LocalDate
 
+/**
+ * When the clock shows [minute], in minutes since midnight, on [day]: this phone's clock, or the one of [zone], a name
+ * such as "Europe/Rome". An hour the clocks skip counts on past it. Throws when no zone has that name.
+ */
+internal expect fun epochAt(day: LocalDate, minute: Int, zone: String = ""): Long
+
 /** [epochMillis] by this phone's clock, in English, after a pattern such as "EEEE d MMMM yyyy, HH:mm". */
 internal expect fun formatTime(epochMillis: Long, pattern: String): String
 

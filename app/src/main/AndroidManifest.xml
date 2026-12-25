@@ -31,6 +31,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The live view's notification as a Live Update on Android 16. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- Reminders set by voice, on the minute and after a restart. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- The glasses' Messages app and "send a text" read and send the phone's SMS. -->
     <uses-permission android:name="android.permission.READ_SMS" />
@@ -234,6 +237,18 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- A reminder is due or answered, or what its alarm was set by changed. -->
+        <receiver
+            android:name=".phone.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

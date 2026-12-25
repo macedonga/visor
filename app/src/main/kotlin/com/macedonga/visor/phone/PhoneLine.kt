@@ -28,6 +28,7 @@ import com.macedonga.visor.connection.PhonePosition
 import com.macedonga.visor.core.assistant.Handset
 import com.macedonga.visor.R
 import com.macedonga.visor.core.assistant.HandsetDone
+import com.macedonga.visor.core.assistant.Reminders
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.ui.allows
 import com.macedonga.visor.ui.temperatureWords
@@ -59,6 +60,7 @@ class PhoneLine @Inject constructor(
     private val log: EventLog,
     private val confirm: DisplayConfirm,
     private val cards: DisplayCards,
+    override val reminders: Reminders,
 ) : Handset {
 
     override suspend fun call(who: String, kind: String, whatsApp: Boolean): HandsetDone = withContext(Dispatchers.IO) {

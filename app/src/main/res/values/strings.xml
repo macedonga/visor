@@ -347,6 +347,8 @@
     <string name="meta_ai_text">Text %1$s</string>
     <string name="meta_ai_reply">Reply to %1$s</string>
     <string name="meta_ai_find_phone">Ring the phone</string>
+    <string name="meta_ai_reminder">Reminder: %1$s</string>
+    <string name="meta_ai_reminder_deleted">Reminder deleted: %1$s</string>
     <string name="meta_ai_live_ai">Live AI</string>
     <string name="meta_ai_live_length">Live AI · %1$d min</string>
     <string name="meta_ai_continues">Continues · %1$s</string>
@@ -385,6 +387,17 @@
     <string name="memories_add">Add something to remember</string>
     <string name="memories_deleted">Forgotten</string>
     <string name="memories_forget">Forget</string>
+    <string name="reminders_title">Reminders</string>
+    <string name="reminders_daily">Every day, %1$s</string>
+    <string name="reminders_weekdays">Monday to Friday, %1$s</string>
+    <string name="reminders_weekly">Every week, %1$s %2$s</string>
+    <string name="reminders_rang">Rang: %1$s</string>
+    <string name="reminders_deleted">Reminder deleted</string>
+    <string name="reminders_on_time">Alarms on time</string>
+    <string name="reminders_on_time_why">Without it, a reminder can ring some minutes late.</string>
+    <string name="reminder_title">Reminder</string>
+    <string name="reminder_missed">Missed reminder, %1$s</string>
+    <string name="reminder_snooze">Again in %1$d min</string>
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_back">Back</string>
@@ -396,6 +409,7 @@
     <string name="search_words_notify_apps">app,notification,mute</string>
     <string name="search_words_hearing">conversation focus,focus,hearing correction,hearing aid,group conversation</string>
     <string name="search_words_memories">memor,remember</string>
+    <string name="search_words_reminders">remind,reminder,alarm</string>
     <string name="search_words_mcp">mcp,integra,tool,connector,server</string>
     <string name="search_words_backup">export,import,restore,keys,encrypt,passphrase,credentials</string>
     <string name="search_words_flags">flag,mobileconfig,gate</string>
@@ -755,7 +769,7 @@
     <string name="access_listener_channel">Requests from the glasses</string>
     <string name="access_listener_prompt">Allow notification access</string>
     <string name="access_notify">Notifications</string>
-    <string name="access_notify_why">For imports, the live view and the link.</string>
+    <string name="access_notify_why">For reminders, imports, the live view and the link.</string>
     <string name="access_mic">Microphone</string>
     <string name="access_mic_why">For follow-ups and Live AI.</string>
     <string name="access_contacts">Contacts</string>

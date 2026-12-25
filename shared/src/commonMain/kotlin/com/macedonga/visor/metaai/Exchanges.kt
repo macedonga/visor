@@ -287,6 +287,8 @@ private fun ToolAction.words(): Pair<String, String> {
         kind == "send_text" -> stringResource(Res.string.meta_ai_text, subject)
         kind == "reply_message" -> stringResource(Res.string.meta_ai_reply, subject)
         kind == "find_phone" -> stringResource(Res.string.meta_ai_find_phone)
+        kind == "set_reminder" -> stringResource(Res.string.meta_ai_reminder, subject)
+        kind == "delete_reminder" -> stringResource(Res.string.meta_ai_reminder_deleted, subject)
         control != null -> stringResource(
             when (control) {
                 MediaControl.PAUSE -> Res.string.meta_ai_pause

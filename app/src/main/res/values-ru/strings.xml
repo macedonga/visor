@@ -360,6 +360,8 @@
     <string name="meta_ai_text">SMS: %1$s</string>
     <string name="meta_ai_reply">Ответ: %1$s</string>
     <string name="meta_ai_find_phone">Звонок на телефон</string>
+    <string name="meta_ai_reminder">Напоминание: %1$s</string>
+    <string name="meta_ai_reminder_deleted">Напоминание удалено: %1$s</string>
     <string name="meta_ai_live_ai">Live AI</string>
     <string name="meta_ai_live_length">Live AI · %1$d мин</string>
     <string name="meta_ai_continues">Продолжение · %1$s</string>
@@ -401,6 +403,17 @@
     <string name="memories_add">Добавить в память</string>
     <string name="memories_deleted">Забыто</string>
     <string name="memories_forget">Забыть</string>
+    <string name="reminders_title">Напоминания</string>
+    <string name="reminders_daily">Каждый день, %1$s</string>
+    <string name="reminders_weekdays">С понедельника по пятницу, %1$s</string>
+    <string name="reminders_weekly">Каждую неделю, %1$s %2$s</string>
+    <string name="reminders_rang">Прозвучало: %1$s</string>
+    <string name="reminders_deleted">Напоминание удалено</string>
+    <string name="reminders_on_time">Точные будильники</string>
+    <string name="reminders_on_time_why">Без этого напоминание может прозвучать на несколько минут позже.</string>
+    <string name="reminder_title">Напоминание</string>
+    <string name="reminder_missed">Пропущенное напоминание, %1$s</string>
+    <string name="reminder_snooze">Через %1$d мин</string>
     <!-- Settings -->
     <string name="settings_title">Настройки</string>
     <string name="settings_back">Назад</string>
@@ -412,6 +425,7 @@
     <string name="search_words_notify_apps">app,notification,mute,уведомл,приложени</string>
     <string name="search_words_hearing">conversation focus,focus,hearing correction,hearing aid,group conversation,слух,разговор,фокус</string>
     <string name="search_words_memories">memor,remember,памят</string>
+    <string name="search_words_reminders">напомин,напомн,будильник</string>
     <string name="search_words_mcp">mcp,integra,tool,connector,server,инструмент,сервер,интеграц</string>
     <string name="search_words_backup">export,import,restore,экспорт,импорт,восстанов,ключи,шифр,пароль</string>
     <string name="search_words_flags">flag,mobileconfig,gate,флаг</string>
@@ -781,7 +795,7 @@
     <string name="access_listener_channel">Запросы от очков</string>
     <string name="access_listener_prompt">Разрешите доступ к уведомлениям</string>
     <string name="access_notify">Уведомления</string>
-    <string name="access_notify_why">Для импорта, вида с камеры и связи.</string>
+    <string name="access_notify_why">Для напоминаний, импорта, вида с камеры и связи.</string>
     <string name="access_mic">Микрофон</string>
     <string name="access_mic_why">Для уточняющих вопросов и Live AI.</string>
     <string name="access_contacts">Контакты</string>

@@ -36,6 +36,9 @@ interface Handset {
     /** The weather now and for [days] days from today, in [place], or where the phone is when [place] is empty. */
     suspend fun weather(place: String, days: Int): HandsetDone
 
+    /** The wearer's reminders; null on a phone that keeps none. */
+    val reminders: Reminders? get() = null
+
     /** Whether this phone does [tool], one of [HandsetTools]' names: all of them unless it says. */
     fun offers(tool: String): Boolean = true
 }
@@ -49,7 +52,9 @@ data class HandsetDone(val text: String, val failed: Boolean = false, val subjec
 /** [Handset] and the phone's notifications ([messaging]) as tools for the model. */
 internal class HandsetTools(private val handset: Handset, private val messaging: () -> Messaging?) {
 
-    val tools: List<Triple<String, String, JSONObject>> = listOf(
+    private val plans = PlanTools(handset.reminders)
+
+    private val own: List<Triple<String, String, JSONObject>> = listOf(
         Triple(
             "call",
             "Call a contact or a number from the wearer's phone. When several contacts or numbers match, the result lists them: " +
@@ -131,15 +136,17 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
         ),
     ).filter { handset.offers(it.first) }
 
-    val prompt = if (tools.size == ALL) {
+    val tools = own + plans.tools
+
+    val prompt = (if (own.size == ALL) {
         " On the phone you can also call a contact or a number with call, at once when the wearer asks, and send a " +
             "text message with send_text. messages reads the chats in the phone's notifications and reply_message answers one. " +
             "recent_calls says who called, find_phone rings the phone, location says where the wearer is, phone_status gives " +
             "the phone's battery and sound mode, calendar reads the wearer's events, weather gives the weather here or in a " +
             "place the wearer names."
     } else {
-        " On the phone you can also " + tools.joinToString(", ") { CLAUSES.getValue(it.first) } + "."
-    }
+        " On the phone you can also " + own.joinToString(", ") { CLAUSES.getValue(it.first) } + "."
+    }) + plans.prompt
 
     /** Runs [name] when it is one of these tools: what the model is told, and the diary's line for it. Null for another tool. */
     suspend fun run(name: String, input: JSONObject): Pair<ToolResult, ToolAction?>? = if (!handset.offers(name)) null else when (name) {
@@ -183,7 +190,7 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
                 else -> reply(to, input.optString("app").trim(), message)
             }
         }
-        else -> null
+        else -> plans.run(name, input)
     }
 
     private fun messages(from: String): ToolResult {
@@ -230,7 +237,7 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
         return ToolResult(done.text, done.failed) to ToolAction("", "$what · $whom", !done.failed, kind = kind, subject = whom)
     }
 
-    private companion object {
+    companion object {
         const val ALL = 10
 
         // What each tool does, in the prompt's words, for a phone that offers only some.
