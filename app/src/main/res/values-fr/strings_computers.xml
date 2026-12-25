@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="computers_title">Ordinateurs</string>
+    <string name="computers_link">Associer un ordinateur</string>
+    <string name="computers_get">Obtenez Visor pour votre ordinateur sur visor.macedonga.com/desktop</string>
+    <string name="computers_empty_title">Visor sur votre ordinateur</string>
+    <string name="computers_empty_text">Ouvrez Visor sur l\'ordinateur, puis scannez le code qu\'il affiche.</string>
+    <string name="computers_ask_title">Associer cet ordinateur ?</string>
+    <string name="computers_ask_text">Il reçoit vos photos et vidéos, et peut modifier les paramètres des lunettes.</string>
+    <string name="computers_ask_confirm">Associer</string>
+    <string name="computers_waiting">En attente de l\'ordinateur</string>
+    <string name="computers_no_answer">L\'ordinateur n\'a pas répondu. Il doit être sur le même réseau Wi-Fi que le téléphone.</string>
+    <string name="computers_connected">Connecté</string>
+    <string name="computers_unlink">Dissocier</string>
+    <string name="computers_unlink_title">Dissocier %1$s ?</string>
+    <string name="computers_scan_hint">Pointez l\'appareil photo vers le code sur votre ordinateur</string>
+    <string name="computers_other_code">Ce n\'est pas un code d\'ordinateur</string>
+    <string name="computers_no_camera">L\'appareil photo n\'est pas disponible</string>
+    <string name="computers_torch">Lampe</string>
+    <string name="computers_camera_denied">Visor a besoin de l\'appareil photo pour lire le code.</string>
+    <string name="computers_network_denied">Visor a besoin du réseau local pour joindre l\'ordinateur.</string>
+    <string name="computers_port_taken">Une autre application sur le téléphone utilise le port 7334.</string>
+    <string name="search_words_computers">ordinateur,bureau,desktop,pc,mac,windows,linux,portable,qr,code,associer,lier</string>
+    <!-- Ce qu'iOS affiche lorsqu'il demande l'appareil photo et le réseau local. -->
+    <string name="computers_camera_why">Pour lire le code affiché par votre ordinateur lors de son association.</string>
+    <string name="computers_network_why">Visor récupère les photos et vidéos de vos lunettes en Wi-Fi, et permet aux ordinateurs associés de s\'y connecter.</string>
+</resources>

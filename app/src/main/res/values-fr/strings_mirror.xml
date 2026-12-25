@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mirror_title">Recopie d\'écran</string>
+    <string name="mirror_start">Démarrer</string>
+    <string name="mirror_stop">Arrêter</string>
+    <string name="mirror_starting">Démarrage…</string>
+    <string name="mirror_live">En direct</string>
+    <string name="mirror_not_read">Les lunettes n\'ont pas envoyé leur configuration.</string>
+    <string name="mirror_no_flag">Ces lunettes ne peuvent pas recopier leur écran.</string>
+    <string name="mirror_flag_not_sent">Les lunettes n\'ont pas activé la recopie d\'écran.</string>
+    <string name="mirror_no_answer">Les lunettes n\'ont pas répondu.</string>
+    <string name="mirror_asleep">L\'écran des lunettes est en veille.</string>
+    <string name="mirror_timeout">Le délai d\'attente des lunettes a expiré.</string>
+    <string name="mirror_unknown">Les lunettes ont refusé la recopie d\'écran.</string>
+    <string name="mirror_needs_restart">Redémarrez les lunettes une fois pour activer la recopie d\'écran.</string>
+    <string name="mirror_no_wifi">La connexion Wi-Fi aux lunettes n\'a pas démarré.</string>
+</resources>

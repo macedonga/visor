@@ -18,6 +18,7 @@ import com.macedonga.visor.ui.VisorIcons
 private val APP_LANGUAGES = listOf(
     "en" to "English",
     "es" to "Español",
+    "fr" to "Français",
     "it" to "Italiano",
     "ko" to "한국어",
     "ru" to "Русский",

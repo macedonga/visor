@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webapps_row">Applications web</string>
+    <string name="webapps_add">Ajouter</string>
+    <string name="webapps_remove">Supprimer</string>
+    <string name="webapps_name">Nom</string>
+    <string name="webapps_url">Adresse (https)</string>
+    <string name="webapps_bluetooth">Appareils Bluetooth à proximité</string>
+    <string name="webapps_bluetooth_failed">Modification impossible : %1$s</string>
+    <string name="webapps_access">Accès Visor</string>
+    <string name="webapps_saving_read">Lecture de la configuration des lunettes. Cette opération n\'a lieu qu\'une fois et peut prendre une minute.</string>
+    <string name="webapps_saving_send">Enregistrement sur les lunettes…</string>
+    <string name="webapps_summary_bluetooth">Bluetooth</string>
+    <string name="webapps_summary_visor">Visor : %1$s</string>
+    <string name="webapps_tools">Outils d\'applications web pour l\'assistant</string>
+    <string name="webapps_tools_sub">Une application web ouverte sur les lunettes peut fournir des outils à votre assistant, par exemple pour ajouter des éléments à sa liste. Ce réglage modifie la configuration des lunettes.</string>
+    <string name="webapps_on_glasses">Sur les lunettes</string>
+    <string name="webapps_catalogue_failed">Impossible de charger le catalogue</string>
+    <string name="webapps_catalogue_none">Aucune application web pour ces lunettes</string>
+    <string name="webapps_not_https">Utilisez une adresse https</string>
+    <string name="webapps_full">20 applications web maximum</string>
+    <string name="webapps_unreadable">Impossible de lire les applications web des lunettes</string>
+    <string name="webapps_err_missing">Application web introuvable</string>
+    <string name="webapps_err_open">Les applications web s\'ouvrent depuis le téléphone</string>
+    <string name="webapps_err_unknown">Action inconnue</string>
+</resources>

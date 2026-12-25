@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="classic_bond_title">Jumelage classique pour les appels</string>
+    <string name="classic_bond_undo">Annuler le jumelage classique</string>
+    <string name="classic_bond_running">Nouveau jumelage…</string>
+    <string name="classic_bond_present">Jumelage classique actif</string>
+    <string name="classic_bond_calls_on">Appels connectés</string>
+    <string name="classic_bond_calls_off">Appels non connectés</string>
+    <string name="classic_bond_unreachable">Mode jumelage inaccessible</string>
+    <string name="classic_bond_ready">Prêt pour un nouveau jumelage</string>
+    <string name="classic_bond_confirm_title">Rejumeler les lunettes ?</string>
+    <string name="classic_bond_undo_title">Jumeler de nouveau en LE ?</string>
+    <string name="classic_bond_confirm_text">Les lunettes se déjumellent de ce téléphone puis se jumellent à nouveau. Gardez-les ouvertes près du téléphone et acceptez la demande de jumelage. Si les deux jumelages échouent, il faudra réinitialiser les lunettes.</string>
+    <string name="classic_bond_confirm">Rejumeler</string>
+    <string name="classic_bond_fail_unsupported">Non disponible</string>
+    <string name="classic_bond_fail_busy">Impossible pendant un appel, la vue en direct ou une importation</string>
+    <string name="classic_bond_fail_companion">Aucun appareil associé</string>
+    <string name="classic_bond_fail_refused">Refusé (%1$s)</string>
+    <string name="classic_bond_fail_unpair">Le téléphone a conservé l\'ancien jumelage</string>
+    <string name="classic_bond_fail_restored">Non jumelées, ancien jumelage restauré</string>
+    <string name="classic_bond_fail_lost">Non jumelées, les lunettes devront peut-être être réinitialisées</string>
+    <string name="classic_bond_fail">Échec : %1$s</string>
+</resources>
