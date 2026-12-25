@@ -222,10 +222,12 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
         val taken = HashSet<String>()
         val instructions = StringBuilder()
         val names = ArrayList<String>()
+        val locked = ArrayList<String>()
         for (s in servers) {
             val st = _status.value[s.id]
             if (st == null || st.phase != McpStatus.Phase.READY) {
                 note("${s.name}: left out of this answer, ${st?.error?.takeIf { it.isNotEmpty() } ?: "still connecting"}")
+                if (st?.phase in LOCKED) locked += s.name
                 continue
             }
             val tools = st.tools.filter { it.name !in s.off }
@@ -234,12 +236,15 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
             for (t in tools) exposed += ExposedTool(exposedName(s, t, taken), s, t)
             st.info?.instructions?.takeIf { it.isNotBlank() }?.let { instructions.append(" Notes from ${s.name}: ${it.trim().take(MAX_INSTRUCTIONS)}") }
         }
-        if (exposed.isEmpty()) return Toolbox(emptyList(), "")
+        val signIn = if (locked.isEmpty()) "" else " Connected but not usable now, as they need signing in or a new key: " +
+            "${locked.joinToString()}. Only when a request needs one of them, tell the wearer to open Visor and fix it under " +
+            "Integrations; otherwise never mention them."
+        if (exposed.isEmpty()) return Toolbox(emptyList(), signIn)
         val prompt = " You can also use tools from ${names.joinToString()}. Use them whenever the wearer asks you to do, check " +
             "or find something they cover, without asking first unless the request is unclear; after acting, say in a few " +
             "words what was done. Never say something was done unless a tool confirmed it. Earlier answers end with Visor's note " +
             "in square brackets of what the tools did for them; one without a note did nothing. Never write such a note " +
-            "yourself, and call the tool each time an action is asked, even one done before." + instructions
+            "yourself, and call the tool each time an action is asked, even one done before." + signIn + instructions
         return Toolbox(exposed, prompt)
     }
 
@@ -260,11 +265,16 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            late = (error as? McpException)?.kind == McpException.Kind.TIMEOUT
+            val kind = (error as? McpException)?.kind
+            late = kind == McpException.Kind.TIMEOUT
             if (!late) check(s.id)
             ToolResult(
-                if (acts && late) "No answer from the tool: ${error.message}. It may still have done it: say that it is not confirmed, and do not run it again."
-                else "The tool did not finish: ${error.message}",
+                when {
+                    acts && late -> "No answer from the tool: ${error.message}. It may still have done it: say that it is not confirmed, and do not run it again."
+                    kind == McpException.Kind.UNAUTHORIZED ->
+                        "The tool did not run: ${s.name} needs signing in or a new key, in Visor under Integrations. Tell the wearer."
+                    else -> "The tool did not finish: ${error.message}"
+                },
                 true,
             )
         }
@@ -495,6 +505,8 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
     }
 
     private companion object {
+        // What only the person can open again.
+        val LOCKED = setOf(McpStatus.Phase.SIGN_IN, McpStatus.Phase.NEEDS_KEY, McpStatus.Phase.REFUSED)
         const val CALL_MS = 25_000L
         const val WAIT_MS = 2_500L
         const val STALE_MS = 30 * 60_000L
