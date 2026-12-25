@@ -11,6 +11,9 @@ data class TrustResult(
 ) {
 
     val complete: Boolean get() = txOk && rxOk
+
+    /** The glasses' credential came, but in time no word on ours: they were too slow, or refuse it without saying so. */
+    val unanswered: Boolean get() = rxOk && !txOk && refusal == null
 }
 
 /** The svc36 exchange the session runs between the handshake and EndLinkSetup. */
