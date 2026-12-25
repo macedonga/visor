@@ -12,6 +12,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.decrementAndFetch
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.io.encoding.Base64
+import kotlin.math.abs
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -19,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -31,6 +33,39 @@ internal fun toWsBase(httpBase: String): String {
         s.startsWith("https://", ignoreCase = true) -> "wss://" + s.substring(8)
         s.startsWith("http://", ignoreCase = true) -> "ws://" + s.substring(7)
         else -> "wss://$s"
+    }
+}
+
+/**
+ * Whether the wearer talks, from the microphone's level against the noise around them. It errs towards talking: that
+ * costs a few pictures, where a missed word costs an answer about an old view.
+ */
+private class VoiceLevel {
+    private var noise = QUIET / 2.0
+    @Volatile
+    private var loudAt = nanoTime() / 1_000_000
+
+    /** From the first loud sound until a moment after the last. */
+    val talking: Boolean get() = nanoTime() / 1_000_000 - loudAt < HANG_MS
+
+    /** Takes in 16 kHz audio; true when speech begins with it. */
+    fun hear(samples: ShortArray): Boolean {
+        val level = samples.sumOf { abs(it.toInt()) }.toDouble() / samples.size
+        // Down at once in a pause, and up slowly, so that a long sentence does not count as noise.
+        noise = if (level < noise) (noise + level) / 2 else noise * (1 + samples.size * RISE_A_SAMPLE)
+        noise = noise.coerceAtLeast(FLOOR)
+        if (level < maxOf(QUIET, noise * 1.5)) return false
+        val began = !talking
+        loudAt = nanoTime() / 1_000_000
+        return began
+    }
+
+    private companion object {
+        const val QUIET = 100.0
+        const val FLOOR = 10.0
+        const val HANG_MS = 2_000L
+        // A tenth more each second.
+        const val RISE_A_SAMPLE = 0.1 / 16_000
     }
 }
 
@@ -88,6 +123,9 @@ internal class LiveModelSession(
     private var carryByte = -1
     @Volatile
     private var lastVisionSentMs = 0L
+    private val mic = VoiceLevel()
+    // Speech began, or Gemini is ready again: it wants to see the view now.
+    private val wantsFrame = Channel<Unit>(Channel.CONFLATED)
 
     private class TurnState(
         val id: String = Uuid.random().toString(),
@@ -140,6 +178,7 @@ internal class LiveModelSession(
     override fun hearPcm16k(samples: ShortArray) {
         if (closed.load() || samples.isEmpty()) return
         val bytes = synchronized(micLock) {
+            if (mic.hear(samples)) wantsFrame.trySend(Unit)
             val resampled = micResampler.push(samples)
             if (resampled.isEmpty()) return
             micStaging += pcmToBytes(resampled)
@@ -264,6 +303,7 @@ internal class LiveModelSession(
         readyDeferred.complete(Unit)
         playout.note("Live AI: $model is listening")
         for (chunk in pending) sendAudioChunk(chunk)
+        wantsFrame.trySend(Unit)
     }
 
     private fun sendAudioChunk(pcmBytes: ByteArray) {
@@ -281,6 +321,7 @@ internal class LiveModelSession(
         socket.send(msg.toString())
     }
 
+    /** Keeps [latestFrame] fresh. Gemini is sent each: one a second while the wearer talks, fewer in silence, the next at once as they start. */
     private suspend fun refreshFrames() {
         while (scope.isActive && !closed.load()) {
             val jpeg = runCatching { frameProvider() }.getOrNull()
@@ -296,7 +337,8 @@ internal class LiveModelSession(
                     socket.send(msg.toString())
                 }
             }
-            delay(GEMINI_VIDEO_INTERVAL_MS)
+            delay(FRAME_MS)
+            if (protocol == LiveProtocol.GEMINI && !mic.talking) withTimeoutOrNull(SILENT_FRAME_MS) { wantsFrame.receive() }
         }
     }
 
@@ -449,6 +491,8 @@ internal class LiveModelSession(
                 cutAt = nanoTime() / 1_000_000
             }
             sc.optJSONObject("inputTranscription")?.optString("text")?.takeIf { it.isNotEmpty() }?.let { delta ->
+                // Speech too quiet for the level.
+                if (!mic.talking) wantsFrame.trySend(Unit)
                 appendUserTranscript(delta, replace = false)
             }
             // An interrupted reply still ends with a turnComplete of its own; what comes of it before that is dropped.
@@ -890,7 +934,9 @@ internal class LiveModelSession(
             "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
         const val DEFAULT_GPT_LIVE_BACKEND = "gpt-6-luna"
         const val HANDSHAKE_TIMEOUT_MS = 12_000L
-        const val GEMINI_VIDEO_INTERVAL_MS = 1_000L
+        // The view once a second, the most Gemini takes; in silence this much later.
+        const val FRAME_MS = 1_000L
+        const val SILENT_FRAME_MS = 2_000L
         const val GPT_LIVE_AUDIO_IDLE_MS = 650L
         const val MIN_VISION_GAP_MS = 2_500L
         // An interrupted reply's audio already on its way comes within this; a new reply takes longer than that.
