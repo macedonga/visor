@@ -107,6 +107,9 @@ compose.desktop {
                 iconFile = file("packaging/icon.ico")
                 perUserInstall = true
                 menu = true
+                // Without a group the installer names the Start menu folder "Unknown" (#219).
+                menuGroup = "Visor"
+                shortcut = true
                 // Never changes: it is how a newer installer finds the older Visor to replace.
                 upgradeUuid = "BC239C62-978A-4EDD-9AC4-953FD2DC2172"
             }
