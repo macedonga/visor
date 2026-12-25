@@ -495,12 +495,23 @@ class Brain(
         turn?.let { specs(c, it) }.orEmpty().forEach { (name, help, input) ->
             tools.put(JSONObject().put("name", name).put("description", help).put("input_schema", input))
         }
+        // A short think keeps a spoken answer quick; some models have no such setting and refuse it.
+        val effortKey = "effort $model"
+        val quick = turn?.audience != Audience.PHONE
         var said = ""
         repeat(MAX_TOOL_ROUNDS) {
             // Current models think before they answer, and the thinking counts toward max_tokens.
-            val body = JSONObject().put("model", model).put("max_tokens", tokens + THINKING_TOKENS).put("system", system).put("messages", messages)
-            if (tools.length() > 0) body.put("tools", tools)
-            val answer = post("$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), body)
+            fun body() = JSONObject().put("model", model).put("max_tokens", tokens + THINKING_TOKENS).put("system", system).put("messages", messages).apply {
+                if (tools.length() > 0) put("tools", tools)
+                if (quick && effortKey !in refused) put("output_config", JSONObject().put("effort", "low"))
+            }
+            val answer = try {
+                post("$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), body())
+            } catch (error: ModelRefused) {
+                if (!quick || effortKey in refused || error.code != 400 || !EFFORT_REFUSED.containsMatchIn(error.detail)) throw error
+                refused += effortKey
+                post("$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), body())
+            }
             val blocks = answer.getJSONArray("content")
             val list = blocks.objects()
             // With web search the answer is split into several text blocks around the citations.
@@ -778,7 +789,7 @@ class Brain(
     private fun geminiAudio(wav: ByteArray) = JSONObject().put("inlineData",
         JSONObject().put("mimeType", "audio/wav").put("data", Base64.encode(wav)))
 
-    /** What a server refused (a model's reasoning setting, the plan's namespaces), left out until Visor restarts. */
+    /** What a server refused (a model's reasoning or effort setting, the plan's namespaces), left out until Visor restarts. */
     private val refused = concurrentSet<String>()
 
     /**
@@ -882,6 +893,7 @@ class Brain(
         // A request the server turned down as written, not a key, a limit or an outage.
         val SEARCH_REFUSED = Regex("^the model answered (400|404|422):")
         val REASONING_REFUSED = Regex("reasoning|encrypted|include|thinking", RegexOption.IGNORE_CASE)
+        val EFFORT_REFUSED = Regex("effort|output_config", RegexOption.IGNORE_CASE)
         val NAMESPACE_REFUSED = Regex("namespace", RegexOption.IGNORE_CASE)
         const val NAMESPACE = "visor"
         const val PLAN_FLAT = "plan flat tools"
