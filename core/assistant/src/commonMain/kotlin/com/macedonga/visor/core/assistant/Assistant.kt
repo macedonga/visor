@@ -1423,7 +1423,28 @@ class Assistant(
     private fun toolbox(l: Link, m: Map<Int, Any?>): GlassesToolbox? {
         if (!display()) return null
         val advertised = (m[54] as? List<*>).orEmpty().flatMap { server -> (server.asStruct()[2] as? List<*>).orEmpty().map { it.asText() } }
+        val live = liveAiTools(advertised).joinToString("\n")
+        if (live.isNotEmpty() && live != speechPrefs.getString(LIVE_TOOLS, null)) speechPrefs.edit().putString(LIVE_TOOLS, live).apply()
         return glassesToolbox(advertised, { full, input -> glassesCall(l, full, input) }, { names -> describeTools(l, names) })
+    }
+
+    /** The Display's own tools for Live AI, which names none itself: those the last question brought. */
+    private fun liveToolbox(): GlassesToolbox? {
+        if (!display()) return null
+        val names = speechPrefs.getString(LIVE_TOOLS, null)?.split('\n') ?: return null
+        return glassesToolbox(names, ::liveGlassesCall)
+    }
+
+    // The Live AI interaction in which the glasses left a tool call unanswered.
+    @Volatile
+    private var toolsUnanswered = ""
+
+    /** Whether the glasses take tool calls during Live AI is not known: after one they do not answer, the rest fail at once. */
+    private suspend fun liveGlassesCall(full: String, input: JSONObject): ToolResult {
+        val session = liveAi.interaction
+        val l = link
+        if (l == null || toolsUnanswered == session) return NO_GLASSES_ANSWER
+        return glassesCall(l, full, input).also { if (it === NO_GLASSES_ANSWER) toolsUnanswered = session }
     }
 
     /**
@@ -1489,7 +1510,7 @@ class Assistant(
         if (l.m0 == null) return ToolResult("the glasses are not connected", true)
         val json = mcp(l, "tools/call", JSONObject().put("name", full).put("arguments", input), MCP_WAIT_MS)
         say(if (json == null) "The glasses did not answer $full" else "The glasses answered $full")
-        return json?.let(::glassesResult) ?: ToolResult("no answer from the glasses", true)
+        return json?.let(::glassesResult) ?: NO_GLASSES_ANSWER
     }
 
     // One JSON-RPC request to the glasses' MCP runtime (ev311), and its answer (ev312) with the same id, or null.
@@ -1709,7 +1730,7 @@ class Assistant(
         if (image != null) keepPhoto(sub, image)
         var problem = ""
         val reply = try {
-            brain.answer(initialQuestion, spoken(l), pastOf(sub), image, liveAiNote(), audio = audio, fallbackQuestion = question)
+            brain.answer(initialQuestion, spoken(l), pastOf(sub), image, liveAiNote(), glasses = liveToolbox(), audio = audio, fallbackQuestion = question)
         } catch (error: Exception) {
             if (!currentCoroutineContext().isActive) {
                 update(sub) { it.copy(problem = "stopped before the answer") }
@@ -1760,7 +1781,7 @@ class Assistant(
                     if (liveAiDetailed()) LIVE_AI_DETAILED else LIVE_AI_BRIEF
             else -> liveAiNote()
         }
-        val toolset = brain.liveTools(locale, note, hasCamera = hasCamera, capturePhoto = capturePhoto)
+        val toolset = brain.liveTools(locale, note, glasses = liveToolbox(), hasCamera = hasCamera, capturePhoto = capturePhoto)
         val session = LiveModelSession(scope, c, locale, toolset, LiveAudioPlayout(), frameGrabber, onSessionFailed = { onFailed() })
         // Nothing holds a session whose start failed or was cancelled, so it must close here or Gemini keeps resuming it.
         try {
@@ -2596,6 +2617,8 @@ class Assistant(
         const val CLOUD_SPEECH_WAIT_MS = 20_000L
         const val PHOTO_MAX_BYTES = 20_000_000L
         const val MCP_WAIT_MS = 8_000L
+        // In speechPrefs: the Display's tools Live AI can use, a name a line.
+        const val LIVE_TOOLS = "live_ai_tools"
         // A turn waits this long at most for the glasses to describe tools it has not seen.
         const val DESCRIBE_WAIT_MS = 1_500L
         const val DESCRIBE_RETRY_MS = 60_000L
