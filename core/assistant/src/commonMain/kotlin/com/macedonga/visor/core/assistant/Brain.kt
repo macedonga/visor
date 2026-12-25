@@ -57,6 +57,11 @@ internal class LiveToolset(
     val call: suspend (name: String, input: JSONObject, latestFrame: ByteArray?) -> LiveToolOutcome,
 )
 
+/** What the model is told: [lasting] is the same from one question to the next, for a provider to keep; [now] is this question's. */
+private class Prompt(val lasting: String, val now: String = "") {
+    val whole: String get() = lasting + now
+}
+
 /**
  * What one answer may use and what it did with it; [photo] is the glasses' JPEG that came with the question, [canEnd]
  * whether the model may end the conversation.
@@ -187,18 +192,18 @@ class Brain(
             Toolbox(emptyList(), "")
         }
         val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience)
-        val baseSystem = if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
-            " It is ${formatTime(currentTimeMillis(), "EEEE d MMMM yyyy, HH:mm")}." +
+        val lasting = (if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
             (if (audience == Audience.GLASSES) " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." else "") +
             memoryPrompt() +
             phoneTools?.prompt.orEmpty() + handsetTools?.prompt.orEmpty() + computers() +
             (if (canEnd) END_PROMPT else "") +
             turn.box.prompt +
-            (if ((image != null || capturePhoto != null) && turn.box.tools.isNotEmpty()) PHOTO_PROMPT else "")
-        fun systemFor(withAudio: Boolean) = baseSystem +
-            (if (withAudio) audioPrompt() else "") +
-            (if (note.isNotBlank()) " $note" else "") +
+            (if ((image != null || capturePhoto != null) && turn.box.tools.isNotEmpty()) PHOTO_PROMPT else "")) +
             if (c.instructions.isNotBlank()) " " + c.instructions else ""
+        val clock = if (c.provider == Provider.MUSE) "" else clockPrompt()
+        fun systemFor(withAudio: Boolean) = Prompt(
+            lasting, clock + (if (withAudio) audioPrompt() else "") + if (note.isNotBlank()) " $note" else "",
+        )
         val recent = past.takeLast(MAX_EXCHANGES)
         val tokens = if (audience == Audience.PHONE) PHONE_TOKENS else GLASSES_TOKENS
         val search = c.webSearch && c.provider.search != null && !store.cannotSearch(c)
@@ -206,7 +211,7 @@ class Brain(
         var usedAudio = sentAudio != null
         val prompt = if (usedAudio) question.ifBlank { AUDIO_TURN_TEXT } else question.ifBlank { fallbackQuestion }
         check(usedAudio || prompt.isNotBlank()) { "no question was heard" }
-        suspend fun tryAsk(sys: String, q: String, wav: ByteArray?, withSearch: Boolean): String = try {
+        suspend fun tryAsk(sys: Prompt, q: String, wav: ByteArray?, withSearch: Boolean): String = try {
             ask(c, sys, recent, q, image, wav, tokens, withSearch, turn)
         } catch (error: IllegalStateException) {
             // A model that refuses the search still answers without it, and the settings say so. Not after a tool ran:
@@ -271,14 +276,14 @@ class Brain(
         val seed = Turn(box, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps)
         val allSpecs = specs(c, seed)
         val system = SYSTEM_PROMPT +
-            " It is ${formatTime(currentTimeMillis(), "EEEE d MMMM yyyy, HH:mm")}." +
             " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." +
             memoryPrompt() +
             phoneTools?.prompt.orEmpty() + handsetTools?.prompt.orEmpty() + computers() +
             box.prompt +
             (if ((hasCamera || capturePhoto != null) && box.tools.isNotEmpty()) PHOTO_PROMPT else "") +
-            (if (note.isNotBlank()) " $note" else "") +
-            if (c.instructions.isNotBlank()) " " + c.instructions else ""
+            (if (c.instructions.isNotBlank()) " " + c.instructions else "") +
+            clockPrompt() +
+            if (note.isNotBlank()) " $note" else ""
         val openAi = JSONArray()
         val gemini = JSONArray()
         for ((name, help, schema) in allSpecs) {
@@ -309,22 +314,22 @@ class Brain(
 
     /** One answer from the provider, through the API that can [search] and take [audio] when asked to. */
     private suspend fun ask(
-        c: AssistantConfig, system: String, past: List<Exchange>, question: String, image: ByteArray?, audio: ByteArray?,
+        c: AssistantConfig, system: Prompt, past: List<Exchange>, question: String, image: ByteArray?, audio: ByteArray?,
         tokens: Int, search: Boolean, turn: Turn,
     ): String {
         val model = c.answerModel
         return when {
             c.provider == Provider.CLAUDE -> claude(c, model, system, past, question, image, tokens, search, turn)
-            c.provider == Provider.CHATGPT -> responses(c, model, system, past, question, image, audio, tokens, search, turn)
-            c.provider == Provider.MUSE -> askMuse(c, system, past, question, image, audio, turn)
-            (search || audio != null) && c.provider.search == WebSearch.GEMINI -> gemini(c, model, system, past, question, image, audio, tokens, search, turn)
-            search && c.provider.search == WebSearch.RESPONSES -> responses(c, model, system, past, question, image, audio, tokens, true, turn)
-            else -> openAi(c, model, system, past, question, image, audio, tokens, turn, if (search) chatSearch(c.provider) else null)
+            c.provider == Provider.CHATGPT -> responses(c, model, system.whole, past, question, image, audio, tokens, search, turn)
+            c.provider == Provider.MUSE -> askMuse(c, system.whole, past, question, image, audio, turn)
+            (search || audio != null) && c.provider.search == WebSearch.GEMINI -> gemini(c, model, system.whole, past, question, image, audio, tokens, search, turn)
+            search && c.provider.search == WebSearch.RESPONSES -> responses(c, model, system.whole, past, question, image, audio, tokens, true, turn)
+            else -> openAi(c, model, system.whole, past, question, image, audio, tokens, turn, if (search) chatSearch(c.provider) else null)
         }
     }
 
     private suspend fun write(c: AssistantConfig, model: String, system: String, text: String, tokens: Int): String = when (c.provider) {
-        Provider.CLAUDE -> claude(c, model.ifBlank { DEFAULT_CLAUDE_MODEL }, system, emptyList(), text, null, tokens, false, null)
+        Provider.CLAUDE -> claude(c, model.ifBlank { DEFAULT_CLAUDE_MODEL }, Prompt(system), emptyList(), text, null, tokens, false, null)
         Provider.CHATGPT -> responses(c, model.ifBlank { c.answerModel }, system, emptyList(), text, null, null, tokens, false, null)
         Provider.MUSE -> muse.write(system, text)
         else -> openAi(c, model, system, emptyList(), text, null, null, tokens, null)
@@ -382,6 +387,8 @@ class Brain(
         while (all.substring(0, end).encodeToByteArray().size > MAX_GUIDE) end -= 100
         return all.substring(0, end)
     }
+
+    private fun clockPrompt(): String = " It is ${formatTime(currentTimeMillis(), "EEEE d MMMM yyyy, HH:mm")}."
 
     /** What the model knows of the wearer, and how to keep it. */
     private fun memoryPrompt(): String {
@@ -482,7 +489,7 @@ class Brain(
     }
 
     private suspend fun claude(
-        c: AssistantConfig, model: String, system: String, past: List<Exchange>, question: String, image: ByteArray?,
+        c: AssistantConfig, model: String, system: Prompt, past: List<Exchange>, question: String, image: ByteArray?,
         tokens: Int, webSearch: Boolean, turn: Turn?,
     ): String {
         val messages = JSONArray().putPast(past)
@@ -495,13 +502,18 @@ class Brain(
         turn?.let { specs(c, it) }.orEmpty().forEach { (name, help, input) ->
             tools.put(JSONObject().put("name", name).put("description", help).put("input_schema", input))
         }
+        // Marked, the tools and what lasts of the prompt are read from the cache by the rounds and questions that follow.
+        val told = JSONArray().put(JSONObject().put("type", "text").put("text", system.lasting).apply {
+            if (turn != null) put("cache_control", JSONObject().put("type", "ephemeral"))
+        })
+        if (system.now.isNotBlank()) told.put(JSONObject().put("type", "text").put("text", system.now.trim()))
         // A short think keeps a spoken answer quick; some models have no such setting and refuse it.
         val effortKey = "effort $model"
         val quick = turn?.audience != Audience.PHONE
         var said = ""
         repeat(MAX_TOOL_ROUNDS) {
             // Current models think before they answer, and the thinking counts toward max_tokens.
-            fun body() = JSONObject().put("model", model).put("max_tokens", tokens + THINKING_TOKENS).put("system", system).put("messages", messages).apply {
+            fun body() = JSONObject().put("model", model).put("max_tokens", tokens + THINKING_TOKENS).put("system", told).put("messages", messages).apply {
                 if (tools.length() > 0) put("tools", tools)
                 if (quick && effortKey !in refused) put("output_config", JSONObject().put("effort", "low"))
             }
