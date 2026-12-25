@@ -163,6 +163,7 @@
     <string name="live_step_glasses">안경</string>
     <string name="live_step_camera">카메라</string>
     <string name="live_failed">시작하지 못했습니다</string>
+    <string name="live_ended">중지되었습니다</string>
     <string name="live_problem_not_connected">안경이 연결되지 않았습니다.</string>
     <string name="live_problem_wifi_off">Wi-Fi가 꺼져 있습니다.</string>
     <string name="live_problem_wifi_busy">안경 Wi-Fi 연결이 사용 중입니다.</string>
@@ -230,9 +231,11 @@
     <string name="live_settings_on_picture">화면 표시</string>
     <string name="live_glasses_photo">안경으로 사진 촬영</string>
     <string name="live_photo_failed">안경에서 사진을 보내지 않았습니다</string>
-    <string name="live_stopped_heat">안경이 너무 뜨거워 카메라가 중지되었습니다</string>
-    <string name="live_stopped_battery">배터리가 부족해 카메라가 중지되었습니다</string>
-    <string name="live_stopped_folded">안경이 접혀 카메라가 중지되었습니다</string>
+    <string name="live_stopped_heat">안경이 너무 뜨겁습니다. 식을 때까지 기다리세요.</string>
+    <string name="live_stopped_battery">안경 배터리가 부족합니다. 충전하세요.</string>
+    <string name="live_stopped_folded">안경이 접혔습니다.</string>
+    <string name="live_stopped_taken_off">안경을 벗었습니다.</string>
+    <string name="live_stopped_by_wearer">안경에서 중지했습니다.</string>
     <string name="live_problem_vpn">VPN에서 Visor를 제외하세요.</string>
     <string name="live_drops">스트림이 계속 끊깁니다</string>
     <string name="live_use_glasses_host">안경 Wi-Fi 사용</string>

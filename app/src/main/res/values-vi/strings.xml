@@ -162,6 +162,7 @@
     <string name="live_step_glasses">Kính</string>
     <string name="live_step_camera">Camera</string>
     <string name="live_failed">Không khởi động được</string>
+    <string name="live_ended">Đã dừng</string>
     <string name="live_problem_not_connected">Kính chưa được kết nối.</string>
     <string name="live_problem_wifi_off">Wi-Fi đang tắt.</string>
     <string name="live_problem_wifi_busy">Wi-Fi tới kính đang bận.</string>
@@ -229,9 +230,11 @@
     <string name="live_settings_on_picture">Trên hình ảnh</string>
     <string name="live_glasses_photo">Ảnh từ kính</string>
     <string name="live_photo_failed">Kính không gửi ảnh</string>
-    <string name="live_stopped_heat">Kính đã tắt camera vì quá nóng</string>
-    <string name="live_stopped_battery">Kính đã tắt camera vì pin yếu</string>
-    <string name="live_stopped_folded">Kính đã tắt camera vì bị gập lại</string>
+    <string name="live_stopped_heat">Kính quá nóng. Hãy để kính nguội bớt.</string>
+    <string name="live_stopped_battery">Kính sắp hết pin. Hãy sạc kính.</string>
+    <string name="live_stopped_folded">Kính đã bị gập lại.</string>
+    <string name="live_stopped_taken_off">Kính đã được tháo ra.</string>
+    <string name="live_stopped_by_wearer">Đã dừng trên kính.</string>
     <string name="live_problem_vpn">Hãy loại trừ Visor khỏi VPN.</string>
     <string name="live_drops">Luồng phát liên tục bị ngắt</string>
     <string name="live_use_glasses_host">Dùng Wi-Fi của kính</string>

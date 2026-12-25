@@ -128,9 +128,15 @@ private val STOP_REASONS = listOf(
     "version not supported", "client initiated", "companion requested stop", "weak signal", "service destroyed",
 )
 
-const val STOP_BATTERY_LOW = 4L
-const val STOP_THERMAL = 5L
-const val STOP_TEMPLES_CLOSED = 9L
+/** The stops that starting again would only run into, or that the wearer asked for; null for the rest. */
+fun stopProblem(reason: Long): LiveProblem? = when (reason) {
+    5L -> LiveProblem.TOO_HOT
+    4L, 16L -> LiveProblem.LOW_BATTERY
+    9L -> LiveProblem.FOLDED
+    8L -> LiveProblem.TAKEN_OFF
+    1L, 13L, 15L -> LiveProblem.STOPPED_BY_WEARER
+    else -> null
+}
 
 /**
  * SystemHealthEvent: 1 status (1 Critical, 2 PreCritical, 3 Warning, 4 Normal, 5 Ideal), 2 type (1 Connectivity,

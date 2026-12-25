@@ -117,7 +117,13 @@ data class StreamStats(
 enum class LivePhase { IDLE, WIFI, GLASSES, CAMERA, RUNNING, RESTARTING, FAILED }
 
 /** Why it did not start, or stopped by itself. */
-enum class LiveProblem { NOT_CONNECTED, IN_CASE, WIFI_OFF, WIFI_DIRECT_DENIED, LOCAL_NETWORK_DENIED, NO_KEY, NO_NETWORK, JOIN_FAILED, SESSION_FAILED, NO_VIDEO, GAVE_UP, VPN, WIFI_BUSY }
+enum class LiveProblem {
+    NOT_CONNECTED, IN_CASE, WIFI_OFF, WIFI_DIRECT_DENIED, LOCAL_NETWORK_DENIED, NO_KEY, NO_NETWORK, JOIN_FAILED, SESSION_FAILED, NO_VIDEO, GAVE_UP, VPN, WIFI_BUSY,
+    TOO_HOT, LOW_BATTERY, FOLDED, TAKEN_OFF, STOPPED_BY_WEARER;
+
+    /** The glasses ended the Live themselves. */
+    val byGlasses: Boolean get() = this >= TOO_HOT
+}
 
 data class LiveStatus(val phase: LivePhase = LivePhase.IDLE, val problem: LiveProblem? = null)
 
@@ -360,10 +366,6 @@ abstract class LiveStream(
     private val _health = MutableStateFlow(StreamHealth())
     val health: StateFlow<StreamHealth> = _health.asStateFlow()
 
-    /** Why the glasses stopped the camera on their own, as ControlStreamStopped gives it. */
-    private val _stopped = MutableSharedFlow<Long>(extraBufferCapacity = 4)
-    val stopped: SharedFlow<Long> = _stopped.asSharedFlow()
-
     /** The Wi-Fi session while the Live runs on one: the assistant moves onto it, since Bluetooth is paused. */
     private val _wifiSession = MutableStateFlow<DataXConnection?>(null)
     val wifiSession: StateFlow<DataXConnection?> = _wifiSession.asStateFlow()
@@ -458,6 +460,10 @@ abstract class LiveStream(
     @Volatile
     private var recovering = false
     private var attempts = 0
+
+    // Why the glasses ended the stream, until the watchdog ends the Live over it.
+    @Volatile
+    private var endedBy: LiveProblem? = null
 
     // When START last went out. A restart is judged from here: rejoining Wi-Fi alone can take half a minute.
     @Volatile
@@ -568,8 +574,15 @@ abstract class LiveStream(
         watchdog?.cancel()
         recovering = false
         attempts = 0
+        endedBy = null
+        startedAt = currentTimeMillis()
         watchdog = scope.launch { watch() }
-        job = scope.launch { run(p) }
+        // The last Live may still be letting go of the Wi-Fi.
+        val before = stopping
+        job = scope.launch {
+            before?.join()
+            run(p)
+        }
     }
 
     private suspend fun run(p: Params) {
@@ -651,6 +664,7 @@ abstract class LiveStream(
         var tick = 0
         while (wanted) {
             delay(1_000)
+            endedBy?.let { return end(failed(it)) }
             if (++tick % 2 == 0) {
                 val s = receiver.stats.value
                 trace(
@@ -672,9 +686,7 @@ abstract class LiveStream(
             }
             if (!recovering && last <= startedAt && commandedAt > startedAt && now - commandedAt > NO_VIDEO_MS) {
                 say("No video ${NO_VIDEO_MS / 1000} s after the start")
-                stop()
-                fail(LiveProblem.NO_VIDEO)
-                return
+                return end(failed(LiveProblem.NO_VIDEO))
             }
             val why = when {
                 _wifiLost.value -> "the Wi-Fi link dropped"
@@ -686,9 +698,7 @@ abstract class LiveStream(
             say("Stalled: $why. ${stallWords(now)}")
             if (++attempts > MAX_RESTARTS) {
                 say("Giving up after $MAX_RESTARTS restarts")
-                stop()
-                fail(LiveProblem.GAVE_UP)
-                return
+                return end(failed(LiveProblem.GAVE_UP))
             }
             if (params?.let { it.overWifi && it.wifi != LiveWifi.GLASSES } == true && ++groupStalls >= 2) _suggestGlassesHost.value = true
             say("Restarting the stream (attempt $attempts)")
@@ -727,9 +737,11 @@ abstract class LiveStream(
     protected fun fail(problem: LiveProblem) {
         // A start that fails outside a restart is not retried.
         if (_status.value.phase != LivePhase.RESTARTING) watchdog?.cancel()
-        // Whatever broke, glasses put in the case while it was starting will not go on.
-        _status.value = LiveStatus(LivePhase.FAILED, if (inCase()) LiveProblem.IN_CASE else problem)
+        _status.value = failed(problem)
     }
+
+    // Whatever broke, glasses put in the case while it was starting will not go on.
+    private fun failed(problem: LiveProblem) = LiveStatus(LivePhase.FAILED, if (inCase() && !problem.byGlasses) LiveProblem.IN_CASE else problem)
 
     protected fun phase(p: LivePhase) {
         if (_status.value.phase != LivePhase.RESTARTING) _status.value = LiveStatus(p)
@@ -766,15 +778,21 @@ abstract class LiveStream(
         }
     }
 
-    fun stop() {
+    fun stop() = end(LiveStatus())
+
+    /** Stops the Live and leaves it at [status]. */
+    private fun end(status: LiveStatus) {
         // Once is enough: a second call while the first tears down, or after, does nothing.
-        if (stopping?.isActive == true || (!wanted && !_running.value)) return
+        if (!wanted && (stopping?.isActive == true || !_running.value)) return
         wanted = false
         watchdog?.cancel()
-        _status.value = LiveStatus()
+        _status.value = status
         outputs.onStreamEnded()
+        val last = job
+        val before = stopping
         stopping = scope.launch {
-            job?.cancelAndJoin()
+            last?.cancelAndJoin()
+            before?.join()
             if (wifi != null || (!noSession && connection.state.value.link == LinkState.READY)) {
                 val answer = ask(StreamType.CONTROL_STREAM_REQUEST) { controlStream(it, StreamAction.STOP) }
                 say("Stop: ${answer.words()}")
@@ -1086,7 +1104,10 @@ abstract class LiveStream(
             StreamType.CONTROL_STREAM_STOPPED -> {
                 val reason = parseStreamStopped(message.payload)
                 say("The glasses stopped the stream: ${stopReasonWords(reason)}")
-                _stopped.tryEmit(reason)
+                val problem = stopProblem(reason)
+                // With no frame yet after a restart, a stop by hand can still be the last run's. In Live AI it is a pause.
+                val byHand = receiver.lastFrameAt > startedAt && params?.liveAi != true
+                if (wanted && problem != null && (byHand || problem < LiveProblem.TAKEN_OFF)) endedBy = problem
             }
             StreamType.SYSTEM_HEALTH_EVENT -> {
                 val h = parseHealthEvent(message.payload)

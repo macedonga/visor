@@ -89,10 +89,14 @@ fun LiveScreen(model: PhoneLive, host: LiveHost, onClose: (streamed: Boolean) ->
     val alreadyLive = remember { model.status.value.phase == LivePhase.RUNNING || model.status.value.phase == LivePhase.RESTARTING }
     // Opening the screen starts the Live, and so does coming back to it after the screen was off and it stopped.
     var asked by remember { mutableStateOf(false) }
+    // One that failed or ended while the screen was open waits for Try again; a failure from before does not.
+    var opened by rememberSaveable { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        val stale = !opened && model.status.value.phase == LivePhase.FAILED
+        opened = true
         val wifi = model.settings.value.wifi
         val may = host.check(wifi)
-        if (model.status.value.phase != LivePhase.IDLE || model.running.value) return@LifecycleEventEffect
+        if (!stale && (model.status.value.phase != LivePhase.IDLE || model.running.value)) return@LifecycleEventEffect
         if (may) {
             model.start()
         } else if (!asked) {
@@ -118,8 +122,8 @@ fun LiveScreen(model: PhoneLive, host: LiveHost, onClose: (streamed: Boolean) ->
         video.onShown = { if (!shown) shown = true }
         onDispose { video.onShown = {} }
     }
-    // A failed start goes back to the glasses, and a new one blooms again.
-    LaunchedEffect(status.phase) { if (status.phase == LivePhase.WIFI && !closing) shown = false }
+    // A failed or ended one goes back to the glasses, and a new one blooms again.
+    LaunchedEffect(status.phase) { if ((status.phase == LivePhase.WIFI || status.phase == LivePhase.FAILED) && !closing) shown = false }
 
     val bloom = remember { Animatable(if (alreadyLive) 1f else 0f) }
     var lens by remember { mutableStateOf(Offset(0.62f, 0.45f)) }
@@ -130,7 +134,7 @@ fun LiveScreen(model: PhoneLive, host: LiveHost, onClose: (streamed: Boolean) ->
             haptics.connected()
             bloom.animateTo(1f, tween(BLOOM_MS, easing = BLOOM))
         } else if (!shown) {
-            bloom.snapTo(0f)
+            if (status.phase == LivePhase.FAILED) bloom.animateTo(0f, tween(LEAVE_MS, easing = LEAVE)) else bloom.snapTo(0f)
         }
     }
     LaunchedEffect(status.phase) { if (status.phase == LivePhase.FAILED) { stage.light.flicker(); haptics.error() } }

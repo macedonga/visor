@@ -170,6 +170,7 @@
     <string name="live_step_glasses">Lunettes</string>
     <string name="live_step_camera">Caméra</string>
     <string name="live_failed">Échec du démarrage</string>
+    <string name="live_ended">Le direct s\'est arrêté</string>
     <string name="live_problem_not_connected">Les lunettes ne sont pas connectées.</string>
     <string name="live_problem_wifi_off">Le Wi-Fi est désactivé.</string>
     <string name="live_problem_wifi_busy">Le Wi-Fi vers les lunettes est occupé.</string>
@@ -237,9 +238,11 @@
     <string name="live_settings_on_picture">Sur l\'image</string>
     <string name="live_glasses_photo">Photo depuis les lunettes</string>
     <string name="live_photo_failed">Les lunettes n\'ont envoyé aucune photo</string>
-    <string name="live_stopped_heat">Les lunettes ont arrêté la caméra : elles sont trop chaudes</string>
-    <string name="live_stopped_battery">Les lunettes ont arrêté la caméra : la batterie est faible</string>
-    <string name="live_stopped_folded">Les lunettes ont arrêté la caméra : elles ont été pliées</string>
+    <string name="live_stopped_heat">Les lunettes sont trop chaudes. Laissez-les refroidir.</string>
+    <string name="live_stopped_battery">La batterie des lunettes est faible. Rechargez-les.</string>
+    <string name="live_stopped_folded">Les lunettes ont été pliées.</string>
+    <string name="live_stopped_taken_off">Les lunettes ont été retirées.</string>
+    <string name="live_stopped_by_wearer">Il a été arrêté depuis les lunettes.</string>
     <string name="live_problem_vpn">Excluez Visor du VPN.</string>
     <string name="live_drops">Le flux s\'interrompt sans cesse</string>
     <string name="live_use_glasses_host">Utiliser le Wi-Fi des lunettes</string>

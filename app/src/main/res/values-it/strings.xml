@@ -170,6 +170,7 @@
     <string name="live_step_glasses">Occhiali</string>
     <string name="live_step_camera">Fotocamera</string>
     <string name="live_failed">Non è partita</string>
+    <string name="live_ended">Si è fermata</string>
     <string name="live_problem_not_connected">Gli occhiali non sono collegati.</string>
     <string name="live_problem_wifi_off">Il Wi-Fi è spento.</string>
     <string name="live_problem_wifi_busy">Il Wi-Fi con gli occhiali è occupato.</string>
@@ -237,9 +238,11 @@
     <string name="live_settings_on_picture">Sull\'immagine</string>
     <string name="live_glasses_photo">Foto dagli occhiali</string>
     <string name="live_photo_failed">Gli occhiali non hanno mandato la foto</string>
-    <string name="live_stopped_heat">Gli occhiali hanno fermato la fotocamera: sono troppo caldi</string>
-    <string name="live_stopped_battery">Gli occhiali hanno fermato la fotocamera: batteria scarica</string>
-    <string name="live_stopped_folded">Gli occhiali hanno fermato la fotocamera: sono stati chiusi</string>
+    <string name="live_stopped_heat">Gli occhiali sono troppo caldi. Lasciali raffreddare.</string>
+    <string name="live_stopped_battery">La batteria degli occhiali è quasi scarica. Ricaricali.</string>
+    <string name="live_stopped_folded">Gli occhiali sono stati chiusi.</string>
+    <string name="live_stopped_taken_off">Gli occhiali sono stati tolti.</string>
+    <string name="live_stopped_by_wearer">È stata fermata dagli occhiali.</string>
     <string name="live_problem_vpn">Escludi Visor dalla VPN.</string>
     <string name="live_drops">Lo streaming si interrompe spesso</string>
     <string name="live_use_glasses_host">Usa il Wi-Fi degli occhiali</string>

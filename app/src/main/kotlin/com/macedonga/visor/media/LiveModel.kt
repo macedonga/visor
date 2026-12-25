@@ -76,7 +76,6 @@ class LiveViewModel @Inject constructor(
     override val rung = live.rung
     override val auto = live.auto
     override val stats: StateFlow<StreamStats> = live.receiver.stats
-    override val stopped = live.stopped
     override val recording = outputs.recording
     override val broadcast = outputs.broadcast.state
     override val records = true
