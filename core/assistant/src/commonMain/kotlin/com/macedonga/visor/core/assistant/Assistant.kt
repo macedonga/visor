@@ -279,7 +279,7 @@ class Assistant(
                             if (isWakeWordOnly(text.trim())) return@launch
                             if (interaction !in l.partnerTurns) {
                                 // Glasses that leave every question to the server keep the microphone open (#170): no transcript of theirs is coming.
-                                if (withTimeoutOrNull(MIC_END_WAIT_MS) { ended.await() } != null) delay(QUESTION_GRACE_MS)
+                                if (withTimeoutOrNull(MIC_END_WAIT_MS) { ended.await() } != null) settle(l, interaction, words, heard)
                                 else say("The glasses kept their microphone open: answering without waiting for it")
                             }
                             if (link !== l || interaction in l.closed || !l.claimed.add(interaction)) return@launch
@@ -315,8 +315,8 @@ class Assistant(
                 while (!ended.isCompleted && (turnEars.quietMs() ?: 0L) < MIC_END_WAIT_MS) delay(QUIET_POLL_MS)
                 ended.isCompleted
             }
-            if (closed == true) delay(QUESTION_GRACE_MS)
             val interaction = l.partnerInteraction(micInteraction)
+            if (closed == true) settle(l, interaction, words, heard)
             if (link !== l || interaction in l.closed || interaction in l.partnerTurns || interaction in l.claimed) return@launch
             val audio = turnEars.wav(minMs = UNCLAIMED_AUDIO_MS) ?: return@launch
             if (!l.claimed.add(interaction)) return@launch
@@ -325,6 +325,24 @@ class Assistant(
             l.words.remove(micInteraction)
             say("Sending ${audio.size / 1000} KB of audio: the glasses left this question to the server")
             answer(l, interaction, "", Visual.NONE, audio = audio, fallbackTranscript = question)
+        }
+    }
+
+    /**
+     * The microphone has ended: the wait for the glasses' own ev57, which is about 0.3 s behind it, and for the
+     * recogniser's last words. Over once [heard] is and nothing new came for [SETTLE_MS], or after [QUESTION_GRACE_MS].
+     */
+    private suspend fun settle(l: Link, interaction: String, words: List<String>, heard: CompletableDeferred<Unit>) {
+        // In a session a late ev57 has an id of its own, and nothing would tell it is the question already answered.
+        if (l.sessionTurn) return delay(QUESTION_GRACE_MS)
+        withTimeoutOrNull(QUESTION_GRACE_MS) {
+            var known = words.size
+            var quiet = 0L
+            while (interaction !in l.claimed && (quiet < SETTLE_MS || !heard.isCompleted)) {
+                delay(QUIET_POLL_MS)
+                quiet = if (words.size == known) quiet + QUIET_POLL_MS else 0L
+                known = words.size
+            }
         }
     }
 
@@ -2503,6 +2521,7 @@ class Assistant(
         // svc15's statuses for a channel its restarted assistant closed.
         val CHANNEL_GONE = setOf(0xc002, 0xc010)
         const val QUESTION_GRACE_MS = 3_000L
+        const val SETTLE_MS = 1_000L
         // After an answer's ev392, for the glasses to take it in.
         const val ANSWERED_HOLD_MS = 3_000L
         // An ev57 that came mid-press: the wait for newer words after the microphone's end, and with it still open.
