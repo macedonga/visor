@@ -149,7 +149,7 @@ class KitWebApps @Inject constructor(
 
         private fun advertisement(frame: ByteArray): ByteArray =
             Wire.fieldString(1, requestId) + Wire.fieldString(2, ADDRESS) + Wire.fieldString(3, NAME) +
-                Wire.fieldVarint(4, RSSI) + Wire.fieldBytes(8, Wire.fieldVarint(1, COMPANY.toLong()) + Wire.fieldBytes(2, frame)) +
+                Wire.fieldVarintUnsigned(4, RSSI) + Wire.fieldBytes(8, Wire.fieldVarint(1, COMPANY.toLong()) + Wire.fieldBytes(2, frame)) +
                 Wire.fieldVarint(10, System.currentTimeMillis()) + Wire.fieldVarint(11, 1)
     }
 
