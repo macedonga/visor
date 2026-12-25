@@ -15,7 +15,12 @@ internal class Visual(
     companion object {
         val NONE = Visual(null, "", "", false)
 
-        fun from(request: Map<Int, Any?>): Visual {
+        // Such as IN:DESCRIBE_IMAGE, IN:IMPLICIT_TRANSLATE_IMAGE or IN:EXPLICIT_CAPTURE_SCAN_QR: about what is in view.
+        // Not IN:TAKE_PHOTO, which keeps one, IN:IMAGINE_IMAGE, which makes one, nor those about an earlier image.
+        private val IMAGE_INTENT = Regex("(DESCRIBE_IMAGE|CAPTION_IMAGE|TRANSLATE_IMAGE|CAPTURE_COPY_TEXT|CAPTURE_SHARE_TEXT|CAPTURE_SCAN_QR)$")
+
+        /** [intent] is what the glasses understood, empty when their understanding does not count. */
+        fun from(request: Map<Int, Any?>, intent: String): Visual {
             val understanding = request[2].asStruct()
             val context = understanding[4].asStruct()
             val onDevice = request[55].asStruct()
@@ -24,7 +29,7 @@ internal class Visual(
                 inline = inline,
                 imageUuid = context[3].asText(),
                 captureHandle = context[8].asText(),
-                glassesWantImage = context[20] == true || understanding[5] == true || onDevice[8] == true,
+                glassesWantImage = context[20] == true || understanding[5] == true || onDevice[8] == true || IMAGE_INTENT.containsMatchIn(intent),
             )
         }
     }
