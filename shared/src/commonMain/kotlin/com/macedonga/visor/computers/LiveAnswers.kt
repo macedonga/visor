@@ -98,7 +98,8 @@ open class LiveAnswers(private val live: LiveStream, private val settings: () ->
         log("Kit: ${caller.packageName} stopped watching the camera live")
         if (--watchers > 0 || !startedHere) return@locked
         startedHere = false
-        live.stop()
+        // Not stop: Live AI may have seen through this Live, or have a camera of its own by now.
+        live.leave()
     }
 
     /** Returns once the Live runs; fails as the Live fails. */
