@@ -19,13 +19,19 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
@@ -255,6 +261,10 @@ class MuseAccount(
     private val chats = LinkedHashMap<String, Chat>()
     private val asking = Mutex()
 
+    // The questions waiting for Muse or being answered, and the commands the last one offered.
+    private val questions = MutableStateFlow(0)
+    private var offeredLast = "{}"
+
     /**
      * Muse's answer to [question] after [past], the questions and answers before it, newest last. [guide] says how to
      * answer and goes along when it changed. [pastImage], a photo from [past], goes only to a chat that has not seen it.
@@ -263,15 +273,28 @@ class MuseAccount(
     internal suspend fun answer(
         guide: String, past: List<Pair<String, String>>, question: String, image: ByteArray?, pastImage: ByteArray?, audio: ByteArray?,
         spoken: Boolean, offered: MuseCommands?,
-    ): String = asking.withLock {
+    ): String {
+        questions.update { it + 1 }
+        try {
+            return asking.withLock { answerNow(guide, past, question, image, pastImage, audio, spoken, offered) }
+        } finally {
+            questions.update { it - 1 }
+        }
+    }
+
+    private suspend fun answerNow(
+        guide: String, past: List<Pair<String, String>>, question: String, image: ByteArray?, pastImage: ByteArray?, audio: ByteArray?,
+        spoken: Boolean, offered: MuseCommands?,
+    ): String {
         val last = past.lastOrNull()?.second?.trim()
         val chat = last?.let(chats::remove) ?: Chat(Uuid.random().toString())
         val before = if (chat.open || past.isEmpty()) "" else past.joinToString("\n", "What was said before:\n", "\n") { (q, a) -> "Wearer: $q\nYou: $a" }
         val about = (if (guide == chat.told) "" else "$guide\n") + before
         val text = (if (about.isEmpty()) "" else "[Visor: ${about.trim()}]\n\n") + question
         commands = offered
+        offeredLast = (offered?.specs ?: JSONObject()).toString()
         try {
-            val said = converse(chat, text, image ?: pastImage.takeUnless { chat.open }, audio, spoken, (offered?.specs ?: JSONObject()).toString())
+            val said = converse(chat, text, image ?: pastImage.takeUnless { chat.open }, audio, spoken, offeredLast)
             chat.told = guide
             chats[said.trim()] = chat
             while (chats.size > MAX_CHATS) chats.remove(chats.keys.first())
@@ -287,12 +310,42 @@ class MuseAccount(
         asking.withLock { chats.remove(answer.trim()) }
     }
 
-    /** One text written by Muse outside any conversation, in a chat kept for that. */
-    internal suspend fun write(system: String, text: String): String = asking.withLock {
+    /** One text written by Muse outside any conversation, in a chat kept for that. A question goes first: it is then written anew after it. */
+    internal suspend fun write(system: String, text: String): String {
+        while (true) {
+            questions.first { it == 0 }
+            unlessAsked { asking.withLock { writeNow(system, text) } }?.let { return it }
+        }
+    }
+
+    /** What [work] gives; null when a question came and cut it off. */
+    private suspend fun unlessAsked(work: suspend () -> String): String? = coroutineScope {
+        var cut = false
+        val job = async { work() }
+        val asked = launch {
+            questions.first { it > 0 }
+            cut = true
+            job.cancel()
+        }
+        try {
+            job.await()
+        } catch (cancel: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            if (cut) null else throw cancel
+        } finally {
+            asked.cancel()
+        }
+    }
+
+    private suspend fun writeNow(system: String, text: String): String {
         val id = prefs.getString(NOTES_CHAT, null)
         val chat = Chat(id ?: Uuid.random().toString(), open = id != null)
-        converse(chat, "[Visor: $system]\n\n$text", null, null, spoken = false, session?.takeIf { it.alive }?.commands ?: "{}")
-            .also { if (id == null) prefs.edit().putString(NOTES_CHAT, chat.id).apply() }
+        try {
+            return converse(chat, "[Visor: $system]\n\n$text", null, null, spoken = false, session?.takeIf { it.alive }?.commands ?: offeredLast)
+                .also { if (id == null) prefs.edit().putString(NOTES_CHAT, chat.id).apply() }
+        } finally {
+            rest()
+        }
     }
 
     private suspend fun converse(chat: Chat, text: String, image: ByteArray?, audio: ByteArray?, spoken: Boolean, specs: String): String {
