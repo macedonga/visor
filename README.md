@@ -14,6 +14,15 @@
 </p>
 
 <p align="center">
+  <a href="https://trendshift.io/repositories/308556?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-308556" target="_blank" rel="noopener noreferrer">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/repositories/308556?theme=dark"/>
+      <img src="https://trendshift.io/api/badge/repositories/308556" alt="macedonga/visor | Trendshift" width="250" height="55"/>
+    </picture>
+  </a>
+</p>
+
+<p align="center">
   <a href="https://visor.macedonga.com">Website</a> ·
   <a href="#what-it-does">Features</a> ·
   <a href="#visor-for-your-computer">Desktop</a> ·
