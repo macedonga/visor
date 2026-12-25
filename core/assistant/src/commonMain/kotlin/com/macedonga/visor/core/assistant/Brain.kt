@@ -342,16 +342,16 @@ class Brain(
             phoneTools?.prompt.orEmpty() + handsetTools?.prompt.orEmpty() + computers() +
             (if (canEnd) END_PROMPT else "") +
             (if (turn.quiet) QUIET_PROMPT else "") +
-            turn.box.prompt +
-            (if ((image != null || capturePhoto != null) && turn.box.tools.isNotEmpty()) PHOTO_PROMPT else "")) +
+            turn.box.prompt) +
             (if (c.lowVision) LOW_VISION else "") +
             if (c.instructions.isNotBlank()) " " + c.instructions else ""
         val clock = if (c.provider == Provider.MUSE) "" else clockPrompt()
         // Muse gets no notes of what the tools did.
         val told = if (c.provider == Provider.MUSE) emptySet() else past.takeLast(MAX_EXCHANGES).flatMap { e -> e.actions.map { it.errand } }.toSet()
         val news = errands.news(told)
+        val photos = if (c.provider != Provider.MUSE && (image != null || capturePhoto != null) && turn.box.tools.isNotEmpty()) PHOTO_PROMPT else ""
         fun systemFor(withAudio: Boolean) = Prompt(
-            lasting, clock + news + (if (withAudio) audioPrompt() else "") + if (note.isNotBlank()) " $note" else "",
+            lasting, clock + news + photos + (if (withAudio) audioPrompt() else "") + if (note.isNotBlank()) " $note" else "",
         )
         var recent = past.takeLast(MAX_EXCHANGES)
         // Text read out word for word is long.
