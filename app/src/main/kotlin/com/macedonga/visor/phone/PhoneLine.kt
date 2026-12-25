@@ -76,7 +76,10 @@ class PhoneLine @Inject constructor(
             context.getString(R.string.confirm_call), number.name)?.let { return@withContext it }
         val why = if (whatsApp) calls.whatsAppCall(number.number) else calls.call(number.number)
         log.add("Phone: ${if (why == null) "calling" else "could not call"} ${number.label}${if (whatsApp) " on WhatsApp" else ""}${why?.let { ": $it" }.orEmpty()}")
-        if (why != null) HandsetDone("The call to ${number.label} did not start: $why.", failed = true, subject = number.name)
+        // For a contact found by name only: a number the wearer said brings back none of its owner's others.
+        val others = if (why == PhoneCallControl.NOT_ON_WHATSAPP && number.contact != 0L) calls.whatsAppNumbers(number.number) else emptyList()
+        val instead = if (others.isEmpty()) "" else " WhatsApp has ${others.joinToString(" and ")} for them: ask the wearer before calling another number."
+        if (why != null) HandsetDone("The call to ${number.label} did not start: $why.$instead", failed = true, subject = number.name)
         else HandsetDone("Calling ${number.label}${if (whatsApp) " on WhatsApp" else ""}. Say only that, in a few words.", subject = number.name)
     }
 
