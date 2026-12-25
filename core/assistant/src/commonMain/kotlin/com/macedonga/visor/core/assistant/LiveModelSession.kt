@@ -105,9 +105,13 @@ internal class LiveModelSession(
 
     @Volatile
     private var ws: WebSocket? = null
+    @Volatile
     private var readyDeferred = CompletableDeferred<Unit>()
     @Volatile
     private var ready = false
+    // The tries to get a dropped Gemini session back, counted from the last connection that held.
+    private var reconnects = 0
+    private var readyAtMs = 0L
     private val closed = AtomicBoolean(false)
     private var videoJob: Job? = null
     private var idleTurnJob: Job? = null
@@ -165,7 +169,7 @@ internal class LiveModelSession(
 
     /** Opens the WebSocket and waits for the session handshake (`setupComplete`, `session.started`, or `session.updated`). */
     override suspend fun start() {
-        connect(resuming = false)
+        connect()
         // A plain error, not a cancellation: the caller falls back to speech recognition on it.
         withTimeoutOrNull(HANDSHAKE_TIMEOUT_MS) { readyDeferred.await() }
             ?: throw IllegalStateException("no handshake in ${HANDSHAKE_TIMEOUT_MS / 1000} s")
@@ -215,12 +219,10 @@ internal class LiveModelSession(
         scope.cancel()
     }
 
-    private fun connect(resuming: Boolean) {
+    private fun connect() {
         if (closed.load()) return
-        if (resuming) {
-            ready = false
-            readyDeferred = CompletableDeferred()
-        }
+        ready = false
+        readyDeferred = CompletableDeferred()
         val url = wsUrlOverride ?: when (protocol) {
             LiveProtocol.GEMINI -> GEMINI_WS_URL
             LiveProtocol.OPENAI_GPT_LIVE -> "${toWsBase(api)}/live/sessions"
@@ -232,7 +234,56 @@ internal class LiveModelSession(
             else -> mapOf("Authorization" to "Bearer $key")
         }
         playout.note("Live AI: connecting to ${provider.title.ifEmpty { "server" }} ($model)")
-        ws = openWebSocket(url, headers, Listener())
+        val socket = openWebSocket(url, headers, Listener())
+        ws = socket
+        // Closed meanwhile: nothing holds this socket any more.
+        if (closed.load()) socket.close(1000, null)
+    }
+
+    /** A session that had started lost its connection. Gemini takes it up again on a new one; any other is over. */
+    private fun dropped(detail: String) {
+        ws = null
+        ready = false
+        cutAt = 0
+        // What the reply had so far is still spoken, and its stream then ends.
+        finishModelTurn()
+        if (protocol != LiveProtocol.GEMINI) {
+            playout.note("Live AI: the live connection is gone ($detail)")
+            onSessionFailed(detail)
+            return
+        }
+        if (nanoTime() / 1_000_000 - readyAtMs > HELD_MS) reconnects = 0
+        playout.note("Live AI: reconnecting to Gemini ($detail)")
+        scope.launch { reconnect(detail) }
+    }
+
+    private suspend fun reconnect(why: String) {
+        var detail = why
+        val since = nanoTime() / 1_000_000
+        while (reconnects < RECONNECT_WAITS_MS.size && nanoTime() / 1_000_000 - since < RECONNECT_MS) {
+            delay(RECONNECT_WAITS_MS[reconnects++])
+            try {
+                connect()
+                if (withTimeoutOrNull(HANDSHAKE_TIMEOUT_MS) { readyDeferred.await() } != null) return
+                detail = "no handshake"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                detail = e.message ?: e::class.simpleName.orEmpty()
+            }
+            val failed = ws
+            ws = null
+            ready = false
+            failed?.close(1000, null)
+            playout.note("Live AI: could not reconnect ($detail)")
+        }
+        onSessionFailed(detail)
+    }
+
+    /** The server turned a handshake down, maybe for its handle: the next try starts a new conversation. */
+    private fun refused(why: String, cause: Throwable? = null) {
+        resumptionHandle = null
+        readyDeferred.completeExceptionally(IllegalStateException(why, cause))
     }
 
     private inner class Listener : WebSocketListener {
@@ -260,34 +311,24 @@ internal class LiveModelSession(
         override fun onMessage(webSocket: WebSocket, text: String) = handleMessage(webSocket, text) { updateSent = true }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-            runCatching { webSocket.close(code, null) }
+            // Not with their code: some, such as 1005, may not be sent, and an unanswered close never ends.
+            webSocket.close(1000, null)
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
             if (closed.load() || ws !== webSocket) return
             val detail = reason.ifBlank { "code $code" }
-            if (!readyDeferred.isCompleted) {
-                readyDeferred.completeExceptionally(IllegalStateException("connection closed ($detail)"))
-                return
-            }
-            if (protocol == LiveProtocol.GEMINI && resumptionHandle != null) {
-                playout.note("Live AI: reconnecting Gemini session ($detail)")
-                connect(resuming = true)
-            } else {
-                playout.note("Live AI: live connection closed ($detail)")
-                onSessionFailed(detail)
-            }
+            if (ready) dropped(detail) else refused("connection closed ($detail)")
         }
 
         override fun onFailure(webSocket: WebSocket, error: Throwable, status: Int?) {
             if (closed.load() || ws !== webSocket) return
             val detail = status?.let { "HTTP $it" } ?: (error.message ?: error::class.simpleName.orEmpty())
-            if (!readyDeferred.isCompleted) {
-                readyDeferred.completeExceptionally(IllegalStateException(detail, error))
-                return
+            when {
+                ready -> dropped(detail)
+                status != null && status in 400..499 && status != 429 -> refused(detail, error)
+                else -> readyDeferred.completeExceptionally(IllegalStateException(detail, error))
             }
-            playout.note("Live AI: live connection failed ($detail)")
-            onSessionFailed(detail)
         }
     }
 
@@ -300,6 +341,7 @@ internal class LiveModelSession(
             earlyBytes = 0
             copy
         }
+        readyAtMs = nanoTime() / 1_000_000
         readyDeferred.complete(Unit)
         playout.note("Live AI: $model is listening")
         for (chunk in pending) sendAudioChunk(chunk)
@@ -454,7 +496,7 @@ internal class LiveModelSession(
     // --- Incoming events -----------------------------------------------------
 
     private fun handleMessage(socket: WebSocket, raw: String, markUpdateSent: () -> Unit) {
-        if (closed.load() || raw.isBlank()) return
+        if (closed.load() || socket !== ws || raw.isBlank()) return
         val json = runCatching { JSONObject(raw) }.getOrNull() ?: return
         when (protocol) {
             LiveProtocol.GEMINI -> handleGemini(socket, json)
@@ -470,18 +512,18 @@ internal class LiveModelSession(
         }
         json.optJSONObject("error")?.let { err ->
             val msg = err.optString("message").ifEmpty { err.toString() }
-            if (!readyDeferred.isCompleted) readyDeferred.completeExceptionally(IllegalStateException(msg))
-            else playout.note("Live AI: Gemini error: $msg")
+            if (!readyDeferred.isCompleted) refused(msg) else playout.note("Live AI: Gemini error: $msg")
             return
         }
         json.optJSONObject("sessionResumptionUpdate")?.let { upd ->
             upd.optString("newHandle").takeIf { it.isNotEmpty() }?.let { resumptionHandle = it }
         }
         json.optJSONObject("goAway")?.let {
-            if (resumptionHandle != null) {
-                playout.note("Live AI: server requested reconnect; resuming session")
-                runCatching { socket.close(1000, null) }
-                connect(resuming = true)
+            // Between questions the move costs nothing. During one, the server's own close brings it.
+            val busy = synchronized(stateLock) { currentTurn?.done == false } || activeToolCalls.load() > 0 || playout.isSpeaking || mic.talking
+            if (resumptionHandle != null && !busy) {
+                dropped("the server closes this connection soon")
+                socket.close(1000, null)
                 return
             }
         }
@@ -538,7 +580,10 @@ internal class LiveModelSession(
                         if (id.isNotEmpty()) res.put("id", id)
                         responses.put(res)
                     }
-                    ws?.send(JSONObject().put("toolResponse", JSONObject().put("functionResponses", responses)).toString())
+                    // On another connection the session knows nothing of these calls.
+                    if (responses.length() > 0 && socket === ws) {
+                        socket.send(JSONObject().put("toolResponse", JSONObject().put("functionResponses", responses)).toString())
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -934,6 +979,11 @@ internal class LiveModelSession(
             "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
         const val DEFAULT_GPT_LIVE_BACKEND = "gpt-6-luna"
         const val HANDSHAKE_TIMEOUT_MS = 12_000L
+        // About a quarter of a minute without a network, such as a lift or the change from Wi-Fi to mobile data.
+        val RECONNECT_WAITS_MS = longArrayOf(0, 1_000, 2_000, 4_000, 8_000)
+        // On a network that answers nothing each try takes its whole handshake wait; no new one starts after this.
+        const val RECONNECT_MS = 25_000L
+        const val HELD_MS = 60_000L
         // The view once a second, the most Gemini takes; in silence this much later.
         const val FRAME_MS = 1_000L
         const val SILENT_FRAME_MS = 2_000L

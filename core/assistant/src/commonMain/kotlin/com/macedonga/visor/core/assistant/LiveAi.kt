@@ -31,6 +31,9 @@ internal interface LiveAiHost {
     /** Opens and shakes hands with the configured live audio model, or throws / returns null if unavailable. */
     suspend fun openLiveSession(locale: Locale, onFailed: () -> Unit): LiveSession?
 
+    /** Says to the wearer that the live model went for good. */
+    suspend fun sayLiveModelLost()
+
     /** Opens and closes the [LiveAiCamera]. */
     fun cameraOn()
     fun cameraOff()
@@ -123,8 +126,10 @@ internal class LiveAi(
             liveStartJob = scope.launch {
                 val opened = try {
                     host.openLiveSession(locale) {
-                        if (active && interaction == id) {
-                            scope.launch { fallbackToEars(locale, "live audio connection dropped") }
+                        scope.launch {
+                            if (!active || interaction != id) return@launch
+                            fallbackToEars(locale, "live audio connection dropped")
+                            host.sayLiveModelLost()
                         }
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {

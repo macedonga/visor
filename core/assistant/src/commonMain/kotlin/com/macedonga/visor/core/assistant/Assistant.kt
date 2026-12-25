@@ -196,6 +196,10 @@ class Assistant(
         override suspend fun openLiveSession(locale: Locale, onFailed: () -> Unit): LiveSession? =
             startLiveModelSession(locale, onFailed)
 
+        override suspend fun sayLiveModelLost() {
+            link?.let { sayLiveModelLost(it) }
+        }
+
         override fun cameraOn() {
             camera.on()
         }
@@ -1703,6 +1707,19 @@ class Assistant(
         } catch (error: Exception) {
             say("Live AI: the answer did not reach the glasses: ${error.message}")
             update(sub) { it.copy(problem = error.why()) }
+        } finally {
+            setPhase(l, AssistantPhase.LISTENING)
+        }
+    }
+
+    private suspend fun sayLiveModelLost(l: Link) {
+        val text = LIVE_MODEL_LOST[spoken(l).toLanguageTag().substringBefore('-')] ?: LIVE_MODEL_LOST.getValue("en")
+        try {
+            deliver(l, Uuid.random().toString(), "", text, live = true)
+        } catch (error: Exception) {
+            say("Live AI: could not say that the live model is gone: ${error.message}")
+        } finally {
+            setPhase(l, AssistantPhase.LISTENING)
         }
     }
 
@@ -2462,6 +2479,36 @@ class Assistant(
             "ar" to ("Visor متصل، لكن لم يتم إعداد نموذج ذكاء اصطناعي بعد. أضف مفتاح API في التطبيق." to "عذرًا، لم أتمكن من الحصول على إجابة."),
             "id" to ("Visor sudah terhubung, tetapi belum ada model AI yang disiapkan. Tambahkan kunci API di aplikasi." to "Maaf, saya tidak bisa mendapatkan jawaban."),
             "th" to ("Visor เชื่อมต่อแล้ว แต่ยังไม่ได้ตั้งค่าโมเดล AI โปรดเพิ่มคีย์ API ในแอป" to "ขออภัย ไม่สามารถรับคำตอบได้"),
+        )
+        val LIVE_MODEL_LOST = mapOf(
+            "en" to "The live connection was lost. Ask me again, or restart Live AI.",
+            "it" to "Ho perso la connessione. Ripeti la domanda o riavvia Live AI.",
+            "es" to "Se ha perdido la conexión. Repite la pregunta o reinicia Live AI.",
+            "fr" to "La connexion a été perdue. Reposez votre question ou relancez Live AI.",
+            "de" to "Die Verbindung ist abgebrochen. Frag noch einmal oder starte Live AI neu.",
+            "pt" to "A conexão caiu. Repita a pergunta ou reinicie o Live AI.",
+            "nl" to "De verbinding is weggevallen. Vraag het opnieuw of herstart Live AI.",
+            "tr" to "Bağlantı koptu. Sorunuzu tekrarlayın veya Live AI'ı yeniden başlatın.",
+            "hi" to "कनेक्शन टूट गया। फिर से पूछिए या Live AI दोबारा शुरू कीजिए।",
+            "ja" to "接続が切れました。もう一度質問するか、Live AIを再起動してください。",
+            "ko" to "연결이 끊어졌습니다. 다시 질문하거나 Live AI를 다시 시작하세요.",
+            "zh" to "连接已断开。请再问一次，或重新启动 Live AI。",
+            "vi" to "Đã mất kết nối. Hãy hỏi lại hoặc khởi động lại Live AI.",
+            "ru" to "Соединение потеряно. Спросите ещё раз или перезапустите Live AI.",
+            "uk" to "З'єднання втрачено. Запитайте ще раз або перезапустіть Live AI.",
+            "pl" to "Połączenie zostało utracone. Zapytaj ponownie albo uruchom Live AI od nowa.",
+            "cs" to "Spojení se přerušilo. Zeptejte se znovu nebo spusťte Live AI znovu.",
+            "ro" to "Conexiunea s-a întrerupt. Întreabă din nou sau repornește Live AI.",
+            "hu" to "Megszakadt a kapcsolat. Kérdezz újra, vagy indítsd újra a Live AI-t.",
+            "el" to "Η σύνδεση χάθηκε. Ρωτήστε ξανά ή ξεκινήστε πάλι το Live AI.",
+            "sv" to "Anslutningen bröts. Fråga igen eller starta om Live AI.",
+            "da" to "Forbindelsen blev afbrudt. Spørg igen, eller genstart Live AI.",
+            "nb" to "Forbindelsen ble brutt. Spør igjen, eller start Live AI på nytt.",
+            "fi" to "Yhteys katkesi. Kysy uudelleen tai käynnistä Live AI uudelleen.",
+            "he" to "החיבור התנתק. אפשר לשאול שוב או להפעיל מחדש את Live AI.",
+            "ar" to "انقطع الاتصال. اسأل مرة أخرى أو أعد تشغيل Live AI.",
+            "id" to "Koneksi terputus. Tanyakan lagi atau mulai ulang Live AI.",
+            "th" to "การเชื่อมต่อหลุด ลองถามอีกครั้งหรือเริ่ม Live AI ใหม่",
         )
         const val FACTORY_PROCESSING_S = 20L
         const val DELIVERY_MS = 4_000L
