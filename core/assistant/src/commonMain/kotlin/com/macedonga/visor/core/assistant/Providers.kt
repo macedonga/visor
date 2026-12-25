@@ -27,7 +27,8 @@ enum class WebSearch {
 /**
  * Where an answer comes from: a known service with its API address, the page where a key is made, and how it
  * searches the web, and whether its API takes [audio]; or [OPENAI_COMPATIBLE], any server that speaks Chat Completions
- * at the address the person gives. [CHATGPT] is the person's own ChatGPT plan, signed in instead of a key. [billing]
+ * at the address the person gives. [CHATGPT] is the person's own ChatGPT plan, signed in instead of a key, and
+ * [MUSE] their Muse, which takes Visor as a gadget: its [keys] is the page of the Gadget SDK's token. [billing]
  * is where credit is added and [limits] where the account's limits show, for a [Refusal] to point at.
  */
 enum class Provider(
@@ -41,6 +42,7 @@ enum class Provider(
         "https://console.anthropic.com/settings/billing", "https://console.anthropic.com/settings/limits", audio = false,
     ),
     CHATGPT("ChatGPT", OPENAI_API, "", WebSearch.RESPONSES, billing = CHATGPT_USAGE),
+    MUSE("Muse", "https://api.muse.ai", "https://gadgets.muse.ai/settings/sdk-tokens", null),
     OPENAI(
         "OpenAI", OPENAI_API, "https://platform.openai.com/api-keys", WebSearch.RESPONSES,
         billing = "https://platform.openai.com/settings/organization/billing/overview",
@@ -69,7 +71,7 @@ enum class Provider(
     OPENAI_COMPATIBLE("", "", "", null, liveDefaultVoice = "marin");
 
     /** Answers come over Chat Completions (when they do not search). */
-    val chat: Boolean get() = this != CLAUDE && this != CHATGPT
+    val chat: Boolean get() = this != CLAUDE && this != CHATGPT && this != MUSE
 
     /** Has a live audio-to-audio WebSocket endpoint for Live AI. */
     val live: Boolean get() = this == OPENAI || this == GEMINI || this == GROK || this == OPENAI_COMPATIBLE

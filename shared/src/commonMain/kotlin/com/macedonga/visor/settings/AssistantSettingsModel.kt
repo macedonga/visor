@@ -8,13 +8,15 @@ import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.ChatGptPlan
 import com.macedonga.visor.core.assistant.mcp.McpHub
+import com.macedonga.visor.core.assistant.muse.MuseAccount
 import kotlinx.coroutines.flow.StateFlow
 
-/** What the assistant's settings page reads and sets: the config, the ChatGPT plan, the MCP servers. */
+/** What the assistant's settings page reads and sets: the config, the ChatGPT plan, the Muse, the MCP servers. */
 interface AssistantSettings {
     val store: AssistantConfigStore
     val phase: StateFlow<AssistantPhase>
     val chatGpt: ChatGptPlan
+    val muse: MuseAccount
     val hub: McpHub
 
     /** The custom wake word's row reads the phrase enrolled from here; null leaves the row out. */

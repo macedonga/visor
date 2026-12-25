@@ -36,6 +36,8 @@ import com.macedonga.visor.core.assistant.UserDefaultsPrefs
 import com.macedonga.visor.core.assistant.localeOf
 import com.macedonga.visor.core.assistant.takeFilesFrom
 import com.macedonga.visor.core.assistant.mcp.McpHub
+import com.macedonga.visor.core.assistant.muse.IosGadgetRadio
+import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.assistant.mcp.McpStore
 import com.macedonga.visor.core.assistant.mcp.SignIn
 import kotlinx.coroutines.Dispatchers
@@ -97,6 +99,7 @@ internal class IosAssistant(
     private val shutter = Shutter(connection)
     override val store = AssistantConfigStore(UserDefaultsPrefs("assistant"))
     internal val chatGpt = ChatGptPlan(UserDefaultsPrefs("chatgpt_plan"), store)
+    private val muse = MuseAccount(UserDefaultsPrefs("muse"), store, IosGadgetRadio())
     override val hub = McpHub(McpStore(UserDefaultsPrefs("mcp")), version)
 
     // Every change of network, as Android watches it: a server out of reach may be reachable on the new one.
@@ -118,7 +121,7 @@ internal class IosAssistant(
 
     val assistant = Assistant(
         connection, speech = PhoneHearing(), voice = PhoneVoice(),
-        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, IosHandset(phoneNotes::tryEmit), computers),
+        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, muse, IosHandset(phoneNotes::tryEmit), computers),
         store = store,
         diary = diary,
         liveSession = live.wifiSession,
@@ -215,7 +218,7 @@ internal class IosAssistant(
 
     /** What the assistant says, for the event log. */
     val notes: List<Pair<String, Flow<String>>> =
-        listOf("Assistant: " to assistant.notes, "ChatGPT: " to chatGpt.notes, "Tools: " to hub.notes, "Custom wake word: " to wakeNotes, "Hey Meta: " to heyNotes, "Voice photos: " to photoNotes, "" to phoneNotes)
+        listOf("Assistant: " to assistant.notes, "ChatGPT: " to chatGpt.notes, "Muse: " to muse.notes, "Tools: " to hub.notes, "Custom wake word: " to wakeNotes, "Hey Meta: " to heyNotes, "Voice photos: " to photoNotes, "" to phoneNotes)
 
     /** A photo or video asked by voice, as Android's AssistantCamera takes it. */
     private suspend fun act(action: CameraAction): Boolean = when (action) {
@@ -239,7 +242,7 @@ internal class IosAssistant(
     }
 
     override fun settings(wakeWord: WakeWordModel?): AssistantSettings =
-        ConfigAssistantSettings(store, assistant.phase, chatGpt, hub, wakeWord) { assistant.ask(it) }
+        ConfigAssistantSettings(store, assistant.phase, chatGpt, muse, hub, wakeWord) { assistant.ask(it) }
 
     // Each pair has its own phrase.
     override fun wakeWord(scope: CoroutineScope): WakeWordModel? = WakeWordEnrolment(assistant, settings, wakePrefs(connection.pair.value), scope)

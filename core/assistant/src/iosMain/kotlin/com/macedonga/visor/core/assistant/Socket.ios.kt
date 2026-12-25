@@ -65,8 +65,7 @@ private class UrlSocket(private val listener: WebSocketListener) : WebSocket {
     private fun receive(task: NSURLSessionWebSocketTask) {
         task.receiveMessageWithCompletionHandler { message: NSURLSessionWebSocketMessage?, error: NSError? ->
             if (error != null || message == null) return@receiveMessageWithCompletionHandler
-            val text = message.string ?: message.data?.toByteArray()?.decodeToString()
-            if (text != null) listener.onMessage(this, text)
+            message.string?.let { listener.onMessage(this, it) } ?: message.data?.let { listener.onMessage(this, it.toByteArray()) }
             receive(task)
         }
     }
@@ -78,10 +77,14 @@ private class UrlSocket(private val listener: WebSocketListener) : WebSocket {
         tell()
     }
 
-    override fun send(text: String): Boolean {
+    override fun send(text: String): Boolean = send(NSURLSessionWebSocketMessage(string = text))
+
+    override fun send(bytes: ByteArray): Boolean = send(NSURLSessionWebSocketMessage(data = bytes.toNSData()))
+
+    private fun send(message: NSURLSessionWebSocketMessage): Boolean {
         val t = task ?: return false
         if (t.state != NSURLSessionTaskStateRunning) return false
-        t.sendMessage(NSURLSessionWebSocketMessage(string = text)) { _: NSError? -> }
+        t.sendMessage(message) { _: NSError? -> }
         return true
     }
 

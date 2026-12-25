@@ -18,6 +18,7 @@ import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.mcp.McpServer
 import com.macedonga.visor.core.assistant.mcp.McpStore
 import com.macedonga.visor.core.assistant.mcp.ToolAction
+import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.connection.GlassesState
 import com.macedonga.visor.core.protocol.currentTimeMillis
 import com.macedonga.visor.metaai.Access
@@ -58,6 +59,7 @@ internal class FakeAssistant(glasses: StateFlow<GlassesState>, prefs: (String) -
     }
     private val phase = MutableStateFlow(AssistantPhase.LISTENING)
     private val chatGpt = ChatGptPlan(prefs("chatgpt_plan"), store)
+    private val muse = MuseAccount(prefs("muse"), store, null)
 
     // Off, so the made-up servers are never reached.
     override val hub = McpHub(
@@ -71,7 +73,7 @@ internal class FakeAssistant(glasses: StateFlow<GlassesState>, prefs: (String) -
     override val metaAi: MetaAi = FakeMetaAi(glasses, store)
     override val phone: AssistantPhone = FakeAssistantPhone
 
-    override fun settings(wakeWord: WakeWordModel?): AssistantSettings = ConfigAssistantSettings(store, phase, chatGpt, hub, wakeWord) { "" }
+    override fun settings(wakeWord: WakeWordModel?): AssistantSettings = ConfigAssistantSettings(store, phase, chatGpt, muse, hub, wakeWord) { "" }
 
     override fun wakeWord(scope: CoroutineScope): WakeWordModel = FakeWakeWord(phase)
 }
@@ -218,6 +220,12 @@ private object FakeAssistantPhone : AssistantPhone {
 
     @Composable
     override fun localNetwork(onGranted: () -> Unit) = Access(true) {}
+
+    @Composable
+    override fun advertise() = Access(true) {}
+
+    @Composable
+    override fun KeepAwake() = Unit
 
     override suspend fun reachesLocalNetwork(url: String): Boolean = false
 

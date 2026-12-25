@@ -21,6 +21,7 @@ import platform.Foundation.NSBundle
 import platform.Speech.SFSpeechRecognizer
 import platform.Speech.SFSpeechRecognizerAuthorizationStatus
 import platform.UIKit.UIActivityViewController
+import platform.UIKit.UIApplication
 import platform.UIKit.UIImage
 import platform.UIKit.UIPasteboard
 import platform.UIKit.popoverPresentationController
@@ -73,6 +74,16 @@ internal class IosAssistantPhone(private val hub: McpHub) : AssistantPhone {
             ) openPhoneSettings()
             else askBoth { allowed = it }
         }
+    }
+
+    // iOS asks about Bluetooth by itself, and Visor has it for the glasses.
+    @Composable
+    override fun advertise() = Access(true) {}
+
+    @Composable
+    override fun KeepAwake() = DisposableEffect(Unit) {
+        UIApplication.sharedApplication.idleTimerDisabled = true
+        onDispose { UIApplication.sharedApplication.idleTimerDisabled = false }
     }
 
     @Composable

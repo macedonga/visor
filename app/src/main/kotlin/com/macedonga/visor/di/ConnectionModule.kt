@@ -42,6 +42,7 @@ import com.macedonga.visor.core.assistant.Timers
 import com.macedonga.visor.core.assistant.Voice
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.mcp.McpStore
+import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.connection.Captions
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesWifi
@@ -251,6 +252,10 @@ object ConnectionModule {
 
     @Provides
     @Singleton
+    fun muse(@ApplicationContext context: Context, config: AssistantConfigStore): MuseAccount = MuseAccount(context, config)
+
+    @Provides
+    @Singleton
     fun mcpStore(@ApplicationContext context: Context): McpStore = McpStore(context)
 
     @Provides
@@ -281,11 +286,12 @@ object ConnectionModule {
         kitVoices: KitVoices,
         kitTools: KitTools,
         chatGpt: ChatGptPlan,
+        muse: MuseAccount,
         line: PhoneLine,
         computers: dagger.Lazy<DesktopDoor>,
     ): Assistant = Assistant(
         context, connection, Voice(context),
-        Brain(config, diary, hub, phone, kitTools, chatGpt, line) { computers.get().note(kitTools.computers()) }, config, airship, diary,
+        Brain(config, diary, hub, phone, kitTools, chatGpt, muse, line) { computers.get().note(kitTools.computers()) }, config, airship, diary,
         liveSession = live.wifiSession,
         liveFrame = live::frameNow,
         camera = camera,

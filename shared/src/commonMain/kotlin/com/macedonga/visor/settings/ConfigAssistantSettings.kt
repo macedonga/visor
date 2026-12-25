@@ -10,6 +10,7 @@ import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.ChatGptPlan
 import com.macedonga.visor.core.assistant.mcp.McpHub
+import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.res.ai_always_photo
 import com.macedonga.visor.res.ai_answer
@@ -27,6 +28,7 @@ class ConfigAssistantSettings(
     override val store: AssistantConfigStore,
     override val phase: StateFlow<AssistantPhase>,
     override val chatGpt: ChatGptPlan,
+    override val muse: MuseAccount,
     override val hub: McpHub,
     override val wakeWord: WakeWordModel?,
     private val asked: suspend (String) -> String,

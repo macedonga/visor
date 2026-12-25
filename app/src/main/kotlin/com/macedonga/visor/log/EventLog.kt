@@ -12,6 +12,7 @@ import com.macedonga.visor.core.assistant.Hearing
 import com.macedonga.visor.core.assistant.SVC_ASSISTANT
 import com.macedonga.visor.core.assistant.Timers
 import com.macedonga.visor.core.assistant.mcp.McpHub
+import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesWifi
 import com.macedonga.visor.core.connection.GlassesState
@@ -94,6 +95,7 @@ class LogFeed @Inject constructor(
     shutter: Shutter,
     phone: PhoneActions,
     chatGpt: ChatGptPlan,
+    muse: MuseAccount,
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -134,6 +136,7 @@ class LogFeed @Inject constructor(
             "Phone: " to phone.notes,
             "Custom wake word: " to assistant.wakeWord.notes,
             "ChatGPT: " to chatGpt.notes,
+            "Muse: " to muse.notes,
         ).forEach { (tag, notes) -> scope.launch { notes.collect { add(tag + it) } } }
     }
 

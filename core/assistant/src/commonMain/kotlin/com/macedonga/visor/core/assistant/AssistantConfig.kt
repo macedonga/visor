@@ -42,6 +42,8 @@ data class AssistantConfig(
     val answerWaitSeconds: Int = 45,
     // The ChatGPT account signed in for the ChatGPT provider, by its email; empty when signed out.
     val chatGpt: String = "",
+    // The Muse this phone is paired with, by its name; empty when none.
+    val muse: String = "",
     // Live AI: null answers with speech recognition and the model above; a live provider connects over audio.
     val liveProvider: Provider? = null,
     val liveApiKey: String = "",
@@ -61,6 +63,7 @@ data class AssistantConfig(
     val hasModel: Boolean get() = when (provider) {
         Provider.OPENAI_COMPATIBLE -> true
         Provider.CHATGPT -> chatGpt.isNotEmpty()
+        Provider.MUSE -> muse.isNotEmpty()
         else -> apiKey.isNotBlank()
     }
 
@@ -350,6 +353,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putInt("memory_minutes", next.memoryMinutes)
             .putInt("answer_wait_s", next.answerWaitSeconds)
             .putString("chatgpt", next.chatGpt)
+            .putString("muse", next.muse)
             .putString("live_provider", next.liveProvider?.name.orEmpty())
             .putString("live_api_key", next.liveApiKey)
             .putString("live_base_url", next.liveBaseUrl)
@@ -398,6 +402,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             memoryMinutes = prefs.getInt("memory_minutes", d.memoryMinutes),
             answerWaitSeconds = prefs.getInt("answer_wait_s", d.answerWaitSeconds),
             chatGpt = prefs.getString("chatgpt", d.chatGpt).orEmpty(),
+            muse = prefs.getString("muse", d.muse).orEmpty(),
             liveProvider = liveProvider,
             liveApiKey = prefs.getString("live_api_key", d.liveApiKey).orEmpty(),
             liveBaseUrl = liveBaseUrl,

@@ -1,5 +1,6 @@
 package com.macedonga.visor.core.assistant
 
+import com.macedonga.visor.core.assistant.muse.MuseAccount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -29,9 +30,11 @@ interface ChatGptAccount {
  * The models the configured provider offers, newest first. Asking also proves the key: a refused key throws
  * [ModelsError] with [ModelsError.refused] set. The ChatGPT plan lists its own, through [plan].
  */
-suspend fun listModels(config: AssistantConfig, plan: ChatGptAccount? = null): List<ModelInfo> = withContext(Dispatchers.IO) {
+suspend fun listModels(config: AssistantConfig, plan: ChatGptAccount? = null, muse: MuseAccount? = null): List<ModelInfo> = withContext(Dispatchers.IO) {
     when (config.provider) {
         Provider.CHATGPT -> checkNotNull(plan) { "no ChatGPT sign-in" }.models()
+        // A Muse has no list: it is only asked whether it still knows this phone.
+        Provider.MUSE -> emptyList<ModelInfo>().also { checkNotNull(muse) { "no Muse" }.check() }
         Provider.CLAUDE -> {
             val headers = anthropicHeaders(config.apiKey)
             val all = mutableListOf<ModelInfo>()

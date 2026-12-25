@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,7 @@ import com.macedonga.visor.core.assistant.SPEECH_LANGUAGES
 import com.macedonga.visor.core.assistant.TtsPath
 import com.macedonga.visor.core.assistant.isLiveModelId
 import com.macedonga.visor.core.assistant.listModels
+import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.assistant.speechVoices
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.language.VOICE_KEY
@@ -108,7 +110,7 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
     val needsLan by produceState(false, lanAllowed, lanUrls) { value = !lanAllowed && lanUrls.any { phone.reachesLocalNetwork(it) } }
 
     var check by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
-    LaunchedEffect(config.provider, config.apiKey, config.baseUrl, config.chatGpt, lanAllowed, allowed) {
+    LaunchedEffect(config.provider, config.apiKey, config.baseUrl, config.chatGpt, config.muse, lanAllowed, allowed) {
         // A made-up phone's key is not one, and nothing is asked of a model there.
         if (!config.hasModel || offline || !allowed) {
             check = KeyCheck.None
@@ -117,7 +119,7 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
         check = KeyCheck.Checking
         delay(350)
         check = try {
-            val models = listModels(config, model.chatGpt)
+            val models = listModels(config, model.chatGpt, model.muse)
             // The plan lists only models it answers with, in its own order: the first is the one to start from.
             if (config.provider == Provider.CHATGPT && config.model.isBlank()) {
                 models.firstOrNull()?.let { m -> model.store.update { it.copy(model = m.id) } }
@@ -221,6 +223,12 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
     LaunchedEffect(plan, config.chatGpt, noteShown) {
         if (plan && config.chatGpt.isNotEmpty() && !noteShown) sheet = "plan_note"
     }
+    val ownMuse = config.provider == Provider.MUSE
+    val pairing by model.muse.pairing.collectAsStateWithLifecycle()
+    val museToken by model.muse.sdkToken.collectAsStateWithLifecycle()
+    val advertise = phone.advertise()
+    // The Muse app finds the phone only while its screen is on and this page is there.
+    DisposableEffect(Unit) { onDispose { model.muse.stopPairing() } }
     val noSearch by model.store.noSearch.collectAsStateWithLifecycle()
     val noAudio by model.store.noAudio.collectAsStateWithLifecycle()
 
@@ -259,6 +267,11 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
                     } else null,
                     if (plan) row {
                         ChatGptRow(config.chatGpt, signIn, limited, notShared, check, onStart = model.chatGpt::start, onOpen = { sheet = "chatgpt" })
+                    } else if (ownMuse) row {
+                        ValueRow(
+                            stringResource(Res.string.ai_muse_token), masked(museToken) ?: stringResource(Res.string.settings_not_set),
+                            onClick = { sheet = "muse_token" },
+                        )
                     } else row {
                         val (sub, problem) = keyWords(check)
                         val why = (check as? KeyCheck.Refused)?.why ?: (check as? KeyCheck.Failed)?.why
@@ -273,6 +286,12 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
                             Icon(VisorIcons.Chevron, null, Modifier.padding(start = 8.dp).size(16.dp), tint = Visor.colors.textTertiary)
                         }
                     },
+                    if (ownMuse) row {
+                        MuseRow(
+                            config.muse, pairing, check, ready = museToken.isNotEmpty(),
+                            onPair = { if (advertise.allowed) model.muse.pair() else advertise.ask() }, onOpen = { sheet = "muse" },
+                        )
+                    } else null,
                     // Shown while the browser is out too: a refused page tells Visor nothing.
                     if (plan && config.chatGpt.isEmpty() && registered && signIn !is ChatGptPlan.SignIn.Finishing) row {
                         ValueRow(
@@ -280,20 +299,21 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
                             sub = stringResource(Res.string.ai_chatgpt_other_sub),
                         )
                     } else null,
-                    {
+                    // A Muse has no models to pick from.
+                    if (!ownMuse) row {
                         ValueRow(
                             stringResource(Res.string.ai_model),
                             modelWords(config.answerModel).ifEmpty { stringResource(Res.string.settings_not_set) },
                             onClick = { sheet = "model" },
                         )
-                    },
-                    {
+                    } else null,
+                    if (!ownMuse) row {
                         ValueRow(
                             stringResource(Res.string.ai_lines_model),
                             if (config.linesModel.isBlank()) stringResource(Res.string.ai_same_model) else modelWords(config.linesModel),
                             onClick = { sheet = "lines" },
                         )
-                    },
+                    } else null,
                     {
                         // Tests the key and the model: the answer, or why there is none, comes under the row.
                         val ready = check !is KeyCheck.Refused && config.hasModel && allowed
@@ -549,7 +569,28 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
         with(model) { features(open) }
     }
 
+    (pairing as? MuseAccount.Pairing.Waiting)?.let { waiting ->
+        VisorSheet(model.muse::stopPairing) {
+            phone.KeepAwake()
+            SheetBody { SheetTitle(stringResource(Res.string.ai_muse_find, waiting.name), stringResource(Res.string.ai_muse_steps, waiting.name)) }
+            ActionPill(stringResource(Res.string.cancel), model.muse::stopPairing, Modifier.padding(horizontal = 20.dp), quiet = true)
+        }
+    }
+
     when (sheet) {
+        "muse_token" -> TextSheet(
+            stringResource(Res.string.ai_muse_token), museToken, onSave = model.muse::keepSdkToken,
+            onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
+            sub = stringResource(Res.string.ai_muse_token_where, webHost(Provider.MUSE.keys)),
+            extra = { set ->
+                ActionPill(stringResource(Res.string.ai_paste), { phone.paste()?.let { set(it.trim()) } }, quiet = true)
+                ActionPill(stringResource(Res.string.ai_muse_get_token), { phone.browse(Provider.MUSE.keys) }, quiet = true)
+            },
+        )
+        "muse" -> ConfirmSheet(
+            config.muse, stringResource(Res.string.ai_muse_forget_text), stringResource(Res.string.memories_forget),
+            onConfirm = model.muse::forget, onDismiss = { sheet = null },
+        )
         "provider" -> ChoiceSheet(
             stringResource(Res.string.ai_provider),
             Provider.entries.map { Triple(it, providerName(it), providerDetail(it)) },
@@ -783,6 +824,7 @@ private fun providerName(p: Provider): String = if (p == Provider.OPENAI_COMPATI
 @Composable
 private fun providerDetail(p: Provider): String? = when (p) {
     Provider.CHATGPT -> stringResource(Res.string.ai_provider_chatgpt_sub)
+    Provider.MUSE -> stringResource(Res.string.ai_provider_muse_sub)
     Provider.OPENAI -> stringResource(Res.string.ai_provider_openai_sub)
     Provider.OPENAI_COMPATIBLE -> stringResource(Res.string.ai_openai_compatible)
     else -> null
@@ -826,6 +868,28 @@ private fun ChatGptRow(
     ) {
         // Tapped again while the browser is out, it starts over: a closed tab is not a dead end.
         ActionPill(stringResource(Res.string.ai_chatgpt_continue), onStart, Modifier.padding(start = 12.dp), enabled = signIn !is ChatGptPlan.SignIn.Finishing)
+    }
+}
+
+/** The person's Muse: Pair while there is none, with how the pairing goes; paired, its name and whether it still knows this phone. */
+@Composable
+private fun MuseRow(name: String, pairing: MuseAccount.Pairing, check: KeyCheck, ready: Boolean, onPair: () -> Unit, onOpen: () -> Unit) {
+    val title = stringResource(Res.string.ai_muse_account)
+    if (name.isNotEmpty()) {
+        return ValueRow(title, name, onClick = onOpen, problem = keyWords(check).second, busy = check == KeyCheck.Checking)
+    }
+    val busy = pairing is MuseAccount.Pairing.Waiting || pairing is MuseAccount.Pairing.Finishing
+    RowFrame(
+        title, onClick = null, busy = busy, sub = stringResource(Res.string.ai_muse_pair_sub),
+        problem = (pairing as? MuseAccount.Pairing.Failed)?.let {
+            when (it.why) {
+                MuseAccount.Why.NOBODY_CAME -> stringResource(Res.string.ai_muse_nobody)
+                MuseAccount.Why.REMOVED -> stringResource(Res.string.ai_muse_removed)
+                MuseAccount.Why.OTHER -> stringResource(Res.string.ai_muse_failed, it.words)
+            }
+        },
+    ) {
+        ActionPill(stringResource(Res.string.ai_muse_pair), onPair, Modifier.padding(start = 12.dp), enabled = ready && !busy)
     }
 }
 

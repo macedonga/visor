@@ -1,16 +1,20 @@
 package com.macedonga.visor.core.assistant
 
-/** A WebSocket, which a live model talks over. */
+/** A WebSocket, which a live model and Muse talk over. */
 internal interface WebSocket {
     /** False when the socket is closing or gone. */
     fun send(text: String): Boolean
+    fun send(bytes: ByteArray): Boolean
     fun close(code: Int, reason: String?): Boolean
 }
 
-/** What a [WebSocket] hears. Text and binary frames both come as text: the models send UTF-8 JSON in either. */
+/** What a [WebSocket] hears. */
 internal interface WebSocketListener {
     fun onOpen(webSocket: WebSocket)
     fun onMessage(webSocket: WebSocket, text: String)
+
+    /** A binary frame: the models send UTF-8 JSON in these too. */
+    fun onMessage(webSocket: WebSocket, bytes: ByteArray) = onMessage(webSocket, bytes.decodeToString())
 
     /** The server began to close. */
     fun onClosing(webSocket: WebSocket, code: Int, reason: String)

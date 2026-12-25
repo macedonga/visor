@@ -7,6 +7,9 @@ import com.macedonga.visor.core.assistant.mcp.ToolAction
 import com.macedonga.visor.core.assistant.mcp.ToolResult
 import com.macedonga.visor.core.assistant.mcp.ToolServers
 import com.macedonga.visor.core.assistant.mcp.Toolbox
+import com.macedonga.visor.core.assistant.muse.MuseAccount
+import com.macedonga.visor.core.assistant.muse.MuseCommands
+import com.macedonga.visor.core.assistant.muse.MuseSession
 import com.macedonga.visor.core.protocol.currentTimeMillis
 import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
@@ -63,6 +66,7 @@ private class Turn(
     val capturePhoto: (suspend () -> ByteArray?)? = null,
     val cameraAction: (suspend (CameraAction) -> Boolean)? = null,
     val apps: List<AppTool> = emptyList(),
+    val audience: Audience = Audience.GLASSES,
 ) {
     val remembered = ArrayList<String>()
     val actions = ArrayList<ToolAction>()
@@ -116,7 +120,7 @@ enum class CameraAction(val tool: String, val title: String, val help: String, v
 /** The model behind the assistant. The conversation comes with each question, from the diary; tools from [hub], [phone] and [handset]. */
 class Brain(
     private val store: AssistantConfigStore, private val diary: Diary, private val hub: ToolServers, phone: Phone?, private val appTools: AppTools,
-    private val chatGpt: ChatGptAccount, handset: Handset?,
+    private val chatGpt: ChatGptAccount, private val muse: MuseAccount, handset: Handset?,
     /** What the model is told about the wearer's computers while none can be asked; empty while one can. */
     private val computers: () -> String = { "" },
 ) {
@@ -182,8 +186,8 @@ class Brain(
         } catch (_: Exception) {
             Toolbox(emptyList(), "")
         }
-        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools())
-        val baseSystem = (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
+        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience)
+        val baseSystem = if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
             " It is ${formatTime(currentTimeMillis(), "EEEE d MMMM yyyy, HH:mm")}." +
             (if (audience == Audience.GLASSES) " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." else "") +
             memoryPrompt() +
@@ -312,6 +316,7 @@ class Brain(
         return when {
             c.provider == Provider.CLAUDE -> claude(c, model, system, past, question, image, tokens, search, turn)
             c.provider == Provider.CHATGPT -> responses(c, model, system, past, question, image, audio, tokens, search, turn)
+            c.provider == Provider.MUSE -> askMuse(c, system, past, question, image, audio, turn)
             (search || audio != null) && c.provider.search == WebSearch.GEMINI -> gemini(c, model, system, past, question, image, audio, tokens, search, turn)
             search && c.provider.search == WebSearch.RESPONSES -> responses(c, model, system, past, question, image, audio, tokens, true, turn)
             else -> openAi(c, model, system, past, question, image, audio, tokens, turn, if (search) chatSearch(c.provider) else null)
@@ -321,8 +326,62 @@ class Brain(
     private suspend fun write(c: AssistantConfig, model: String, system: String, text: String, tokens: Int): String = when (c.provider) {
         Provider.CLAUDE -> claude(c, model.ifBlank { DEFAULT_CLAUDE_MODEL }, system, emptyList(), text, null, tokens, false, null)
         Provider.CHATGPT -> responses(c, model.ifBlank { c.answerModel }, system, emptyList(), text, null, null, tokens, false, null)
+        Provider.MUSE -> muse.write(system, text)
         else -> openAi(c, model, system, emptyList(), text, null, null, tokens, null)
     }.trim().also { check(it.isNotEmpty()) { "the model gave an empty answer" } }
+
+    /** What Muse is told of how to answer: it has a character, a memory and tools of its own, so only what is Visor's. */
+    private fun museGuide(audience: Audience, locale: Locale, canEnd: Boolean): String {
+        val known = diary.memories.value
+        return (if (audience == Audience.PHONE) MUSE_PHONE else "$MUSE_GLASSES The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}.") +
+            (if (canEnd) END_PROMPT else "") +
+            if (known.isEmpty()) "" else " What the wearer asked Visor to remember: " + known.joinToString(" ") { it.text }
+    }
+
+    /** Muse's answer. Visor's tools are commands of this gadget to it, and their instructions the gadget's guide. */
+    private suspend fun askMuse(
+        c: AssistantConfig, system: String, past: List<Exchange>, question: String, image: ByteArray?, audio: ByteArray?, turn: Turn,
+    ): String {
+        val names = HashMap<String, String>()
+        val commands = JSONObject()
+        var size = 0
+        for ((name, help, schema) in specs(c, turn)) {
+            // Muse keeps its own memory.
+            if (name == "remember" || name == "forget") continue
+            val base = "visor." + name.lowercase().replace(NOT_COMMAND, "_").trimStart { it !in 'a'..'z' }.ifEmpty { "tool" }.take(50)
+            val command = generateSequence(base) { it + "_" }.first { it !in names }
+            val spec = museSpec(help, schema)
+            size += spec.toString().length
+            if (size > MAX_COMMANDS) break
+            names[command] = name
+            commands.put(command, spec)
+        }
+        commands.put(MUSE_GUIDE, JSONObject().put("description", "How to use Visor's commands (Markdown).").put("required", JSONObject()).put("optional", JSONObject()))
+        val offered = MuseCommands(commands) { command, input ->
+            val name = names[command]
+            if (command == MUSE_GUIDE) museDone(JSONObject().put("format", "markdown").put("guide", toolGuide(turn)))
+            else if (name == null) MuseSession.failed("Visor has no such command")
+            else {
+                val out = runTool(name, input, turn)
+                val photo = turn.photo
+                when {
+                    out.isError -> MuseSession.failed(out.text)
+                    name == PHOTO_TOOL && photo != null -> museDone(JSONObject().put("format", "jpeg-base64").put("data_base64", Base64.encode(photo)))
+                    else -> museDone(JSONObject().put("output", out.text))
+                }
+            }
+        }
+        return muse.answer(system, past.map { it.asked() to it.answer }, question, image, audio, turn.audience == Audience.GLASSES, offered)
+    }
+
+    /** The tools' instructions as the gadget's guide, which holds 4096 bytes. */
+    private fun toolGuide(turn: Turn): String {
+        val all = "# Visor\n\nThe wearer's phone and Meta smart glasses. Commands run only while the wearer waits for an answer." +
+            phoneTools?.prompt.orEmpty() + handsetTools?.prompt.orEmpty() + computers() + turn.box.prompt
+        var end = minOf(all.length, MAX_GUIDE)
+        while (all.substring(0, end).encodeToByteArray().size > MAX_GUIDE) end -= 100
+        return all.substring(0, end)
+    }
 
     /** What the model knows of the wearer, and how to keep it. */
     private fun memoryPrompt(): String {
@@ -906,6 +965,45 @@ class Brain(
                 "they are writing to you in the app on their phone, often to continue what they asked the glasses; your " +
                 "answer is shown there as text, not spoken. Be direct and brief: a few short paragraphs at most, plain " +
                 "text without markdown or emoji. Reply in the language they write in."
+        const val MUSE_GLASSES =
+            "The wearer of Meta smart glasses asks through Visor, their own app. The answer is spoken aloud by the glasses, so give " +
+                "one to three short, natural sentences unless asked for more, without lists, markdown, emoji, URLs or citations, " +
+                "in the language the wearer speaks. An image is what the wearer is looking at right now. This device's commands act " +
+                "on the glasses and the phone; use them for what the wearer asks, and say it was done only when the command says so."
+        const val MUSE_PHONE =
+            "A person who wears Meta smart glasses writes through Visor, their own app. The answer is shown on their phone: a few " +
+                "short paragraphs at most, plain text without markdown, in the language they write in. This device's commands act on " +
+                "the glasses and the phone; use them for what they ask, and say it was done only when the command says so."
+        const val MUSE_GUIDE = "device.guide"
+        const val MAX_GUIDE = 4_096
+        // Under the 256 KiB Muse takes in one message.
+        const val MAX_COMMANDS = 200_000
+        val NOT_COMMAND = Regex("[^a-z0-9_]")
+
+        fun museDone(payload: JSONObject): JSONObject = JSONObject().put("ok", true).put("payload", payload)
+
+        /**
+         * A tool as link.register describes a command: its parameters by name, each with a plain type. What that
+         * leaves out of the schema goes into the description.
+         */
+        fun museSpec(help: String, schema: JSONObject): JSONObject {
+            val needed = schema.optJSONArray("required")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().toSet()
+            val required = JSONObject()
+            val optional = JSONObject()
+            val fields = schema.optJSONObject("properties") ?: JSONObject()
+            for (field in fields.keys()) {
+                val about = fields.optJSONObject(field) ?: JSONObject()
+                val type = (about.opt("type") as? String)?.takeIf { it in MUSE_TYPES } ?: "string"
+                val detail = if (SCHEMA_DETAIL.any(about::has)) " JSON Schema: " + about.toString().take(600) else ""
+                (if (field in needed) required else optional)
+                    .put(field, JSONObject().put("type", type).put("description", (about.optString("description") + detail).trim()))
+            }
+            return JSONObject().put("description", help).put("required", required).put("optional", optional).put("timeout_ms", 40_000)
+        }
+
+        val MUSE_TYPES = setOf("string", "integer", "number", "boolean", "object", "array")
+        val SCHEMA_DETAIL = listOf("enum", "items", "properties", "anyOf", "oneOf")
+
         const val REMEMBER_HELP = "Keep a lasting fact about the wearer for later conversations."
         const val FORGET_HELP = "Drop a fact you remember that is wrong or outdated, or that the wearer asks you to forget."
         const val FACT_HELP = "One short sentence addressed to the wearer, in their language, e.g. \"Your sister is called Giulia.\""
