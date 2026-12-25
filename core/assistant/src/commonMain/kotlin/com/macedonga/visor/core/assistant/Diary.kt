@@ -160,11 +160,11 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
         .filter { it.source != TurnSource.LIVE_AI && it.note == null && it.conversation.isNotEmpty() && it.conversation != except && it.answer.isNotBlank() && it.problem.isEmpty() }
         .groupBy { it.conversation }.values.sortedByDescending { it.last().at }
 
-    /** The answered turns of [conversation] before [before] (all of them if null), oldest first. */
+    /** The turns of [conversation] before [before] (all of them if null) that got an answer or did something, oldest first. */
     fun past(conversation: String, before: String? = null): List<TurnRecord> {
         val all = _turns.value.filter { it.conversation == conversation }
         val upTo = before?.let { id -> all.indexOfFirst { it.interactionId == id }.takeIf { it >= 0 } } ?: all.size
-        return all.take(upTo).filter { it.answer.isNotBlank() && it.problem.isEmpty() }
+        return all.take(upTo).filter { (it.answer.isNotBlank() && it.problem.isEmpty()) || it.actions.isNotEmpty() }
     }
 
     // --- a day's lines -------------------------------------------------------
@@ -310,6 +310,7 @@ private fun TurnRecord.toJson(): JSONObject = JSONObject()
     .put("remembered", JSONArray(remembered))
     .put("actions", JSONArray(actions.map {
         JSONObject().put("server", it.server).put("what", it.what).put("ok", it.ok).put("kind", it.kind).put("subject", it.subject)
+            .apply { if (it.cut) put("cut", true) }
     }))
     .put("closes", closes)
     .apply { note?.let { put("note", JSONObject().put("words", it.words).put("lengthMs", it.lengthMs).put("state", it.state.name)) } }
@@ -325,7 +326,7 @@ private fun turnFrom(o: JSONObject): TurnRecord? = runCatching {
         remembered = o.optJSONArray("remembered")?.strings().orEmpty(),
         actions = o.optJSONArray("actions")?.let { a ->
             (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
-                ToolAction(it.optString("server"), it.optString("what"), it.optBoolean("ok", true), it.optString("kind"), it.optString("subject"))
+                ToolAction(it.optString("server"), it.optString("what"), it.optBoolean("ok", true), it.optString("kind"), it.optString("subject"), it.optBoolean("cut"))
             }
         }.orEmpty(),
         closes = o.optBoolean("closes"),

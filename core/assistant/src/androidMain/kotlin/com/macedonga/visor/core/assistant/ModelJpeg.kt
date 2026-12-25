@@ -2,13 +2,15 @@ package com.macedonga.visor.core.assistant
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.media.ExifInterface
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 /**
- * Whatever the glasses sent, as a JPEG a model takes: the file may be a bare JPEG or HEIC, or
+ * Whatever the glasses or a tool sent, as a JPEG a model takes: the file may be a bare JPEG or HEIC, or
  * packed behind the assistant's event data, so it is searched for an image and re-encoded.
  */
 internal fun toModelJpeg(bytes: ByteArray, maxSide: Int = 1568): ByteArray? {
@@ -18,9 +20,13 @@ internal fun toModelJpeg(bytes: ByteArray, maxSide: Int = 1568): ByteArray? {
         ?: return null
     val bitmap = upright(decoded, bytes, at)
     val scale = maxSide.toFloat() / maxOf(bitmap.width, bitmap.height)
-    val sized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true) else bitmap
+    val sized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
+    // A JPEG has no transparency: a chart's clear background would turn black.
+    val opaque = if (!sized.hasAlpha()) sized else Bitmap.createBitmap(sized.width, sized.height, Bitmap.Config.ARGB_8888).also {
+        Canvas(it).apply { drawColor(Color.WHITE); drawBitmap(sized, 0f, 0f, null) }
+    }
     val out = ByteArrayOutputStream()
-    sized.compress(Bitmap.CompressFormat.JPEG, 85, out)
+    opaque.compress(Bitmap.CompressFormat.JPEG, 85, out)
     return out.toByteArray()
 }
 

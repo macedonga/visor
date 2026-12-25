@@ -382,6 +382,7 @@
     <string name="meta_ai_previous_month">이전 달</string>
     <string name="meta_ai_next_month">다음 달</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · 실패함</string>
+    <string name="meta_ai_action_unsure">%1$s · %2$s · 확인되지 않음</string>
     <string name="meta_ai_pause">일시정지</string>
     <string name="meta_ai_resume">다시 시작</string>
     <string name="meta_ai_next">다음 트랙</string>
@@ -730,6 +731,7 @@
     <string name="ai_web">웹 검색</string>
     <string name="ai_calendar">새 일정을 추가할 캘린더</string>
     <string name="ai_quiet_actions">작업 성공 시 무음</string>
+    <string name="ai_low_vision">시각장애·저시력용 답변</string>
     <string name="ai_memory_window">대화 유지 시간</string>
     <string name="ai_minutes">%1$d분</string>
     <string name="ai_answer_wait">안경 응답 대기 시간</string>

@@ -304,7 +304,8 @@ class ChatGptPlan(private val prefs: Prefs, private val store: AssistantConfigSt
         var refreshed = false
         while (true) {
             val (code, answer) = stream(request, token())
-            if (code == 401 && !refreshed) {
+            if (code == 401) {
+                if (refreshed) throw ModelRefused(401, "the ChatGPT sign-in was refused", null)
                 refreshed = true
                 tokens.withLock { refresh() }
                 continue
@@ -406,7 +407,7 @@ class ChatGptPlan(private val prefs: Prefs, private val store: AssistantConfigSt
                 }
             }
         }
-        val answer = done ?: error("the answer stopped before it was complete")
+        val answer = done ?: throw IOException("the answer stopped before it was complete", null)
         // OpenAI's own client reads the answer from the stream, not from the last event: the items, else the text.
         if ((answer.optJSONArray("output")?.length() ?: 0) == 0) {
             when {
@@ -444,7 +445,7 @@ class ChatGptPlan(private val prefs: Prefs, private val store: AssistantConfigSt
         val words = err?.optString("message").orEmpty().ifEmpty { json?.optString("detail").orEmpty() }.ifEmpty { code }
         // A capability the plan does not offer, such as a tool, is refused as a server refuses a field.
         val shown = if (code == UNSUPPORTED) 400 else status
-        error("the model answered $shown: ${words.ifEmpty { "no reason given" }}")
+        throw ModelRefused(shown, words.ifEmpty { "no reason given" }, refusalOf(shown, "$code $words"))
     }
 
     private fun problem(code: Int, text: String): String {

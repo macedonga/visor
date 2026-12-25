@@ -382,6 +382,7 @@
     <string name="meta_ai_previous_month">上个月</string>
     <string name="meta_ai_next_month">下个月</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · 未生效</string>
+    <string name="meta_ai_action_unsure">%1$s · %2$s · 未确认</string>
     <string name="meta_ai_pause">暂停</string>
     <string name="meta_ai_resume">继续</string>
     <string name="meta_ai_next">下一首</string>
@@ -723,6 +724,7 @@
     <string name="ai_web">搜索网页</string>
     <string name="ai_calendar">新日程使用的日历</string>
     <string name="ai_quiet_actions">操作成功时保持安静</string>
+    <string name="ai_low_vision">适合视障者的回答</string>
     <string name="ai_memory_window">保持对话上下文</string>
     <string name="ai_minutes">%1$d 分钟</string>
     <string name="ai_answer_wait">眼镜正在等待回应</string>

@@ -392,6 +392,7 @@
     <string name="meta_ai_previous_month">Mois précédent</string>
     <string name="meta_ai_next_month">Mois suivant</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · échec</string>
+    <string name="meta_ai_action_unsure">%1$s · %2$s · non confirmé</string>
     <string name="meta_ai_pause">Pause</string>
     <string name="meta_ai_resume">Reprendre</string>
     <string name="meta_ai_next">Piste suivante</string>
@@ -744,6 +745,7 @@
     <string name="ai_web">Rechercher sur le web</string>
     <string name="ai_calendar">Calendrier des nouveaux événements</string>
     <string name="ai_quiet_actions">Silencieux quand une action réussit</string>
+    <string name="ai_low_vision">Réponses pour personnes aveugles ou malvoyantes</string>
     <string name="ai_memory_window">Une conversation reste ouverte</string>
     <string name="ai_minutes">%1$d min</string>
     <string name="ai_answer_wait">Les lunettes attendent une réponse</string>

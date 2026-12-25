@@ -32,6 +32,8 @@ data class AssistantConfig(
     val ttsVoice: String = "",
     // No spoken answer when every tool the model used did what was asked, such as music that now plays.
     val quietAfterActions: Boolean = false,
+    // Answers for a wearer who is blind or sees little.
+    val lowVision: Boolean = false,
     // The language the wearer speaks, as a BCP 47 tag, when the glasses have no pack for it; empty, the glasses' own.
     // The phone then hears every question, the model answers in it, and the phone's voice speaks.
     val speechLanguage: String = "",
@@ -353,6 +355,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putString("phrase_api_key", next.phraseApiKey)
             .putString("phrase_model", next.phraseModel)
             .putBoolean("quiet_after_actions", next.quietAfterActions)
+            .putBoolean("low_vision", next.lowVision)
             .putString("speech_language", next.speechLanguage)
             .putString("instructions", next.instructions)
             .putStringSet("withheld", next.withheld.map { it.name }.toSet())
@@ -403,6 +406,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             phraseApiKey = prefs.getString("phrase_api_key", d.phraseApiKey).orEmpty(),
             phraseModel = prefs.getString("phrase_model", d.phraseModel).orEmpty(),
             quietAfterActions = prefs.getBoolean("quiet_after_actions", d.quietAfterActions),
+            lowVision = prefs.getBoolean("low_vision", d.lowVision),
             speechLanguage = prefs.getString("speech_language", d.speechLanguage).orEmpty(),
             instructions = prefs.getString("instructions", d.instructions).orEmpty(),
             withheld = phoneDataOf(prefs.getStringSet("withheld", null).orEmpty()),

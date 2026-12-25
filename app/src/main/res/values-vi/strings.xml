@@ -380,6 +380,7 @@
     <string name="meta_ai_previous_month">Tháng trước</string>
     <string name="meta_ai_next_month">Tháng sau</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · không thành công</string>
+    <string name="meta_ai_action_unsure">%1$s · %2$s · chưa xác nhận</string>
     <string name="meta_ai_pause">Tạm dừng</string>
     <string name="meta_ai_resume">Tiếp tục</string>
     <string name="meta_ai_next">Bài tiếp theo</string>
@@ -722,6 +723,7 @@
     <string name="ai_web">Tìm kiếm trên web</string>
     <string name="ai_calendar">Lịch cho sự kiện mới</string>
     <string name="ai_quiet_actions">Im lặng khi thao tác thành công</string>
+    <string name="ai_low_vision">Câu trả lời cho người khiếm thị</string>
     <string name="ai_memory_window">Cuộc trò chuyện được giữ mở</string>
     <string name="ai_minutes">%1$d phút</string>
     <string name="ai_answer_wait">Kính chờ câu trả lời</string>

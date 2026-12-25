@@ -530,6 +530,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                         ValueRow(stringResource(Res.string.ai_calendar), calendars.first().name, onClick = { sheet = "calendar" })
                     } else null,
                     { model.Toggle("quiet_actions") },
+                    { model.Toggle("low_vision") },
                     if (model.shows("confirm_on_display")) row { model.Toggle("confirm_on_display") } else null,
                     if (model.shows("cards_on_display")) row { model.Toggle("cards_on_display") } else null,
                     {

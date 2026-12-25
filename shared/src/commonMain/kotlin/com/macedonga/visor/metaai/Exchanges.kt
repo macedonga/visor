@@ -242,7 +242,14 @@ internal fun Exchange(
                 Row(Modifier.padding(top = 10.dp).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(VisorIcons.Plug, null, Modifier.size(15.dp), tint = tint)
                     Text(
-                        stringResource(if (action.ok) Res.string.meta_ai_action else Res.string.meta_ai_action_failed, by, did),
+                        stringResource(
+                            when {
+                                action.ok -> Res.string.meta_ai_action
+                                action.cut -> Res.string.meta_ai_action_unsure
+                                else -> Res.string.meta_ai_action_failed
+                            },
+                            by, did,
+                        ),
                         style = Visor.type.label,
                         color = tint,
                         modifier = Modifier.padding(start = 6.dp),

@@ -16,6 +16,7 @@ import com.macedonga.visor.res.Res
 import com.macedonga.visor.res.ai_always_photo
 import com.macedonga.visor.res.ai_answer
 import com.macedonga.visor.res.ai_audio_input
+import com.macedonga.visor.res.ai_low_vision
 import com.macedonga.visor.res.ai_quiet_actions
 import com.macedonga.visor.res.ai_vision
 import com.macedonga.visor.res.ai_voice_photos
@@ -59,6 +60,7 @@ class ConfigAssistantSettings(
             "always_photo" to Triple(Res.string.ai_always_photo, { c -> c.alwaysPhoto }, { c, on -> c.copy(alwaysPhoto = on) }),
             "voice_photos" to Triple(Res.string.ai_voice_photos, { c -> c.voicePhotos }, { c, on -> c.copy(voicePhotos = on) }),
             "quiet_actions" to Triple(Res.string.ai_quiet_actions, { c -> c.quietAfterActions }, { c, on -> c.copy(quietAfterActions = on) }),
+            "low_vision" to Triple(Res.string.ai_low_vision, { c -> c.lowVision }, { c, on -> c.copy(lowVision = on) }),
             "web" to Triple(Res.string.ai_web, { c -> c.webSearch }, { c, on -> c.copy(webSearch = on) }),
         )
     }

@@ -74,10 +74,12 @@ import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.NSBundle
 import platform.Foundation.NSUserDefaults
+import platform.UIKit.UIColor
 import platform.UIKit.UIGraphicsImageRenderer
 import platform.UIKit.UIGraphicsImageRendererFormat
 import platform.UIKit.UIImage
 import platform.UIKit.UIImageJPEGRepresentation
+import platform.UIKit.UIRectFill
 import platform.Network.nw_path_monitor_create
 import platform.Network.nw_path_monitor_set_queue
 import platform.Network.nw_path_monitor_set_update_handler
@@ -275,7 +277,7 @@ private const val SETTLE_MS = 20_000L
 
 private fun nowMs(): Long = (platform.Foundation.NSDate().timeIntervalSince1970 * 1000).toLong()
 
-/** Whatever the glasses sent for a photo, as an upright JPEG of at most [maxSide] a side; null when it holds no image. */
+/** Whatever the glasses or a tool sent for a picture, as an upright JPEG of at most [maxSide] a side; null when it holds no image. */
 private fun modelJpeg(bytes: ByteArray, maxSide: Double = 1568.0): ByteArray? {
     val image = imageAt(bytes, 0)
         ?: indexOf(bytes, byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))?.let { imageAt(bytes, it) }
@@ -287,6 +289,9 @@ private fun modelJpeg(bytes: ByteArray, maxSide: Double = 1568.0): ByteArray? {
     val format = UIGraphicsImageRendererFormat.defaultFormat().apply { this.scale = 1.0 }
     // Drawn again, so the photo's Exif orientation is in its pixels.
     val upright = UIGraphicsImageRenderer(CGSizeMake(width * scale, height * scale), format).imageWithActions {
+        // A JPEG has no transparency: a chart's clear background would turn black.
+        UIColor.whiteColor.setFill()
+        UIRectFill(CGRectMake(0.0, 0.0, width * scale, height * scale))
         image.drawInRect(CGRectMake(0.0, 0.0, width * scale, height * scale))
     }
     return UIImageJPEGRepresentation(upright, 0.85)?.toByteArray()

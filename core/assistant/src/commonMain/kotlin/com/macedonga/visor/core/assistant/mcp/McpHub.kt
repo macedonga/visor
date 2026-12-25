@@ -194,7 +194,7 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
         }
         McpException.Kind.FORBIDDEN -> McpStatus.Phase.REFUSED
         McpException.Kind.LOCAL_NETWORK -> McpStatus.Phase.LOCAL_NETWORK
-        McpException.Kind.UNREACHABLE, McpException.Kind.TIMEOUT -> McpStatus.Phase.UNREACHABLE
+        McpException.Kind.UNREACHABLE, McpException.Kind.LOST, McpException.Kind.TIMEOUT -> McpStatus.Phase.UNREACHABLE
         McpException.Kind.NOT_MCP -> McpStatus.Phase.NOT_MCP
         else -> McpStatus.Phase.FAILED
     }
@@ -222,10 +222,12 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
         val taken = HashSet<String>()
         val instructions = StringBuilder()
         val names = ArrayList<String>()
+        val locked = ArrayList<String>()
         for (s in servers) {
             val st = _status.value[s.id]
             if (st == null || st.phase != McpStatus.Phase.READY) {
                 note("${s.name}: left out of this answer, ${st?.error?.takeIf { it.isNotEmpty() } ?: "still connecting"}")
+                if (st?.phase in LOCKED) locked += s.name
                 continue
             }
             val tools = st.tools.filter { it.name !in s.off }
@@ -234,12 +236,15 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
             for (t in tools) exposed += ExposedTool(exposedName(s, t, taken), s, t)
             st.info?.instructions?.takeIf { it.isNotBlank() }?.let { instructions.append(" Notes from ${s.name}: ${it.trim().take(MAX_INSTRUCTIONS)}") }
         }
-        if (exposed.isEmpty()) return Toolbox(emptyList(), "")
+        val signIn = if (locked.isEmpty()) "" else " Connected but not usable now, as they need signing in or a new key: " +
+            "${locked.joinToString()}. Only when a request needs one of them, tell the wearer to open Visor and fix it under " +
+            "Integrations; otherwise never mention them."
+        if (exposed.isEmpty()) return Toolbox(emptyList(), signIn)
         val prompt = " You can also use tools from ${names.joinToString()}. Use them whenever the wearer asks you to do, check " +
             "or find something they cover, without asking first unless the request is unclear; after acting, say in a few " +
             "words what was done. Never say something was done unless a tool confirmed it. Earlier answers end with Visor's note " +
             "in square brackets of what the tools did for them; one without a note did nothing. Never write such a note " +
-            "yourself, and call the tool each time an action is asked, even one done before." + instructions
+            "yourself, and call the tool each time an action is asked, even one done before." + signIn + instructions
         return Toolbox(exposed, prompt)
     }
 
@@ -253,17 +258,28 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
             note("${t.server.name}: ${t.tool.name} -> not run, the server is off")
             return ToolResult("The tool did not run: its server is off.", true) to null
         }
+        val acts = t.action(arguments, true) != null
+        var unsure = false
         val result = try {
-            connection(s).call(t.tool.name, withPhoto(arguments, photo), CALL_MS)
+            connection(s).call(t.tool.name, withPhoto(arguments, photo), CALL_MS, once = acts)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            if ((error as? McpException)?.kind != McpException.Kind.TIMEOUT) check(s.id)
-            ToolResult("The tool did not run: ${error.message}", true)
+            val kind = (error as? McpException)?.kind
+            unsure = kind == McpException.Kind.TIMEOUT || kind == McpException.Kind.LOST
+            if (kind != McpException.Kind.TIMEOUT) check(s.id)
+            ToolResult(
+                when {
+                    acts && unsure -> "No answer from the tool: ${error.message}. It may still have done it: say that it is not confirmed, and do not run it again."
+                    kind == McpException.Kind.UNAUTHORIZED ->
+                        "The tool did not run: ${s.name} needs signing in or a new key, in Visor under Integrations. Tell the wearer."
+                    else -> "The tool did not finish: ${error.message}"
+                },
+                true,
+            )
         }
         note("${s.name}: ${t.tool.name} (${arguments.keys().asSequence().joinToString()}) -> ${if (result.isError) "error: " + result.text.take(160) else "ok"}, ${now() - started} ms")
-        val lookup = t.tool.readOnly || LOOKUP.containsMatchIn(t.tool.name)
-        return result to if (lookup) null else ToolAction(s.name, describe(t.tool, arguments), !result.isError)
+        return result to t.action(arguments, !result.isError, cut = unsure)
     }
 
     /** Tries an address before it is saved: whether it answers, and what it needs to. */
@@ -489,6 +505,8 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
     }
 
     private companion object {
+        // What only the person can open again.
+        val LOCKED = setOf(McpStatus.Phase.SIGN_IN, McpStatus.Phase.NEEDS_KEY, McpStatus.Phase.REFUSED)
         const val CALL_MS = 25_000L
         const val WAIT_MS = 2_500L
         const val STALE_MS = 30 * 60_000L
@@ -500,9 +518,6 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
         const val SIGN_IN_MS = 10 * 60_000L
         const val MAX_INSTRUCTIONS = 1_500
         const val MAX_NAME = 64
-
-        // Tools that look things up rather than act: not listed under the answer.
-        val LOOKUP = Regex("^(?i:get|list|search|find|read|fetch|query|lookup|describe|show)(?=[_.\\-A-Z]|$)")
 
         fun now() = currentTimeMillis()
 
@@ -522,22 +537,6 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
             while (!taken.add(name)) name = name.take(MAX_NAME - 3) + "_" + n++
             return name
         }
-
-        /** "Turn on · Kitchen light": the tool's title, or its name made readable, and what it was given. */
-        fun describe(t: McpTool, arguments: JSONObject): String {
-            val title = t.title.ifEmpty {
-                t.name
-                    .replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").replace('_', ' ').replace('-', ' ').trim()
-                    .lowercase().replaceFirstChar { it.uppercase() }
-            }
-            val words = argumentWords(arguments)
-            return if (words.isEmpty()) title else "$title · $words"
-        }
-
-        fun argumentWords(arguments: JSONObject): String = arguments.keys().asSequence()
-            .mapNotNull { k -> arguments.opt(k)?.takeIf { it is String || it is Number || it is Boolean }?.toString()?.take(40) }
-            .filter { it.isNotBlank() }
-            .take(3).joinToString(", ")
     }
 }
 

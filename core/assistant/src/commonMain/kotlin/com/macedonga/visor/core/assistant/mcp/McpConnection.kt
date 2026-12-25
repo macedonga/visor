@@ -9,6 +9,7 @@ import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
@@ -72,7 +73,8 @@ internal class McpConnection(
     var lastUsed = now()
         private set
 
-    suspend fun request(method: String, params: JSONObject?, timeoutMs: Long): JSONObject {
+    /** [once]: a request that changes something, which is not sent again when it may have arrived. */
+    suspend fun request(method: String, params: JSONObject?, timeoutMs: Long, once: Boolean = false): JSONObject {
         lastUsed = now()
         var retried = false
         while (true) {
@@ -90,6 +92,7 @@ internal class McpConnection(
                     McpException.Kind.UNAUTHORIZED -> auth.recover(error.challenge)
                     // A connection kept from earlier can have gone stale; a new one that fails at once has not.
                     McpException.Kind.UNREACHABLE -> used != null && !fresh
+                    McpException.Kind.LOST -> used != null && !fresh && !once
                     else -> false
                 }
                 if (!again) throw error
@@ -111,15 +114,15 @@ internal class McpConnection(
         return out
     }
 
-    suspend fun call(name: String, arguments: JSONObject, timeoutMs: Long): ToolResult {
+    suspend fun call(name: String, arguments: JSONObject, timeoutMs: Long, once: Boolean): ToolResult {
         val result = try {
-            request("tools/call", JSONObject().put("name", name).put("arguments", arguments), timeoutMs)
+            request("tools/call", JSONObject().put("name", name).put("arguments", arguments), timeoutMs, once)
         } catch (error: McpException) {
             // Bad arguments or an unknown tool: the model can read that and try again.
             if (error.kind == McpException.Kind.ERROR) return ToolResult("Error: ${error.message}", true)
             throw error
         }
-        return ToolResult(render(result), result.optBoolean("isError"))
+        return ToolResult(render(result), result.optBoolean("isError"), pictures(result))
     }
 
     fun close() {
@@ -246,14 +249,30 @@ internal class McpConnection(
         return if (text.length > MAX_RESULT) text.take(MAX_RESULT) + "\n[cut: ${text.length - MAX_RESULT} more characters]" else text
     }
 
+    /** The pictures among a tool's content, as the server sent them. */
+    private fun pictures(result: JSONObject): List<ByteArray> {
+        val content = result.optJSONArray("content") ?: return emptyList()
+        return (0 until content.length()).mapNotNull { i ->
+            val c = content.optJSONObject(i)
+            when (c?.str("type")) {
+                "image" -> c.str("data")
+                "resource" -> c.optJSONObject("resource")?.takeIf { it.str("mimeType").startsWith("image/") }?.str("blob")
+                else -> null
+            }?.takeIf { it.length in 1..MAX_PICTURE }
+        }.take(MAX_PICTURES).mapNotNull { runCatching { Base64.Mime.decode(it) }.getOrNull() }
+    }
+
     companion object {
         const val LATEST = "2025-11-25"
         private const val INIT_MS = 12_000L
         private const val LIST_MS = 15_000L
         private const val MAX_PAGES = 20
         private const val MAX_RESULT = 16_000
+        private const val MAX_PICTURES = 3
+        // In base64, some 6 MB.
+        private const val MAX_PICTURE = 8_000_000
         private val DROPPING = setOf(
-            McpException.Kind.SESSION_GONE, McpException.Kind.UNAUTHORIZED, McpException.Kind.UNREACHABLE,
+            McpException.Kind.SESSION_GONE, McpException.Kind.UNAUTHORIZED, McpException.Kind.UNREACHABLE, McpException.Kind.LOST,
             McpException.Kind.NOT_MCP, McpException.Kind.LOCAL_NETWORK, McpException.Kind.PROTOCOL,
         )
 
