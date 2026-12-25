@@ -108,6 +108,16 @@ class Assistant(
     private val _phase = MutableStateFlow(AssistantPhase.WAITING)
     val phase: StateFlow<AssistantPhase> = _phase.asStateFlow()
 
+    /** When the glasses last began a turn, a question or Live AI. */
+    @Volatile
+    var turnAt = 0L
+        private set
+
+    private val _hears = MutableStateFlow(false)
+
+    /** Whether the glasses stream their microphone here now. */
+    val hears: StateFlow<Boolean> = _hears.asStateFlow()
+
     /** Every turn, oldest first. */
     val turns: StateFlow<List<TurnRecord>> = diary.turns
     private val photos: File get() = diary.photos
@@ -730,6 +740,7 @@ class Assistant(
         if (link != null) start?.stopped()
         ears?.stop()
         ears = null
+        _hears.value = false
         link = null
     }
 
@@ -851,6 +862,7 @@ class Assistant(
                 prepareSpeech(spoken(l))
             }
             MT_STREAM_HEADER -> {
+                _hears.value = true
                 pressTime.pressed()
                 val header = Wire.parse(payload)
                 val stream = header.bytes(1).decodeToString()
@@ -865,6 +877,7 @@ class Assistant(
             // The microphone: Live AI's, or one turn's, which the server may have to recognise itself.
             MT_STREAM_AUDIO, 0 -> if (liveAi.active) liveAi.onMic(payload) else ears?.hear(payload)
             MT_STREAM_END -> {
+                _hears.value = false
                 l.listening?.let { l.partnerSessions[it] }?.microphoneEnded = true
                 micEnded?.complete(Unit)
                 ears?.finish()
@@ -989,6 +1002,7 @@ class Assistant(
 
     /** 1023 StartInteraction: Live AI's, a typed question's, a 3p session's, or a plain turn. */
     private suspend fun startInteraction(l: Link, m0: Int, blob: ByteArray) {
+        turnAt = currentTimeMillis()
         val fields = runCatching { Thrift.loads(blob) }.getOrDefault(emptyMap())
         // After a switch to LIVE_AI the next interaction is the session's.
         if (fields[5] == LIVE_AI_USE_CASE || liveAi.phase.value == LiveAiPhase.STARTING) {

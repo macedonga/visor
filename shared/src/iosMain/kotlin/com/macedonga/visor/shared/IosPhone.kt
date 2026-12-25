@@ -57,6 +57,8 @@ import com.macedonga.visor.core.settings.GlassesSettings
 import com.macedonga.visor.core.settings.RlDriveResponder
 import com.macedonga.visor.core.settings.SVC_RLDRIVE
 import com.macedonga.visor.core.settings.SettingsBook
+import com.macedonga.visor.features.Interruptions
+import com.macedonga.visor.features.bringFocusBack
 import com.macedonga.visor.home.SeenKept
 import com.macedonga.visor.home.SeenMemory
 import com.macedonga.visor.computers.ComputerDoor
@@ -298,6 +300,7 @@ class IosPhone(appVersion: String) : Phone {
         scope.keepInBackground(connection, log)
         door.start()
         heyMeta.assistant.takeTimersFrom(timers)
+        bringFocusBack(scope, connection.state, hearing, Interruptions(scope, heyMeta.assistant, calls()), start = glassesTools.hearing::startFocus, log = log::add)
         scope.feed(log, connection, quiet = emptySet(), notes = listOf("Settings: " to glassesSettings.notes, "Media: " to importer.notes, "Live: " to liveStream.notes, "Timers: " to timers.notes) + heyMeta.notes)
         // Each session: the glasses read this iPhone's notifications themselves, over ANCS.
         scope.launch {
