@@ -662,6 +662,7 @@
     <string name="ai_chatgpt_not_eligible">ChatGPT is not sharing your plan with Visor. In ChatGPT settings, under Usage, allow Visor to use your plan, then try again.</string>
     <string name="ai_chatgpt_expired">Signed out: sign in again</string>
     <string name="ai_chatgpt_failed">Sign-in failed: %1$s</string>
+    <string name="ai_chatgpt_other_sub">If ChatGPT\'s page shows an error, or to switch account or workspace</string>
     <string name="ai_web_unavailable">This model can\'t search the web</string>
     <string name="ai_audio_unavailable">This model can\'t take audio</string>
     <string name="ai_key_checking">Asking the provider…</string>

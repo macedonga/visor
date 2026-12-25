@@ -199,6 +199,7 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
 
     // Sign in with ChatGPT: the page opens once; back in Visor the plan's first use is said once.
     val signIn by model.chatGpt.signIn.collectAsStateWithLifecycle()
+    val registered by model.chatGpt.registered.collectAsStateWithLifecycle()
     val limited by model.chatGpt.limited.collectAsStateWithLifecycle()
     val notShared by model.chatGpt.notShared.collectAsStateWithLifecycle()
     val noteShown by model.chatGpt.noteShown.collectAsStateWithLifecycle()
@@ -272,6 +273,13 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
                             Icon(VisorIcons.Chevron, null, Modifier.padding(start = 8.dp).size(16.dp), tint = Visor.colors.textTertiary)
                         }
                     },
+                    // Shown while the browser is out too: a refused page tells Visor nothing.
+                    if (plan && config.chatGpt.isEmpty() && registered && signIn !is ChatGptPlan.SignIn.Finishing) row {
+                        ValueRow(
+                            stringResource(Res.string.onboard_login_other), null, onClick = model.chatGpt::startAnew,
+                            sub = stringResource(Res.string.ai_chatgpt_other_sub),
+                        )
+                    } else null,
                     {
                         ValueRow(
                             stringResource(Res.string.ai_model),

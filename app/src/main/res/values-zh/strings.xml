@@ -640,6 +640,7 @@
     <string name="ai_chatgpt_not_eligible">ChatGPT 没有与 Visor 共享你的套餐。请在 ChatGPT 设置的使用情况中允许 Visor 使用你的套餐，然后再试。</string>
     <string name="ai_chatgpt_expired">已退出登录：请重新登录</string>
     <string name="ai_chatgpt_failed">登录失败：%1$s</string>
+    <string name="ai_chatgpt_other_sub">ChatGPT 页面显示错误时，或需要切换账号或工作空间时使用</string>
     <string name="ai_web_unavailable">此模型无法搜索网页</string>
     <string name="ai_audio_unavailable">此模型不支持音频输入</string>
     <string name="ai_key_checking">正在向服务商验证…</string>

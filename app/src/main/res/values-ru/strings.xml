@@ -684,6 +684,7 @@
     <string name="ai_chatgpt_not_eligible">ChatGPT не делится вашим планом с Visor. В настройках ChatGPT, в разделе «Использование», разрешите Visor использовать план и попробуйте снова.</string>
     <string name="ai_chatgpt_expired">Вы вышли: войдите снова</string>
     <string name="ai_chatgpt_failed">Не удалось войти: %1$s</string>
+    <string name="ai_chatgpt_other_sub">Если страница ChatGPT показывает ошибку или нужно сменить аккаунт либо рабочее пространство</string>
     <string name="ai_web_unavailable">Эта модель не умеет искать в интернете</string>
     <string name="ai_audio_unavailable">Эта модель не принимает аудио</string>
     <string name="ai_key_checking">Спрашиваем у провайдера…</string>

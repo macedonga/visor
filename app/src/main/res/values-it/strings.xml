@@ -658,6 +658,7 @@
     <string name="ai_chatgpt_not_eligible">ChatGPT non condivide il tuo piano con Visor. Nelle impostazioni di ChatGPT, in Utilizzo, consenti a Visor di usare il piano, poi riprova.</string>
     <string name="ai_chatgpt_expired">Disconnesso: accedi di nuovo</string>
     <string name="ai_chatgpt_failed">Accesso non riuscito: %1$s</string>
+    <string name="ai_chatgpt_other_sub">Se la pagina di ChatGPT mostra un errore, o per cambiare account o area di lavoro</string>
     <string name="ai_web_unavailable">Questo modello non può cercare sul web</string>
     <string name="ai_audio_unavailable">Questo modello non accetta audio</string>
     <string name="ai_key_checking">Chiedo al fornitore…</string>

@@ -639,6 +639,7 @@
     <string name="ai_chatgpt_not_eligible">ChatGPT không chia sẻ gói của bạn với Visor. Trong cài đặt ChatGPT, mục Mức dùng, hãy cho phép Visor dùng gói của bạn rồi thử lại.</string>
     <string name="ai_chatgpt_expired">Đã đăng xuất: hãy đăng nhập lại</string>
     <string name="ai_chatgpt_failed">Đăng nhập thất bại: %1$s</string>
+    <string name="ai_chatgpt_other_sub">Nếu trang ChatGPT báo lỗi, hoặc để đổi tài khoản hay không gian làm việc</string>
     <string name="ai_web_unavailable">Mô hình này không tìm kiếm web được</string>
     <string name="ai_audio_unavailable">Mô hình này không nhận âm thanh được</string>
     <string name="ai_key_checking">Đang hỏi nhà cung cấp…</string>

@@ -647,6 +647,7 @@
     <string name="ai_chatgpt_not_eligible">ChatGPT가 요금제를 Visor와 공유하지 않고 있습니다. ChatGPT 설정의 사용량 메뉴에서 Visor의 요금제 사용을 허용한 뒤 다시 시도하세요.</string>
     <string name="ai_chatgpt_expired">로그아웃됨: 다시 로그인하세요</string>
     <string name="ai_chatgpt_failed">로그인 실패: %1$s</string>
+    <string name="ai_chatgpt_other_sub">ChatGPT 페이지에 오류가 표시되거나 계정 또는 워크스페이스를 바꾸려는 경우</string>
     <string name="ai_web_unavailable">이 모델은 웹 검색을 지원하지 않습니다</string>
     <string name="ai_audio_unavailable">이 모델은 오디오 입력을 지원하지 않습니다</string>
     <string name="ai_key_checking">제공업체에 확인 중…</string>

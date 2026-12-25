@@ -57,6 +57,11 @@ class ChatGptPlan(private val prefs: Prefs, private val store: AssistantConfigSt
     private val _signIn = MutableStateFlow<SignIn>(SignIn.Idle)
     val signIn: StateFlow<SignIn> = _signIn.asStateFlow()
 
+    private val _registered = MutableStateFlow(prefs.getString(CLIENT, null) != null)
+
+    /** A sign-in would go out as the app id an earlier one registered. */
+    val registered: StateFlow<Boolean> = _registered.asStateFlow()
+
     private val _limited = MutableStateFlow(false)
     private val _notShared = MutableStateFlow(false)
 
@@ -101,6 +106,18 @@ class ChatGptPlan(private val prefs: Prefs, private val store: AssistantConfigSt
                 _signIn.value = SignIn.Failed(Why.OTHER, words)
             }
         }
+    }
+
+    /**
+     * Signs in as a new app, with no account suggested. The registration belongs to the account and workspace it was
+     * made in, and OpenAI's page refuses it for others without telling Visor (#220).
+     */
+    fun startAnew() {
+        signOut()
+        prefs.edit().remove(CLIENT).remove(EMAIL).apply()
+        _registered.value = false
+        note("forgot the app id, to sign in with another account")
+        start()
     }
 
     /** One pass through the browser and the token endpoint. */
@@ -152,6 +169,7 @@ class ChatGptPlan(private val prefs: Prefs, private val store: AssistantConfigSt
             check(known == null || issued == null || issued == known) { "the answer came for another app ($issued)" }
             val client = known ?: issued ?: error("no app id came back")
             prefs.edit().putString(CLIENT, client).apply()
+            _registered.value = true
             val code = param(uri, "code") ?: error("no code came back")
             val t = form(
                 "grant_type" to "authorization_code", "client_id" to client, "code" to code, "code_verifier" to verifier,
@@ -251,6 +269,7 @@ class ChatGptPlan(private val prefs: Prefs, private val store: AssistantConfigSt
             _noteShown.value = shown
         }
         editor.apply()
+        _registered.value = prefs.getString(CLIENT, null) != null
         _limited.value = false
         _notShared.value = false
         val email = o.optString(EMAIL)

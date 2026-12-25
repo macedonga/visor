@@ -650,6 +650,7 @@
     <string name="ai_chatgpt_not_eligible">ChatGPT no está compartiendo tu plan con Visor. En los ajustes de ChatGPT, en Uso, permite que Visor use tu plan y vuelve a intentarlo.</string>
     <string name="ai_chatgpt_expired">Sesión cerrada: vuelve a iniciar sesión</string>
     <string name="ai_chatgpt_failed">Error al iniciar sesión: %1$s</string>
+    <string name="ai_chatgpt_other_sub">Si la página de ChatGPT muestra un error, o para cambiar de cuenta o espacio de trabajo</string>
     <string name="ai_web_unavailable">Este modelo no puede buscar en la web</string>
     <string name="ai_audio_unavailable">Este modelo no admite audio</string>
     <string name="ai_key_checking">Consultando al proveedor…</string>
