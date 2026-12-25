@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,12 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import com.macedonga.visor.ui.pluralStringResource
 import com.macedonga.visor.ui.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
@@ -182,10 +186,12 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
                 .graphicsLayer { alpha = max(1f - scrolled * 0.9f, awake) },
         )
 
+        // The composer's height, with the keyboard under it: the diary's end scrolls clear of both.
+        var composerPx by remember { mutableIntStateOf(0) }
         LazyColumn(
             state = list,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = top + BAR + 8.dp, bottom = 180.dp),
+            contentPadding = PaddingValues(top = top + BAR + 8.dp, bottom = max(180.dp, with(density) { composerPx.toDp() } + 32.dp)),
         ) {
             if (!configured) {
                 item(key = SET_UP) {
@@ -263,7 +269,7 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
         UndoPill(
             deleted.takeIf { it.isNotEmpty() }?.let { pluralStringResource(Res.plurals.meta_ai_deleted, it.size, it.size) },
             { haptics.toggle(); model.undoDelete() },
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 104.dp),
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 104.dp),
         )
 
         if (configured) {
@@ -283,7 +289,7 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
                 },
                 onListening = { phoneListening = it },
                 onLevel = { light.pulse(it * 0.14f) },
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { composerPx = it.height },
             )
         }
     }
