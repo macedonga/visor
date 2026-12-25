@@ -120,9 +120,7 @@ fun keepMuseWithWakeWord(scope: CoroutineScope, settings: GlassesSettings, log: 
             if (readAt == null || settings.value(CWW_KEY)?.let { asBool(it) } != true) return@collect
             val state = settings.state.value
             if (MUSE_KEY in state.pending || MUSE_KEY in state.kept || settings.value(MUSE_KEY)?.let { asBool(it) } == true) return@collect
-            if (settings.writeQuietly(MUSE_KEY, "true")) log.add("Custom wake word: turning on the glasses' Muse switch, which newer firmware wants for it. With it on, notifications are read out late")
+            if (settings.writeQuietly(MUSE_KEY, "true")) log.add("Custom wake word: turning on the glasses' Muse switch, which newer firmware wants for it. With it on, the glasses leave notifications to the phone's voice")
         }
     }
 }
-
-private const val MUSE_KEY = "hatch_enabled"

@@ -17,7 +17,6 @@ import com.macedonga.visor.core.session.DataXMessage
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.session.Responder
 import kotlin.concurrent.Volatile
-import kotlin.io.encoding.Base64
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -75,6 +74,8 @@ class Assistant(
     private val glassesVoice: () -> String?,
     /** The wearer asked the glasses for detailed Live AI answers (detailed_responses_live_ai_enabled). */
     private val liveAiDetailed: () -> Boolean,
+    /** "Respond without Hey Meta" on the glasses (assistant_follow_up_enabled): they listen again after an answer. */
+    private val followUps: () -> Boolean,
     /** Conversation focus, which the phone starts when the wearer asks for it by voice. */
     private val hearing: Hearing,
     /** How long the glasses wait for an answer (assistant_on_sn.default_processing_timeout_s), when known. */
@@ -305,10 +306,10 @@ class Assistant(
                             if (isWakeWordOnly(text.trim())) return@launch
                             if (interaction !in l.partnerTurns) {
                                 // Glasses that leave every question to the server keep the microphone open (#170): no transcript of theirs is coming.
-                                if (withTimeoutOrNull(MIC_END_WAIT_MS) { ended.await() } != null) delay(QUESTION_GRACE_MS)
+                                if (withTimeoutOrNull(MIC_END_WAIT_MS) { ended.await() } != null) settle(l, interaction, words, heard)
                                 else say("The glasses kept their microphone open: answering without waiting for it")
                             }
-                            if (link !== l || interaction in l.closed || !l.claimed.add(interaction)) return@launch
+                            if (link !== l || interaction in l.closed || interaction in l.lines || !l.claimed.add(interaction)) return@launch
                             l.fresh.add(interaction)
                             val question = asked().ifEmpty { text }
                             val audio = if (wantAudio()) turnEars.wav() else null
@@ -341,9 +342,9 @@ class Assistant(
                 while (!ended.isCompleted && (turnEars.quietMs() ?: 0L) < MIC_END_WAIT_MS) delay(QUIET_POLL_MS)
                 ended.isCompleted
             }
-            if (closed == true) delay(QUESTION_GRACE_MS)
             val interaction = l.partnerInteraction(micInteraction)
-            if (link !== l || interaction in l.closed || interaction in l.partnerTurns || interaction in l.claimed) return@launch
+            if (closed == true) settle(l, interaction, words, heard)
+            if (link !== l || interaction in l.closed || interaction in l.partnerTurns || interaction in l.claimed || interaction in l.lines) return@launch
             val audio = turnEars.wav(minMs = UNCLAIMED_AUDIO_MS) ?: return@launch
             if (!l.claimed.add(interaction)) return@launch
             l.fresh.add(interaction)
@@ -351,6 +352,24 @@ class Assistant(
             l.words.remove(micInteraction)
             say("Sending ${audio.size / 1000} KB of audio: the glasses left this question to the server")
             answer(l, interaction, "", Visual.NONE, audio = audio, fallbackTranscript = question)
+        }
+    }
+
+    /**
+     * The microphone has ended: the wait for the glasses' own ev57, which is about 0.3 s behind it, and for the
+     * recogniser's last words. Over once [heard] is and nothing new came for [SETTLE_MS], or after [QUESTION_GRACE_MS].
+     */
+    private suspend fun settle(l: Link, interaction: String, words: List<String>, heard: CompletableDeferred<Unit>) {
+        // In a session a late ev57 has an id of its own, and nothing would tell it is the question already answered.
+        if (l.sessionTurn) return delay(QUESTION_GRACE_MS)
+        withTimeoutOrNull(QUESTION_GRACE_MS) {
+            var known = words.size
+            var quiet = 0L
+            while (interaction !in l.claimed && (quiet < SETTLE_MS || !heard.isCompleted)) {
+                delay(QUIET_POLL_MS)
+                quiet = if (words.size == known) quiet + QUIET_POLL_MS else 0L
+                known = words.size
+            }
         }
     }
 
@@ -477,6 +496,8 @@ class Assistant(
         // The interaction whose answer may play. A newer one takes its place, and the one playing stops.
         @Volatile var voiced = ""
         val playing = Mutex()
+        // The ids of the lines the glasses asked a voice for: what they say themselves, the phone does not answer too.
+        val lines: MutableSet<String> = concurrentSet()
         // Interactions whose ev71 has gone out.
         val speechStarted: MutableSet<String> = concurrentSet()
         val partnerTurns: MutableSet<String> = concurrentSet()
@@ -514,6 +535,9 @@ class Assistant(
         val answered: MutableSet<String> = concurrentSet()
         // Interactions the glasses have closed: an answer that comes later would talk over the next one.
         val closed: MutableSet<String> = concurrentSet()
+        // The closed ones whose answer stops where it is. A session turn that only completed is not among them: its
+        // answer ends on the VARM, and the glasses may complete it while the audio still goes.
+        val cut: MutableSet<String> = concurrentSet()
         // Interactions an answer path has claimed: no other path answers them.
         val claimed: MutableSet<String> = concurrentSet()
         // The newest ev57 of each interaction that came with the microphone open, claimed and waiting for its end.
@@ -968,6 +992,7 @@ class Assistant(
                 fields[1].asText().takeIf { it.isNotEmpty() }?.let {
                     val interaction = l.partnerInteraction(it)
                     l.closed.add(interaction)
+                    if (!l.sessionTurn || fields[2] != REMOTE_SUCCESS) l.cut.add(interaction)
                     // A completed turn is closed, which with its answer lets the session take the next; a failed one ends it.
                     l.partnerSession(it)?.let { session ->
                         if (it == session.id || (interaction == session.interaction && fields[2] != REMOTE_SUCCESS)) l.end(session)
@@ -984,6 +1009,7 @@ class Assistant(
             }
             EV_MWA_VOICE_INTERACTION_CLOSE_REQUEST -> voiceInteractionClosed(l, event.body)
             EV_FULFILLMENT_REQUEST -> fulfillmentRequest(l, event.body)
+            EV_TTS_REQUEST -> scope.launch { speakLine(l, event.body) }
             EV_MMAI_INTERACTION_REQUEST -> mmaiRequest(l, event.body)
             EV_DEVICE_VOICE_STATE -> voiceState(event.body)
             EV_REMOTE_IMAGE_CAPTURE_RESPONSE -> {
@@ -1014,6 +1040,10 @@ class Assistant(
         // Use case 7 opens a session ("SCI", English): there the glasses never speak text from the phone.
         l.sessionTurn = fields[5] == SESSION_USE_CASE
         val id = fields[1].asText()
+        // A press or "Hey Meta" stops the answer still playing, before the new question is heard. Not a start of the
+        // glasses' own, such as a notification read out (use case 10), nor another of the answer's own session.
+        val asks = l.sessionTurn || (fields[5] ?: PLAIN_USE_CASE) == PLAIN_USE_CASE
+        if (id.isNotEmpty() && asks && l.sessionOf[l.voiced] != id) l.voiced = id
         l.rememberKillswitch(id, namedKillswitch(fields))
         // On a voice's session turns the glasses never speak the phone's text, so the phone speaks; a plain turn undoes it.
         fields[4].asText().takeIf { it.isNotEmpty() && !it.startsWith("3p_") }?.let { voice ->
@@ -1091,6 +1121,7 @@ class Assistant(
         val id = f[1].asText().takeIf { it.isNotEmpty() } ?: return
         val interaction = l.partnerInteraction(id)
         l.closed.add(interaction)
+        l.cut.add(interaction)
         val partner = l.partnerSession(id) ?: l.currentPartner
         if (partner != null) {
             if (id == partner.id) l.end(partner)
@@ -1151,22 +1182,16 @@ class Assistant(
 
     /**
      * ev65 MmaiInteractionRequest {1 interactionId, 2 ocrResult, 3 ocrPatchUuids}: the text the glasses' own OCR read in
-     * the photo for a visual question. ocrResult is base64 of a gzipped struct: {1 lines, each {1 box, 2 word indices},
-     * 2 words, each {2 text}}, lines top to bottom.
+     * the photo for a visual question.
      */
     private fun mmaiRequest(l: Link, body: ByteArray) {
         val f = runCatching { Thrift.loads(body) }.getOrNull() ?: return say("An unreadable MmaiInteractionRequest")
         val interaction = f[1].asText()
         pending?.saw("ev65")
-        val text = runCatching {
-            val ocr = Thrift.loads(gunzip(Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(f[2].asText())))
-            val words = (ocr[2] as? List<*>).orEmpty().map { it.asStruct()[2].asText() }
-            (ocr[1] as? List<*>).orEmpty().map { line ->
-                (line.asStruct()[2] as? List<*>).orEmpty().mapNotNull { words.getOrNull((it as? Long)?.toInt() ?: -1) }.joinToString(" ")
-            }.filter { it.isNotBlank() }.joinToString("\n")
-        }.getOrElse { return say("Unreadable OCR from the glasses (${it.message})") }
-        say("The glasses read ${text.lines().size} lines of text in the photo")
-        l.ocrOf(interaction).complete(text)
+        val text = glassesOcr(f[2].asText())
+        say(if (text == null) "Unreadable OCR from the glasses" else "The glasses read ${text.lines().count { it.isNotEmpty() }} lines of text in the photo")
+        // Without text the question goes on at once.
+        l.ocrOf(interaction).complete(text.orEmpty())
     }
 
     /** ev339 echoed straight back as ev333, field for field. */
@@ -1252,7 +1277,13 @@ class Assistant(
         }
         m[8].asText().takeIf { it.isNotBlank() && !l.streamIds.containsKey(interaction) }?.let { l.streamIds[interaction] = it }
         l.simplified = m[30] != false
-        val visual = Visual.from(m)
+        // The glasses' own understanding of the request, e.g. IN:REPLY_MESSAGE, and its slots: fields 23 and 26, or the
+        // OnDeviceIntent {1 name, 4 slots} that Meta's schema puts in 55 and in understanding.nluResult, with 23 and 26 flags.
+        val nlu = m[55].asStruct().ifEmpty { m[2].asStruct()[2].asStruct()[2].asStruct() }
+        val intent = m[23].asText().ifEmpty { nlu[1].asText() }
+        val slots = m[26] as? Map<*, *> ?: nlu[4]
+        // Of a language the glasses do not hear they understand nothing.
+        val visual = Visual.from(m, intent.takeUnless { l.foreign || store.config.value.speechLanguage.isNotEmpty() }.orEmpty())
         say("Heard \"$transcript\" (request ${describe(body)}, understanding ${describeRead(m[2])})")
         // The question typed in the app: no audio, and the model answers it whatever the glasses made of it.
         claimTyped(l, interaction, transcript)?.let { turn ->
@@ -1261,11 +1292,6 @@ class Assistant(
             scope.launch { answer(l, interaction, question, visual, toolbox(l, m), turn) }
             return
         }
-        // The glasses' own understanding of the request, e.g. IN:REPLY_MESSAGE, and its slots: fields 23 and 26, or the
-        // OnDeviceIntent {1 name, 4 slots} that Meta's schema puts in 55 and in understanding.nluResult, with 23 and 26 flags.
-        val nlu = m[55].asStruct().ifEmpty { m[2].asStruct()[2].asStruct()[2].asStruct() }
-        val intent = m[23].asText().ifEmpty { nlu[1].asText() }
-        val slots = m[26] as? Map<*, *> ?: nlu[4]
         say("Understood $intent, slots ${deep(slots)}")
         if (wantAudio() && awaitingReply?.takeIf { currentTimeMillis() < it.until } == null) {
             if (intent == "IN:START_LIVE_AI" || (intent == "IN:WAKE_WORD" && interaction in l.closed)) {
@@ -1368,10 +1394,10 @@ class Assistant(
     ) {
         val waiting = awaitingReply?.takeIf { currentTimeMillis() < it.until }
         when {
-            // The glasses' own words for giving up.
-            waiting != null && intent in CANCEL_INTENTS -> {
-                awaitingReply = null
-                say("Reply to ${waiting.conversation.sender} cancelled ($intent)")
+            // Given up, in the glasses' understanding or in the wearer's words.
+            waiting != null && (intent in CANCEL_INTENTS || saysNeverMind(withoutWakeWord(transcript))) -> {
+                say("The reply asked for was cancelled")
+                scope.launch { giveUp(l, interaction, transcript) }
             }
             // The message itself, as the glasses heard it: their content slot, else the whole utterance.
             waiting != null -> scope.launch {
@@ -1551,8 +1577,9 @@ class Assistant(
         setPhase(l, AssistantPhase.THINKING)
         try {
             val text = brain.phrase(what, spoken(l))
-            update(interaction) { it.copy(answer = text) }
-            deliver(l, interaction, transcript, text)
+            val late = interaction in l.closed
+            update(interaction) { it.copy(answer = text, problem = if (late) ANSWER_TOO_LATE else it.problem) }
+            if (late) say("The glasses closed this turn before the answer was ready; not sending it") else deliver(l, interaction, transcript, text)
         } catch (error: Exception) {
             say("Could not answer: ${error.message}")
             update(interaction) { it.copy(problem = error.why()) }
@@ -1569,12 +1596,14 @@ class Assistant(
         audio: ByteArray? = null, fallbackTranscript: String = "",
     ) {
         if (!awaitPartnerWake(l, interaction)) return
+        val words = transcript.ifEmpty { fallbackTranscript }
+        // One typed in the app or on the Display is a question like any other.
+        if (turn == interaction && interaction !in l.written && saysNeverMind(withoutWakeWord(words))) return giveUp(l, interaction, words)
         val started = currentTimeMillis()
         if (turn == interaction) record(TurnRecord(interaction, started, transcript))
         if (audio != null) keepAudio(turn, audio)
         if (interaction in l.partnerTurns) {
             try {
-                val words = transcript.ifEmpty { fallbackTranscript }
                 preamble(l, interaction, words, words)
                 say("3p: sent final transcription for $interaction")
             } catch (error: Exception) {
@@ -1618,7 +1647,7 @@ class Assistant(
             }
         } else null
         // The glasses' OCR of the photo they took comes just after the question; a model without vision has only this.
-        val read = if (visual.glassesCaptured) withTimeoutOrNull(OCR_WAIT_MS) { l.ocrOf(interaction).await() } else null
+        val read = visual.ocr.ifEmpty { if (visual.glassesCaptured) ocrAfter(l, interaction, visual, started, seen = image != null) else null }
         val note = listOfNotNull(
             (if (alwaysPhoto && !visual.glassesCaptured && !visual.glassesWantImage) {
                 "A photo from the glasses was requested with this question, but it did not arrive; mention that only if the question needs what the wearer sees."
@@ -1645,7 +1674,7 @@ class Assistant(
             withTimeout(left) {
                 brain.answer(withoutCustomWake(transcript), spoken(l), pastOf(turn), image, note, glasses = glasses,
                     canEnd = interaction !in l.partnerTurns, capturePhoto = capturePhoto, cameraAction = cameraForTurn,
-                    audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase)
+                    audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase, conversation = diary.turn(turn)?.conversation)
             }
         } catch (error: Exception) {
             problem = error.why() + lanHint(error)
@@ -1659,6 +1688,7 @@ class Assistant(
         if (l.simplified && interaction !in l.partnerTurns) waiting.cancel()
         val modelMs = currentTimeMillis() - started
         if (problem.isNotEmpty()) say("The model did not answer: $problem")
+        if (reply.conversation != null || reply.closes) update(turn) { it.copy(conversation = reply.conversation ?: it.conversation, closes = reply.closes) }
         if (interaction in l.closed || (interaction in l.partnerTurns && (link !== l || !l.partnerCanAnswer(interaction)))) {
             waiting.cancel()
             say("The glasses closed this turn before the answer was ready (${modelMs / 1000} s); not sending it")
@@ -1691,6 +1721,42 @@ class Assistant(
             waiting.cancel()
             setPhase(l, AssistantPhase.LISTENING)
         }
+    }
+
+    /**
+     * The wearer gave up what they were asking, saying [words]: the turn ends without the model and without a word, and
+     * nothing of it goes in the diary. In a session the ev60 that ends it ends the session too, which is what they want.
+     */
+    private suspend fun giveUp(l: Link, interaction: String, words: String) {
+        // Else what they say next would be sent as the reply.
+        awaitingReply = null
+        l.voiced = interaction
+        say("The wearer gave up: ending the turn")
+        try {
+            if (interaction in l.partnerTurns) preamble(l, interaction, words, words)
+            speakOnGlasses(l, interaction, words, "", listen = false)
+            l.answered.add(interaction)
+            l.sessionOf[interaction]?.let { l.answered.add(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            l.partnerSession(interaction)?.let(l::end)
+            say("The turn could not be ended: ${e.message}")
+        } finally {
+            setPhase(l, AssistantPhase.LISTENING)
+        }
+    }
+
+    /**
+     * The glasses' OCR in ev65, waited for from the question's arrival at [started]; null when none came. Without the
+     * photo, [seen] false, it is all there is to answer from.
+     */
+    private suspend fun ocrAfter(l: Link, interaction: String, visual: Visual, started: Long, seen: Boolean): String? {
+        val coming = l.ocrOf(interaction)
+        val wait = if (seen && visual.requiresOcr == false) OCR_SOON_MS else OCR_WAIT_MS
+        val text = if (coming.isCompleted) coming.await() else withTimeoutOrNull(wait - (currentTimeMillis() - started)) { coming.await() }
+        if (text == null) say("The glasses sent no text read in the photo (requiresOcr ${visual.requiresOcr ?: "absent"})")
+        return text
     }
 
     /**
@@ -2118,12 +2184,17 @@ class Assistant(
         val answerLocale = if (heardAudio && voice != null) voice.languageOf(text, spoken(l)) else spoken(l)
         val sameLanguage = answerLocale.language == l.glassesLocale.language
         val ownVoice = c.tts == TtsPath.GLASSES && !l.foreign && c.speechLanguage.isEmpty() && sameLanguage
-        // Without a voice of the phone's, the glasses' own says every answer.
-        if (voice == null || (text.isEmpty() && partner) || (!l.sessionTurn && (written || ownVoice))) {
+        // Without a voice of the phone's, the glasses' own says every answer. In Live AI its ev60 would end the session.
+        if (voice == null || (text.isEmpty() && partner) || (!live && !l.sessionTurn && (written || ownVoice))) {
             speakOnGlasses(l, interaction, transcript, text, listen)
             return 0
         }
         val packets = synthesise(voice, text, answerLocale)
+        if (interaction in l.cut) {
+            say("The glasses closed this turn before the answer could play; not sending it")
+            update(l.typedOf[interaction] ?: interaction) { it.copy(problem = ANSWER_TOO_LATE) }
+            return 0
+        }
         // A session turn ends on the VARM; there, and in Live AI, ev60 would end the whole session. A typed one ends on its card.
         val card = if (written && display() && text.isNotEmpty()) answerCard(text) else null
         stream(
@@ -2195,7 +2266,7 @@ class Assistant(
         }
         l.mux.send(m0, answerAlive(monoNanos() / 1_000_000), messageType = MT_NET_EVENT)
         pressTime.answered(ANSWERED_HOLD_MS)
-        say(if (text.isEmpty()) "Ended the turn without a word: every tool did what was asked" else "Answered in the glasses' voice${voiceId?.let { " ($it)" }.orEmpty()}: \"$text\"")
+        say(if (text.isEmpty()) "Ended the turn without a word" else "Answered in the glasses' voice${voiceId?.let { " ($it)" }.orEmpty()}: \"$text\"")
     }
 
     /** Stream phone speech; partner turns with simplified forwarding send the VARM before audio. */
@@ -2205,53 +2276,25 @@ class Assistant(
     ) = l.playing.withLock {
         val mux = l.mux
         val m0 = checkNotNull(l.m0)
-        val s0 = checkNotNull(l.s0)
         check(interaction !in l.partnerTurns || (link === l && l.partnerCanAnswer(interaction))) { "The glasses closed this 3p turn before playback" }
         if (interaction !in l.partnerTurns) preamble(l, interaction, transcript, text)
         val answer = netEvent(EV_VOICE_ACTION_RESPONSE, varm(interaction, transcript, text, card = card != null))
         val answerBeforeAudio = l.simplified && interaction in l.partnerTurns
         if (answerBeforeAudio) sendNetEvent(l, m0, answer)
         val mono = monoNanos() / 1_000_000
-        val e388 = ThriftWriter().i64(1, currentTimeMillis()).i64(2, mono).str(3, interaction).done()
-        mux.send(m0, netEvent(EV_TTS_START_INFO, e388), messageType = MT_NET_EVENT)
-        delay(20)
-
-        // Field 1 is the stream the glasses allocated. Without it they drop the stream silently.
-        val streamInteraction = if (interaction in l.partnerTurns) l.sessionOf.getValue(interaction) else interaction
-        val streamId = l.streamIds[interaction] ?: l.streamIds[streamInteraction] ?: l.latestStream
-        val header = (if (streamId.isNotEmpty()) Wire.fieldString(1, streamId) else ByteArray(0)) +
-            Wire.fieldString(2, interaction) + Wire.fieldVarint(4, 1) + Wire.fieldVarint(7, 1) + Wire.fieldVarint(19, 1)
-        if (streamId.isEmpty()) say("No stream id from the glasses for this answer; it may not play")
-        mux.send(s0, header, messageType = MT_STREAM_HEADER)
-
-        setPhase(l, AssistantPhase.SPEAKING)
-        val start = monoNanos()
-        var dueUs = 0L
-        for ((i, chunk) in packets.chunked(2).withIndex()) {
+        play(l, interaction, packets, mono, goes = {
             check(interaction !in l.partnerTurns || (link === l && l.partnerCanAnswer(interaction))) { "The glasses closed this 3p turn during playback" }
-            if (l.voiced != interaction) break
-            val frame = chunk.fold(ByteArray(0)) { acc, p ->
-                acc + le32(p.data.size) + p.data
-            }
-            if (i == 0) {
-                mux.send(s0, frame, messageType = MT_STREAM_AUDIO)
-                if (l.simplified && !answerBeforeAudio) sendNetEvent(l, m0, answer)
-            } else {
-                // A bare header: tagged with type 0, only the first 40 ms would ever play.
-                mux.send(s0, frame)
-            }
-            dueUs += chunk.sumOf { it.durationUs }
-            val wait = dueUs / 1000 - (monoNanos() - start) / 1_000_000
-            if (wait > 0) delay(wait)
+            l.voiced == interaction && interaction !in l.cut
+        }) {
+            if (l.simplified && !answerBeforeAudio) sendNetEvent(l, m0, answer)
         }
-        mux.send(s0, ByteArray(0), messageType = MT_STREAM_END)
         if (l.voiced != interaction) return@withLock say("A new question stopped this answer: \"$text\"")
+        if (interaction in l.cut) return@withLock say("The glasses closed this turn; the answer stopped with it: \"$text\"")
         if (!l.simplified) sendNetEvent(l, m0, answer)
         // Without it the glasses stay in their answering state with the mic on, and never offer a follow-up.
         if (complete) sendNetEvent(l, m0, voiceComplete(interaction, text, listen, card, streamed = true))
 
-        val e389 = ThriftWriter().i64(1, currentTimeMillis()).i64(2, mono).i64(3, 7000).str(4, interaction).done()
-        for (event in listOf(netEvent(EV_TTS_END_INFO, e389), answerAlive(mono))) {
+        for (event in listOf(ttsEnd(interaction, mono), answerAlive(mono))) {
             mux.send(m0, event, messageType = MT_NET_EVENT)
             delay(20)
         }
@@ -2260,14 +2303,105 @@ class Assistant(
     }
 
     /**
+     * ev388, then [packets] on s0 as the voice of [id], in real time for as long as it [goes]; [started] once the first
+     * piece is out. The milliseconds sent.
+     */
+    private suspend fun play(
+        l: Link, id: String, packets: List<OpusPacket>, mono: Long, goes: () -> Boolean, started: suspend () -> Unit = {},
+    ): Long {
+        val m0 = checkNotNull(l.m0)
+        val s0 = checkNotNull(l.s0)
+        val e388 = ThriftWriter().i64(1, currentTimeMillis()).i64(2, mono).str(3, id).done()
+        l.mux.send(m0, netEvent(EV_TTS_START_INFO, e388), messageType = MT_NET_EVENT)
+        delay(20)
+
+        // Field 1 is the stream the glasses allocated. Without it they drop the stream silently.
+        val streamInteraction = if (id in l.partnerTurns) l.sessionOf.getValue(id) else id
+        val streamId = l.streamIds[id] ?: l.streamIds[streamInteraction] ?: l.latestStream
+        val header = (if (streamId.isNotEmpty()) Wire.fieldString(1, streamId) else ByteArray(0)) +
+            Wire.fieldString(2, id) + Wire.fieldVarint(4, 1) + Wire.fieldVarint(7, 1) + Wire.fieldVarint(19, 1)
+        if (streamId.isEmpty()) say("No stream id from the glasses for this audio; it may not play")
+        l.mux.send(s0, header, messageType = MT_STREAM_HEADER)
+
+        setPhase(l, AssistantPhase.SPEAKING)
+        val start = monoNanos()
+        var dueUs = 0L
+        for ((i, chunk) in packets.chunked(2).withIndex()) {
+            if (!goes()) break
+            val frame = chunk.fold(ByteArray(0)) { acc, p ->
+                acc + le32(p.data.size) + p.data
+            }
+            if (i == 0) {
+                l.mux.send(s0, frame, messageType = MT_STREAM_AUDIO)
+                started()
+            } else {
+                // A bare header: tagged with type 0, only the first 40 ms would ever play.
+                l.mux.send(s0, frame)
+            }
+            dueUs += chunk.sumOf { it.durationUs }
+            val wait = dueUs / 1000 - (monoNanos() - start) / 1_000_000
+            if (wait > 0) delay(wait)
+        }
+        l.mux.send(s0, ByteArray(0), messageType = MT_STREAM_END)
+        return dueUs / 1000
+    }
+
+    /** ev389 TtsEndInfo, for audio that began at [mono]. */
+    private fun ttsEnd(id: String, mono: Long) =
+        netEvent(EV_TTS_END_INFO, ThriftWriter().i64(1, currentTimeMillis()).i64(2, mono).i64(3, 7000).str(4, id).done())
+
+    /**
+     * ev15 TtsRequest {1 text, 2 id, 8 source}: a line the glasses leave to the server's voice, such as a notification
+     * with Muse on. Left without one for about 20 s they say it themselves, so a line that cannot go soon is theirs.
+     */
+    private suspend fun speakLine(l: Link, body: ByteArray) {
+        val f = runCatching { Thrift.loads(body) }.getOrNull() ?: return say("An unreadable TtsRequest, ${body.size} bytes")
+        // Names and messages come in braces.
+        val text = f[1].asText().filter { it != '{' && it != '}' }.trim()
+        val id = f[2].asText()
+        // The log never holds the words: they are someone's message.
+        val line = "a line of ${text.length} characters (${f[8].asText().take(40).ifEmpty { "no source" }})"
+        if (text.isEmpty() || id.isEmpty() || l.s0 == null) return say("The glasses asked for $line; left to them")
+        if (id in l.claimed) return say("The glasses asked for $line in a turn Visor answers; left to them")
+        if (!l.lines.add(id)) return say("The glasses asked again for $line")
+        val voice = voice ?: return say("The phone has no voice for $line; left to the glasses")
+        val voiced = l.voiced
+        val busy = { liveAi.active || (l.voiced != id && _phase.value.let { it == AssistantPhase.THINKING || it == AssistantPhase.SPEAKING }) }
+        if (busy()) return say("The glasses asked for $line during a turn; left to them")
+        val asked = monoNanos()
+        // The phone's own voice: a notification goes to no speech service.
+        val packets = try {
+            withTimeoutOrNull(LINE_VOICE_MS) { voice.speak(text, voice.languageOf(text, spoken(l))) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return say("Could not voice $line, left to the glasses: ${e.message}")
+        }
+        if (packets == null) return say("No voice for $line in ${LINE_VOICE_MS / 1000} s; left to the glasses")
+        val goes = { link === l && l.voiced == voiced && id !in l.closed && id !in l.claimed }
+        if (!goes() || busy() || !l.playing.tryLock()) return say("A turn came, or the glasses ended theirs, before $line; left to them")
+        try {
+            val began = (monoNanos() - asked) / 1_000_000
+            val mono = monoNanos() / 1_000_000
+            val ms = play(l, id, packets, mono, goes)
+            l.mux.send(checkNotNull(l.m0), ttsEnd(id, mono), messageType = MT_NET_EVENT)
+            say("Voiced $line for the glasses: $ms ms of ${packets.sumOf { it.durationUs } / 1000}, begun $began ms after they asked")
+        } finally {
+            l.playing.unlock()
+            // A turn that came meanwhile has a phase of its own.
+            if (l.voiced == voiced) setPhase(l, AssistantPhase.LISTENING)
+        }
+    }
+
+    /**
      * ev60. An answer that asks something has the glasses listen for the reply, without the wake word; any other answer
-     * offers a follow-up, as the VARM's own shouldSmartFollowUp does.
+     * offers a follow-up, as the VARM's own shouldSmartFollowUp does, unless the wearer turned those off.
      */
     private fun voiceComplete(interaction: String, text: String, listen: Boolean, card: String?, streamed: Boolean = false) = netEvent(
         EV_MWA_VOICE_INTERACTION_COMPLETE,
         interactionComplete(
-            interaction, text, expectsAnswer = listen && ASKS.containsMatchIn(text), followUp = listen && text.isNotEmpty(), card = card,
-            streamed = streamed,
+            interaction, text, expectsAnswer = listen && ASKS.containsMatchIn(text), followUp = listen && text.isNotEmpty() && followUps(),
+            card = card, streamed = streamed,
         ),
     )
 
@@ -2282,6 +2416,8 @@ class Assistant(
         val ms = parts.last().toLongOrNull() ?: return
         val pcm = parts[parts.size - 2].toLongOrNull() ?: return
         val interaction = parts.subList(1, parts.size - 2).joinToString("_")
+        // For a line, this says whether the glasses took the phone's voice for it.
+        if (link?.let { interaction in it.lines && interaction !in it.claimed } == true) return say("The glasses played ${pcm / PCM_BYTES_PER_MS} ms of $ms ms of the line")
         update(link?.typedOf?.get(interaction) ?: interaction) { it.copy(playedMs = pcm / PCM_BYTES_PER_MS) }
         if (pcm < (ms - PLAYED_SLACK_MS) * PCM_BYTES_PER_MS) say("The glasses played only ${pcm / PCM_BYTES_PER_MS} ms of $ms ms")
     }
@@ -2505,6 +2641,7 @@ class Assistant(
         // The longest direct audio question while the glasses keep the microphone open.
         const val MIC_OPEN_CAP_MS = 12_000L
         const val QUIET_POLL_MS = 250L
+        const val PLAIN_USE_CASE = 0L
         const val SESSION_USE_CASE = 7L
         const val LIVE_AI_USE_CASE = 3L
         const val REMOTE_SUCCESS = 12L
@@ -2517,6 +2654,7 @@ class Assistant(
         // svc15's statuses for a channel its restarted assistant closed.
         val CHANNEL_GONE = setOf(0xc002, 0xc010)
         const val QUESTION_GRACE_MS = 3_000L
+        const val SETTLE_MS = 1_000L
         // After an answer's ev392, for the glasses to take it in.
         const val ANSWERED_HOLD_MS = 3_000L
         // An ev57 that came mid-press: the wait for newer words after the microphone's end, and with it still open.
@@ -2557,12 +2695,16 @@ class Assistant(
         // Some pairs send the question's photo on "Sharing" just before it; a low-res one is about 13 KB.
         const val EARLY_IMAGE_MS = 10_000L
         const val EARLY_MAX_BYTES = 2_000_000L
-        // The glasses' OCR (ev65) follows the question within about 1.2 s.
-        const val OCR_WAIT_MS = 2_500L
+        // The glasses' OCR (ev65) follows the question within about 1.2 s, mostly within half a second. Not every
+        // photo gets one; whether requiresOcr false means none comes is not known, so that still waits a little.
+        const val OCR_WAIT_MS = 1_500L
+        const val OCR_SOON_MS = 500L
         const val MAX_OCR = 4_000
 
         // How long a reply asked for waits for its words.
         const val REPLY_WAIT_MS = 30_000L
+        // The phone's voice for a line the glasses asked for; past it, theirs is near.
+        const val LINE_VOICE_MS = 8_000L
         const val PHONE_BUDGET_MS = 60_000L
         // After a conversation closes, a moment before its day's lines are written.
         const val LINES_GRACE_MS = 2_000L
@@ -2595,7 +2737,7 @@ private fun parseLocale(payload: ByteArray): Locale {
 private fun isUuid(s: String) = s.length == 36 && s.count { it == '-' } == 4
 
 /** Letters and digits only, lower case: typed text and the glasses' words for it compare equal. */
-private fun plain(s: String) = s.filter(Char::isLetterOrDigit).lowercase()
+internal fun plain(s: String) = s.filter(Char::isLetterOrDigit).lowercase()
 
 private fun hex(b: ByteArray): String = b.toHexString(0, minOf(24, b.size))
 

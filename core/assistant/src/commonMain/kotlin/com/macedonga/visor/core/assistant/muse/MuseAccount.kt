@@ -280,6 +280,11 @@ class MuseAccount(
         }
     }
 
+    /** The chat that gave [answer] is not gone on with: the next question about it gets one of its own. */
+    internal suspend fun leave(answer: String) {
+        asking.withLock { chats.remove(answer.trim()) }
+    }
+
     /** One text written by Muse outside any conversation, in a chat kept for that. */
     internal suspend fun write(system: String, text: String): String = asking.withLock {
         val id = prefs.getString(NOTES_CHAT, null)

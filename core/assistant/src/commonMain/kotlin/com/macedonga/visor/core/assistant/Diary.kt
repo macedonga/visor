@@ -42,6 +42,8 @@ data class TurnRecord(
     val remembered: List<String> = emptyList(),
     // What it did with the person's tools.
     val actions: List<ToolAction> = emptyList(),
+    // The wearer closed the conversation with it: the next question starts another.
+    val closes: Boolean = false,
 )
 
 /** A day's lines, written by the model from that day's exchanges, and when. */
@@ -140,11 +142,16 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
      */
     fun conversationAt(at: Long, windowMs: Long): String = openConversation(at, windowMs) ?: Uuid.random().toString()
 
-    /** The last conversation, while [at] is within [windowMs] of its last question; null otherwise. */
+    /** The last conversation, while [at] is within [windowMs] of its last question and that did not close it; null otherwise. */
     fun openConversation(at: Long, windowMs: Long): String? {
         val last = _turns.value.lastOrNull { it.source != TurnSource.LIVE_AI && it.conversation.isNotEmpty() } ?: return null
-        return last.conversation.takeIf { at - last.at in 0..windowMs }
+        return last.conversation.takeIf { !last.closes && at - last.at in 0..windowMs }
     }
+
+    /** The conversations with an answer other than [except], the last one spoken in first; Live AI's sessions are not among them. */
+    fun conversations(except: String): List<List<TurnRecord>> = _turns.value
+        .filter { it.source != TurnSource.LIVE_AI && it.conversation.isNotEmpty() && it.conversation != except && it.answer.isNotBlank() && it.problem.isEmpty() }
+        .groupBy { it.conversation }.values.sortedByDescending { it.last().at }
 
     /** The answered turns of [conversation] before [before] (all of them if null), oldest first. */
     fun past(conversation: String, before: String? = null): List<TurnRecord> {
@@ -297,6 +304,7 @@ private fun TurnRecord.toJson(): JSONObject = JSONObject()
     .put("actions", JSONArray(actions.map {
         JSONObject().put("server", it.server).put("what", it.what).put("ok", it.ok).put("kind", it.kind).put("subject", it.subject)
     }))
+    .put("closes", closes)
 
 private fun turnFrom(o: JSONObject): TurnRecord? = runCatching {
     TurnRecord(
@@ -312,5 +320,6 @@ private fun turnFrom(o: JSONObject): TurnRecord? = runCatching {
                 ToolAction(it.optString("server"), it.optString("what"), it.optBoolean("ok", true), it.optString("kind"), it.optString("subject"))
             }
         }.orEmpty(),
+        closes = o.optBoolean("closes"),
     )
 }.getOrNull()

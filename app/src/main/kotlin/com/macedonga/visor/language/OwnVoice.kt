@@ -6,7 +6,10 @@ import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.media.GlassesConfig
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.GlassesSettings
+import com.macedonga.visor.core.settings.asBool
 import com.macedonga.visor.log.EventLog
+import com.macedonga.visor.settings.LIVE_AI_WITH_MUSE
+import com.macedonga.visor.settings.MUSE_KEY
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -25,8 +28,11 @@ const val PROCESSING_TIMEOUT = "assistant_on_sn.default_processing_timeout_s"
 
 private const val CAPTION_VOICE = "live_caption_voice_id"
 
+private class Wanted(val enabled: Boolean, val ownVoice: Boolean, val wait: Long, val muse: Boolean)
+
 /**
- * Keeps the answer timeout chosen in the app and, for answers in the glasses' own voice, Meta's session flag off.
+ * Keeps the answer timeout chosen in the app, Live AI allowed while Muse is on, as custom wake phrases have it, and, for
+ * answers in the glasses' own voice, Meta's session flag off.
  */
 fun keepAssistantConfig(
     scope: CoroutineScope,
@@ -42,29 +48,32 @@ fun keepAssistantConfig(
             store.config.map { Triple(it.enabled, it.tts == TtsPath.GLASSES, it.answerWaitSeconds.toLong()) }.distinctUntilChanged(),
             // A phone language has no glasses voice to keep. Settings come in on connect, well inside the settle below.
             settings.state.map { isPhoneVoice(settings.value(VOICE_KEY)) }.distinctUntilChanged(),
-        ) { ready, wanted, partner ->
-            Triple(wanted.first, wanted.second && !partner, wanted.third).takeIf { ready }
+            settings.state.map { asBool(settings.value(MUSE_KEY)) }.distinctUntilChanged(),
+        ) { ready, (enabled, own, wait), partner, muse ->
+            Wanted(enabled, own && !partner, wait, enabled && muse).takeIf { ready }
         }.collectLatest { now ->
-            val (enabled, own, wait) = now ?: return@collectLatest
-            if (!(enabled || own)) return@collectLatest
+            now ?: return@collectLatest
+            if (!(now.enabled || now.ownVoice)) return@collectLatest
             // Let the link settle first.
             delay(SETTLE_MS)
             if (!config.readOnce(READ_MS) { log.add("Assistant: reading the glasses' configuration once") }) return@collectLatest
             val state = config.state.first { it.busy == null }
             val changes = buildMap<String, Any> {
-                if (enabled && PROCESSING_TIMEOUT in state.params && (state.values[PROCESSING_TIMEOUT] as? Number)?.toLong() != wait) put(PROCESSING_TIMEOUT, wait)
-                if (own && SESSION_PATH_FLAG in state.params && state.values[SESSION_PATH_FLAG] == true) put(SESSION_PATH_FLAG, false)
+                if (now.enabled && PROCESSING_TIMEOUT in state.params && (state.values[PROCESSING_TIMEOUT] as? Number)?.toLong() != now.wait) put(PROCESSING_TIMEOUT, now.wait)
+                if (now.muse && LIVE_AI_WITH_MUSE in state.params && state.values[LIVE_AI_WITH_MUSE] != true) put(LIVE_AI_WITH_MUSE, true)
+                if (now.ownVoice && SESSION_PATH_FLAG in state.params && state.values[SESSION_PATH_FLAG] == true) put(SESSION_PATH_FLAG, false)
             }
             if (changes.isEmpty()) return@collectLatest
-            if (PROCESSING_TIMEOUT in changes) log.add("Assistant: letting the glasses wait $wait s for an answer, not ${state.values[PROCESSING_TIMEOUT]}")
+            if (PROCESSING_TIMEOUT in changes) log.add("Assistant: letting the glasses wait ${now.wait} s for an answer, not ${state.values[PROCESSING_TIMEOUT]}")
+            if (LIVE_AI_WITH_MUSE in changes) log.add("Assistant: keeping Live AI allowed while Muse is on")
             if (SESSION_PATH_FLAG in changes) log.add("Own voice: turning Meta's session path off, so the glasses speak answers in every language")
             config.apply(changes)
             val written = withTimeoutOrNull(WRITE_MS) {
                 config.state.first { s -> s.busy == null && changes.all { (key, value) -> s.values[key] == value } }
             }
             if (written == null) return@collectLatest log.add("Assistant: the glasses did not take the change: ${config.state.value.note?.why.orEmpty()}")
-            if (SESSION_PATH_FLAG !in changes) return@collectLatest
-            log.add(if (restartGlassesAssistant(settings)) "Own voice: restarting the glasses' assistant to apply it" else "Own voice: restart the glasses to apply it")
+            if (SESSION_PATH_FLAG !in changes && LIVE_AI_WITH_MUSE !in changes) return@collectLatest
+            log.add(if (restartGlassesAssistant(settings)) "Assistant: restarting the glasses' assistant to apply it" else "Assistant: restart the glasses to apply it")
         }
     }
 }
