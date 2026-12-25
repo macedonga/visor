@@ -304,7 +304,7 @@ internal class IosComputers(
             "device" to "Apple ${machineModel()}",
             "computers" to "${store.peers.value.size} linked, ${connected.value.size} connected",
         ),
-        lines = Computers.reported(log.lines.value),
+        lines = Computers.reported(log),
     )
 
     private companion object {

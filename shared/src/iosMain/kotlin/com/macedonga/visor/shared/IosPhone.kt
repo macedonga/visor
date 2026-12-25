@@ -26,7 +26,7 @@ import com.macedonga.visor.settings.WifiNetworks
 import com.macedonga.visor.settings.asList
 import com.macedonga.visor.core.connection.GlassesWifi
 import com.macedonga.visor.connection.RequestBook
-import com.macedonga.visor.log.MemoryLog
+import com.macedonga.visor.log.FoldedLog
 import com.macedonga.visor.log.feed
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -153,7 +153,7 @@ class IosPhone(appVersion: String) : Phone {
     // The glasses' timers and alarms, kept here as Android keeps them.
     private val timers = Timers(File(appFiles() + "/timers.json"))
     private val hearing: Hearing by lazy { Hearing(connection) }
-    override val log = MemoryLog()
+    override val log = FoldedLog(DiskLog(appFiles() + "/events.log")).apply { add("Visor $appVersion started") }
     override val requests = RequestBook()
     private val linkAsk = LinkAsk(log::add)
     private val start = IphoneStart(log::add)

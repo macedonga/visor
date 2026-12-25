@@ -4,45 +4,25 @@ import com.macedonga.visor.connection.words
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesState
 import com.macedonga.visor.core.session.LinkState
-import com.macedonga.visor.ui.nowMillis
-import com.macedonga.visor.ui.timeOfDay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
-/** What happened, in order: each line is `HH:mm:ss.SSS`, two spaces, and what happened. */
+/** What happened, in order: each line is `HH:mm:ss.SSS`, two spaces, and what happened. A day starts with a line of its date. */
 interface LogBook {
     val lines: StateFlow<List<String>>
     fun add(text: String)
     fun clear()
     fun text(): String
+
+    /** The days and the lines that begin with one of [topics]. */
+    fun about(topics: List<String>): List<String>
 }
 
-/** A log kept in memory, for as long as the app lives. */
-class MemoryLog : LogBook {
-    private val _lines = MutableStateFlow<List<String>>(emptyList())
-    override val lines: StateFlow<List<String>> = _lines.asStateFlow()
-
-    override fun add(text: String) {
-        val line = timeOfDay(nowMillis()) + "  " + text
-        _lines.update { (it + line).takeLast(LIMIT) }
-    }
-
-    override fun clear() {
-        _lines.value = emptyList()
-    }
-
-    override fun text(): String = _lines.value.joinToString("\n")
-
-    private companion object {
-        const val LIMIT = 1000
-    }
-}
+/** Whether what a line says is a failure. */
+fun isTrouble(text: String) = text.startsWith("Warning") || text.contains("failed", ignoreCase = true) || text.contains("crashed")
 
 /** What changed in the link from [before] to [now], as the log says it. [handshake] is asked when the link turns ready. */
 fun linkNotes(before: GlassesState, now: GlassesState, handshake: () -> String?): List<String> = buildList {

@@ -2,6 +2,7 @@ package com.macedonga.visor.computers
 
 import com.macedonga.visor.core.link.Peer
 import com.macedonga.visor.kit.protocol.Scope
+import com.macedonga.visor.log.LogBook
 
 /** Visor on a computer, as either phone's door for it sees it. */
 object Computers {
@@ -35,13 +36,11 @@ object Computers {
      * For a computer's diagnostics file: the event log's lines about the glasses' link, their media and settings, and
      * the door. A line about anything else stays on the phone: what the assistant heard, a call, a message.
      */
-    fun reported(lines: List<String>): List<String> = lines.filter { line -> REPORTED.any { line.startsWith(it, STAMP) } }.takeLast(REPORT_LINES)
+    fun reported(log: LogBook): List<String> = log.about(REPORTED).takeLast(REPORT_LINES)
 
-    // A line of the event log opens with its time, "12:34:56.789  ", and then says what it is about.
-    private const val STAMP = 14
     private const val REPORT_LINES = 1000
-    private val REPORTED = listOf(
-        "Computers: ", "Kit: ", "Glasses: ", "Glasses build: ", "No glasses", "Link: ", "Link handshake: ", "Reason: ", "Connect failed: ",
+    internal val REPORTED = listOf(
+        "Visor ", "Computers: ", "Kit: ", "Glasses: ", "Glasses build: ", "No glasses", "Link: ", "Link handshake: ", "Reason: ", "Connect failed: ",
         "Verdict: ", "Device status", "Hinge: ", "Charging: ", "Power: ", "Warning: ", "LE: ", "Wi-Fi link: ", "Media: ", "Albums: ",
         "Pictures: ", "Fetch: ", "Settings: ", "Live: ", "Capture: ", "Camera: ",
     )
