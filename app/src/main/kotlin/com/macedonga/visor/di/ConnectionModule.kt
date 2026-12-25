@@ -34,6 +34,7 @@ import com.macedonga.visor.core.assistant.ChatGptPlan
 import com.macedonga.visor.core.assistant.Diary
 import com.macedonga.visor.core.assistant.GlassesPhotos
 import com.macedonga.visor.core.assistant.Hearing
+import com.macedonga.visor.core.assistant.Reminders
 import com.macedonga.visor.core.assistant.SVC_ASSISTANT
 import com.macedonga.visor.core.assistant.SVC_GLASSES_PHOTO
 import com.macedonga.visor.core.assistant.SVC_HEARING
@@ -88,6 +89,7 @@ import com.macedonga.visor.notify.GlassesNotification
 import com.macedonga.visor.notify.NotifyIcons
 import com.macedonga.visor.phone.PhoneActions
 import com.macedonga.visor.phone.PhoneLine
+import com.macedonga.visor.phone.ReminderNotices
 import com.macedonga.visor.outside.KitTools
 import com.macedonga.visor.outside.KitVoices
 import dagger.Module
@@ -228,6 +230,11 @@ object ConnectionModule {
     @Provides
     @Singleton
     fun timers(@ApplicationContext context: Context): Timers = Timers(File(context.filesDir, "timers.json"))
+
+    @Provides
+    @Singleton
+    fun reminders(@ApplicationContext context: Context, bell: ReminderNotices): Reminders =
+        Reminders(context.getSharedPreferences("reminders", Context.MODE_PRIVATE), bell)
 
     @Provides
     @Singleton

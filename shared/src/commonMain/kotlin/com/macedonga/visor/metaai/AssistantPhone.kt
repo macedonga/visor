@@ -55,6 +55,10 @@ interface AssistantPhone {
     @Composable
     fun localNetwork(onGranted: () -> Unit = {}): Access
 
+    /** Alarms that ring on the minute, for the reminders; read again when the page comes back. */
+    @Composable
+    fun exactAlarms(): Access
+
     /** [url] is on the home network, by its name or by what it resolves to. */
     suspend fun reachesLocalNetwork(url: String): Boolean
 

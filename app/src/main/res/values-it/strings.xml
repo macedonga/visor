@@ -352,6 +352,9 @@
     <string name="meta_ai_text">Scrivi a %1$s</string>
     <string name="meta_ai_reply">Rispondi a %1$s</string>
     <string name="meta_ai_find_phone">Fai squillare il telefono</string>
+    <string name="meta_ai_reminder">Promemoria: %1$s</string>
+    <string name="meta_ai_reminder_deleted">Promemoria eliminato: %1$s</string>
+    <string name="meta_ai_event">Nuovo evento: %1$s</string>
     <string name="meta_ai_live_ai">Live AI</string>
     <string name="meta_ai_live_length">Live AI · %1$d min</string>
     <string name="meta_ai_continues">Continua · %1$s</string>
@@ -389,6 +392,17 @@
     <string name="memories_add">Aggiungi qualcosa da ricordare</string>
     <string name="memories_deleted">Dimenticato</string>
     <string name="memories_forget">Dimentica</string>
+    <string name="reminders_title">Promemoria</string>
+    <string name="reminders_daily">Ogni giorno, %1$s</string>
+    <string name="reminders_weekdays">Dal lunedì al venerdì, %1$s</string>
+    <string name="reminders_weekly">Ogni settimana, %1$s %2$s</string>
+    <string name="reminders_rang">Suonato: %1$s</string>
+    <string name="reminders_deleted">Promemoria eliminato</string>
+    <string name="reminders_on_time">Sveglie puntuali</string>
+    <string name="reminders_on_time_why">Senza, un promemoria può suonare con qualche minuto di ritardo.</string>
+    <string name="reminder_title">Promemoria</string>
+    <string name="reminder_missed">Promemoria perso, %1$s</string>
+    <string name="reminder_snooze">Ripeti tra %1$d min</string>
     <!-- Settings -->
     <string name="settings_title">Impostazioni</string>
     <string name="settings_back">Indietro</string>
@@ -400,6 +414,7 @@
     <string name="search_words_notify_apps">app,notification,notifiche,mute</string>
     <string name="search_words_hearing">conversation focus,focus,hearing correction,hearing aid,group conversation,udito,conversazion,apparecchio</string>
     <string name="search_words_memories">memor,remember,ricord</string>
+    <string name="search_words_reminders">promemoria,ricorda,sveglia,remind</string>
     <string name="search_words_mcp">mcp,integra,tool,strument,connector,server</string>
     <string name="search_words_backup">export,esporta,import,restore,ripristina,chiavi,crittografa,passphrase,credenziali</string>
     <string name="search_words_flags">flag,mobileconfig,gate</string>
@@ -715,6 +730,7 @@
     <string name="ai_always_photo">Foto a ogni domanda</string>
     <string name="ai_voice_photos">Foto con la voce</string>
     <string name="ai_web">Cerca sul web</string>
+    <string name="ai_calendar">Calendario per i nuovi eventi</string>
     <string name="ai_quiet_actions">Nessuna risposta se le azioni riescono</string>
     <string name="ai_memory_window">Una conversazione resta aperta</string>
     <string name="ai_minutes">%1$d min</string>
@@ -758,7 +774,7 @@
     <string name="access_listener_channel">Richieste dagli occhiali</string>
     <string name="access_listener_prompt">Consenti l\'accesso alle notifiche</string>
     <string name="access_notify">Notifiche</string>
-    <string name="access_notify_why">Per le importazioni, la visione live e il collegamento.</string>
+    <string name="access_notify_why">Per i promemoria, le importazioni, la visione live e il collegamento.</string>
     <string name="access_mic">Microfono</string>
     <string name="access_mic_why">Per le domande successive e Live AI.</string>
     <string name="access_contacts">Contatti</string>
@@ -772,7 +788,7 @@
     <string name="access_location">Posizione</string>
     <string name="access_location_why">Per annotare dove gli occhiali hanno fatto ogni foto, e perché Meta AI possa rispondere a domande su dove ti trovi.</string>
     <string name="access_calendar">Calendario</string>
-    <string name="access_calendar_why">Così Meta AI può dirti cosa hai in calendario.</string>
+    <string name="access_calendar_why">Così Meta AI può dirti cosa hai in calendario e aggiungere gli eventi che chiedi.</string>
     <string name="access_location_always">Posizione, sempre</string>
     <string name="access_location_always_why">Così il luogo viene annotato anche con Visor chiusa. Scegli “Consenti sempre”.</string>
     <string name="access_location_always_why_iphone">Così il luogo viene annotato anche con Visor chiusa. Scegli “Sempre”.</string>

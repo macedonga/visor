@@ -1,10 +1,12 @@
 package com.macedonga.visor.metaai
 
 import android.Manifest
+import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -118,6 +120,14 @@ class AppAssistantPhone(private val context: Context) : AssistantPhone {
             onPauseOrDispose { }
         }
         return Access(allowed) { if (Build.VERSION.SDK_INT >= 37) ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
+    }
+
+    @Composable
+    override fun exactAlarms(): Access {
+        val allowed by rememberOnResume { context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() }
+        return Access(allowed) {
+            runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null))) }
+        }
     }
 
     override suspend fun reachesLocalNetwork(url: String): Boolean = com.macedonga.visor.settings.reachesLocalNetwork(url)

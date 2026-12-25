@@ -30,6 +30,7 @@ import com.macedonga.visor.core.assistant.Handset
 import com.macedonga.visor.R
 import com.macedonga.visor.core.assistant.HandsetDone
 import com.macedonga.visor.core.assistant.PhoneChat
+import com.macedonga.visor.core.assistant.Reminders
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.notify.NotifyApps
 import com.macedonga.visor.ui.allows
@@ -63,6 +64,8 @@ class PhoneLine @Inject constructor(
     private val confirm: DisplayConfirm,
     private val cards: DisplayCards,
     private val apps: NotifyApps,
+    override val reminders: Reminders,
+    override val datebook: PhoneDatebook,
 ) : Handset {
 
     override suspend fun call(who: String, kind: String, whatsApp: Boolean): HandsetDone = withContext(Dispatchers.IO) {

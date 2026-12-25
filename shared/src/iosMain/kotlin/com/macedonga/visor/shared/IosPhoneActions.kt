@@ -48,6 +48,7 @@ import platform.UserNotifications.UNAuthorizationStatusEphemeral
 import platform.UserNotifications.UNAuthorizationStatusProvisional
 import platform.UserNotifications.UNMutableNotificationContent
 import platform.UserNotifications.UNNotification
+import platform.UserNotifications.UNNotificationDefaultActionIdentifier
 import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
 import platform.UserNotifications.UNNotificationPresentationOptionSound
@@ -239,8 +240,18 @@ internal class Notices : NSObject(), UNUserNotificationCenterDelegateProtocol {
         center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(id, content, null), null)
     }
 
+    /** Takes the answer to a reminder's notice, by its action's name, and ends the call once it is kept. */
+    var onReminder: ((id: String, action: String, text: String, done: () -> Unit) -> Unit)? = null
+
     override fun userNotificationCenter(center: UNUserNotificationCenter, didReceiveNotificationResponse: UNNotificationResponse, withCompletionHandler: () -> Unit) {
-        val info = didReceiveNotificationResponse.notification.request.content.userInfo
+        val content = didReceiveNotificationResponse.notification.request.content
+        val info = content.userInfo
+        val action = didReceiveNotificationResponse.actionIdentifier
+        val reminder = info[REMINDER] as? String
+        if (reminder != null && action != UNNotificationDefaultActionIdentifier) {
+            onReminder?.invoke(reminder, action, content.body, withCompletionHandler) ?: withCompletionHandler()
+            return
+        }
         (info[LINK] as? String)?.let { NSURL.URLWithString(it) }?.let { UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null) }
         (info[PLACE] as? String)?.let { opens.value = it }
         withCompletionHandler()
@@ -254,7 +265,8 @@ internal class Notices : NSObject(), UNUserNotificationCenterDelegateProtocol {
 }
 
 private const val LINK = "link"
-private const val PLACE = "place"
+internal const val PLACE = "place"
+internal const val REMINDER = "reminder"
 
 /** A Spotify track: the uri that opens it, and its name. */
 private class SpotifyTrack(val uri: String, val name: String)

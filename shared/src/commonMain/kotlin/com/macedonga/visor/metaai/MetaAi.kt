@@ -5,19 +5,22 @@ import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.LiveAiPhase
 import com.macedonga.visor.core.assistant.LocalDate
 import com.macedonga.visor.core.assistant.Memory
+import com.macedonga.visor.core.assistant.Reminder
 import com.macedonga.visor.core.assistant.TurnRecord
 import com.macedonga.visor.core.connection.GlassesState
 import kotlinx.coroutines.flow.StateFlow
 
-/** What the Meta AI pages read and do: the diary of questions by day, the memories, and asking from the phone. */
+/** What the Meta AI pages read and do: the diary of questions by day, the memories, the reminders, and asking from the phone. */
 interface MetaAi {
     val turns: StateFlow<List<TurnRecord>>
     val days: StateFlow<List<DiaryDay>>
     val memories: StateFlow<List<Memory>>
+    val reminders: StateFlow<List<Reminder>>
 
     /** What was just deleted, while it can still be brought back. */
     val deleted: StateFlow<List<TurnRecord>>
     val forgotten: StateFlow<Memory?>
+    val droppedReminder: StateFlow<Reminder?>
 
     /** Turns asked again from this page, waiting for their new answer however old they are. */
     val asking: StateFlow<Set<String>>
@@ -39,4 +42,6 @@ interface MetaAi {
     fun remember(text: String)
     fun forget(memory: Memory)
     fun unforget()
+    fun dropReminder(reminder: Reminder)
+    fun restoreReminder()
 }

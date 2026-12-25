@@ -154,5 +154,6 @@ private fun pageHits(product: Int?, shown: (Topic) -> Boolean, placed: (Topic) -
         Triple(stringResource(Res.string.settings_diagnostics), Res.string.search_words_diagnostics, DeviceKey),
         Triple(stringResource(Res.string.settings_event_log), Res.string.search_words_event_log, EventLogKey),
         Triple(stringResource(Res.string.meta_ai_memories), Res.string.search_words_memories, MemoriesKey),
+        Triple(stringResource(Res.string.reminders_title), Res.string.search_words_reminders, MemoriesKey),
         Triple(stringResource(Res.string.mcp_title), Res.string.search_words_mcp, IntegrationsKey),
     ).filter { has(it.third) }

@@ -346,6 +346,9 @@
     <string name="meta_ai_text">给%1$s发短信</string>
     <string name="meta_ai_reply">回复%1$s</string>
     <string name="meta_ai_find_phone">让手机响铃</string>
+    <string name="meta_ai_reminder">提醒：%1$s</string>
+    <string name="meta_ai_reminder_deleted">已删除提醒：%1$s</string>
+    <string name="meta_ai_event">新日程：%1$s</string>
     <string name="meta_ai_live_ai">实时 AI</string>
     <string name="meta_ai_live_length">实时 AI · %1$d 分钟</string>
     <string name="meta_ai_continues">继续 · %1$s</string>
@@ -381,6 +384,17 @@
     <string name="memories_add">添加一条记忆</string>
     <string name="memories_deleted">已遗忘</string>
     <string name="memories_forget">忘记</string>
+    <string name="reminders_title">提醒</string>
+    <string name="reminders_daily">每天 %1$s</string>
+    <string name="reminders_weekdays">周一至周五 %1$s</string>
+    <string name="reminders_weekly">每周 %1$s %2$s</string>
+    <string name="reminders_rang">已提醒：%1$s</string>
+    <string name="reminders_deleted">提醒已删除</string>
+    <string name="reminders_on_time">准点闹钟</string>
+    <string name="reminders_on_time_why">若不允许，提醒可能会晚几分钟。</string>
+    <string name="reminder_title">提醒</string>
+    <string name="reminder_missed">错过的提醒，%1$s</string>
+    <string name="reminder_snooze">%1$d 分钟后再提醒</string>
     <string name="settings_title">设置</string>
     <string name="settings_back">返回</string>
     <string name="settings_search">搜索设置</string>
@@ -391,6 +405,7 @@
     <string name="search_words_notify_apps">应用,通知,静音</string>
     <string name="search_words_hearing">对话专注,专注,听力矫正,助听器,群组对话</string>
     <string name="search_words_memories">记忆,回忆</string>
+    <string name="search_words_reminders">提醒,闹钟</string>
     <string name="search_words_mcp">mcp,集成,工具,连接器,服务器</string>
     <string name="search_words_backup">导出,导入,恢复,密钥,加密,密码,凭据</string>
     <string name="search_words_flags">标记,mobileconfig,开关</string>
@@ -696,6 +711,7 @@
     <string name="ai_always_photo">每次提问都附带照片</string>
     <string name="ai_voice_photos">语音拍照</string>
     <string name="ai_web">搜索网页</string>
+    <string name="ai_calendar">新日程使用的日历</string>
     <string name="ai_quiet_actions">操作成功时保持安静</string>
     <string name="ai_memory_window">保持对话上下文</string>
     <string name="ai_minutes">%1$d 分钟</string>
@@ -735,7 +751,7 @@
     <string name="access_listener_channel">眼镜发起的请求</string>
     <string name="access_listener_prompt">允许读取通知</string>
     <string name="access_notify">通知</string>
-    <string name="access_notify_why">用于导入、实时画面和连接。</string>
+    <string name="access_notify_why">用于提醒、导入、实时画面和连接。</string>
     <string name="access_mic">麦克风</string>
     <string name="access_mic_why">用于追问和 Live AI。</string>
     <string name="access_contacts">通讯录</string>
@@ -749,7 +765,7 @@
     <string name="access_location">位置信息</string>
     <string name="access_location_why">用于记录每张照片的拍摄地点，也让 Meta AI 能回答关于你所在位置的问题。</string>
     <string name="access_calendar">日历</string>
-    <string name="access_calendar_why">让 Meta AI 能告诉你日历上的安排。</string>
+    <string name="access_calendar_why">让 Meta AI 能告诉你日历上的安排，并按你的要求添加日程。</string>
     <string name="access_location_always">始终允许位置信息</string>
     <string name="access_location_always_why">这样即使关闭 Visor 也会记录地点。请选择“始终允许”。</string>
     <string name="access_location_always_why_iphone">这样即使关闭 Visor 也会记录地点。请选择“始终”。</string>

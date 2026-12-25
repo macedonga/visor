@@ -43,6 +43,12 @@ interface Handset {
     /** The weather now and for [days] days from today, in [place], or where the phone is when [place] is empty. */
     suspend fun weather(place: String, days: Int): HandsetDone
 
+    /** The wearer's reminders; null on a phone that keeps none. */
+    val reminders: Reminders? get() = null
+
+    /** Where new events go; null on a phone without calendars. */
+    val datebook: Datebook? get() = null
+
     /** Whether this phone does [tool], one of [HandsetTools]' names: all of them unless it says. */
     fun offers(tool: String): Boolean = true
 }
@@ -59,12 +65,14 @@ enum class PhoneData(val words: String, vararg val tools: String) {
     CONTACTS("contacts"),
     CALLS("call history", "recent_calls"),
     MESSAGES("messages and notifications", "messages", "reply_message", "notifications"),
-    CALENDAR("calendar", "calendar"),
+    CALENDAR("calendar", "calendar", "add_event"),
     LOCATION("location", "location"),
 }
 
 /** [Handset] and the phone's notifications ([messaging]) as tools for the model, without what the wearer has [withheld]. */
 internal class HandsetTools(private val handset: Handset, private val withheld: () -> Set<PhoneData>, private val messaging: () -> Messaging?) {
+
+    private val plans = PlanTools(handset.reminders, handset.datebook)
 
     private val own: List<Triple<String, String, JSONObject>> = listOf(
         Triple(
@@ -154,10 +162,12 @@ internal class HandsetTools(private val handset: Handset, private val withheld: 
         ),
     ).filter { handset.offers(it.first) }
 
-    val tools: List<Triple<String, String, JSONObject>> get() = withheld().let { off -> own.filter { (name) -> off.none { name in it.tools } } }
+    private val all = own + plans.tools
+
+    val tools: List<Triple<String, String, JSONObject>> get() = withheld().let { off -> all.filter { (name) -> off.none { name in it.tools } } }
 
     val prompt: String get() {
-        val off = withheld().filter { data -> data.tools.isEmpty() || own.any { it.first in data.tools } }
+        val off = withheld().filter { data -> data.tools.isEmpty() || all.any { it.first in data.tools } }
         return " On the phone you can also " + tools.joinToString(", ") { CLAUSES.getValue(it.first) } + "." +
             (if (off.isEmpty()) "" else " The wearer keeps their ${off.joinToString(" and ") { it.words }} from you, in Visor, Settings > " +
                 "Phone access. Say so when they ask for something that needs it, and never guess it.") +
@@ -226,7 +236,7 @@ internal class HandsetTools(private val handset: Handset, private val withheld: 
                 else -> reply(to, input.optString("app").trim(), message)
             }
         }
-        else -> null
+        else -> plans.run(name, input)
     }
 
     private fun withNames() = PhoneData.CONTACTS !in withheld()
@@ -308,15 +318,19 @@ internal class HandsetTools(private val handset: Handset, private val withheld: 
         return ToolResult(done.text, done.failed) to ToolAction("", "$what · $whom", !done.failed, kind = kind, subject = whom)
     }
 
-    private companion object {
-        const val MINUTE_MS = 60_000L
-        const val MAX_NOTICES = 20
-        const val MAX_NOTICE = 400
+    companion object {
+        private const val MINUTE_MS = 60_000L
+        private const val MAX_NOTICES = 20
+        private const val MAX_NOTICE = 400
 
         // What each tool does, in the prompt's words.
         val CLAUSES = mapOf(
             "call" to "call a contact or a number with call, at once when the wearer asks",
             "send_text" to "send a text message with send_text",
+            "set_reminder" to "set or change a reminder with set_reminder",
+            "reminders" to "read the wearer's reminders with reminders",
+            "delete_reminder" to "delete one with delete_reminder",
+            "add_event" to "put an event on the wearer's calendar with add_event",
             "messages" to "read the chats in the phone's notifications and the texts already seen with messages",
             "notifications" to "read any other app's notifications with notifications",
             "reply_message" to "answer a chat with reply_message",

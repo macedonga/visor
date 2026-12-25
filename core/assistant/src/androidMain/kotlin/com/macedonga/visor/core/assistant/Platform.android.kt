@@ -45,6 +45,9 @@ actual fun dayOf(epochMillis: Long): LocalDate = Instant.ofEpochMilli(epochMilli
 
 actual fun parseDay(text: String): LocalDate = java.time.LocalDate.parse(text)
 
+internal actual fun epochAt(day: LocalDate, minute: Int, zone: String): Long =
+    day.atTime(minute / 60, minute % 60).atZone(if (zone.isEmpty()) ZoneId.systemDefault() else ZoneId.of(zone)).toInstant().toEpochMilli()
+
 internal actual fun formatTime(epochMillis: Long, pattern: String): String =
     Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern(pattern, java.util.Locale.ENGLISH))
 

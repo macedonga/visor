@@ -9,9 +9,12 @@ import com.macedonga.visor.core.assistant.LiveAiPhase
 import com.macedonga.visor.core.assistant.LocalDate
 import com.macedonga.visor.core.assistant.Memory
 import com.macedonga.visor.core.assistant.Prefs
+import com.macedonga.visor.core.assistant.Reminder
+import com.macedonga.visor.core.assistant.Repeat
 import com.macedonga.visor.core.assistant.TurnRecord
 import com.macedonga.visor.core.assistant.TurnSource
 import com.macedonga.visor.core.assistant.date
+import com.macedonga.visor.core.assistant.dayOf
 import com.macedonga.visor.core.assistant.service
 import com.macedonga.visor.core.assistant.mcp.AuthKind
 import com.macedonga.visor.core.assistant.mcp.McpHub
@@ -48,7 +51,7 @@ internal fun fakeAssistant(glasses: StateFlow<GlassesState>): PhoneAssistant = F
 internal expect fun memoryPrefs(): Prefs
 
 /**
- * A made-up assistant with a few days of questions, three memories and two servers, over [prefs] that keep nothing. Its
+ * A made-up assistant with a few days of questions, three memories, two reminders and two servers, over [prefs] that keep nothing. Its
  * model is set up with a key that is not one, and a question gets a made-up answer.
  */
 internal class FakeAssistant(glasses: StateFlow<GlassesState>, prefs: (String) -> Prefs) : PhoneAssistant {
@@ -109,6 +112,13 @@ private class FakeMetaAi(override val glasses: StateFlow<GlassesState>, store: A
             Memory("m3", "Allergic to peanuts.", ago(3 * 24 * 60)),
         ),
     )
+    override val reminders = MutableStateFlow(
+        listOf(
+            Reminder("r1", "Call the vet", at = now + 3 * 60 * 60_000),
+            Reminder("r2", "Water the plants", Repeat.WEEKLY, dayOf(now), 18 * 60),
+        ),
+    )
+    override val droppedReminder = MutableStateFlow<Reminder?>(null)
     override val deleted = MutableStateFlow<List<TurnRecord>>(emptyList())
     override val forgotten = MutableStateFlow<Memory?>(null)
     override val asking = MutableStateFlow<Set<String>>(emptySet())
@@ -162,6 +172,16 @@ private class FakeMetaAi(override val glasses: StateFlow<GlassesState>, store: A
     override fun unforget() {
         forgotten.value?.let { memories.value += it }
         forgotten.value = null
+    }
+
+    override fun dropReminder(reminder: Reminder) {
+        reminders.value -= reminder
+        droppedReminder.value = reminder
+    }
+
+    override fun restoreReminder() {
+        droppedReminder.value?.let { reminders.value += it }
+        droppedReminder.value = null
     }
 }
 
@@ -220,6 +240,9 @@ private object FakeAssistantPhone : AssistantPhone {
 
     @Composable
     override fun localNetwork(onGranted: () -> Unit) = Access(true) {}
+
+    @Composable
+    override fun exactAlarms() = Access(true) {}
 
     override suspend fun reachesLocalNetwork(url: String): Boolean = false
 

@@ -366,6 +366,9 @@
     <string name="meta_ai_text">SMS: %1$s</string>
     <string name="meta_ai_reply">Ответ: %1$s</string>
     <string name="meta_ai_find_phone">Звонок на телефон</string>
+    <string name="meta_ai_reminder">Напоминание: %1$s</string>
+    <string name="meta_ai_reminder_deleted">Напоминание удалено: %1$s</string>
+    <string name="meta_ai_event">Новое событие: %1$s</string>
     <string name="meta_ai_live_ai">Live AI</string>
     <string name="meta_ai_live_length">Live AI · %1$d мин</string>
     <string name="meta_ai_continues">Продолжение · %1$s</string>
@@ -407,6 +410,17 @@
     <string name="memories_add">Добавить в память</string>
     <string name="memories_deleted">Забыто</string>
     <string name="memories_forget">Забыть</string>
+    <string name="reminders_title">Напоминания</string>
+    <string name="reminders_daily">Каждый день, %1$s</string>
+    <string name="reminders_weekdays">С понедельника по пятницу, %1$s</string>
+    <string name="reminders_weekly">Каждую неделю, %1$s %2$s</string>
+    <string name="reminders_rang">Прозвучало: %1$s</string>
+    <string name="reminders_deleted">Напоминание удалено</string>
+    <string name="reminders_on_time">Точные будильники</string>
+    <string name="reminders_on_time_why">Без этого напоминание может прозвучать на несколько минут позже.</string>
+    <string name="reminder_title">Напоминание</string>
+    <string name="reminder_missed">Пропущенное напоминание, %1$s</string>
+    <string name="reminder_snooze">Через %1$d мин</string>
     <!-- Settings -->
     <string name="settings_title">Настройки</string>
     <string name="settings_back">Назад</string>
@@ -418,6 +432,7 @@
     <string name="search_words_notify_apps">app,notification,mute,уведомл,приложени</string>
     <string name="search_words_hearing">conversation focus,focus,hearing correction,hearing aid,group conversation,слух,разговор,фокус</string>
     <string name="search_words_memories">memor,remember,памят</string>
+    <string name="search_words_reminders">напомин,напомн,будильник</string>
     <string name="search_words_mcp">mcp,integra,tool,connector,server,инструмент,сервер,интеграц</string>
     <string name="search_words_backup">export,import,restore,экспорт,импорт,восстанов,ключи,шифр,пароль</string>
     <string name="search_words_flags">flag,mobileconfig,gate,флаг</string>
@@ -743,6 +758,7 @@
     <string name="ai_always_photo">Фото с каждым вопросом</string>
     <string name="ai_voice_photos">Фото голосом</string>
     <string name="ai_web">Искать в интернете</string>
+    <string name="ai_calendar">Календарь для новых событий</string>
     <string name="ai_quiet_actions">Без ответа, если действия удались</string>
     <string name="ai_memory_window">Разговор остаётся открытым</string>
     <string name="ai_minutes">%1$d мин</string>
@@ -788,7 +804,7 @@
     <string name="access_listener_channel">Запросы от очков</string>
     <string name="access_listener_prompt">Разрешите доступ к уведомлениям</string>
     <string name="access_notify">Уведомления</string>
-    <string name="access_notify_why">Для импорта, вида с камеры и связи.</string>
+    <string name="access_notify_why">Для напоминаний, импорта, вида с камеры и связи.</string>
     <string name="access_mic">Микрофон</string>
     <string name="access_mic_why">Для уточняющих вопросов и Live AI.</string>
     <string name="access_contacts">Контакты</string>
@@ -802,7 +818,7 @@
     <string name="access_location">Местоположение</string>
     <string name="access_location_why">Чтобы отмечать, где очки сделали каждое фото, и чтобы Meta AI мог отвечать на вопросы о том, где вы.</string>
     <string name="access_calendar">Календарь</string>
-    <string name="access_calendar_why">Чтобы Meta AI мог сказать, что у вас в календаре.</string>
+    <string name="access_calendar_why">Чтобы Meta AI мог сказать, что у вас в календаре, и добавить событие по вашей просьбе.</string>
     <string name="access_location_always">Местоположение всегда</string>
     <string name="access_location_always_why">Чтобы место отмечалось и при закрытом Visor. Выберите «Разрешить всегда».</string>
     <string name="access_location_always_why_iphone">Чтобы место отмечалось и при закрытом Visor. Выберите «Всегда».</string>

@@ -37,24 +37,34 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
+import com.macedonga.visor.core.assistant.Reminder
+import com.macedonga.visor.core.assistant.Repeat
 import com.macedonga.visor.core.assistant.dayOf
 import com.macedonga.visor.core.design.Visor
+import com.macedonga.visor.settings.ActionPill
 import com.macedonga.visor.settings.BAR
 import com.macedonga.visor.settings.BarShade
 import com.macedonga.visor.settings.RoundIcon
+import com.macedonga.visor.settings.RowFrame
+import com.macedonga.visor.settings.Rows
 import com.macedonga.visor.settings.SIDE
 import com.macedonga.visor.settings.TopBar
 import com.macedonga.visor.settings.UndoPill
 import com.macedonga.visor.ui.VisorIcons
+import com.macedonga.visor.ui.asHeading
 import com.macedonga.visor.ui.rememberHaptics
+import com.macedonga.visor.ui.weekdayNames
 
-/** What the assistant keeps about the wearer: read, dropped, or added by hand. */
+/** What the assistant keeps for the wearer: the reminders they set by voice, and the memories, which may be added by hand too. */
 @Composable
 fun MemoriesPage(model: MetaAi) {
     val colors = Visor.colors
     val haptics = rememberHaptics()
     val memories by model.memories.collectAsStateWithLifecycle()
     val forgotten by model.forgotten.collectAsStateWithLifecycle()
+    val reminders by model.reminders.collectAsStateWithLifecycle()
+    val dropped by model.droppedReminder.collectAsStateWithLifecycle()
+    val alarms = LocalAssistantPhone.current.exactAlarms()
     var adding by rememberSaveable { mutableStateOf("") }
 
     fun add() {
@@ -68,25 +78,35 @@ fun MemoriesPage(model: MetaAi) {
     Box(Modifier.fillMaxSize().background(colors.canvas)) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = top + BAR + 12.dp, bottom = 140.dp)) {
-            if (memories.isEmpty()) {
+            if (reminders.isNotEmpty()) {
+                item(key = "reminders") { Heading(stringResource(Res.string.reminders_title)) }
+                if (!alarms.allowed) {
+                    item(key = "alarms") {
+                        Rows({
+                            RowFrame(
+                                stringResource(Res.string.reminders_on_time), null, sub = stringResource(Res.string.reminders_on_time_why),
+                                trailing = { ActionPill(stringResource(Res.string.allow), alarms.ask, modifier = Modifier.padding(start = 12.dp)) },
+                            )
+                        })
+                    }
+                }
+                items(reminders.sortedBy { it.next ?: 0 }, key = { "reminder " + it.id }) { reminder ->
+                    KeptRow(reminder.text, whenWords(reminder), stringResource(Res.string.meta_ai_delete), Modifier.animateItem()) {
+                        haptics.toggle()
+                        model.dropReminder(reminder)
+                    }
+                }
+                if (memories.isNotEmpty()) item(key = "memories") { Heading(stringResource(Res.string.meta_ai_memories)) }
+            }
+            if (memories.isEmpty() && reminders.isEmpty()) {
                 item(key = "empty") {
                     Text(stringResource(Res.string.memories_empty), style = Visor.type.body, color = colors.textTertiary, modifier = Modifier.padding(horizontal = SIDE, vertical = 12.dp))
                 }
             }
             items(memories.asReversed(), key = { it.id }) { memory ->
-                Row(
-                    Modifier.animateItem().fillMaxWidth().padding(start = SIDE, end = 12.dp, top = 12.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(Modifier.weight(1f).padding(top = 2.dp)) {
-                        Text(memory.text, style = ledeStyle(), color = colors.textPrimary)
-                        val day = dayOf(memory.at)
-                        Text(dayTitle(day), style = Visor.type.label, color = colors.textTertiary, modifier = Modifier.padding(top = 4.dp))
-                    }
-                    RoundIcon(VisorIcons.Close, stringResource(Res.string.memories_forget), {
-                        haptics.toggle()
-                        model.forget(memory)
-                    }, tint = colors.textSecondary)
+                KeptRow(memory.text, dayTitle(dayOf(memory.at)), stringResource(Res.string.memories_forget), Modifier.animateItem()) {
+                    haptics.toggle()
+                    model.forget(memory)
                 }
             }
         }
@@ -94,8 +114,8 @@ fun MemoriesPage(model: MetaAi) {
         TopBar(stringResource(Res.string.meta_ai_memories))
 
         UndoPill(
-            forgotten?.let { stringResource(Res.string.memories_deleted) },
-            { haptics.toggle(); model.unforget() },
+            dropped?.let { stringResource(Res.string.reminders_deleted) } ?: forgotten?.let { stringResource(Res.string.memories_deleted) },
+            { haptics.toggle(); if (dropped != null) model.restoreReminder() else model.unforget() },
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp),
         )
 
@@ -124,3 +144,48 @@ fun MemoriesPage(model: MetaAi) {
         }
     }
 }
+
+@Composable
+private fun Heading(text: String) {
+    Text(text, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.asHeading().padding(start = SIDE, end = SIDE, top = 16.dp, bottom = 4.dp))
+}
+
+/** Something kept, [text] with [below] under it, and the way to let it go. */
+@Composable
+private fun KeptRow(text: String, below: String, drop: String, modifier: Modifier, onDrop: () -> Unit) {
+    Row(modifier.fillMaxWidth().padding(start = SIDE, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f).padding(top = 2.dp)) {
+            Text(text, style = ledeStyle(), color = Visor.colors.textPrimary)
+            Text(below, style = Visor.type.label, color = Visor.colors.textTertiary, modifier = Modifier.padding(top = 4.dp))
+        }
+        RoundIcon(VisorIcons.Close, drop, onDrop, tint = Visor.colors.textSecondary)
+    }
+}
+
+/** When [reminder] rings, or when it rang. */
+@Composable
+private fun whenWords(reminder: Reminder): String {
+    val next = reminder.next ?: return stringResource(Res.string.reminders_rang, moment(reminder.rang))
+    val clock = reminder.clock ?: next
+    return when (reminder.repeat) {
+        Repeat.ONCE -> moment(next)
+        Repeat.DAILY -> stringResource(Res.string.reminders_daily, clockTime(clock))
+        Repeat.WEEKDAYS -> stringResource(Res.string.reminders_weekdays, clockTime(clock))
+        Repeat.WEEKLY -> stringResource(Res.string.reminders_weekly, weekdayNames()[weekdayOf(dayOf(clock)) - 1], clockTime(clock))
+    }
+}
+
+/** "Tomorrow, 18:00". */
+@Composable
+private fun moment(at: Long): String {
+    val day = dayOf(at)
+    val name = when (val ahead = epochDays(day) - epochDays(today())) {
+        0L -> stringResource(Res.string.gallery_today)
+        1L -> stringResource(Res.string.card_tomorrow)
+        // Without its year, a day this far off would read as a nearer one.
+        else -> if (ahead < NEAR_DAYS) fullDay(day) else "${fullDay(day)} ${day.ymd().year}"
+    }
+    return "$name, ${clockTime(at)}"
+}
+
+private const val NEAR_DAYS = 300

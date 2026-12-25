@@ -344,6 +344,9 @@
     <string name="meta_ai_text">Nhắn tin cho %1$s</string>
     <string name="meta_ai_reply">Trả lời %1$s</string>
     <string name="meta_ai_find_phone">Đổ chuông điện thoại</string>
+    <string name="meta_ai_reminder">Lời nhắc: %1$s</string>
+    <string name="meta_ai_reminder_deleted">Đã xóa lời nhắc: %1$s</string>
+    <string name="meta_ai_event">Sự kiện mới: %1$s</string>
     <string name="meta_ai_live_ai">Live AI</string>
     <string name="meta_ai_live_length">Live AI · %1$d phút</string>
     <string name="meta_ai_continues">Tiếp tục · %1$s</string>
@@ -379,6 +382,17 @@
     <string name="memories_add">Thêm điều cần ghi nhớ</string>
     <string name="memories_deleted">Đã quên</string>
     <string name="memories_forget">Quên</string>
+    <string name="reminders_title">Lời nhắc</string>
+    <string name="reminders_daily">Hằng ngày, %1$s</string>
+    <string name="reminders_weekdays">Thứ Hai đến thứ Sáu, %1$s</string>
+    <string name="reminders_weekly">Hằng tuần, %1$s %2$s</string>
+    <string name="reminders_rang">Đã nhắc: %1$s</string>
+    <string name="reminders_deleted">Đã xóa lời nhắc</string>
+    <string name="reminders_on_time">Báo đúng giờ</string>
+    <string name="reminders_on_time_why">Nếu không cho phép, lời nhắc có thể báo trễ vài phút.</string>
+    <string name="reminder_title">Lời nhắc</string>
+    <string name="reminder_missed">Lời nhắc bị lỡ, %1$s</string>
+    <string name="reminder_snooze">Nhắc lại sau %1$d phút</string>
     <!-- Settings -->
     <string name="settings_title">Cài đặt</string>
     <string name="settings_back">Quay lại</string>
@@ -390,6 +404,7 @@
     <string name="search_words_notify_apps">ứng dụng,app,thông báo,tắt tiếng</string>
     <string name="search_words_hearing">tập trung hội thoại,tập trung,hỗ trợ nghe,máy trợ thính,trò chuyện nhóm,conversation focus</string>
     <string name="search_words_memories">ghi nhớ,nhớ,memor</string>
+    <string name="search_words_reminders">lời nhắc,nhắc,báo thức</string>
     <string name="search_words_mcp">mcp,tích hợp,công cụ,trình kết nối,máy chủ,tool,server</string>
     <string name="search_words_backup">xuất,nhập,khôi phục,khóa,mã hóa,cụm mật khẩu,thông tin đăng nhập,sao lưu,backup</string>
     <string name="search_words_flags">cờ,flag,mobileconfig,gate</string>
@@ -695,6 +710,7 @@
     <string name="ai_always_photo">Chụp ảnh với mỗi câu hỏi</string>
     <string name="ai_voice_photos">Ảnh bằng giọng nói</string>
     <string name="ai_web">Tìm kiếm trên web</string>
+    <string name="ai_calendar">Lịch cho sự kiện mới</string>
     <string name="ai_quiet_actions">Im lặng khi thao tác thành công</string>
     <string name="ai_memory_window">Cuộc trò chuyện được giữ mở</string>
     <string name="ai_minutes">%1$d phút</string>
@@ -734,7 +750,7 @@
     <string name="access_listener_channel">Yêu cầu từ kính</string>
     <string name="access_listener_prompt">Cho phép truy cập thông báo</string>
     <string name="access_notify">Thông báo</string>
-    <string name="access_notify_why">Cho việc nhập, xem trực tiếp và kết nối.</string>
+    <string name="access_notify_why">Cho lời nhắc, việc nhập, xem trực tiếp và kết nối.</string>
     <string name="access_mic">Micrô</string>
     <string name="access_mic_why">Cho câu hỏi tiếp theo và Live AI.</string>
     <string name="access_contacts">Danh bạ</string>
@@ -748,7 +764,7 @@
     <string name="access_location">Vị trí</string>
     <string name="access_location_why">Để ghi nhận nơi kính chụp từng ảnh, và để Meta AI trả lời các câu hỏi về nơi bạn đang ở.</string>
     <string name="access_calendar">Lịch</string>
-    <string name="access_calendar_why">Để Meta AI cho bạn biết lịch của bạn có gì.</string>
+    <string name="access_calendar_why">Để Meta AI cho bạn biết lịch của bạn có gì và thêm sự kiện khi bạn yêu cầu.</string>
     <string name="access_location_always">Vị trí, luôn luôn</string>
     <string name="access_location_always_why">Để vẫn ghi nhận địa điểm khi đã đóng Visor. Hãy chọn “Luôn cho phép”.</string>
     <string name="access_location_always_why_iphone">Để vẫn ghi nhận địa điểm khi đã đóng Visor. Hãy chọn “Luôn luôn”.</string>
