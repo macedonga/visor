@@ -557,7 +557,17 @@ class Brain(
         if (name == "forget") {
             return if (diary.forget(input.optString("id")) != null) ToolResult("forgotten", false) else ToolResult("no such fact", true)
         }
-        (phoneTools?.run(name, input) ?: handsetTools?.run(name, input))?.let { (result, action) ->
+        val onPhone = try {
+            phoneTools?.run(name, input) ?: handsetTools?.run(name, input)
+        } catch (cancel: CancellationException) {
+            // The text may have gone, the call may have started.
+            PHONE_ACTS[name]?.let { (what, field) ->
+                val whom = input.optString(field).trim()
+                turn.did.add(ToolAction("", if (whom.isEmpty()) what else "$what · $whom", false, kind = name, subject = whom, cut = true))
+            }
+            throw cancel
+        }
+        onPhone?.let { (result, action) ->
             action?.let(turn.did::add)
             return result
         }
@@ -1257,6 +1267,11 @@ class Brain(
         const val FACT_HELP = "One short sentence addressed to the wearer, in their language, e.g. \"Your sister is called Giulia.\""
         const val END_TOOL = "end_conversation"
         val ASIDES = setOf(END_TOOL, QUIET_TOOL, "remember", "forget")
+        // The phone's acts that take time: the diary's word for each, and the input that says whom or what.
+        val PHONE_ACTS = mapOf(
+            "call" to ("Call" to "who"), "send_text" to ("Text" to "to"), "directions" to ("Directions" to "destination"),
+            "play_media" to ("Play" to "query"),
+        )
         const val PHOTO_TOOL = "look_at_view"
         const val NO_PHOTO = "This model cannot see what the wearer sees. If the question needs it, say so briefly."
         const val PHOTO_HELP = "Look at what the wearer sees through the glasses. Use it when their question " +
