@@ -527,8 +527,8 @@ abstract class LiveStream(
         )
     }
 
-    /** Whether the stream running now is Live AI's, and not the Live view's. */
-    val forLiveAi: Boolean get() = _running.value && params?.liveAi == true
+    /** Whether the stream running or starting now is Live AI's, and not the Live view's. */
+    val forLiveAi: Boolean get() = wanted && params?.liveAi == true
 
     fun start(
         app: GlassesApp,
@@ -781,6 +781,11 @@ abstract class LiveStream(
             }
             finish()
         }
+    }
+
+    /** The Live view was left: the stream stops, but Live AI keeps its camera. */
+    fun leave() {
+        if (!forLiveAi || _status.value.phase == LivePhase.FAILED) stop()
     }
 
     /** Wi-Fi goes at once, so the Bluetooth session is back as soon as the Live ends. */

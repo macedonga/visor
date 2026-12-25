@@ -110,7 +110,7 @@ class IosLive(
         stream.start(settings.value)
     }
 
-    override fun stop() = stream.stop()
+    override fun stop() = stream.leave()
 
     override fun listen(on: Boolean) {
         outputs.listening = on
