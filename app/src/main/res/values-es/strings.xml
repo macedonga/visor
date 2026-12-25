@@ -11,6 +11,8 @@
     <string name="bluetooth_off">El Bluetooth está desactivado</string>
     <string name="connection_channel_name">Conexión</string>
     <string name="connection_key_refused">Clave rechazada</string>
+    <string name="visor_off">Visor está desactivado</string>
+    <string name="visor_off_text">Toca Conectar para volver a usar tus gafas con Visor</string>
     <string name="mood_absent">Aún no hay gafas</string>
     <string name="mood_far">Fuera de alcance</string>
     <string name="mood_searching">Buscando tus gafas</string>

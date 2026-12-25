@@ -89,7 +89,7 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel(), HomeModel {
     override val state get() = connection.state
     override val running get() = connection.running
-    override val stoppedByUser get() = GlassesService.stoppedByUser
+    override val stoppedByUser get() = GlassesService.isOff(context)
     override fun start() = GlassesService.start(context)
     override val current get() = connection.pair
 

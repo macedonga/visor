@@ -11,6 +11,8 @@
     <string name="bluetooth_off">Il Bluetooth è spento</string>
     <string name="connection_channel_name">Connessione</string>
     <string name="connection_key_refused">Chiave rifiutata</string>
+    <string name="visor_off">Visor è spento</string>
+    <string name="visor_off_text">Tocca Collega per usare di nuovo gli occhiali con Visor</string>
     <string name="mood_absent">Nessun occhiale configurato</string>
     <string name="mood_far">Fuori portata</string>
     <string name="mood_searching">Cerco gli occhiali</string>

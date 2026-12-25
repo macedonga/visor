@@ -344,6 +344,7 @@ class ClassicBond @Inject constructor(
             if (moved) note("pair address now $address")
         }
         pairs.refresh()
+        if (GlassesService.isOff(context)) return false
         keeper.hold(address)
         connection.restart(scope, GlassesTarget(GlassesLink.Bluetooth(address), serial))
         val up = withTimeoutOrNull(SESSION_MS) { connection.state.first { it.link == LinkState.READY } } != null

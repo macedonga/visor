@@ -78,7 +78,7 @@ private fun views(context: Context, g: Glimpse, cover: Cover?): RemoteViews {
     val v = RemoteViews(context.packageName, if (wide) R.layout.widget_glasses_wide else R.layout.widget_glasses)
     v.setImageViewBitmap(R.id.glow, glow(g.mood, wide))
     v.setViewVisibility(R.id.dot, if (g.mood == Mood.RECORDING) View.VISIBLE else View.GONE)
-    v.setTextViewText(R.id.mood, context.getString(moodWords(g.mood)))
+    v.setTextViewText(R.id.mood, context.getString(if (g.off) R.string.visor_off else moodWords(g.mood)))
     val battery = g.glasses
     if (battery != null) {
         v.setViewVisibility(R.id.battery_row, View.VISIBLE)

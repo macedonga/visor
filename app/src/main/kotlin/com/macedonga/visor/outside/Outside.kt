@@ -2,6 +2,7 @@ package com.macedonga.visor.outside
 
 import android.content.Context
 import com.macedonga.visor.computers.Glancer
+import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesState
 import com.macedonga.visor.core.design.Mood
@@ -40,6 +41,8 @@ data class Glimpse(
     val glasses: Int?,
     val charging: Boolean,
     val case: Int?,
+    /** The person turned Visor off. */
+    val off: Boolean,
     /** The newest moment on the phone, newest first; empty before there is one. */
     val moment: List<PhoneShot>,
 )
@@ -69,7 +72,7 @@ class Outside @Inject constructor(
         moment,
     ) { (state, running), (battery, posture), (nearby, liveOn, importing), paired, moment ->
         glimpseOf(state, running, battery, posture, nearby, liveOn, importing, paired, moment)
-    }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, Glimpse(Mood.FAR, false, null, false, null, emptyList()))
+    }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, Glimpse(Mood.FAR, false, null, false, null, false, emptyList()))
 
     init {
         scope.launch { media.saved.collect { moment.value = newestMoment() } }
@@ -115,6 +118,7 @@ class Outside @Inject constructor(
             glasses = glance.glasses,
             charging = glance.charging,
             case = glance.case,
+            off = !running && GlassesService.isOff(context),
             moment = moment,
         )
     }

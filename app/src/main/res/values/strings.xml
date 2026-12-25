@@ -12,6 +12,8 @@
     <string name="bluetooth_off">Bluetooth is off</string>
     <string name="connection_channel_name">Connection</string>
     <string name="connection_key_refused">Key refused</string>
+    <string name="visor_off">Visor is off</string>
+    <string name="visor_off_text">Tap Connect to use your glasses with Visor again</string>
     <string name="mood_absent">No glasses yet</string>
     <string name="mood_far">Out of reach</string>
     <string name="mood_searching">Looking for your glasses</string>

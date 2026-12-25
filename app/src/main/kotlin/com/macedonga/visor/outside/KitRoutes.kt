@@ -120,7 +120,10 @@ class KitRoutes @Inject constructor(
                 withTimeoutOrNull(READ_MS) { pairs.stored.first { it != null } }
             }
 
-            override fun connect(serial: String) = pairs.connect(serial)
+            override fun connect(serial: String) {
+                if (GlassesService.isOff(context)) throw KitException(ErrorCode.NOT_CONNECTED, "Visor is off on the phone. The person turns it on there.")
+                pairs.connect(serial)
+            }
         },
         looks, bands, { media.index.entries.value[it] }, { GlassesService.reconnect(context) },
     ) {

@@ -11,6 +11,8 @@
     <string name="bluetooth_off">Le Bluetooth est désactivé</string>
     <string name="connection_channel_name">Connexion</string>
     <string name="connection_key_refused">Clé refusée</string>
+    <string name="visor_off">Visor est désactivé</string>
+    <string name="visor_off_text">Touchez Connecter pour utiliser à nouveau vos lunettes avec Visor</string>
     <string name="mood_absent">Aucune lunette configurée</string>
     <string name="mood_far">Hors de portée</string>
     <string name="mood_searching">Recherche de vos lunettes</string>

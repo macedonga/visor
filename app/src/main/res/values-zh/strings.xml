@@ -15,6 +15,8 @@
     <string name="bluetooth_off">Bluetooth 已关闭</string>
     <string name="connection_channel_name">连接</string>
     <string name="connection_key_refused">密钥被拒绝</string>
+    <string name="visor_off">Visor 已关闭</string>
+    <string name="visor_off_text">点按“连接”即可再次在 Visor 中使用眼镜</string>
     <string name="mood_absent">尚未佩戴眼镜</string>
     <string name="mood_far">超出范围</string>
     <string name="mood_searching">正在寻找你的眼镜</string>

@@ -442,7 +442,7 @@ fun HomeScreen(
                                 model.connect(pair.serial)
                             }),
                         )
-                        disconnected -> ActionPill(stringResource(Res.string.glasses_connect), {
+                        disconnected -> OffPill({
                             haptics.toggle()
                             model.start()
                         })

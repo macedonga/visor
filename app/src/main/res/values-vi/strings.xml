@@ -11,6 +11,8 @@
     <string name="bluetooth_off">Bluetooth đang tắt</string>
     <string name="connection_channel_name">Kết nối</string>
     <string name="connection_key_refused">Khóa bị từ chối</string>
+    <string name="visor_off">Visor đang tắt</string>
+    <string name="visor_off_text">Chạm Kết nối để dùng lại kính với Visor</string>
     <string name="mood_absent">Chưa có kính</string>
     <string name="mood_far">Ngoài tầm kết nối</string>
     <string name="mood_searching">Đang tìm kính của bạn</string>

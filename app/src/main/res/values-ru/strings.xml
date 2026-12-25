@@ -11,6 +11,8 @@
     <string name="bluetooth_off">Bluetooth выключен</string>
     <string name="connection_channel_name">Подключение</string>
     <string name="connection_key_refused">Ключ отклонён</string>
+    <string name="visor_off">Visor выключен</string>
+    <string name="visor_off_text">Нажмите «Подключить», чтобы снова пользоваться очками с Visor</string>
     <string name="mood_absent">Очков пока нет</string>
     <string name="mood_far">Вне зоны доступа</string>
     <string name="mood_searching">Ищем ваши очки</string>

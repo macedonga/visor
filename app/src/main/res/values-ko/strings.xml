@@ -11,6 +11,8 @@
     <string name="bluetooth_off">블루투스가 꺼져 있습니다</string>
     <string name="connection_channel_name">연결</string>
     <string name="connection_key_refused">키 거부됨</string>
+    <string name="visor_off">Visor가 꺼져 있습니다</string>
+    <string name="visor_off_text">Visor에서 안경을 다시 사용하려면 연결을 누르세요</string>
     <string name="mood_absent">연결된 안경 없음</string>
     <string name="mood_far">연결 범위 밖</string>
     <string name="mood_searching">안경을 찾는 중</string>
