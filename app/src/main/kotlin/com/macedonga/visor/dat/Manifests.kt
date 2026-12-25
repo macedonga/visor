@@ -72,9 +72,10 @@ class Manifests @Inject constructor(
     /** Signs and installs a new manifest for the pair ([PairManifests.install]). Returns what Visor keeps for the pair; the toolkit's grants carry over. */
     suspend fun install(serial: String, address: String, build: String): ToolkitPair {
         val signed = kit { manifests.install(serial, address, build) }
+        val before = store.pair(serial)
         val pair = ToolkitPair(
             signed.authority.encoded, signed.authorityPublic, signed.version, signed.salt, signed.groupId, signed.devices,
-            granted = store.pair(serial)?.granted ?: false, manifest = signed.manifest,
+            granted = before?.granted ?: false, speechGranted = before?.speechGranted ?: false, manifest = signed.manifest,
         )
         store.save(serial, pair)
         log.add("Manifest: ${signed.version} installed on $serial with ${signed.devices.size} devices")

@@ -27,6 +27,8 @@ data class ToolkitPair(
     /** The device keys the installed manifest lists, hex, to notice a band added since. */
     val devices: Set<String>,
     val granted: Boolean,
+    /** Whether the grants for speech went in too: pairs set up before Visor asked for them lack those. */
+    val speechGranted: Boolean = false,
     /** How the manifest was built: one built before [MANIFEST_FORMAT] is built again. */
     val format: Int = MANIFEST_FORMAT,
     /** The signed manifest itself, sent again to a device that holds another. */
@@ -73,6 +75,7 @@ class ToolkitStore @Inject constructor(@ApplicationContext context: Context) {
             groupId = o.getString("group").hexToByteArray(),
             devices = o.optString("devices").split(',').filter { it.isNotEmpty() }.toSet(),
             granted = o.optBoolean("granted"),
+            speechGranted = o.optBoolean("speech_granted"),
             format = o.optInt("format", 1),
             manifest = o.optString("manifest").takeIf { it.isNotEmpty() }?.let { Base64.decode(it, Base64.NO_WRAP) },
         )
@@ -92,6 +95,7 @@ class ToolkitStore @Inject constructor(@ApplicationContext context: Context) {
                 .put("group", pair.groupId.toHexString())
                 .put("devices", pair.devices.joinToString(","))
                 .put("granted", pair.granted)
+                .put("speech_granted", pair.speechGranted)
                 .put("format", pair.format)
                 .put("manifest", pair.manifest?.let { Base64.encodeToString(it, Base64.NO_WRAP) } ?: ""),
         )
