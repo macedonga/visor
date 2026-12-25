@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.ui.nowMillis
+import com.macedonga.visor.core.assistant.NoteState
 import com.macedonga.visor.core.assistant.ON_GLASSES
 import com.macedonga.visor.core.assistant.TurnRecord
 import com.macedonga.visor.core.assistant.date
@@ -87,6 +88,7 @@ private sealed interface Pressed {
     data class OnTurn(val turn: TurnRecord, val conversation: DiaryConversation) : Pressed
     data class OnDay(val day: DiaryDay) : Pressed
     data class OnLive(val conversation: DiaryConversation) : Pressed
+    data class OnNote(val turn: TurnRecord) : Pressed
 }
 
 private fun dayKey(date: LocalDate) = "day-$date"
@@ -109,15 +111,18 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
     val deleted by model.deleted.collectAsStateWithLifecycle()
     val asking by model.asking.collectAsStateWithLifecycle()
 
+    // The voice notes are the wearer's own words: nothing here was asked with them.
+    val asked = remember(turns) { turns.filter { it.note == null } }
+
     // The assistant's light: what it is doing, and the colours of a photo it has just been shown.
     val light = remember { LightFrame() }
     val attention = rememberUpdatedState(glasses.device?.assistantAttention)
-    val speech = rememberSpeech(turns, { attention.value }, light, model)
+    val speech = rememberSpeech(asked, { attention.value }, light, model)
     var phoneListening by remember { mutableStateOf(false) }
     val configured = config.hasModel
     val now = rememberNow()
-    val newest = turns.lastOrNull()
-    val waiting = turns.takeLast(4).any { it.awaiting(asking) }
+    val newest = asked.lastOrNull()
+    val waiting = asked.takeLast(4).any { it.awaiting(asking) }
     val mood = assistantMood(attention.value, phase, livePhase, phoneListening, waiting, speech.active, configured)
     val tintPhoto by rememberDiaryPhoto(newest?.image?.takeIf { it.isNotEmpty() && nowMillis() - newest.at < TINT_MS }, 64)
     val tint = remember(tintPhoto) { tintPhoto?.let(::averageColor) }
@@ -136,6 +141,8 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
     var searching by rememberSaveable { mutableStateOf(false) }
     var pressed by remember { mutableStateOf<Pressed?>(null) }
     var viewing by rememberSaveable { mutableStateOf<String?>(null) }
+    // The voice note being played: one at a time.
+    var playing by remember { mutableStateOf<String?>(null) }
 
     val showEmpty = days.isEmpty() && configured
     // Every item's key in order, with the day it belongs to.
@@ -228,7 +235,19 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
                     item(key = talkKey(day.date, c.id)) {
                         Column(Modifier.animateItem()) {
                             if (i > 0) Box(Modifier.padding(horizontal = SIDE).fillMaxWidth().height(1.dp).background(colors.hairline))
-                            if (c.live) {
+                            val note = c.note
+                            if (note != null) {
+                                NoteBlock(
+                                    note, playing == note.interactionId,
+                                    onPlay = { playing = note.interactionId },
+                                    onStopped = { if (playing == note.interactionId) playing = null },
+                                    onAgain = { model.askAgain(note.interactionId) },
+                                    onActions = {
+                                        haptics.tick(0.6f)
+                                        pressed = Pressed.OnNote(note)
+                                    },
+                                )
+                            } else if (c.live) {
                                 LiveBlock(
                                     c,
                                     onOpen = { onSession(c.id) },
@@ -267,7 +286,10 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
         })
 
         UndoPill(
-            deleted.takeIf { it.isNotEmpty() }?.let { pluralStringResource(Res.plurals.meta_ai_deleted, it.size, it.size) },
+            deleted.takeIf { it.isNotEmpty() }?.let { gone ->
+                val words = if (gone.all { it.note != null }) Res.plurals.meta_ai_notes_deleted else Res.plurals.meta_ai_deleted
+                pluralStringResource(words, gone.size, gone.size)
+            },
             { haptics.toggle(); model.undoDelete() },
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 104.dp),
         )
@@ -311,10 +333,10 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
     val voiceQuestion = stringResource(Res.string.meta_ai_voice_question)
     pressed?.let { what ->
         Actions(
-            what, turns, asking,
+            what, turns, asking, configured,
             onDismiss = { pressed = null },
-            onCopy = { turn -> phone.copy(turn.answer, turn.question.ifBlank { voiceQuestion }) },
-            onShare = { phone.share(shareText(it, voiceQuestion), it.image.takeIf { p -> p.isNotEmpty() }) },
+            onCopy = { turn -> phone.copy(if (turn.note != null) noteText(turn) else turn.answer, turn.question.ifBlank { voiceQuestion }) },
+            onShare = { phone.share(if (it.note != null) noteText(it) else shareText(it, voiceQuestion), it.image.takeIf { p -> p.isNotEmpty() }) },
             onAgain = { model.askAgain(it.interactionId) },
             onContinue = { c ->
                 continuing = c.id
@@ -334,6 +356,7 @@ private fun Actions(
     pressed: Pressed,
     turns: List<TurnRecord>,
     asking: Set<String>,
+    configured: Boolean,
     onDismiss: () -> Unit,
     onCopy: (TurnRecord) -> Unit,
     onShare: (TurnRecord) -> Unit,
@@ -374,6 +397,19 @@ private fun Actions(
                         }
                     }
                 }
+                is Pressed.OnNote -> {
+                    val turn = pressed.turn
+                    SheetTitle(turn.questionWords())
+                    if (noteText(turn).isNotEmpty()) {
+                        ActionRow(VisorIcons.Copy, stringResource(Res.string.meta_ai_copy)) { then { onCopy(turn) } }
+                        ActionRow(VisorIcons.Share, stringResource(Res.string.meta_ai_share)) { then { onShare(turn) } }
+                    }
+                    // Without a model there is nothing more to make of a note that has its words.
+                    if (turn.note?.state == NoteState.DONE && (turn.note?.words.isNullOrEmpty() || (configured && turn.question.isEmpty()))) {
+                        ActionRow(VisorIcons.Replay, stringResource(Res.string.try_again)) { then { onAgain(turn) } }
+                    }
+                    ActionRow(VisorIcons.Trash, stringResource(Res.string.meta_ai_delete)) { then { onDelete(setOf(turn.interactionId)) } }
+                }
                 is Pressed.OnDay -> {
                     SheetTitle(dayTitle(pressed.day.date))
                     ActionRow(VisorIcons.Trash, stringResource(Res.string.meta_ai_delete_day)) {
@@ -402,6 +438,10 @@ private fun ActionRow(icon: ImageVector, text: String, onClick: () -> Unit) {
         Text(text, style = Visor.type.body, color = Visor.colors.textPrimary)
     }
 }
+
+/** A voice note as text: its title, its summary and its words. */
+private fun noteText(turn: TurnRecord): String =
+    listOf(turn.question, turn.answer, turn.note?.words.orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
 
 /** The question and its answer as text. */
 private fun shareText(turn: TurnRecord, voiceQuestion: String): String {

@@ -13,6 +13,7 @@ import com.macedonga.visor.core.assistant.Reminder
 import com.macedonga.visor.core.assistant.Repeat
 import com.macedonga.visor.core.assistant.TurnRecord
 import com.macedonga.visor.core.assistant.TurnSource
+import com.macedonga.visor.core.assistant.VoiceNote
 import com.macedonga.visor.core.assistant.date
 import com.macedonga.visor.core.assistant.dayOf
 import com.macedonga.visor.core.assistant.service
@@ -97,6 +98,15 @@ private class FakeMetaAi(override val glasses: StateFlow<GlassesState>, store: A
                 conversation = "live", source = TurnSource.LIVE_AI, session = "live",
             ),
             TurnRecord("l2", ago(94), "Is it safe for cats?", "It is mildly toxic to cats, so keep it out of their reach.", conversation = "live", source = TurnSource.LIVE_AI, session = "live"),
+            TurnRecord(
+                "n1", ago(48), "Garden plans for spring", "Tomatoes go along the south wall. Order the soil before the 12th and ask Anna for her compost.",
+                conversation = "n1",
+                note = VoiceNote(
+                    "So for the garden, I think the tomatoes should go along the south wall this year. I have to order the soil before the twelfth, " +
+                        "and I should ask Anna whether she still has some of that compost.",
+                    lengthMs = 21_000,
+                ),
+            ),
             TurnRecord("t1", ago(22), "What's the weather tomorrow?", "Mostly sunny tomorrow, with a high of 21 and a light breeze in the afternoon.", conversation = "t"),
             TurnRecord("t2", ago(21), "Do I need a jacket in the evening?", "A light one: it drops to 13 after sunset.", conversation = "t"),
         ),

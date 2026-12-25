@@ -58,6 +58,9 @@ class CustomWakeWord internal constructor(
     @Volatile
     private var take: Take? = null
 
+    /** A sample is being recorded: the stream's audio is its. */
+    internal val recording: Boolean get() = take != null
+
     private val _level = MutableStateFlow(0f)
 
     /** How loud the voice is in the recording under way, 0 to 1; 0 between recordings. */
@@ -202,35 +205,23 @@ class CustomWakeWord internal constructor(
 
 /**
  * The Opus packets in one stream chunk. The AudioStreamer spec names several framings; whichever reads the chunk to
- * its last byte is the one: a 4-byte little-endian length per packet, a big-endian one, the 16-byte record of the
- * assistant's own stream (see [GlassesEars.hear]), or one bare packet.
+ * its last byte is the one: the records of the assistant's own stream ([MicRecords]), a 4-byte little-endian length per
+ * packet, or one bare packet. The records go first: a timed one also reads as one little-endian length and its bytes.
  */
 internal fun packetsOf(chunk: ByteArray): List<ByteArray> {
-    fun lengthPrefixed(little: Boolean): List<ByteArray>? {
-        var at = 0
-        val out = mutableListOf<ByteArray>()
-        while (chunk.size - at >= 5) {
-            val n = if (little) chunk.le32At(at) else chunk.be32At(at)
-            at += 4
-            if (n <= 0 || n > chunk.size - at) return null
-            out += chunk.copyOfRange(at, at + n)
-            at += n
-        }
-        return out.takeIf { at == chunk.size && it.isNotEmpty() }
+    val records = MicRecords()
+    val packets = records.packets(chunk).map { it.opus }
+    if (packets.isNotEmpty() && records.takeOdd() == null) return packets
+    var at = 0
+    val out = mutableListOf<ByteArray>()
+    while (chunk.size - at >= 5) {
+        val n = chunk.le32At(at)
+        at += 4
+        if (n <= 0 || n > chunk.size - at) break
+        out += chunk.copyOfRange(at, at + n)
+        at += n
     }
-    fun records(): List<ByteArray>? {
-        var at = 0
-        val out = mutableListOf<ByteArray>()
-        while (chunk.size - at >= 16) {
-            val n = chunk.be32At(at + 8)
-            at += 16
-            if (n <= 0 || n > chunk.size - at) return null
-            out += chunk.copyOfRange(at, at + n)
-            at += n
-        }
-        return out.takeIf { at == chunk.size && it.isNotEmpty() }
-    }
-    return lengthPrefixed(little = true) ?: lengthPrefixed(little = false) ?: records() ?: listOf(chunk)
+    return if (at == chunk.size && out.isNotEmpty()) out else listOf(chunk)
 }
 
 /**

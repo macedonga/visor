@@ -2,6 +2,7 @@ package com.macedonga.visor.core.assistant
 
 import android.content.res.Resources
 import android.icu.text.Transliterator
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.Normalizer
@@ -73,6 +74,19 @@ actual val File.parentFile: File? get() = getParentFile()
 actual fun File.readBytes(): ByteArray = ioReadBytes()
 actual fun File.writeBytes(array: ByteArray) = ioWriteBytes(array)
 actual fun File.readText(): String = ioReadText()
+
+internal actual fun File.readAt(at: Long, count: Int): ByteArray = RandomAccessFile(this, "r").use {
+    it.seek(at)
+    val out = ByteArray(minOf(count.toLong(), it.length() - at).coerceAtLeast(0).toInt())
+    it.readFully(out)
+    out
+}
+
+internal actual fun File.writeAt(at: Long, bytes: ByteArray) = RandomAccessFile(this, "rw").use {
+    it.seek(at)
+    it.write(bytes)
+}
+
 actual fun File.writeText(text: String) = ioWriteText(text)
 actual fun File.copyTo(target: File, overwrite: Boolean): File = ioCopyTo(target, overwrite)
 actual fun File.deleteRecursively(): Boolean = ioDeleteRecursively()

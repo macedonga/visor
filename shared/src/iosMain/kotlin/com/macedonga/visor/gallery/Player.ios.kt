@@ -114,7 +114,7 @@ actual fun rememberPlayback(source: ClipSource?, autoplay: Boolean): Playback {
                 playback.durationMs = item.duration.ms()
                 if (autoplay) playback.play()
             }
-            if (playback.ready && playback.layer.readyForDisplay) playback.showing = true
+            if (playback.ready && (source?.sound == true || playback.layer.readyForDisplay)) playback.showing = true
             withFrameNanos { }
         }
     }
@@ -130,7 +130,7 @@ actual fun rememberPlayback(source: ClipSource?, autoplay: Boolean): Playback {
 /** The file to play: the video itself, or a live photo's clip, the last [ClipSource.clipBytes] of its file, written out on its own. */
 @OptIn(ExperimentalForeignApi::class)
 private fun open(source: ClipSource): NSURL? {
-    val url = captureUrl(source.uri)
+    val url = if (source.sound) NSURL.fileURLWithPath(source.uri) else captureUrl(source.uri)
     if (source.clipBytes <= 0) return url
     val whole = NSFileHandle.fileHandleForReadingFromURL(url, null) ?: return null
     val total = whole.seekToEndOfFile().toLong()

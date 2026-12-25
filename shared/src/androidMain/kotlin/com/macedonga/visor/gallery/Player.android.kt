@@ -14,6 +14,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import java.io.File
 
 /** One MediaPlayer and the surface it draws on. */
 private class MediaPlayback : Playback() {
@@ -81,7 +82,7 @@ actual fun rememberPlayback(source: ClipSource?, autoplay: Boolean): Playback {
 
 private fun open(context: Context, source: ClipSource): MediaPlayer? {
     val player = MediaPlayer()
-    val uri = Uri.parse(source.uri)
+    val uri = if (source.sound) Uri.fromFile(File(source.uri)) else Uri.parse(source.uri)
     return runCatching {
         if (source.clipBytes > 0) {
             // A Motion Photo: the MP4 is the last clipBytes of the file.

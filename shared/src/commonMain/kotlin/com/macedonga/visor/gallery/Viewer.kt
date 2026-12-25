@@ -495,9 +495,9 @@ private fun BottomChrome(
     }
 }
 
-/** Play or pause, and a thin line to drag through the video, with where it is and how long it runs. */
+/** Play or pause, and a thin line to drag through the video or the sound, with where it is and how long it runs. */
 @Composable
-private fun VideoBar(playback: Playback, modifier: Modifier) {
+internal fun VideoBar(playback: Playback, modifier: Modifier) {
     val colors = Visor.colors
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     val fraction = scrubbing ?: if (playback.durationMs > 0) playback.positionMs.toFloat() / playback.durationMs else 0f

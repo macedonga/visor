@@ -358,6 +358,10 @@
     <string name="meta_ai_event">New event: %1$s</string>
     <string name="meta_ai_live_ai">Live AI</string>
     <string name="meta_ai_live_length">Live AI · %1$d min</string>
+    <string name="meta_ai_note">Voice note</string>
+    <string name="meta_ai_note_recording">Recording…</string>
+    <string name="meta_ai_note_unheard">No words recognised</string>
+    <string name="meta_ai_note_no_summary">Not summed up</string>
     <string name="meta_ai_continues">Continues · %1$s</string>
     <string name="meta_ai_empty_title">Nothing asked yet</string>
     <string name="meta_ai_set_up">Set up the model</string>
@@ -375,6 +379,14 @@
     <plurals name="meta_ai_questions">
         <item quantity="one">%d question</item>
         <item quantity="other">%d questions</item>
+    </plurals>
+    <plurals name="meta_ai_notes">
+        <item quantity="one">%d voice note</item>
+        <item quantity="other">%d voice notes</item>
+    </plurals>
+    <plurals name="meta_ai_notes_deleted">
+        <item quantity="one">%d voice note deleted</item>
+        <item quantity="other">%d voice notes deleted</item>
     </plurals>
     <string name="meta_ai_search">Search everything you asked</string>
     <string name="meta_ai_pick_day">Choose a day</string>

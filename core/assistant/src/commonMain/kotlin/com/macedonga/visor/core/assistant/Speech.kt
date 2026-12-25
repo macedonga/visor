@@ -155,12 +155,13 @@ internal fun parseWav(bytes: ByteArray): SpeechPcm {
 }
 
 /** 16-bit mono PCM at 16 kHz in a RIFF WAVE container, for providers that take WAV audio input. */
-internal fun wav16k(samples: ShortArray): ByteArray {
-    val dataBytes = samples.size * 2
-    return "RIFF".encodeToByteArray() + le32(36 + dataBytes) + "WAVEfmt ".encodeToByteArray() + le32(16) +
+internal fun wav16k(samples: ShortArray): ByteArray = wav16kHead(samples.size * 2) + le16(samples)
+
+/** What stands before [dataBytes] of such PCM: 44 bytes. */
+internal fun wav16kHead(dataBytes: Int): ByteArray =
+    "RIFF".encodeToByteArray() + le32(36 + dataBytes) + "WAVEfmt ".encodeToByteArray() + le32(16) +
         le16(shortArrayOf(1, 1)) + le32(16_000) + le32(32_000) + le16(shortArrayOf(2, 16)) +
-        "data".encodeToByteArray() + le32(dataBytes) + le16(samples)
-}
+        "data".encodeToByteArray() + le32(dataBytes)
 
 /** [samples] as bytes, each the lowest byte first. */
 internal fun le16(samples: ShortArray): ByteArray {

@@ -351,6 +351,10 @@
     <string name="meta_ai_event">새 일정: %1$s</string>
     <string name="meta_ai_live_ai">라이브 AI</string>
     <string name="meta_ai_live_length">라이브 AI · %1$d분</string>
+    <string name="meta_ai_note">음성 메모</string>
+    <string name="meta_ai_note_recording">녹음 중…</string>
+    <string name="meta_ai_note_unheard">인식된 말이 없음</string>
+    <string name="meta_ai_note_no_summary">요약하지 못함</string>
     <string name="meta_ai_continues">계속됨 · %1$s</string>
     <string name="meta_ai_empty_title">아직 질문한 내용이 없습니다</string>
     <string name="meta_ai_set_up">모델 설정</string>
@@ -366,6 +370,12 @@
     </plurals>
     <plurals name="meta_ai_questions">
         <item quantity="other">질문 %d개</item>
+    </plurals>
+    <plurals name="meta_ai_notes">
+        <item quantity="other">음성 메모 %d개</item>
+    </plurals>
+    <plurals name="meta_ai_notes_deleted">
+        <item quantity="other">음성 메모 %d개 삭제됨</item>
     </plurals>
     <string name="meta_ai_search">질문한 내용 모두 검색</string>
     <string name="meta_ai_pick_day">날짜 선택</string>
