@@ -487,6 +487,9 @@ class Assistant(
         val answered: MutableSet<String> = concurrentSet()
         // Interactions the glasses have closed: an answer that comes later would talk over the next one.
         val closed: MutableSet<String> = concurrentSet()
+        // The closed ones whose answer stops where it is. A session turn that only completed is not among them: its
+        // answer ends on the VARM, and the glasses may complete it while the audio still goes.
+        val cut: MutableSet<String> = concurrentSet()
         // Interactions an answer path has claimed: no other path answers them.
         val claimed: MutableSet<String> = concurrentSet()
         // The newest ev57 of each interaction that came with the microphone open, claimed and waiting for its end.
@@ -938,6 +941,7 @@ class Assistant(
                 fields[1].asText().takeIf { it.isNotEmpty() }?.let {
                     val interaction = l.partnerInteraction(it)
                     l.closed.add(interaction)
+                    if (!l.sessionTurn || fields[2] != REMOTE_SUCCESS) l.cut.add(interaction)
                     // A completed turn is closed, which with its answer lets the session take the next; a failed one ends it.
                     l.partnerSession(it)?.let { session ->
                         if (it == session.id || (interaction == session.interaction && fields[2] != REMOTE_SUCCESS)) l.end(session)
@@ -1060,6 +1064,7 @@ class Assistant(
         val id = f[1].asText().takeIf { it.isNotEmpty() } ?: return
         val interaction = l.partnerInteraction(id)
         l.closed.add(interaction)
+        l.cut.add(interaction)
         val partner = l.partnerSession(id) ?: l.currentPartner
         if (partner != null) {
             if (id == partner.id) l.end(partner)
@@ -1517,8 +1522,9 @@ class Assistant(
         setPhase(l, AssistantPhase.THINKING)
         try {
             val text = brain.phrase(what, spoken(l))
-            update(interaction) { it.copy(answer = text) }
-            deliver(l, interaction, transcript, text)
+            val late = interaction in l.closed
+            update(interaction) { it.copy(answer = text, problem = if (late) ANSWER_TOO_LATE else it.problem) }
+            if (late) say("The glasses closed this turn before the answer was ready; not sending it") else deliver(l, interaction, transcript, text)
         } catch (error: Exception) {
             say("Could not answer: ${error.message}")
             update(interaction) { it.copy(problem = error.why()) }
@@ -2090,6 +2096,11 @@ class Assistant(
             return 0
         }
         val packets = synthesise(voice, text, answerLocale)
+        if (interaction in l.cut) {
+            say("The glasses closed this turn before the answer could play; not sending it")
+            update(l.typedOf[interaction] ?: interaction) { it.copy(problem = ANSWER_TOO_LATE) }
+            return 0
+        }
         // A session turn ends on the VARM; there, and in Live AI, ev60 would end the whole session. A typed one ends on its card.
         val card = if (written && display() && text.isNotEmpty()) answerCard(text) else null
         stream(
@@ -2195,7 +2206,7 @@ class Assistant(
         var dueUs = 0L
         for ((i, chunk) in packets.chunked(2).withIndex()) {
             check(interaction !in l.partnerTurns || (link === l && l.partnerCanAnswer(interaction))) { "The glasses closed this 3p turn during playback" }
-            if (l.voiced != interaction) break
+            if (l.voiced != interaction || interaction in l.cut) break
             val frame = chunk.fold(ByteArray(0)) { acc, p ->
                 acc + le32(p.data.size) + p.data
             }
@@ -2212,6 +2223,7 @@ class Assistant(
         }
         mux.send(s0, ByteArray(0), messageType = MT_STREAM_END)
         if (l.voiced != interaction) return@withLock say("A new question stopped this answer: \"$text\"")
+        if (interaction in l.cut) return@withLock say("The glasses closed this turn; the answer stopped with it: \"$text\"")
         if (!l.simplified) sendNetEvent(l, m0, answer)
         // Without it the glasses stay in their answering state with the mic on, and never offer a follow-up.
         if (complete) sendNetEvent(l, m0, voiceComplete(interaction, text, listen, card, streamed = true))
