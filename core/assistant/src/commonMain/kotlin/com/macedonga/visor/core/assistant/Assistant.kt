@@ -1006,6 +1006,10 @@ class Assistant(
         // Use case 7 opens a session ("SCI", English): there the glasses never speak text from the phone.
         l.sessionTurn = fields[5] == SESSION_USE_CASE
         val id = fields[1].asText()
+        // A press or "Hey Meta" stops the answer still playing, before the new question is heard. Not a start of the
+        // glasses' own, such as a notification read out (use case 10), nor another of the answer's own session.
+        val asks = l.sessionTurn || (fields[5] ?: PLAIN_USE_CASE) == PLAIN_USE_CASE
+        if (id.isNotEmpty() && asks && l.sessionOf[l.voiced] != id) l.voiced = id
         l.rememberKillswitch(id, namedKillswitch(fields))
         // On a voice's session turns the glasses never speak the phone's text, so the phone speaks; a plain turn undoes it.
         fields[4].asText().takeIf { it.isNotEmpty() && !it.startsWith("3p_") }?.let { voice ->
@@ -2509,6 +2513,7 @@ class Assistant(
         // The longest direct audio question while the glasses keep the microphone open.
         const val MIC_OPEN_CAP_MS = 12_000L
         const val QUIET_POLL_MS = 250L
+        const val PLAIN_USE_CASE = 0L
         const val SESSION_USE_CASE = 7L
         const val LIVE_AI_USE_CASE = 3L
         const val REMOTE_SUCCESS = 12L
