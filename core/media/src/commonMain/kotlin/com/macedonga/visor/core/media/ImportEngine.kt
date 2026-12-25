@@ -345,7 +345,7 @@ open class ImportEngine(
             if (blocked != null) {
                 say(blocked.words)
                 _problem.value = ImportProblem(blocked.kind, handles = handles)
-            } else if (!overWifi(captures)) {
+            } else if (!fetch(captures)) {
                 val missing = handles.filterTo(HashSet()) { it in _inFlight.value && !shelf.hasMain(it) }
                 if (missing.isNotEmpty()) {
                     say("${missing.size} did not come: the glasses went quiet")
@@ -403,20 +403,46 @@ open class ImportEngine(
         running?.cancelAndJoin()
     }
 
-    /** True when everything asked for came. */
-    private suspend fun overWifi(captures: List<Capture>): Boolean {
+    /**
+     * Over Wi-Fi, then again for the files that did not come: [ROUNDS] times in all, or until a repeat brings nothing.
+     * True when everything asked for came.
+     */
+    private suspend fun fetch(captures: List<Capture>): Boolean {
+        var missing = overWifi(captures, captures.flatMap { c -> c.wanted.map { it.id } }.toSet())
+        repeat(ROUNDS - 1) {
+            if (missing.isEmpty()) return true
+            withTimeoutOrNull(GONE_MILLIS) { connection.state.first { it.link == LinkState.READY } } ?: return false
+            // The list that comes with Bluetooth says which of them the glasses take for delivered.
+            delay(LIST_MILLIS)
+            val left = this.captures.value.filter { c -> c.handle in _inFlight.value && c.wanted.any { it.id in missing } }
+            if (left.isEmpty()) return false
+            val asked = left.flatMap { c -> c.wanted.map { it.id } }.toSet() intersect missing
+            say("${asked.size} files did not come: asking for them again")
+            missing = try {
+                overWifi(left, asked)
+            } catch (unavailable: WifiUnavailable) {
+                say("${unavailable.message}: the rest waits for the next import")
+                return false
+            }
+            if (missing == asked) return false
+        }
+        return missing.isEmpty()
+    }
+
+    /** Brings [assets], which are of [captures]; gives the ones that did not come. */
+    private suspend fun overWifi(captures: List<Capture>, assets: Set<String>): Set<String> {
         val target = connection.state.value.target ?: throw WifiUnavailable("no glasses connected")
         val bundle = store.load(target.serial) ?: throw WifiUnavailable("these glasses have no key on this phone")
         val path = network.open(::say)
         try {
-            awaited = captures.flatMap { c -> c.wanted.map { it.id } }.toSet()
+            awaited = assets
             path.prepare()
             onWifi = true
             // Ask before the join: on Wi-Fi the glasses stop reading Bluetooth.
             val link = path.join { link ->
                 for (capture in captures) {
                     // The capture request skips a delivered asset, so that one is asked for by itself.
-                    for (asset in capture.wanted) if (asset.delivered) requestAsset(link, capture.handle, asset.id)
+                    for (asset in capture.wanted) if (asset.delivered && asset.id in assets) requestAsset(link, capture.handle, asset.id)
                     requestCapture(link, capture.handle, LINK_WIFI)
                 }
             }
@@ -435,8 +461,8 @@ open class ImportEngine(
         }
     }
 
-    /** One session over Wi-Fi, held until airship has been quiet for a while. True when everything asked for came. */
-    private suspend fun receive(target: GlassesTarget, bundle: IdentityBundle): Boolean = coroutineScope {
+    /** One session over Wi-Fi, held until airship has been quiet for a while. Gives what is still awaited. */
+    private suspend fun receive(target: GlassesTarget, bundle: IdentityBundle): Set<String> = coroutineScope {
         val host = hosts.create(target, bundle)
         val ready = CompletableDeferred<Boolean>()
         var lost = false
@@ -464,17 +490,21 @@ open class ImportEngine(
             say("Connected over Wi-Fi")
             val readyAt = now()
             val expecting = awaited.isNotEmpty()
+            var busyAt = readyAt
             while (!lost) {
                 delay(250)
                 val idle = receiver.transfers.value.isEmpty()
+                if (!idle) busyAt = now()
                 // Done once every named file is saved or the glasses report an empty queue.
                 if (idle && expecting && awaited.isEmpty()) break
                 if (idle && !expecting && receiver.queueEmptyAt > readyAt) break
+                // Some glasses say so every few seconds, which is not a sign that more is coming.
+                if (idle && receiver.queueEmptyAt - busyAt > IDLE_MILLIS) break
                 val quiet = now() - maxOf(receiver.lastActivity, readyAt)
                 if (quiet > IDLE_MILLIS || now() - readyAt > MAX_MILLIS) break
             }
             say(if (lost) "The Wi-Fi link dropped" else "Done over Wi-Fi")
-            !expecting || awaited.isEmpty()
+            awaited
         } finally {
             host.stop()
             watcher.cancel()
@@ -601,6 +631,8 @@ open class ImportEngine(
             }
             val asked = capture?.takeIf { c -> c.wanted.any { it.id == received.offer.uuid } }
             when {
+                // Asked for twice, it can come twice; the capture is whole and in the gallery already.
+                asked != null && asked.handle in shelf.kept.value && asked.handle !in _inFlight.value -> Unit
                 !received.verified -> {
                     say("A file arrived damaged and was not saved${describe(received.offer.uuid)}")
                     if (asked != null) {
@@ -656,6 +688,8 @@ open class ImportEngine(
         const val PREVIEW_MAX_BYTES = 500_000L
         const val SESSION_TIMEOUT_MILLIS = 45_000L
         const val IDLE_MILLIS = 12_000L
+        const val ROUNDS = 3
+        const val LIST_MILLIS = 3_000L
         const val MAX_MILLIS = 30 * 60_000L
         const val BLUETOOTH_BACK_MILLIS = 60_000L
         const val GONE_MILLIS = 30_000L
