@@ -80,7 +80,9 @@ open class ToolOffers(private val labelOf: (String) -> String) : AppTools {
         try {
             val arguments = KitJson.parseToJsonElement(input.toString())
             if (offer.calls.trySend(ToolCall(id, tool, arguments)).isFailure) return ToolResult("${offer.label} stopped offering $tool", true)
-            val done = withTimeoutOrNull(TOOL_MS) { answer.await() } ?: return ToolResult("${offer.label} did not answer in time", true)
+            val done = withTimeoutOrNull(TOOL_MS) { answer.await() } ?: return ToolResult(
+                "${offer.label} did not answer in time. It may still have done it: say that it is not confirmed, and do not run it again.", true, unsure = true,
+            )
             return ToolResult(done.text, done.error)
         } finally {
             monitor.locked { waiting.remove(id) }

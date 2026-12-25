@@ -62,6 +62,6 @@ class KitConversations @Inject constructor(private val diary: Diary) {
         },
         conversation = t.conversation,
         photo = t.image.isNotEmpty(),
-        tools = t.actions.map { ToolUse(it.server, it.what, it.ok) },
+        tools = t.actions.filterNot { it.running }.map { ToolUse(it.server, it.what, it.ok) },
     )
 }

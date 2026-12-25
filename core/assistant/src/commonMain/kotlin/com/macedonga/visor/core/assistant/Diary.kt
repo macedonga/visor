@@ -82,6 +82,14 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
     private val _memories = MutableStateFlow<List<Memory>>(emptyList())
     val memories: StateFlow<List<Memory>> = _memories.asStateFlow()
 
+    // The errands that ended lately: an answer written after its errand's end has them still running.
+    private val ends = LinkedHashMap<String, ToolAction>()
+    private val turnsLock = Any()
+
+    /** The errands under way when Visor last stopped, each with its turn: they ended with it. */
+    internal var lost: List<Pair<TurnRecord, ToolAction>> = emptyList()
+        private set
+
     private val dirty = HashSet<LocalDate>()
     private var saving: Job? = null
 
@@ -96,15 +104,36 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
     // --- turns ---------------------------------------------------------------
 
     fun record(turn: TurnRecord) {
-        _turns.update { list -> (list.filterNot { it.interactionId == turn.interactionId } + turn).sortedBy { it.at } }
+        change { list -> (list.filterNot { it.interactionId == turn.interactionId } + turn).sortedBy { it.at } }
         touch(turn.date)
     }
 
     fun update(id: String, change: (TurnRecord) -> TurnRecord) {
         var date: LocalDate? = null
-        _turns.update { list -> list.map { if (it.interactionId == id) change(it).also { t -> date = t.date } else it } }
+        change { list -> list.map { if (it.interactionId == id) change(it).also { t -> date = t.date } else it } }
         date?.let(::touch)
     }
+
+    private fun change(edit: (List<TurnRecord>) -> List<TurnRecord>) = synchronized(turnsLock) {
+        _turns.value = edit(_turns.value).map { turn ->
+            if (turn.actions.none { it.errand in ends }) turn else turn.copy(actions = turn.actions.map { ends[it.errand] ?: it })
+        }
+    }
+
+    /** An errand as it ended, [ended], in every turn that asked for it, also one written only later. */
+    internal fun finish(ended: ToolAction) {
+        synchronized(turnsLock) {
+            ends.remove(ended.errand)
+            ends[ended.errand] = ended
+            while (ends.size > MAX_ENDS) ends.remove(ends.keys.first())
+        }
+        change { it }
+        _turns.value.filter { t -> t.actions.any { it.errand == ended.errand } }.map { it.date }.toSet().forEach(::touch)
+    }
+
+    /** The errands that ended after [since], each with the turn that asked for it first. */
+    internal fun ended(since: Long): List<Pair<TurnRecord, ToolAction>> =
+        _turns.value.flatMap { t -> t.actions.filter { it.ended > since }.map { t to it } }.distinctBy { it.second.errand }
 
     fun turn(id: String): TurnRecord? = _turns.value.firstOrNull { it.interactionId == id }
 
@@ -112,7 +141,7 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
     fun delete(ids: Set<String>): List<TurnRecord> {
         val gone = _turns.value.filter { it.interactionId in ids }
         if (gone.isEmpty()) return gone
-        _turns.update { list -> list.filterNot { it.interactionId in ids } }
+        change { list -> list.filterNot { it.interactionId in ids } }
         // A day's lines speak of what was deleted, but never of a voice note: gone with the day, or to be written again.
         val left = _turns.value.filter { it.note == null }.map { it.date }.toSet()
         _lines.update { lines ->
@@ -131,7 +160,7 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
     fun restore(turns: List<TurnRecord>) {
         if (turns.isEmpty()) return
         val ids = turns.map { it.interactionId }.toSet()
-        _turns.update { list -> (list.filterNot { it.interactionId in ids } + turns).sortedBy { it.at } }
+        change { list -> (list.filterNot { it.interactionId in ids } + turns).sortedBy { it.at } }
         turns.map { it.date }.toSet().forEach(::touch)
     }
 
@@ -250,7 +279,11 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
             }
             json.optString("lines").takeIf { it.isNotEmpty() }?.let { lines[date] = DayLines(it, json.optLong("linesAt")) }
         }
-        _turns.value = turns.sortedBy { it.at }
+        // What still ran went with the Visor that ran it.
+        val left = turns.filter { t -> t.actions.any { it.running } }
+        _turns.value = turns.map { t -> if (t in left) t.copy(actions = t.actions.map { if (it.running) it.copy(ended = t.at) else it }) else t }.sortedBy { it.at }
+        lost = left.flatMap { t -> t.actions.filter { it.running }.map { t to it.copy(ended = t.at) } }.distinctBy { it.second.errand }
+        left.forEach { touch(it.date) }
         _lines.value = lines
         _memories.value = runCatching {
             val a = JSONArray(memoryFile.readText())
@@ -296,6 +329,7 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
 
     private companion object {
         const val SAVE_DELAY_MS = 400L
+        const val MAX_ENDS = 100
         const val LEGACY_WINDOW_MS = 10 * 60_000L
     }
 }
@@ -310,7 +344,10 @@ private fun TurnRecord.toJson(): JSONObject = JSONObject()
     .put("remembered", JSONArray(remembered))
     .put("actions", JSONArray(actions.map {
         JSONObject().put("server", it.server).put("what", it.what).put("ok", it.ok).put("kind", it.kind).put("subject", it.subject)
-            .apply { if (it.cut) put("cut", true) }
+            .apply {
+                if (it.cut) put("cut", true)
+                if (it.errand.isNotEmpty()) put("errand", it.errand).put("ended", it.ended).put("result", it.result).put("said", it.said)
+            }
     }))
     .put("closes", closes)
     .apply { note?.let { put("note", JSONObject().put("words", it.words).put("lengthMs", it.lengthMs).put("state", it.state.name)) } }
@@ -326,7 +363,8 @@ private fun turnFrom(o: JSONObject): TurnRecord? = runCatching {
         remembered = o.optJSONArray("remembered")?.strings().orEmpty(),
         actions = o.optJSONArray("actions")?.let { a ->
             (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
-                ToolAction(it.optString("server"), it.optString("what"), it.optBoolean("ok", true), it.optString("kind"), it.optString("subject"), it.optBoolean("cut"))
+                ToolAction(it.optString("server"), it.optString("what"), it.optBoolean("ok", true), it.optString("kind"), it.optString("subject"), it.optBoolean("cut"),
+                    it.optString("errand"), it.optLong("ended"), it.optString("result"), it.optString("said"))
             }
         }.orEmpty(),
         closes = o.optBoolean("closes"),

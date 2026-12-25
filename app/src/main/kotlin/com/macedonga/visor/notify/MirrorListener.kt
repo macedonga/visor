@@ -31,6 +31,7 @@ import com.macedonga.visor.core.connection.isDisplayBuild
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.GlassesSettings
 import com.macedonga.visor.phone.ReminderNotices
+import com.macedonga.visor.phone.TaskNotices
 import com.macedonga.visor.ui.allows
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -144,8 +145,8 @@ class MirrorListener : NotificationListenerService(), Messaging {
         if (sms) remember(sbn)
         if (sms && !display) return
         // Glasses without a display read out chat messages only and drop the rest unpresented: another app's
-        // chat goes to them as a WhatsApp message, and so does a reminder; anything else not at all.
-        val chatProvider = PROVIDERS[sbn.packageName] ?: GlassesNotification.PROVIDER_WHATSAPP.takeIf { !display && (chat(sbn.notification) || reminder(sbn)) }
+        // chat goes to them as a WhatsApp message, and so does what Visor has to tell; anything else not at all.
+        val chatProvider = PROVIDERS[sbn.packageName] ?: GlassesNotification.PROVIDER_WHATSAPP.takeIf { !display && (chat(sbn.notification) || own(sbn)) }
         if (chatProvider == null && !display) return
         apps.saw(sbn.packageName)
         if (!choice.enabled.value || !ready() || sbn.packageName in apps.muted.value) return
@@ -438,13 +439,15 @@ class MirrorListener : NotificationListenerService(), Messaging {
     // The Display mirrors the phone's texts and removals too; other glasses get them over Bluetooth already.
     private fun display() = isDisplayBuild(connection.state.value.info?.build)
 
-    private fun reminder(sbn: StatusBarNotification) = sbn.packageName == packageName && sbn.notification.channelId == ReminderNotices.CHANNEL
+    /** Visor's own notifications for the wearer: a reminder, or how a tool of the assistant's ended. */
+    private fun own(sbn: StatusBarNotification) =
+        sbn.packageName == packageName && sbn.notification.channelId.let { it == ReminderNotices.CHANNEL || it == TaskNotices.CHANNEL }
 
     // Nothing ongoing, no group summaries, nothing empty or below default
     // importance, and not the dialer, whose calls reach the glasses by Bluetooth already.
     private fun wanted(sbn: StatusBarNotification, ranking: RankingMap): Boolean {
         val n = sbn.notification
-        if (sbn.packageName == packageName && !reminder(sbn) || sbn.packageName in SYSTEM) return false
+        if (sbn.packageName == packageName && !own(sbn) || sbn.packageName in SYSTEM) return false
         if (n.flags and Notification.FLAG_ONGOING_EVENT != 0 || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
         val extras = n.extras
         if (extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrBlank() && extras.getCharSequence(Notification.EXTRA_TEXT).isNullOrBlank()) return false

@@ -415,6 +415,10 @@
     <string name="meta_ai_next_month">Следующий месяц</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · не получилось</string>
     <string name="meta_ai_action_unsure">%1$s · %2$s · не подтверждено</string>
+    <string name="meta_ai_action_running">%1$s · %2$s · ещё выполняется</string>
+    <string name="meta_ai_action_stopped">%1$s · %2$s · остановлено</string>
+    <string name="meta_ai_action_done">%1$s · %2$s · готово</string>
+    <string name="meta_ai_tasks">Результаты задач</string>
     <string name="meta_ai_pause">Пауза</string>
     <string name="meta_ai_resume">Продолжить</string>
     <string name="meta_ai_next">Следующий трек</string>

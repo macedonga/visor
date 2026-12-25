@@ -40,6 +40,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import com.macedonga.visor.ui.pluralStringResource
 import com.macedonga.visor.ui.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -237,14 +240,20 @@ internal fun Exchange(
             }
             // What the assistant did with the person's integrations, as quietly as what it remembered.
             for (action in turn.actions) {
-                val tint = if (action.ok) colors.textTertiary else colors.signal
+                val tint = if (action.ok || action.running || action.stopped) colors.textTertiary else colors.signal
                 val (by, did) = action.words()
-                Row(Modifier.padding(top = 10.dp).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(VisorIcons.Plug, null, Modifier.size(15.dp), tint = tint)
+                Row(
+                    Modifier.padding(top = 10.dp).padding(vertical = 2.dp)
+                        .then(if (action.errand.isEmpty()) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(VisorIcons.Plug, null, (if (action.running) Modifier.breathing() else Modifier).size(15.dp), tint = tint)
                     Text(
                         stringResource(
                             when {
                                 action.ok -> Res.string.meta_ai_action
+                                action.running -> Res.string.meta_ai_action_running
+                                action.stopped -> Res.string.meta_ai_action_stopped
                                 action.cut -> Res.string.meta_ai_action_unsure
                                 else -> Res.string.meta_ai_action_failed
                             },
@@ -255,9 +264,20 @@ internal fun Exchange(
                         modifier = Modifier.padding(start = 6.dp),
                     )
                 }
+                // What the notification said of it.
+                if (action.said.isNotEmpty()) {
+                    Text(action.said, style = Visor.type.body, color = colors.textPrimary, modifier = Modifier.padding(top = 4.dp))
+                }
             }
         }
     }
+}
+
+/** Fades in and out while something is under way. */
+@Composable
+private fun Modifier.breathing(): Modifier {
+    val t by rememberInfiniteTransition(label = "running").animateFloat(1f, 0.3f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "t")
+    return graphicsLayer { alpha = t }
 }
 
 @Composable

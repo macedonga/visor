@@ -393,6 +393,10 @@
     <string name="meta_ai_next_month">Mese successivo</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · non riuscito</string>
     <string name="meta_ai_action_unsure">%1$s · %2$s · non confermato</string>
+    <string name="meta_ai_action_running">%1$s · %2$s · ancora in corso</string>
+    <string name="meta_ai_action_stopped">%1$s · %2$s · interrotto</string>
+    <string name="meta_ai_action_done">%1$s · %2$s · fatto</string>
+    <string name="meta_ai_tasks">Risultati delle attività</string>
     <string name="meta_ai_pause">Pausa</string>
     <string name="meta_ai_resume">Riprendi</string>
     <string name="meta_ai_next">Brano successivo</string>

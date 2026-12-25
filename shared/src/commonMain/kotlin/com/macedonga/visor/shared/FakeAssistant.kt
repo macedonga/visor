@@ -109,6 +109,16 @@ private class FakeMetaAi(override val glasses: StateFlow<GlassesState>, store: A
             ),
             TurnRecord("t1", ago(22), "What's the weather tomorrow?", "Mostly sunny tomorrow, with a high of 21 and a light breeze in the afternoon.", conversation = "t"),
             TurnRecord("t2", ago(21), "Do I need a jacket in the evening?", "A light one: it drops to 13 after sunset.", conversation = "t"),
+            TurnRecord(
+                "e1", ago(6), "Order my usual coffee", "I'm ordering it. You'll get a notification.", conversation = "e",
+                actions = listOf(
+                    ToolAction("Coffee", "place order", true, errand = "e1", ended = ago(5), result = "ready 10:40", said = "Your coffee is ordered and ready at 10:40."),
+                ),
+            ),
+            TurnRecord(
+                "e2", ago(1), "Sum up this week's reports", "That takes a while. You'll get a notification.", conversation = "e",
+                actions = listOf(ToolAction("Reports", "write summary", false, cut = true, errand = "e2")),
+            ),
         ),
     )
     private val lines = MutableStateFlow(

@@ -56,6 +56,7 @@ import platform.UserNotifications.UNNotificationPresentationOptions
 import platform.UserNotifications.UNNotificationRequest
 import platform.UserNotifications.UNNotificationResponse
 import platform.UserNotifications.UNNotificationSound
+import platform.UserNotifications.UNTimeIntervalNotificationTrigger
 import platform.UserNotifications.UNUserNotificationCenter
 import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
 import platform.darwin.NSObject
@@ -228,8 +229,8 @@ internal class Notices : NSObject(), UNUserNotificationCenterDelegateProtocol {
     /** A place in Visor a tapped notice asked to open, until the screens take it. */
     val opens = MutableStateFlow<String?>(null)
 
-    /** A notice; a tap opens [link], or the [place] in Visor. */
-    fun post(id: String, title: String, body: String, link: String?, sound: Boolean = false, place: String? = null) {
+    /** A notice, in [afterMs] or now, in place of the last one by its [id]; a tap opens [link], or the [place] in Visor. */
+    fun post(id: String, title: String, body: String, link: String?, sound: Boolean = false, place: String? = null, afterMs: Long = 0) {
         val content = UNMutableNotificationContent().apply {
             setTitle(title)
             setBody(body)
@@ -237,7 +238,14 @@ internal class Notices : NSObject(), UNUserNotificationCenterDelegateProtocol {
             if (info.isNotEmpty()) setUserInfo(info)
             if (sound) setSound(UNNotificationSound.defaultSound)
         }
-        center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(id, content, null), null)
+        val later = if (afterMs > 0) UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(afterMs / 1000.0, false) else null
+        center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(id, content, later), null)
+    }
+
+    /** Takes the notice [id] back, shown or still to come. */
+    fun remove(id: String) {
+        center.removePendingNotificationRequestsWithIdentifiers(listOf(id))
+        center.removeDeliveredNotificationsWithIdentifiers(listOf(id))
     }
 
     /** Takes the answer to a reminder's notice, by its action's name, and ends the call once it is kept. */

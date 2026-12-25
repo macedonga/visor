@@ -120,6 +120,7 @@ internal typealias Inbound = suspend (JSONObject) -> JSONObject?
 internal class StreamableHttp(
     private val url: HttpUrl,
     private val http: Web,
+    private val slow: Web,
     private val headers: suspend () -> Map<String, String>,
     private val inbound: Inbound,
 ) : RpcTransport {
@@ -155,7 +156,7 @@ internal class StreamableHttp(
         val handler = launch { for (m in aside) inbound(m)?.let { runCatching { send(it) } } }
         try {
             val sent = session != null
-            http.fetch(post(message)) { response ->
+            slow.fetch(post(message)) { response ->
                 response.requireSuccess(sent)
                 response.header("Mcp-Session-Id")?.let { session = it }
                 val type = response.contentType.orEmpty()

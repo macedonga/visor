@@ -383,6 +383,10 @@
     <string name="meta_ai_next_month">下个月</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · 未生效</string>
     <string name="meta_ai_action_unsure">%1$s · %2$s · 未确认</string>
+    <string name="meta_ai_action_running">%1$s · %2$s · 仍在进行</string>
+    <string name="meta_ai_action_stopped">%1$s · %2$s · 已停止</string>
+    <string name="meta_ai_action_done">%1$s · %2$s · 已完成</string>
+    <string name="meta_ai_tasks">任务结果</string>
     <string name="meta_ai_pause">暂停</string>
     <string name="meta_ai_resume">继续</string>
     <string name="meta_ai_next">下一首</string>

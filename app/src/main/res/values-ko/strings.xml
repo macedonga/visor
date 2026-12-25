@@ -383,6 +383,10 @@
     <string name="meta_ai_next_month">다음 달</string>
     <string name="meta_ai_action_failed">%1$s · %2$s · 실패함</string>
     <string name="meta_ai_action_unsure">%1$s · %2$s · 확인되지 않음</string>
+    <string name="meta_ai_action_running">%1$s · %2$s · 진행 중</string>
+    <string name="meta_ai_action_stopped">%1$s · %2$s · 중지됨</string>
+    <string name="meta_ai_action_done">%1$s · %2$s · 완료</string>
+    <string name="meta_ai_tasks">작업 결과</string>
     <string name="meta_ai_pause">일시정지</string>
     <string name="meta_ai_resume">다시 시작</string>
     <string name="meta_ai_next">다음 트랙</string>

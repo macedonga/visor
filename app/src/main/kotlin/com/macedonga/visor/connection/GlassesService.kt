@@ -304,6 +304,7 @@ class GlassesService : Service() {
 
     override fun onDestroy() {
         running = false
+        assistant.stopErrands()
         // Blocking: a new session must not open while the glasses still hold this one.
         runBlocking {
             // The collector stops first, so nothing is posted once the connection ends.
@@ -497,6 +498,8 @@ class GlassesService : Service() {
 
         @Volatile
         private var running = false
+
+        val isRunning: Boolean get() = running
 
         private val _holding = MutableStateFlow(false)
 

@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,8 +24,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -80,6 +84,8 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
 
     // The older transport's event stream may stay quiet for minutes.
     private val stream = http.with(readMs = 0, callMs = 0)
+    // A tool may say nothing until it is done.
+    private val slow = http.with(readMs = LONGEST_CALL_MS, callMs = 0)
     private val oauth = OAuth(http)
     private val icons = ServerIcons(http)
     private val iconsTried = ConcurrentHashMap<String, String>()
@@ -137,7 +143,7 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
             while (true) {
                 delay(IDLE_CHECK_MS)
                 val idle = synchronized(connections) {
-                    connections.filterValues { now() - it.second.lastUsed > IDLE_MS }.keys.toList()
+                    connections.filterValues { now() - it.second.idleSince > IDLE_MS }.keys.toList()
                 }
                 idle.forEach(::close)
             }
@@ -260,14 +266,16 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
         }
         val acts = t.action(arguments, true) != null
         var unsure = false
+        var why = "error"
         val result = try {
-            connection(s).call(t.tool.name, withPhoto(arguments, photo), CALL_MS, once = acts)
+            whileKept(s) { connection(s).call(t.tool.name, withPhoto(arguments, photo), LONGEST_CALL_MS, once = acts) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             val kind = (error as? McpException)?.kind
             unsure = kind == McpException.Kind.TIMEOUT || kind == McpException.Kind.LOST
             if (kind != McpException.Kind.TIMEOUT) check(s.id)
+            why = "error: ${kind ?: error::class.simpleName}"
             ToolResult(
                 when {
                     acts && unsure -> "No answer from the tool: ${error.message}. It may still have done it: say that it is not confirmed, and do not run it again."
@@ -278,15 +286,33 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
                 true,
             )
         }
-        note("${s.name}: ${t.tool.name} (${arguments.keys().asSequence().joinToString()}) -> ${if (result.isError) "error: " + result.text.take(160) else "ok"}, ${now() - started} ms")
+        note("${s.name}: ${t.tool.name} (${arguments.keys().asSequence().joinToString()}) -> ${if (result.isError) why else "ok"}, ${now() - started} ms")
         return result to t.action(arguments, !result.isError, cut = unsure)
+    }
+
+    /**
+     * [run], ended when [s] is removed, turned off, signed out or changed meanwhile. A sign-in that the server refused
+     * signs [s] out too: [run] then has a moment to say so itself.
+     */
+    private suspend fun <T : Any> whileKept(s: McpServer, run: suspend () -> T): T = coroutineScope {
+        val gone = async { store.servers.first { list -> list.none { it.id == s.id && it.enabled && it.connectionKey == s.connectionKey } } }
+        val work = async { run() }
+        try {
+            select {
+                work.onAwait { it }
+                gone.onAwait { withTimeoutOrNull(LAST_WORD_MS) { work.await() } ?: throw McpException(McpException.Kind.LOST, "${s.name} was turned off or changed") }
+            }
+        } finally {
+            gone.cancel()
+            work.cancel()
+        }
     }
 
     /** Tries an address before it is saved: whether it answers, and what it needs to. */
     suspend fun probe(url: String, auth: AuthKind, secret: String, header: String): Probe {
         val u = url.trim().toHttpUrlOrNull() ?: return Probe.Failed(McpStatus.Phase.NOT_MCP)
         val trial = McpServer(name = "", url = url, auth = auth, secret = secret, header = header)
-        val c = McpConnection(u, Transport.AUTO, http, stream, fixedAuth(trial), scope, version) {}
+        val c = McpConnection(u, Transport.AUTO, http, stream, slow, fixedAuth(trial), scope, version) {}
         return try {
             c.tools()
             Probe.Works
@@ -400,7 +426,7 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
     private fun connection(s: McpServer): McpConnection = synchronized(connections) {
         connections[s.id]?.let { (key, c) -> if (key == s.connectionKey) return c else c.close() }
         val url = s.url.trim().toHttpUrlOrNull() ?: throw McpException(McpException.Kind.NOT_MCP, "not a web address")
-        val c = McpConnection(url, s.transport, http, stream, authorizer(s.id), scope, version) { notice(s.id, it) }
+        val c = McpConnection(url, s.transport, http, stream, slow, authorizer(s.id), scope, version) { notice(s.id, it) }
         connections[s.id] = s.connectionKey to c
         c
     }
@@ -507,8 +533,8 @@ class McpHub(val store: McpStore, private val version: String) : ToolServers {
     private companion object {
         // What only the person can open again.
         val LOCKED = setOf(McpStatus.Phase.SIGN_IN, McpStatus.Phase.NEEDS_KEY, McpStatus.Phase.REFUSED)
-        const val CALL_MS = 25_000L
         const val WAIT_MS = 2_500L
+        const val LAST_WORD_MS = 2_000L
         const val STALE_MS = 30 * 60_000L
         const val RETRY_MS = 60_000L
         const val IDLE_MS = 5 * 60_000L
