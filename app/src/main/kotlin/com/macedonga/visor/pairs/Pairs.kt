@@ -97,6 +97,7 @@ class Pairs @Inject constructor(
 
     /** A quick look at [serial], a pair that is not connected: at most once a minute, never during a Live or an import. */
     fun peek(serial: String) {
+        if (GlassesService.isOff(context)) return
         if (serial == connection.state.value.target?.serial || (serial == connection.pair.value && connection.running.value)) return
         if (live.usingWifi || media.importing.value) return
         val now = System.currentTimeMillis()
