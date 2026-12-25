@@ -1789,24 +1789,25 @@ class Assistant(
             }
         }
 
-        override fun pushAudio(turnId: String, samples: ShortArray, rate: Int, question: String, answer: String) {
-            val burst = synchronized(lock) {
+        override fun pushAudio(turnId: String, samples: ShortArray, rate: Int, question: String, answer: String, item: String) {
+            synchronized(lock) {
                 val cur = bursts.lastOrNull()
-                if (cur != null && !cur.closing && cur.turnId == turnId) {
+                val burst = if (cur != null && !cur.closing && cur.turnId == turnId && cur.item == item) {
                     if (question.isNotEmpty()) cur.question = question
                     if (answer.isNotEmpty()) cur.answer = answer
                     cur
                 } else {
                     cur?.close()
                     val sub = if (openedTurns.add(turnId)) turnId else Uuid.random().toString()
-                    AudioBurst(sub, turnId, rate, question, answer, lastDone).also {
+                    AudioBurst(sub, turnId, item, rate, question, answer, lastDone).also {
                         bursts += it
                         lastDone = it.done
                         it.start()
                     }
                 }
+                burst.pushed += samples.size
+                burst.chunks.trySend(samples)
             }
-            burst.chunks.trySend(samples)
         }
 
         override fun finishAudio(turnId: String) {
@@ -1818,18 +1819,24 @@ class Assistant(
             last.done.await()
         }
 
-        override fun interrupt() {
+        override fun interrupt(): List<CutAudio> {
             val cut = synchronized(lock) { bursts.toList().also { bursts.clear() } }
-            for (burst in cut) {
+            return cut.mapNotNull { burst ->
+                val whole = burst.closing
                 burst.interrupted = true
                 burst.close()
                 burst.job?.cancel()
+                // The last packet is padded, so what was sent can be a little longer than the audio.
+                val lengthMs = burst.pushed * 1000 / burst.rate
+                val sentMs = burst.sentUs / 1000
+                if (whole && sentMs >= lengthMs) null else CutAudio(burst.item, minOf(sentMs, lengthMs))
             }
         }
 
         private inner class AudioBurst(
             val sub: String,
             val turnId: String,
+            val item: String,
             val rate: Int,
             @Volatile var question: String,
             @Volatile var answer: String,
@@ -1839,6 +1846,9 @@ class Assistant(
             val done = CompletableDeferred<Unit>()
             @Volatile var closing = false
             @Volatile var interrupted = false
+            // Samples taken in, and how long what went to the glasses plays.
+            var pushed = 0L
+            @Volatile var sentUs = 0L
             var job: Job? = null
 
             fun close() {
@@ -1858,8 +1868,6 @@ class Assistant(
                     var openedLink: Link? = null
                     var openedMono = 0L
                     var startNs = 0L
-                    var dueUs = 0L
-                    var sentUs = 0L
 
                     suspend fun emitBatch(batch: List<OpusPacket>): Boolean {
                         if (!headerSent) {
@@ -1873,10 +1881,8 @@ class Assistant(
                         } else {
                             sendSubFrame(openedLink ?: return false, batch, first = false, sub = sub, q = question, a = answer)
                         }
-                        val dur = batch.sumOf { it.durationUs }
-                        dueUs += dur
-                        sentUs += dur
-                        val wait = dueUs / 1000 - (monoNanos() - startNs) / 1_000_000
+                        sentUs += batch.sumOf { it.durationUs }
+                        val wait = sentUs / 1000 - (monoNanos() - startNs) / 1_000_000
                         if (wait > 0 && !interrupted) delay(wait)
                         return true
                     }
