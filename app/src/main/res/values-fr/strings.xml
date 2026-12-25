@@ -658,6 +658,13 @@
     <string name="ai_chatgpt_not_eligible">ChatGPT ne partage pas votre abonnement avec Visor. Dans les paramètres ChatGPT, sous Utilisation, autorisez Visor à utiliser votre abonnement, puis réessayez.</string>
     <string name="ai_chatgpt_expired">Déconnecté : reconnectez-vous</string>
     <string name="ai_chatgpt_failed">Échec de la connexion : %1$s</string>
+    <string name="ai_chatgpt_other_sub">Si la page de ChatGPT affiche une erreur, ou pour changer de compte ou d\'espace de travail</string>
+    <string name="ai_provider_muse_sub">Avec votre connexion Meta</string>
+    <string name="ai_muse_account">Votre Muse</string>
+    <string name="ai_muse_none">Ce compte Meta n\'a pas de Muse</string>
+    <string name="ai_muse_removed">Visor a été supprimé dans l\'app Muse</string>
+    <string name="ai_muse_login_ended">Connectez-vous à Meta pour utiliser votre Muse</string>
+    <string name="ai_muse_failed">Non connecté : %1$s</string>
     <string name="ai_web_unavailable">Ce modèle ne peut pas chercher sur le web</string>
     <string name="ai_audio_unavailable">Ce modèle n\'accepte pas l\'audio</string>
     <string name="ai_key_checking">Vérification auprès du fournisseur…</string>
