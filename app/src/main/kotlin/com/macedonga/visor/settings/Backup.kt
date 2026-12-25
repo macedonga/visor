@@ -160,7 +160,10 @@ class Backups @Inject constructor(
         val creds = JSONObject()
 
         val identityList = JSONArray()
-        for (bundle in identities.all()) {
+        val bundles = identities.all()
+        // Saved without them, it could replace an older backup that still has them.
+        check(!identities.lost) { "the glasses' keys can no longer be read on this phone" }
+        for (bundle in bundles) {
             identityList.put(
                 JSONObject()
                     .put("private_key_pem", b64.encodeToString(bundle.privateKeyPem))
