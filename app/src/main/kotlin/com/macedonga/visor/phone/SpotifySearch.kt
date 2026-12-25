@@ -46,7 +46,7 @@ class SpotifySearch @Inject constructor(@ApplicationContext context: Context) {
                 .getJSONObject("tracks").getJSONArray("items")
             val track = items.optJSONObject(0)
             if (track == null) {
-                note("Spotify has no track for \"$query\"")
+                note("Spotify has no track for the search")
                 null
             } else {
                 SpotifyTrack(track.getString("uri"), track.getString("name"))

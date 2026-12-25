@@ -75,7 +75,7 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
             .map { it.activityInfo.packageName }.toSet()
         val intent = if (maps.isEmpty() || handler(route) in maps) route else Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(destination)))
         val app = handler(intent)?.let(::label).orEmpty()
-        note("Directions to \"$destination\"${if (mode.isNotEmpty()) " by $mode" else ""} in ${app.ifEmpty { "the app the phone picks" }}")
+        note("Directions to a place of ${destination.length} characters${if (mode.isNotEmpty()) " by $mode" else ""} in ${app.ifEmpty { "the app the phone picks" }}")
         return open(intent, DIRECTIONS_ID, context.getString(R.string.phone_directions, destination), app)
     }
 
@@ -84,7 +84,7 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
         val pkg = (if (app.isNotEmpty()) named(app, sessions) else chosen(sessions))
             ?: return PhoneDone("", if (app.isNotEmpty()) "there is no app called $app on the phone" else "no app was named and none played lately; ask which one")
         val label = label(pkg)
-        note("Playing \"$query\" in $label")
+        note("Playing a search of ${query.length} characters in $label")
         // Spotify takes no search from another app, but opens a track by its uri.
         if (pkg == SPOTIFY && query.isNotEmpty() && spotify.ready) spotify.trackFor(query, ::note)?.let { track ->
             val done = open(Intent(Intent.ACTION_VIEW, Uri.parse(track.uri)).setPackage(pkg), PLAY_ID, context.getString(R.string.phone_play, query), label)
@@ -333,7 +333,7 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
                 .setAutoCancel(true)
                 .build(),
         )
-        note("Waiting in a notification: $title")
+        note("Waiting in a notification")
         return PhoneDone(app, tapToOpen = true)
     }
 

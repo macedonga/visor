@@ -3227,8 +3227,8 @@ internal fun deep(value: Any?, depth: Int = 0): String = when {
     else -> value.toString()
 }
 
-// An id, a setting's name or a number, and no sentence.
-private val NAME = Regex("[A-Za-z0-9_.:/+=-]*")
+// An id, a voice or a setting's name: letters with a digit, "_" or "-" among them. A word alone may be all that was said.
+private val NAME = Regex("(?=.*[A-Za-z])(?=.*[0-9_-])[A-Za-z0-9_.:/+=-]*")
 
 private fun describeRead(value: Any?): String {
     val f = value.asStruct()

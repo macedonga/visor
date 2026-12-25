@@ -78,7 +78,7 @@ internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
         // Maps' own flags: by car, on foot, by public transport; for a bicycle, Maps' usual way.
         val flag = mapOf("driving" to "d", "walking" to "w", "transit" to "r")[mode]
         val link = "https://maps.apple.com/?daddr=${encoded(destination)}" + flag?.let { "&dirflg=$it" }.orEmpty()
-        log("Phone: directions to \"$destination\"${if (mode.isNotEmpty()) " by $mode" else ""} in Maps")
+        log("Phone: directions to a place of ${destination.length} characters${if (mode.isNotEmpty()) " by $mode" else ""} in Maps")
         return when (openOrNotice(link, getString(Res.string.phone_directions, destination), MAPS, DIRECTIONS_ID)) {
             Opened.APP -> PhoneDone(MAPS, opened = true)
             Opened.NOTICE -> PhoneDone(MAPS, tapToOpen = true)
@@ -90,7 +90,7 @@ internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
     override suspend fun play(query: String, app: String): PhoneDone {
         val pick = if (app.isNotEmpty()) MusicApp.named(app) else (prefs.stringForKey(LAST)?.let { MusicApp.named(it) } ?: MusicApp.MUSIC)
         if (pick == null) return PhoneDone("", "there is no app called $app on the phone")
-        log("Phone: playing \"$query\" in ${pick.label}")
+        log("Phone: playing a search of ${query.length} characters in ${pick.label}")
         // Spotify opens a track by its uri, found with the wearer's own Spotify keys when there are some.
         if (pick == MusicApp.SPOTIFY && query.isNotEmpty() && spotify.ready) spotify.trackFor(query, log)?.let { track ->
             val opened = openOrNotice(track.uri, getString(Res.string.phone_play, query), pick.label, PLAY_ID)
@@ -294,7 +294,7 @@ private class IosSpotify {
         val answer = request("GET", "https://api.spotify.com/v1/search?q=${encoded(query)}&type=track&limit=1", "Bearer ${bearer()}")
         val track = answer["tracks"]?.jsonObject?.get("items")?.jsonArray?.firstOrNull()?.jsonObject
         if (track == null) {
-            note("Phone: Spotify has no track for \"$query\"")
+            note("Phone: Spotify has no track for the search")
             null
         } else {
             SpotifyTrack(track.getValue("uri").jsonPrimitive.content, track.getValue("name").jsonPrimitive.content)
