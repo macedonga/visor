@@ -526,12 +526,23 @@ abstract class LiveStream(
      * session, 432x576 at 2 fps and 250 kbit/s, every frame a keyframe, OCR allowed, no audio (that is on svc15).
      */
     fun startLiveAi() {
+        liveAiWants = true
         if (job?.isActive == true || _running.value || lent) return
         start(
             GlassesApp.MMAI_LIVE, SessionApp.MMAI_LIVE, StreamQuality.LIVE_AI, 250_000, 2,
             overWifi = false, liveAi = true,
         )
     }
+
+    /** Live AI needs its camera no more. Only a stream it opened is its to stop. */
+    fun stopLiveAi() {
+        liveAiWants = false
+        if (forLiveAi) stop()
+    }
+
+    // Live AI sees with whatever stream runs. When that one ends, it gets its own.
+    @Volatile
+    private var liveAiWants = false
 
     /** Whether the stream running or starting now is Live AI's, and not the Live view's. */
     val forLiveAi: Boolean get() = wanted && params?.liveAi == true
@@ -778,7 +789,10 @@ abstract class LiveStream(
         }
     }
 
-    fun stop() = end(LiveStatus())
+    fun stop() {
+        liveAiWants = false
+        end(LiveStatus())
+    }
 
     /** Stops the Live and leaves it at [status]. */
     private fun end(status: LiveStatus) {
@@ -798,12 +812,18 @@ abstract class LiveStream(
                 say("Stop: ${answer.words()}")
             }
             finish()
+            // Not after a failure, which would only come again.
+            if (status.problem == null && liveAiWants) scope.launch {
+                // After a Live over Wi-Fi the Bluetooth session takes a moment to be back.
+                withTimeoutOrNull(30_000) { connection.state.first { it.link == LinkState.READY } } ?: return@launch
+                if (liveAiWants) startLiveAi()
+            }
         }
     }
 
     /** The Live view was left: the stream stops, but Live AI keeps its camera. */
     fun leave() {
-        if (!forLiveAi || _status.value.phase == LivePhase.FAILED) stop()
+        if (!forLiveAi || _status.value.phase == LivePhase.FAILED) end(LiveStatus())
     }
 
     /** Wi-Fi goes at once, so the Bluetooth session is back as soon as the Live ends. */

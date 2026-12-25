@@ -138,9 +138,7 @@ internal class IosAssistant(
         // A Live view already running is the camera; only a stream Live AI opened is Live AI's to close.
         camera = object : LiveAiCamera {
             override fun on() = live.startLiveAi()
-            override fun off() {
-                if (live.forLiveAi) live.stop()
-            }
+            override fun off() = live.stopLiveAi()
             override val frames: Flow<Boolean> = live.status.map { it.phase == LivePhase.RUNNING }.distinctUntilChanged()
         },
         glassesPhotos = photos,

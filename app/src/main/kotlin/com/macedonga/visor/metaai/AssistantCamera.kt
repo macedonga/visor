@@ -32,9 +32,7 @@ class AssistantCamera @Inject constructor(
     // A Live view already running is the camera; only a stream Live AI opened is Live AI's to close.
     override fun on() = live.startLiveAi()
 
-    override fun off() {
-        if (live.forLiveAi) live.stop()
-    }
+    override fun off() = live.stopLiveAi()
 
     override val frames: Flow<Boolean> = live.status.map { it.phase == LivePhase.RUNNING }.distinctUntilChanged()
 

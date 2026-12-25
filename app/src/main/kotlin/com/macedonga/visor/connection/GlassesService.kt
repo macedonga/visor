@@ -172,7 +172,8 @@ class GlassesService : Service() {
         running = true
         _holding.value = true
         if (intent?.action == ACTION_STOP_LIVE) {
-            live.stop()
+            // Live AI goes on with a camera of its own, unless that is what is stopped.
+            if (live.forLiveAi) live.stop() else live.leave()
             return START_STICKY
         }
         if (intent?.action == ACTION_DISCONNECT) {
