@@ -676,6 +676,7 @@
     <string name="ai_muse_steps">Open the Muse app on another phone or tablet, signed in to your account. In Settings &gt; Devices &gt; Developer mode, turn on Allow community devices. Then go back to Devices, tap + and pick %1$s. When it asks for Wi-Fi, pick the network it lists. Leave this open until it is done.</string>
     <string name="ai_muse_nobody">The Muse app did not pair within ten minutes</string>
     <string name="ai_muse_removed">Muse no longer knows Visor: pair again</string>
+    <string name="ai_muse_login_ended">Visor needs a new Meta login to reach your Muse</string>
     <string name="ai_muse_failed">Pairing failed: %1$s</string>
     <string name="ai_muse_forget_text">Visor stops asking this Muse. Remove it in the Muse app too, under Settings &gt; Devices.</string>
     <string name="ai_web_unavailable">This model can\'t search the web</string>

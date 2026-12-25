@@ -466,7 +466,7 @@ private fun Place(
             val scene = (phone as? FakePhone)?.scene
             PhoneGallery(phone.library, newest = scene == "viewer", edit = scene == "editor")
         }
-        isAssistantPlace(place) -> phone.assistant?.let { AssistantPlace(place, it, open) }
+        isAssistantPlace(place) -> phone.assistant?.let { AssistantPlace(place, it, { if (real) onLogin() }, open) }
         place == LiveKey -> phone.live?.let { live ->
             val back = LocalBack.current
             LivePlace(live, host, controls = (phone as? FakePhone)?.scene == "live", onSettings = { open(LiveSettingsKey) }, onOpen = { open(MediaKey) }) { streamed ->

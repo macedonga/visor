@@ -84,7 +84,7 @@ private class Fix(val words: String, val action: String?, val run: () -> Unit)
  * which also proves the key), how it answers, and the glasses' own assistant settings under them.
  */
 @Composable
-fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
+fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (PlaceKey) -> Unit) {
     val phone = LocalAssistantPhone.current
     val settings = LocalSettingsDeck.current.settings
     val config by model.store.config.collectAsStateWithLifecycle()
@@ -226,6 +226,7 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
     val ownMuse = config.provider == Provider.MUSE
     val pairing by model.muse.pairing.collectAsStateWithLifecycle()
     val museToken by model.muse.sdkToken.collectAsStateWithLifecycle()
+    val loginEnded by model.muse.loginEnded.collectAsStateWithLifecycle()
     val advertise = phone.advertise()
     val pairNearby = { if (advertise.allowed) model.muse.pair() else advertise.ask() }
     // The Muse app finds the phone only while its screen is on and this page is there.
@@ -293,6 +294,11 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
                             sub = stringResource(if (model.muse.canSignIn) Res.string.ai_muse_sign_in_sub else Res.string.ai_muse_pair_sub),
                             onPair = { if (model.muse.canSignIn) model.muse.signIn() else pairNearby() }, onOpen = { sheet = "muse" },
                         )
+                    } else null,
+                    if (ownMuse && loginEnded) row {
+                        RowFrame(stringResource(Res.string.onboard_login_title), onClick = null, problem = stringResource(Res.string.ai_muse_login_ended)) {
+                            ActionPill(stringResource(Res.string.onboard_login_button), { model.muse.loggingIn(); onLogin() }, Modifier.padding(start = 12.dp))
+                        }
                     } else null,
                     // For a Muse on another account than the Meta login's.
                     if (ownMuse && config.muse.isEmpty() && museToken.isNotEmpty() && model.muse.canSignIn && pairing !is MuseAccount.Pairing.Finishing) row {
@@ -889,6 +895,8 @@ private fun MuseRow(name: String, pairing: MuseAccount.Pairing, check: KeyCheck,
         title, onClick = null, busy = busy, sub = sub,
         problem = (pairing as? MuseAccount.Pairing.Failed)?.let {
             when (it.why) {
+                // The row under this one says it, with the way to log in.
+                MuseAccount.Why.LOGIN -> null
                 MuseAccount.Why.NOBODY_CAME -> stringResource(Res.string.ai_muse_nobody)
                 MuseAccount.Why.REMOVED -> stringResource(Res.string.ai_muse_removed)
                 MuseAccount.Why.OTHER -> stringResource(Res.string.ai_muse_failed, it.words)

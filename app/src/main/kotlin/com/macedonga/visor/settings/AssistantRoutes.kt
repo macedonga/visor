@@ -8,6 +8,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
+import com.macedonga.visor.login.MetaLogin
+import com.macedonga.visor.LoginKey
 import com.macedonga.visor.core.assistant.Assistant
 import com.macedonga.visor.core.assistant.AssistantConfig
 import com.macedonga.visor.core.assistant.AssistantConfigStore
@@ -38,6 +40,7 @@ class AssistantViewModel @Inject constructor(
     val hub: McpHub,
     val chatGpt: ChatGptPlan,
     val muse: MuseAccount,
+    val login: MetaLogin,
 ) : ViewModel()
 
 /** The assistant's settings over the app's services, with Visor's own switches and the features of the assistant. */
@@ -66,7 +69,7 @@ private class AppAssistantSettings(private val model: AssistantViewModel, overri
 @Composable
 fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = hiltViewModel(), wake: WakeWordViewModel = hiltViewModel()) {
     val settings = remember(model, wake) { AppAssistantSettings(model, wake.enrolment) }
-    WithAssistantPhone { AssistantSettingsPage(settings, open) }
+    WithAssistantPhone { AssistantSettingsPage(settings, onLogin = { model.login.begin(); open(LoginKey) }, open) }
 }
 
 @HiltViewModel

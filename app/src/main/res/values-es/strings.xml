@@ -664,6 +664,7 @@
     <string name="ai_muse_steps">Abre la app Muse en otro teléfono o tableta, con tu cuenta. En Settings &gt; Devices &gt; Developer mode, activa Allow community devices. Luego vuelve a Devices, toca + y elige %1$s. Cuando pida el Wi-Fi, elige la red que muestra. Deja esto abierto hasta que termine.</string>
     <string name="ai_muse_nobody">La app Muse no se vinculó en diez minutos</string>
     <string name="ai_muse_removed">Muse ya no conoce a Visor: vincúlalo de nuevo</string>
+    <string name="ai_muse_login_ended">Visor necesita que vuelvas a iniciar sesión en Meta para usar tu Muse</string>
     <string name="ai_muse_failed">No se pudo vincular: %1$s</string>
     <string name="ai_muse_forget_text">Visor deja de preguntar a este Muse. Quítalo también en la app Muse, en Settings &gt; Devices.</string>
     <string name="ai_web_unavailable">Este modelo no puede buscar en la web</string>

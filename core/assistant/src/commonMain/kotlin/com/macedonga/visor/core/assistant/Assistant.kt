@@ -1,5 +1,6 @@
 package com.macedonga.visor.core.assistant
 
+import com.macedonga.visor.core.assistant.muse.MetaLoginEnded
 import com.macedonga.visor.core.assistant.mcp.ToolAction
 import com.macedonga.visor.core.assistant.mcp.ToolResult
 import com.macedonga.visor.core.connection.GlassesConnection
@@ -2254,6 +2255,7 @@ class Assistant(
     private fun fallback(locale: Locale, error: Exception? = null): String {
         val language = locale.toLanguageTag().substringBefore('-')
         if (error is NotAllowed) return (NOT_ALLOWED[language] ?: NOT_ALLOWED.getValue("en")).replace("%s", error.service.name)
+        if (error is MetaLoginEnded) return LOGIN_ENDED[language] ?: LOGIN_ENDED.getValue("en")
         val (none, sorry) = FALLBACKS[language] ?: FALLBACKS.getValue("en")
         return if (store.config.value.hasModel) sorry else none
     }
@@ -2389,6 +2391,22 @@ class Assistant(
     private companion object {
         // What the glasses say when there is no model, and when the model fails, in each language the wearer can speak.
         // A press while the person has not allowed the service: nothing went to it.
+        val LOGIN_ENDED = mapOf(
+            "en" to "Open Visor and log in to Meta again.",
+            "it" to "Apri Visor e accedi di nuovo a Meta.",
+            "es" to "Abre Visor y vuelve a iniciar sesión en Meta.",
+            "fr" to "Ouvrez Visor et reconnectez-vous à Meta.",
+            "de" to "Öffne Visor und melde dich erneut bei Meta an.",
+            "pt" to "Abra o Visor e entre no Meta novamente.",
+            "nl" to "Open Visor en log opnieuw in bij Meta.",
+            "tr" to "Visor'ı açın ve Meta'da yeniden oturum açın.",
+            "hi" to "Visor खोलें और Meta में फिर से लॉग इन करें।",
+            "ja" to "Visorを開いて、Metaにもう一度ログインしてください。",
+            "ko" to "Visor를 열고 Meta에 다시 로그인하세요.",
+            "zh" to "请打开 Visor 并重新登录 Meta。",
+            "vi" to "Hãy mở Visor và đăng nhập lại Meta.",
+            "ru" to "Откройте Visor и войдите в Meta снова.",
+        )
         val NOT_ALLOWED = mapOf(
             "en" to "Open Visor and allow %s to answer.",
             "it" to "Apri Visor e consenti a %s di rispondere.",

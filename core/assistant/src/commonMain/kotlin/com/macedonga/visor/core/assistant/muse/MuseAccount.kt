@@ -37,7 +37,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
-/** The person's Meta login as Muse takes it: whether there is one, and a new Meta AI token of it. */
+/** Meta takes the saved login no more, or there is none. */
+internal class MetaLoginEnded : IOException("Muse needs a new Meta login", null)
+
+/** The person's Meta login as Muse takes it: whether there is one, and a new Meta AI token of it, null when Meta takes it no more. */
 class MetaAiLogin(val present: () -> Boolean, val token: suspend () -> String?)
 
 /**
@@ -58,7 +61,7 @@ class MuseAccount(
         data class Failed(val why: Why, val words: String = "") : Pairing
     }
 
-    enum class Why { NOBODY_CAME, REMOVED, OTHER }
+    enum class Why { NOBODY_CAME, REMOVED, LOGIN, OTHER }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var window: Job? = null
@@ -140,16 +143,28 @@ class MuseAccount(
                 throw e
             } catch (e: Exception) {
                 note("signing in failed: ${e.message}")
-                _pairing.value = Pairing.Failed(Why.OTHER, e.message ?: e::class.simpleName.orEmpty())
+                _pairing.value = Pairing.Failed(if (e is MetaLoginEnded) Why.LOGIN else Why.OTHER, e.message ?: e::class.simpleName.orEmpty())
             }
         }
+    }
+
+    private val _loginEnded = MutableStateFlow(false)
+    /** Muse was needed and there was no Meta login that works. */
+    val loginEnded: StateFlow<Boolean> = _loginEnded.asStateFlow()
+
+    /** The person is logging in again; the next use tells whether it worked. */
+    fun loggingIn() {
+        _loginEnded.value = false
+        if (_pairing.value is Pairing.Failed) _pairing.value = Pairing.Idle
     }
 
     private val signingIn = Mutex()
 
     /** One at a time: a new Meta AI token ends the one before it. */
     private suspend fun withLogin(use: suspend (String) -> HttpAnswer): HttpAnswer = signingIn.withLock {
-        use(login.token() ?: throw IOException("log in to Meta first", null))
+        val token = login.token()
+        _loginEnded.value = token == null
+        use(token ?: throw MetaLoginEnded())
     }
 
     /** Keeps the tokens of a mint's answer. */
@@ -365,7 +380,6 @@ class MuseAccount(
 
     /** Only the person's own login wakes a machine; a gadget's token is refused (401). */
     private suspend fun wake(machine: String) {
-        if (!login.present()) throw IOException("Muse is asleep, and waking it takes the Meta login", null)
         val answer = withLogin { ask("$HATCH/vm/wake", it, JSONObject().put("vm_id", machine).put("retry_count", 0)) }
         note("waking Muse: HTTP ${answer.code}")
         if (answer.code !in 200..299) throw IOException("Muse did not wake up: HTTP ${answer.code}", null)

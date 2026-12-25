@@ -661,6 +661,7 @@
     <string name="ai_muse_steps">다른 휴대전화나 태블릿에서 내 계정으로 로그인된 Muse 앱을 여세요. Settings &gt; Devices &gt; Developer mode에서 Allow community devices를 켜세요. 그런 다음 Devices로 돌아가 +를 누르고 %1$s 기기를 선택하세요. Wi-Fi를 물으면 목록에 나온 네트워크를 고르세요. 끝날 때까지 이 화면을 열어 두세요.</string>
     <string name="ai_muse_nobody">10분 안에 Muse 앱이 페어링하지 않았습니다</string>
     <string name="ai_muse_removed">Muse가 더 이상 Visor를 알지 못합니다. 다시 페어링하세요</string>
+    <string name="ai_muse_login_ended">Muse에 연결하려면 Meta에 다시 로그인해야 합니다</string>
     <string name="ai_muse_failed">페어링 실패: %1$s</string>
     <string name="ai_muse_forget_text">Visor가 이 Muse에 더 이상 묻지 않습니다. Muse 앱의 Settings &gt; Devices에서도 삭제하세요.</string>
     <string name="ai_web_unavailable">이 모델은 웹 검색을 지원하지 않습니다</string>

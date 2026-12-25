@@ -698,6 +698,7 @@
     <string name="ai_muse_steps">Откройте приложение Muse на другом телефоне или планшете со своим аккаунтом. В Settings &gt; Devices &gt; Developer mode включите Allow community devices. Затем вернитесь в Devices, нажмите + и выберите %1$s. Когда спросят про Wi-Fi, выберите сеть из списка. Не закрывайте это окно до конца.</string>
     <string name="ai_muse_nobody">Приложение Muse не подключилось за десять минут</string>
     <string name="ai_muse_removed">Muse больше не знает Visor: свяжите заново</string>
+    <string name="ai_muse_login_ended">Чтобы Visor мог обратиться к вашему Muse, войдите в Meta снова</string>
     <string name="ai_muse_failed">Не удалось связать: %1$s</string>
     <string name="ai_muse_forget_text">Visor перестанет обращаться к этому Muse. Удалите его и в приложении Muse: Settings &gt; Devices.</string>
     <string name="ai_web_unavailable">Эта модель не умеет искать в интернете</string>

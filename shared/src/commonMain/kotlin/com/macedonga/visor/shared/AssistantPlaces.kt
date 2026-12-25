@@ -30,7 +30,7 @@ internal fun isAssistantPlace(key: PlaceKey): Boolean =
 
 /** One of the assistant's pages, over [assistant] and with its phone's hands. */
 @Composable
-internal fun AssistantPlace(place: PlaceKey, assistant: PhoneAssistant, open: (PlaceKey) -> Unit) {
+internal fun AssistantPlace(place: PlaceKey, assistant: PhoneAssistant, onLogin: () -> Unit, open: (PlaceKey) -> Unit) {
     val back = LocalBack.current
     CompositionLocalProvider(LocalAssistantPhone provides assistant.phone) {
         when (place) {
@@ -44,7 +44,7 @@ internal fun AssistantPlace(place: PlaceKey, assistant: PhoneAssistant, open: (P
             is LiveSessionKey -> LiveSessionPage(assistant.metaAi, place.conversation, onMemories = { open(MemoriesKey) })
             AssistantSettingsKey -> {
                 val wake = rememberWakeWord(assistant)
-                AssistantSettingsPage(remember(wake) { assistant.settings(wake) }, open)
+                AssistantSettingsPage(remember(wake) { assistant.settings(wake) }, onLogin, open)
             }
             IntegrationsKey -> IntegrationsPage(assistant.hub, open)
             is IntegrationKey -> IntegrationPage(assistant.hub, place.id, onGone = back)

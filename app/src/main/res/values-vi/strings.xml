@@ -653,6 +653,7 @@
     <string name="ai_muse_steps">Mở ứng dụng Muse trên điện thoại hoặc máy tính bảng khác, đã đăng nhập tài khoản của bạn. Trong Settings &gt; Devices &gt; Developer mode, bật Allow community devices. Sau đó quay lại Devices, chạm + và chọn %1$s. Khi được hỏi về Wi-Fi, hãy chọn mạng trong danh sách. Giữ màn hình này mở cho đến khi xong.</string>
     <string name="ai_muse_nobody">Ứng dụng Muse không ghép nối trong vòng mười phút</string>
     <string name="ai_muse_removed">Muse không còn nhận ra Visor: hãy ghép nối lại</string>
+    <string name="ai_muse_login_ended">Visor cần bạn đăng nhập lại Meta để kết nối với Muse của bạn</string>
     <string name="ai_muse_failed">Ghép nối không thành công: %1$s</string>
     <string name="ai_muse_forget_text">Visor sẽ ngừng hỏi Muse này. Hãy xóa cả trong ứng dụng Muse, tại Settings &gt; Devices.</string>
     <string name="ai_web_unavailable">Mô hình này không tìm kiếm web được</string>

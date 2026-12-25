@@ -46,7 +46,7 @@ import com.macedonga.visor.core.assistant.muse.MetaAiLogin
 import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.connection.Captions
 import com.macedonga.visor.core.connection.GlassesConnection
-import com.macedonga.visor.core.identity.token.exchangeMetaAiToken
+import com.macedonga.visor.core.identity.token.metaAiToken
 import com.macedonga.visor.login.MetaLogin
 import com.macedonga.visor.core.connection.GlassesWifi
 import com.macedonga.visor.core.connection.RealSessionHostFactory
@@ -256,7 +256,7 @@ object ConnectionModule {
     @Provides
     @Singleton
     fun muse(@ApplicationContext context: Context, config: AssistantConfigStore, login: MetaLogin): MuseAccount =
-        MuseAccount(context, config, MetaAiLogin({ login.source.hasCachedLogin }) { login.source.cachedToken()?.let { exchangeMetaAiToken(it).value } })
+        MuseAccount(context, config, MetaAiLogin({ login.source.hasCachedLogin }) { login.source.metaAiToken() })
 
     @Provides
     @Singleton
