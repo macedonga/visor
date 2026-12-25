@@ -469,7 +469,7 @@ internal actual suspend fun http(
         }
         val task = (if (followRedirects) NSURLSession.sharedSession else staying).dataTaskWithRequest(request) { data, response, error ->
             if (error != null) {
-                call.resumeWithException(IOException(error.localizedDescription, null))
+                call.resumeWithException(NetError(error.code, error.localizedDescription))
             } else {
                 call.resume(HttpAnswer((response as? NSHTTPURLResponse)?.statusCode?.toInt() ?: 0, data?.toByteArray() ?: ByteArray(0)))
             }

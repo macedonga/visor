@@ -25,8 +25,8 @@ import platform.Foundation.setHTTPMethod
 import platform.Foundation.setValue
 import platform.darwin.NSObject
 
-/** A failure of URLSession, with its NSURLError code. */
-internal class NetError(val code: Long, message: String) : IOException(message, null)
+/** A failure of URLSession, with its NSURLError code. A timeout is named as Android names it, not in the phone's language. */
+internal class NetError(val code: Long, message: String) : IOException(if (code == -1001L) "timed out" else message, null)
 
 /** One request whose answer is read as it comes: the head first, then the body in the pieces URLSession hands over. */
 internal class UrlStream private constructor() {
