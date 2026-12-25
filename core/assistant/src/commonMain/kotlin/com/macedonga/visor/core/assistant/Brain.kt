@@ -166,7 +166,7 @@ private class Turn(
     }
 
     /** How long the answer can wait for a tool, with time left for the model to say its words. */
-    fun patience(): Long = if (until == null) LIVE_WAIT_MS
+    fun patience(): Long = if (until == null || draft?.begun == true) LIVE_WAIT_MS
     else (until - clock() - (pace * 3 / 2).coerceIn(MIN_WORDS_MS, MAX_WORDS_MS)).coerceIn(MIN_WAIT_MS, MAX_WAIT_MS)
 
     // Apps' tools by the name the model sees, which [Brain.specs] gives them.
