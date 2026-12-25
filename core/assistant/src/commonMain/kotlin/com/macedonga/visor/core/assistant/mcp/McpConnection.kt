@@ -9,6 +9,7 @@ import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
@@ -120,7 +121,7 @@ internal class McpConnection(
             if (error.kind == McpException.Kind.ERROR) return ToolResult("Error: ${error.message}", true)
             throw error
         }
-        return ToolResult(render(result), result.optBoolean("isError"))
+        return ToolResult(render(result), result.optBoolean("isError"), pictures(result))
     }
 
     fun close() {
@@ -247,12 +248,28 @@ internal class McpConnection(
         return if (text.length > MAX_RESULT) text.take(MAX_RESULT) + "\n[cut: ${text.length - MAX_RESULT} more characters]" else text
     }
 
+    /** The pictures among a tool's content, as the server sent them. */
+    private fun pictures(result: JSONObject): List<ByteArray> {
+        val content = result.optJSONArray("content") ?: return emptyList()
+        return (0 until content.length()).mapNotNull { i ->
+            val c = content.optJSONObject(i)
+            when (c?.str("type")) {
+                "image" -> c.str("data")
+                "resource" -> c.optJSONObject("resource")?.takeIf { it.str("mimeType").startsWith("image/") }?.str("blob")
+                else -> null
+            }?.takeIf { it.length in 1..MAX_PICTURE }
+        }.take(MAX_PICTURES).mapNotNull { runCatching { Base64.Mime.decode(it) }.getOrNull() }
+    }
+
     companion object {
         const val LATEST = "2025-11-25"
         private const val INIT_MS = 12_000L
         private const val LIST_MS = 15_000L
         private const val MAX_PAGES = 20
         private const val MAX_RESULT = 16_000
+        private const val MAX_PICTURES = 3
+        // In base64, some 6 MB.
+        private const val MAX_PICTURE = 8_000_000
         private val DROPPING = setOf(
             McpException.Kind.SESSION_GONE, McpException.Kind.UNAUTHORIZED, McpException.Kind.UNREACHABLE,
             McpException.Kind.NOT_MCP, McpException.Kind.LOCAL_NETWORK, McpException.Kind.PROTOCOL,

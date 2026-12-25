@@ -12,8 +12,8 @@ data class McpTool(
     val readOnly: Boolean,
 )
 
-/** What a tool gave back, as text for the model. */
-data class ToolResult(val text: String, val isError: Boolean)
+/** What a tool gave back: text for the model, and its [pictures]. */
+class ToolResult(val text: String, val isError: Boolean, val pictures: List<ByteArray> = emptyList())
 
 /** A tool as the model sees it, under a name unique across servers. */
 data class ExposedTool(val name: String, val server: McpServer, val tool: McpTool)

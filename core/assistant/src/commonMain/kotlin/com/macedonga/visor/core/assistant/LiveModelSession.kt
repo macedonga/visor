@@ -54,7 +54,8 @@ internal class LiveModelSession(
     private val key = config.effectiveLiveKey
     private val api = config.effectiveLiveApi
     private val protocol = liveProtocolFor(provider, model)
-    private val vision = config.vision && provider != Provider.GROK
+    private val takesPictures = provider != Provider.GROK
+    private val vision = config.vision && takesPictures
     private val webSearch = config.webSearch && (provider == Provider.GEMINI || provider == Provider.OPENAI || provider == Provider.GROK)
 
     private val scope = CoroutineScope(SupervisorJob(parentScope.coroutineContext[Job]) + parentScope.coroutineContext)
@@ -462,9 +463,10 @@ internal class LiveModelSession(
                         val id = call.optString("id")
                         val args = call.optJSONObject("args") ?: JSONObject()
                         val outcome = runToolAndRecord(name, args)
+                        val text = if (outcome.result.pictures.isEmpty()) outcome.result.text else "${outcome.result.text}\n[Visor: $UNSEEN]"
                         val res = JSONObject()
                             .put("name", name)
-                            .put("response", JSONObject().put(if (outcome.result.isError) "error" else "result", outcome.result.text))
+                            .put("response", JSONObject().put(if (outcome.result.isError) "error" else "result", text))
                         if (id.isNotEmpty()) res.put("id", id)
                         responses.put(res)
                     }
@@ -628,20 +630,19 @@ internal class LiveModelSession(
         activeToolCalls.incrementAndFetch()
         scope.launch {
             try {
-                var attachedPhoto: ByteArray? = null
+                val pictures = ArrayList<Pair<String, ByteArray>>()
                 for (call in calls) {
                     val args = runCatching { JSONObject(call.arguments) }.getOrDefault(JSONObject())
                     val outcome = runToolAndRecord(call.name, args)
+                    val result = outcome.result
+                    if (takesPictures) result.pictures.mapTo(pictures) { (if (outcome.photo != null) CURRENT_VIEW else "What ${call.name} returned.") to it }
                     val outItem = JSONObject()
                         .put("type", "function_call_output")
                         .put("call_id", call.id)
-                        .put("output", outcome.result.text)
+                        .put("output", if (takesPictures || result.pictures.isEmpty()) result.text else "${result.text}\n[Visor: $UNSEEN]")
                     socket.send(JSONObject().put("type", itemCreateType).put("item", outItem).toString())
-                    if (outcome.photo != null) attachedPhoto = outcome.photo
                 }
-                if (attachedPhoto != null && vision) {
-                    sendImageItem(socket, itemCreateType, attachedPhoto)
-                }
+                for ((label, picture) in pictures) sendImageItem(socket, itemCreateType, picture, label)
                 playout.awaitAudioIdle()
                 socket.send(JSONObject().put("type", "response.create").toString())
             } catch (e: CancellationException) {
@@ -682,10 +683,10 @@ internal class LiveModelSession(
         }
     }
 
-    private fun sendImageItem(socket: WebSocket, itemCreateType: String, jpeg: ByteArray) {
+    private fun sendImageItem(socket: WebSocket, itemCreateType: String, jpeg: ByteArray, label: String = CURRENT_VIEW) {
         val dataUrl = "data:image/jpeg;base64," + Base64.encode(jpeg)
         val content = JSONArray()
-            .put(JSONObject().put("type", "input_text").put("text", "Current view from the wearer's glasses."))
+            .put(JSONObject().put("type", "input_text").put("text", label))
             .put(JSONObject().put("type", "input_image").put("image_url", dataUrl))
         val item = JSONObject().put("type", "message").put("role", "user").put("content", content)
         socket.send(JSONObject().put("type", itemCreateType).put("item", item).toString())
@@ -823,6 +824,7 @@ internal class LiveModelSession(
     }
 
     private companion object {
+        const val CURRENT_VIEW = "Current view from the wearer's glasses."
         const val GEMINI_WS_URL =
             "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
         const val DEFAULT_GPT_LIVE_BACKEND = "gpt-6-luna"

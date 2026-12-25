@@ -580,6 +580,7 @@ class Assistant(
     private var typed: Typed? = null
 
     init {
+        brain.toModelPicture = modelJpeg
         scope.launch {
             combine(
                 connection.state.map { it.link == LinkState.READY }.distinctUntilChanged(),

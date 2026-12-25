@@ -40,6 +40,9 @@ private fun Exchange.told(): String = if (actions.isEmpty()) answer else {
     "$answer [Visor: $did${if (heard) "" else ". The wearer got no answer"}]".trim()
 }
 
+/** What a model without eyes is told in place of a tool's picture. */
+internal const val UNSEEN = "you cannot see the picture; if the answer needs it, say so briefly"
+
 private const val PAST_PHOTO = " [Visor: the photo came with this question; it is not what the wearer sees now]"
 
 /** [past] as the conversation so far: each question, its photo as [picture] writes it, and its answer. */
@@ -131,6 +134,7 @@ private class Turn(
     // A tool ran: asking again would run it twice.
     var toolsRan = false
     var failed = false
+    var pictures = 0
     // The model said that its actions need no words if they work.
     var wordless = false
     val silent: Boolean get() = wordless && !failed && did.actions.isNotEmpty() && did.worked
@@ -189,6 +193,10 @@ class Brain(
     /** The phone's notifications, for the message tools; the assistant sets it. */
     @Volatile
     var messaging: Messaging? = null
+
+    /** Any picture as a JPEG of the size a model takes, null when it cannot be read; the assistant sets it. */
+    @Volatile
+    var toModelPicture: (ByteArray) -> ByteArray? = { null }
 
     private fun config() = store.config.value
 
@@ -434,11 +442,14 @@ class Brain(
             else if (name == null) MuseSession.failed("Visor has no such command")
             else {
                 val out = runTool(name, input, turn)
-                val photo = turn.photo
+                val picture = out.pictures.firstOrNull()?.let { Base64.encode(it) }
                 when {
                     out.isError -> MuseSession.failed(out.text)
-                    name == PHOTO_TOOL && photo != null -> museDone(JSONObject().put("format", "jpeg-base64").put("data_base64", Base64.encode(photo)))
-                    else -> museDone(JSONObject().put("output", out.text))
+                    name == PHOTO_TOOL && picture != null -> museDone(JSONObject().put("format", "jpeg-base64").put("data_base64", picture))
+                    picture == null -> museDone(JSONObject().put("output", out.text))
+                    // A result over its limit would be lost whole.
+                    picture.length > MAX_MUSE_PICTURE -> museDone(JSONObject().put("output", "${out.text}\n[Visor: $UNSEEN]"))
+                    else -> museDone(JSONObject().put("output", out.text).put("format", "jpeg-base64").put("data_base64", picture))
                 }
             }
         }
@@ -475,7 +486,15 @@ class Brain(
     /** A tool run for the model: remember or forget, or one of the person's servers'. What it is told back. */
     private suspend fun runTool(name: String, input: JSONObject, turn: Turn): ToolResult {
         turn.toolsRan = true
-        return perform(name, input, turn).also { if (it.isError) turn.failed = true }
+        val out = perform(name, input, turn)
+        if (out.isError) turn.failed = true
+        if (out.pictures.isEmpty() || name == PHOTO_TOOL) return out
+        // A failure goes back as words alone.
+        val shown = if (out.isError) emptyList() else
+            out.pictures.take(MAX_PICTURES - turn.pictures).mapNotNull { runCatching { toModelPicture(it) }.getOrNull() }
+        turn.pictures += shown.size
+        val missing = out.pictures.size - shown.size
+        return ToolResult(if (missing == 0) out.text else "${out.text}\n[Visor: $missing of the pictures cannot be shown to you]", out.isError, shown)
     }
 
     private suspend fun perform(name: String, input: JSONObject, turn: Turn): ToolResult {
@@ -490,9 +509,10 @@ class Brain(
                         else ToolResult("the glasses did not confirm ${cameraAction.title}; do not report success", true)
                     } else {
                         val capture = checkNotNull(turn.capturePhoto) { "the glasses camera is not available for this question" }
-                        turn.photo = capture()
-                        if (turn.photo == null) ToolResult("no photo arrived from the glasses; do not guess what the wearer sees", true)
-                        else ToolResult("the glasses photo is attached", false)
+                        val photo = capture()
+                        turn.photo = photo
+                        if (photo == null) ToolResult("no photo arrived from the glasses; do not guess what the wearer sees", true)
+                        else ToolResult("the glasses photo is attached", false, listOf(photo))
                     }
                 } catch (cancel: CancellationException) {
                     // The glasses may still have done it.
@@ -628,11 +648,10 @@ class Brain(
             messages.put(JSONObject().put("role", "assistant").put("content", blocks))
             val results = JSONArray()
             for (use in uses) {
-                val name = use.getString("name")
-                val out = runTool(name, use.optJSONObject("input") ?: JSONObject(), turn)
-                val result: Any = if (name == PHOTO_TOOL && !out.isError) JSONArray()
+                val out = runTool(use.getString("name"), use.optJSONObject("input") ?: JSONObject(), turn)
+                val result: Any = if (out.pictures.isEmpty()) out.text else JSONArray()
                     .put(JSONObject().put("type", "text").put("text", out.text))
-                    .put(claudeImage(checkNotNull(turn.photo))) else out.text
+                    .apply { out.pictures.forEach { put(claudeImage(it)) } }
                 results.put(
                     JSONObject().put("type", "tool_result").put("tool_use_id", use.getString("id")).put("content", result)
                         .apply { if (out.isError) put("is_error", true) },
@@ -664,6 +683,8 @@ class Brain(
                 put(function(name, help, JSONObject(input.toString()).apply { remove("\$schema") }))
             }
         }.takeIf { it.length() > 0 }
+        // The message with the last round's pictures, until the model has taken it.
+        var pictured: JSONObject? = null
         var round = 0
         while (true) {
             // The last round is for words only: the tools are off, and what was said before them is no answer.
@@ -677,17 +698,23 @@ class Brain(
             val answer = try {
                 send(url, headers, body)
             } catch (error: IllegalStateException) {
+                val unseen = pictured?.takeIf { refusedAsWritten(error) }
                 // A server without tools refuses the field; then the conversation goes on without memory. The person's
                 // own tools are never dropped unseen: their refusal is the answer's error.
                 // With search on, a refusal may be the search's own: answer() asks again without it.
-                if (searchTool != null || tools == null || turn?.box?.tools.orEmpty().isNotEmpty() || !TOOLS_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
-                tools = null
-                if (turn?.capturePhoto != null) messages.put(JSONObject().put("role", "system").put("content", NO_PHOTO))
-                if (turn?.cameraAction != null) messages.put(JSONObject().put("role", "system").put("content",
-                    "Camera commands are unavailable for this answer. If the wearer asked for a camera action, explain " +
-                        "that this model cannot use camera tools. Otherwise answer normally. Do not claim a camera action succeeded."))
-                send(url, headers, body.apply { remove("tools"); remove("tool_choice") })
+                if (unseen != null) unseen.put("content", "[Visor: $UNSEEN]")
+                else {
+                    if (searchTool != null || tools == null || turn?.box?.tools.orEmpty().isNotEmpty() || !TOOLS_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
+                    tools = null
+                    if (turn?.capturePhoto != null) messages.put(JSONObject().put("role", "system").put("content", NO_PHOTO))
+                    if (turn?.cameraAction != null) messages.put(JSONObject().put("role", "system").put("content",
+                        "Camera commands are unavailable for this answer. If the wearer asked for a camera action, explain " +
+                            "that this model cannot use camera tools. Otherwise answer normally. Do not claim a camera action succeeded."))
+                    body.apply { remove("tools"); remove("tool_choice") }
+                }
+                send(url, headers, body)
             }
+            pictured = null
             val choice = answer.getJSONArray("choices").getJSONObject(0)
             val message = choice.getJSONObject("message")
             val text = (message.optString("content").takeUnless { message.isNull("content") }.orEmpty()
@@ -701,19 +728,21 @@ class Brain(
             }
             check(tools != null) { "the model requested a tool after tools were disabled" }
             messages.put(message)
-            var photo: ByteArray? = null
+            val pictures = ArrayList<Pair<String, ByteArray>>()
             for (call in calls) {
                 val fn = call.getJSONObject("function")
                 val input = runCatching { JSONObject(fn.optString("arguments")) }.getOrDefault(JSONObject())
                 val out = runTool(fn.getString("name"), input, turn)
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.getString("id")).put("content", out.text))
-                if (fn.getString("name") == PHOTO_TOOL && !out.isError) photo = turn.photo
+                out.pictures.mapTo(pictures) { fn.getString("name") to it }
             }
             if (turn.silent) return ""
-            photo?.let {
-                messages.put(JSONObject().put("role", "user").put("content", JSONArray()
-                    .put(JSONObject().put("type", "text").put("text", "The current view from the glasses."))
-                    .put(openAiImage(it))))
+            if (pictures.isNotEmpty()) {
+                val content = JSONArray()
+                for ((tool, picture) in pictures) {
+                    content.put(JSONObject().put("type", "text").put("text", pictureFrom(tool))).put(openAiImage(picture))
+                }
+                pictured = JSONObject().put("role", "user").put("content", content).also(messages::put)
             }
         }
     }
@@ -746,6 +775,8 @@ class Brain(
                     .put("tools", JSONArray(functions)))
             } else functions.forEach(::put)
         }
+        // The message with the last round's pictures, until the model has taken it.
+        var pictured: JSONObject? = null
         var round = 0
         while (true) {
             // The last round is for words only: the tools are off, and what was said before them is no answer.
@@ -760,10 +791,15 @@ class Brain(
             val answer = try {
                 respond(c, body(), tokens)
             } catch (error: IllegalStateException) {
-                if (!plan || PLAN_FLAT in refused || functions.isEmpty() || !NAMESPACE_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
-                refused += PLAN_FLAT
+                val unseen = pictured?.takeIf { refusedAsWritten(error) }
+                if (unseen != null) unseen.put("content", "[Visor: $UNSEEN]")
+                else {
+                    if (!plan || PLAN_FLAT in refused || functions.isEmpty() || !NAMESPACE_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
+                    refused += PLAN_FLAT
+                }
                 respond(c, body(), tokens)
             }
+            pictured = null
             val items = answer.optJSONArray("output")?.objects().orEmpty()
             val searched = items.indexOfLast { it.optString("type") == "web_search_call" }
             val text = items.drop(searched + 1).filter { it.optString("type") == "message" && it.optString("phase") != "commentary" }
@@ -778,17 +814,21 @@ class Brain(
                 continue
             }
             items.forEach(input::put)
-            var photo: ByteArray? = null
+            val pictures = ArrayList<Pair<String, ByteArray>>()
             for (call in calls) {
                 // A function from the namespace may come back named with it.
                 val name = call.getString("name").removePrefix("$NAMESPACE.").removePrefix("${NAMESPACE}__")
                 val args = runCatching { JSONObject(call.optString("arguments")) }.getOrDefault(JSONObject())
                 val out = runTool(name, args, turn)
                 input.put(JSONObject().put("type", "function_call_output").put("call_id", call.getString("call_id")).put("output", out.text))
-                if (name == PHOTO_TOOL && !out.isError) photo = turn.photo
+                out.pictures.mapTo(pictures) { name to it }
             }
             if (turn.silent) return ""
-            photo?.let { input.put(JSONObject().put("role", "user").put("content", inputContent("The current view from the glasses.", it))) }
+            if (pictures.isNotEmpty()) {
+                val content = JSONArray()
+                for ((tool, picture) in pictures) inputContent(pictureFrom(tool), picture).objects().forEach(content::put)
+                pictured = JSONObject().put("role", "user").put("content", content).also(input::put)
+            }
         }
     }
 
@@ -897,17 +937,17 @@ class Brain(
             }
             contents.put(content)
             val results = JSONArray()
-            var photo: ByteArray? = null
+            val pictures = ArrayList<ByteArray>()
             for (call in calls) {
                 val name = call.getString("name")
                 val out = runTool(name, call.optJSONObject("args") ?: JSONObject(), turn)
                 val response = JSONObject().put("name", name).put("response", JSONObject().put(if (out.isError) "error" else "result", out.text))
                 call.optString("id").takeIf { it.isNotEmpty() }?.let { response.put("id", it) }
                 results.put(JSONObject().put("functionResponse", response))
-                if (name == PHOTO_TOOL && !out.isError) photo = turn.photo
+                pictures += out.pictures
             }
             if (turn.silent) return ""
-            photo?.let { results.put(geminiImage(it)) }
+            pictures.forEach { results.put(geminiImage(it)) }
             contents.put(geminiTurn("user", results))
         }
     }
@@ -1118,6 +1158,8 @@ class Brain(
         const val MAX_EXCHANGES = 12
         // A tool often looks something up, acts, then answers: room for a few of those.
         const val MAX_TOOL_ROUNDS = 6
+        const val MAX_PICTURES = 4
+        fun pictureFrom(tool: String) = "[Visor: the picture that $tool returned]"
         // Asked when the rounds run out, or when the model has nothing to say after its tools.
         const val ANSWER_NOW = "[Visor: no more tools now. Tell the wearer what you found or did, in their language.]"
         val SEARCH_BLOCKS = setOf("server_tool_use", "web_search_tool_result")
@@ -1154,6 +1196,7 @@ class Brain(
         const val MAX_GUIDE = 4_096
         // Under the 256 KiB Muse takes in one message.
         const val MAX_COMMANDS = 200_000
+        const val MAX_MUSE_PICTURE = 200_000
         val NOT_COMMAND = Regex("[^a-z0-9_]")
 
         fun museDone(payload: JSONObject): JSONObject = JSONObject().put("ok", true).put("payload", payload)
