@@ -2090,8 +2090,8 @@ class Assistant(
         val answerLocale = if (heardAudio && voice != null) voice.languageOf(text, spoken(l)) else spoken(l)
         val sameLanguage = answerLocale.language == l.glassesLocale.language
         val ownVoice = c.tts == TtsPath.GLASSES && !l.foreign && c.speechLanguage.isEmpty() && sameLanguage
-        // Without a voice of the phone's, the glasses' own says every answer.
-        if (voice == null || (text.isEmpty() && partner) || (!l.sessionTurn && (written || ownVoice))) {
+        // Without a voice of the phone's, the glasses' own says every answer. In Live AI its ev60 would end the session.
+        if (voice == null || (text.isEmpty() && partner) || (!live && !l.sessionTurn && (written || ownVoice))) {
             speakOnGlasses(l, interaction, transcript, text, listen)
             return 0
         }

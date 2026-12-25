@@ -104,6 +104,8 @@ internal class LiveAi(
         heardAudio = false
         micChunks = 0
         _phase.value = LiveAiPhase.STARTING
+        // Some sessions start without the ev289 that opens it; an open one stays as it is.
+        host.cameraOn()
         for ((event, body) in serverHello(id)) {
             host.event(event, body)
             delay(20)
