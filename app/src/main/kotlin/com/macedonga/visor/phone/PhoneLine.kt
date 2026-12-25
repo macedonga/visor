@@ -17,6 +17,7 @@ import android.provider.CalendarContract.Attendees
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
 import android.provider.CallLog
+import android.provider.Telephony
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.telecom.TelecomManager
@@ -28,7 +29,9 @@ import com.macedonga.visor.connection.PhonePosition
 import com.macedonga.visor.core.assistant.Handset
 import com.macedonga.visor.R
 import com.macedonga.visor.core.assistant.HandsetDone
+import com.macedonga.visor.core.assistant.PhoneChat
 import com.macedonga.visor.log.EventLog
+import com.macedonga.visor.notify.NotifyApps
 import com.macedonga.visor.ui.allows
 import com.macedonga.visor.ui.temperatureWords
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -59,6 +62,7 @@ class PhoneLine @Inject constructor(
     private val log: EventLog,
     private val confirm: DisplayConfirm,
     private val cards: DisplayCards,
+    private val apps: NotifyApps,
 ) : Handset {
 
     override suspend fun call(who: String, kind: String, whatsApp: Boolean): HandsetDone = withContext(Dispatchers.IO) {
@@ -76,7 +80,10 @@ class PhoneLine @Inject constructor(
             context.getString(R.string.confirm_call), number.name)?.let { return@withContext it }
         val why = if (whatsApp) calls.whatsAppCall(number.number) else calls.call(number.number)
         log.add("Phone: ${if (why == null) "calling" else "could not call"} ${number.label}${if (whatsApp) " on WhatsApp" else ""}${why?.let { ": $it" }.orEmpty()}")
-        if (why != null) HandsetDone("The call to ${number.label} did not start: $why.", failed = true, subject = number.name)
+        // For a contact found by name only: a number the wearer said brings back none of its owner's others.
+        val others = if (why == PhoneCallControl.NOT_ON_WHATSAPP && number.contact != 0L) calls.whatsAppNumbers(number.number) else emptyList()
+        val instead = if (others.isEmpty()) "" else " WhatsApp has ${others.joinToString(" and ")} for them: ask the wearer before calling another number."
+        if (why != null) HandsetDone("The call to ${number.label} did not start: $why.$instead", failed = true, subject = number.name)
         else HandsetDone("Calling ${number.label}${if (whatsApp) " on WhatsApp" else ""}. Say only that, in a few words.", subject = number.name)
     }
 
@@ -98,7 +105,14 @@ class PhoneLine @Inject constructor(
         else HandsetDone("Sent to ${number.label}: \"$message\".", subject = number.name)
     }
 
-    override suspend fun recentCalls(count: Int, missed: Boolean): HandsetDone = withContext(Dispatchers.IO) {
+    override suspend fun texts(names: Boolean, wanted: (name: String, app: String) -> Boolean): List<PhoneChat>? = withContext(Dispatchers.IO) {
+        val pkg = Telephony.Sms.getDefaultSmsPackage(context)
+        if (!context.allows(Manifest.permission.READ_SMS) || pkg in apps.muted.value) return@withContext null
+        val app = runCatching { context.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() } }.getOrDefault("Text messages")
+        runCatching { messages.lately(app, names, wanted) }.onFailure { log.add("Phone: the texts could not be read: ${it.message}") }.getOrNull()
+    }
+
+    override suspend fun recentCalls(count: Int, missed: Boolean, names: Boolean): HandsetDone = withContext(Dispatchers.IO) {
         if (!context.allows(Manifest.permission.READ_CALL_LOG)) {
             return@withContext HandsetDone(
                 "Visor may not read the call history. Tell the wearer to allow Call history in Visor, Settings > Phone access.", failed = true,
@@ -112,7 +126,7 @@ class PhoneLine @Inject constructor(
             )?.use { c ->
                 buildList {
                     while (size < count && c.moveToNext()) {
-                        val name = c.getString(0)?.takeIf { it.isNotBlank() }
+                        val name = c.getString(0)?.takeIf { names && it.isNotBlank() }
                         val number = c.getString(1)?.takeIf { it.isNotBlank() } ?: "a hidden number"
                         val who = if (name != null) "$name ($number)" else number
                         val what = when (c.getInt(2)) {

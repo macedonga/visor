@@ -36,6 +36,8 @@ data class AssistantConfig(
     // The phone then hears every question, the model answers in it, and the phone's voice speaks.
     val speechLanguage: String = "",
     val instructions: String = "",
+    // What the wearer keeps from the assistant on the phone.
+    val withheld: Set<PhoneData> = emptySet(),
     // How long a conversation is remembered after its last question.
     val memoryMinutes: Int = 10,
     // How long the glasses wait for an answer before they give up, written to them on connect.
@@ -118,6 +120,9 @@ val AssistantConfig.services: List<AiService> get() = listOfNotNull(
     liveService.takeIf { hasLiveModel },
     phraseConfig?.service,
 ).distinct()
+
+/** The [PhoneData] these names stand for, without the ones this Visor does not know. */
+internal fun phoneDataOf(names: Collection<String>): Set<PhoneData> = PhoneData.entries.filter { it.name in names }.toSet()
 
 /** Who says the answer out loud. */
 enum class TtsPath { GLASSES, PHONE, CLOUD }
@@ -350,6 +355,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putBoolean("quiet_after_actions", next.quietAfterActions)
             .putString("speech_language", next.speechLanguage)
             .putString("instructions", next.instructions)
+            .putStringSet("withheld", next.withheld.map { it.name }.toSet())
             .putInt("memory_minutes", next.memoryMinutes)
             .putInt("answer_wait_s", next.answerWaitSeconds)
             .putString("chatgpt", next.chatGpt)
@@ -399,6 +405,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             quietAfterActions = prefs.getBoolean("quiet_after_actions", d.quietAfterActions),
             speechLanguage = prefs.getString("speech_language", d.speechLanguage).orEmpty(),
             instructions = prefs.getString("instructions", d.instructions).orEmpty(),
+            withheld = phoneDataOf(prefs.getStringSet("withheld", null).orEmpty()),
             memoryMinutes = prefs.getInt("memory_minutes", d.memoryMinutes),
             answerWaitSeconds = prefs.getInt("answer_wait_s", d.answerWaitSeconds),
             chatGpt = prefs.getString("chatgpt", d.chatGpt).orEmpty(),

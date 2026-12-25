@@ -713,6 +713,7 @@
     <string name="ai_phase_speaking">正在通过眼镜说话…</string>
     <string name="phone_directions">前往 %1$s 的路线</string>
     <string name="phone_play">播放 %1$s</string>
+    <string name="phone_open">打开 %1$s</string>
     <string name="notify_apps_title">应用通知</string>
     <string name="notify_apps_loading">正在列出应用…</string>
     <string name="notify_apps_all_on">全部允许</string>
@@ -755,7 +756,9 @@
     <string name="access_wifi">附近的 Wi-Fi</string>
     <string name="access_wifi_why">用于通过 Wi-Fi Direct 导入和显示实时画面。</string>
     <string name="access_companion">配套设备</string>
-    <string name="access_companion_why">这样 Visor 在后台运行时，助手也能在手机上打开导航和音乐。</string>
+    <string name="access_companion_why">这样 Visor 在后台运行时，助手也能在手机上打开应用、导航和音乐。</string>
+    <string name="access_assistant">助手可以使用</string>
+    <string name="access_messages">消息和通知</string>
     <string name="texts_photo">照片</string>
     <string name="texts_video">视频</string>
     <string name="texts_attachment">附件</string>

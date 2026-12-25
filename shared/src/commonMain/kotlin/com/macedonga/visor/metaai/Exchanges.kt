@@ -283,6 +283,7 @@ private fun ToolAction.words(): Pair<String, String> {
     val did = when {
         kind == "directions" -> stringResource(Res.string.phone_directions, subject)
         kind == "play_media" -> if (subject.isEmpty()) stringResource(Res.string.gallery_play) else stringResource(Res.string.phone_play, subject)
+        kind == "open_app" -> stringResource(Res.string.phone_open, subject)
         kind == "call" -> stringResource(Res.string.meta_ai_call, subject)
         kind == "send_text" -> stringResource(Res.string.meta_ai_text, subject)
         kind == "reply_message" -> stringResource(Res.string.meta_ai_reply, subject)

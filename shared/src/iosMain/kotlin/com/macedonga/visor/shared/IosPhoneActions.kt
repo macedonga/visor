@@ -6,8 +6,11 @@ import com.macedonga.visor.core.assistant.MediaControl
 import com.macedonga.visor.core.assistant.NowPlaying
 import com.macedonga.visor.core.assistant.Phone
 import com.macedonga.visor.core.assistant.PhoneDone
+import com.macedonga.visor.core.assistant.appsLike
+import com.macedonga.visor.core.assistant.sameName
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.res.phone_directions
+import com.macedonga.visor.res.phone_open
 import com.macedonga.visor.res.phone_play
 import com.macedonga.visor.ui.getString
 import kotlin.coroutines.resume
@@ -67,7 +70,7 @@ internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
         notices.install()
     }
 
-    override fun offers(tool: String): Boolean = tool == "directions" || tool == "play_media"
+    override fun offers(tool: String): Boolean = tool == "directions" || tool == "play_media" || tool == "open_app"
 
     override suspend fun directions(destination: String, mode: String): PhoneDone {
         // Maps' own flags: by car, on foot, by public transport; for a bicycle, Maps' usual way.
@@ -101,11 +104,26 @@ internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
         return done(opened, pick)
     }
 
-    private fun done(opened: Opened, app: MusicApp) = when (opened) {
-        Opened.APP -> PhoneDone(app.label, opened = true)
-        Opened.NOTICE -> PhoneDone(app.label, tapToOpen = true)
-        Opened.NO_APP -> PhoneDone(app.label, "${app.label} is not on the phone")
-        Opened.NO_NOTICES -> PhoneDone(app.label, "Visor may not post notifications, and it cannot open ${app.label} from the background")
+    // iOS opens another app only by a link the app answers to, and does not say which apps are on the phone.
+    override suspend fun openApp(name: String): PhoneDone {
+        val app = LinkedApp.entries.firstOrNull { app -> app.names.any { sameName(name, it) } } ?: run {
+            val close = appsLike(name, LinkedApp.entries) { it.names.toList() }
+            return if (close.isNotEmpty()) PhoneDone("", choices = close.map { it.label })
+            else PhoneDone("", "an iPhone lets Visor open only ${LinkedApp.entries.joinToString(", ") { it.label }}. If one of these is " +
+                "$name in another language, call open_app again with it as written here; otherwise the wearer opens it on the phone")
+        }
+        log("Phone: opening ${app.label}")
+        val there = withContext(Dispatchers.Main) { NSURL.URLWithString(app.link)?.let { UIApplication.sharedApplication.canOpenURL(it) } == true }
+        return done(if (there) openOrNotice(app.link, getString(Res.string.phone_open, app.label), app.label, OPEN_ID) else Opened.NO_APP, app.label)
+    }
+
+    private fun done(opened: Opened, app: MusicApp) = done(opened, app.label)
+
+    private fun done(opened: Opened, app: String) = when (opened) {
+        Opened.APP -> PhoneDone(app, opened = true)
+        Opened.NOTICE -> PhoneDone(app, tapToOpen = true)
+        Opened.NO_APP -> PhoneDone(app, "$app is not on the phone")
+        Opened.NO_NOTICES -> PhoneDone(app, "Visor may not post notifications, and it cannot open $app from the background")
     }
 
     // The glasses' own touch controls play, pause and skip.
@@ -120,7 +138,29 @@ internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
         const val LAST = "phone_actions.last_player"
         const val DIRECTIONS_ID = "directions"
         const val PLAY_ID = "play"
+        const val OPEN_ID = "open"
     }
+}
+
+/** The apps Visor opens on an iPhone, by the link each answers to. Info.plist names the links iOS lets Visor look for (project.yml). */
+private enum class LinkedApp(val link: String, vararg val names: String) {
+    MAPS("maps://", "Maps", "Apple Maps"),
+    MUSIC("music://", "Music", "Apple Music"),
+    PODCASTS("podcasts://", "Podcasts", "Apple Podcasts"),
+    MESSAGES("sms:", "Messages", "iMessage"),
+    SHORTCUTS("shortcuts://", "Shortcuts"),
+    APP_STORE("itms-apps://", "App Store"),
+    SPOTIFY("spotify:", "Spotify"),
+    YOUTUBE("youtube://", "YouTube"),
+    GOOGLE_MAPS("comgooglemaps://", "Google Maps"),
+    WAZE("waze://", "Waze"),
+    GMAIL("googlegmail://", "Gmail"),
+    WHATSAPP("whatsapp://", "WhatsApp"),
+    TELEGRAM("tg://", "Telegram"),
+    INSTAGRAM("instagram://", "Instagram"),
+    ;
+
+    val label: String get() = names.first()
 }
 
 /** The music apps Visor opens on an iPhone, each on its search. */

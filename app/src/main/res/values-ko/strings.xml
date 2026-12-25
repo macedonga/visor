@@ -720,6 +720,7 @@
     <string name="ai_phase_speaking">안경에서 말하는 중…</string>
     <string name="phone_directions">%1$s(으)로 길찾기</string>
     <string name="phone_play">%1$s 재생</string>
+    <string name="phone_open">%1$s 열기</string>
 
     <string name="notify_apps_title">앱 알림</string>
     <string name="notify_apps_loading">앱 목록 불러오는 중…</string>
@@ -765,7 +766,9 @@
     <string name="access_wifi">근처 Wi-Fi</string>
     <string name="access_wifi_why">Wi-Fi Direct를 통한 가져오기 및 라이브 뷰에 필요합니다.</string>
     <string name="access_companion">컴패니언 기기</string>
-    <string name="access_companion_why">Visor가 백그라운드에 있을 때도 어시스턴트가 휴대전화에서 길찾기와 음악을 열 수 있도록 합니다.</string>
+    <string name="access_companion_why">Visor가 백그라운드에 있을 때도 어시스턴트가 휴대전화에서 앱, 길찾기, 음악을 열 수 있도록 합니다.</string>
+    <string name="access_assistant">어시스턴트가 사용할 수 있는 정보</string>
+    <string name="access_messages">메시지 및 알림</string>
     <string name="texts_photo">사진</string>
     <string name="texts_video">동영상</string>
     <string name="texts_attachment">첨부 파일</string>

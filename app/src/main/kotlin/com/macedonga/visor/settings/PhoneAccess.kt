@@ -26,6 +26,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.macedonga.visor.R
+import com.macedonga.visor.core.assistant.AssistantConfigStore
+import com.macedonga.visor.core.assistant.PhoneData
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesLink
 import com.macedonga.visor.core.media.wifiDirectAllowed
@@ -112,7 +114,11 @@ private fun installedFromFile(context: Context): Boolean = Build.VERSION.SDK_INT
         .let { it == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE || it == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE }
 
 @HiltViewModel
-class PhoneAccessModel @Inject constructor(private val connection: GlassesConnection, private val search: SpotifySearch) : ViewModel() {
+class PhoneAccessModel @Inject constructor(
+    private val connection: GlassesConnection,
+    private val search: SpotifySearch,
+    val assistant: AssistantConfigStore,
+) : ViewModel() {
     val spotify = object : SpotifyKeys {
         override var clientId by search::clientId
         override var clientSecret by search::clientSecret
@@ -160,6 +166,8 @@ fun PhoneAccessScreen(model: PhoneAccessModel = hiltViewModel()) {
             }
         },
         spotify = model.spotify,
+        assistant = model.assistant,
+        uses = PhoneData.entries,
     )
 }
 

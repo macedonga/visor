@@ -14,6 +14,9 @@ interface Phone {
     /** [query] in the music app named [app], or in the one the wearer uses when [app] is empty; an empty query plays anything. */
     suspend fun play(query: String, app: String): PhoneDone
 
+    /** The app called [name], in the phone's language or its own; [PhoneDone.choices] when no single one is called exactly that. */
+    suspend fun openApp(name: String): PhoneDone
+
     suspend fun control(control: MediaControl): PhoneDone
 
     fun nowPlaying(): NowPlaying
@@ -25,7 +28,7 @@ interface Phone {
 /**
  * The app an action used, and why it did not work if it did not. [opened]: the app is open on the phone for it;
  * [tapToOpen]: it waits in a notification. [playing]: what plays now, when known. [gaveUp]: the step that did not work
- * before the app was opened instead, as a clause.
+ * before the app was opened instead, as a clause. [choices]: nothing was opened, and these apps may be the one meant.
  */
 data class PhoneDone(
     val app: String,
@@ -34,6 +37,7 @@ data class PhoneDone(
     val tapToOpen: Boolean = false,
     val playing: String = "",
     val gaveUp: String = "",
+    val choices: List<String> = emptyList(),
 )
 
 /** What plays on the phone, or [unknown] with the reason nothing is known. */
@@ -71,6 +75,10 @@ internal class PhoneTools(private val phone: Phone) {
                 "app" to text("The app the wearer named; empty for the one they use."),
                 required = "query",
             ),
+        ),
+        Triple(
+            "open_app", "Open an app on the wearer's phone. For a route use directions, for music play_media.",
+            schema("name" to text("The app's name as the wearer said it."), required = "name"),
         ),
         Triple(
             "media_control", "Pause, resume, skip or stop what plays on the phone. A request to play or turn on music with no title is resume, when music is paused. Never say it is done without calling this tool; say only what its result says.",
@@ -113,6 +121,20 @@ internal class PhoneTools(private val phone: Phone) {
                 )
             }
         }
+        "open_app" -> {
+            val name = input.optString("name").trim()
+            if (name.isEmpty()) ToolResult("no app was named", true) to null
+            else phone.openApp(name).let { done ->
+                if (done.choices.isNotEmpty()) ToolResult(
+                    "Nothing is open yet: no single app is called \"$name\". Close ones: ${done.choices.joinToString("; ")}. If one is the same name in " +
+                        "another language or spelling, call open_app again with it exactly as written here; otherwise ask the wearer which one.",
+                    false,
+                ) to null
+                else told(done) {
+                    if (it.tapToOpen) "${it.app} is not open yet: it waits in a notification on the phone; tapping it opens it." else "${it.app} is open on the phone."
+                } to ToolAction("", "Open · ${done.app.ifEmpty { name }}", done.failure == null && !done.tapToOpen, kind = "open_app", subject = done.app.ifEmpty { name })
+            }
+        }
         "media_control" -> {
             val control = MediaControl.entries.firstOrNull { it.name.equals(input.optString("action").trim(), ignoreCase = true) }
             if (control == null) ToolResult("unknown action", true) to null
@@ -135,6 +157,7 @@ internal class PhoneTools(private val phone: Phone) {
         val CLAUSES = mapOf(
             "directions" to "directions opens the route to a place in the map app",
             "play_media" to "play_media plays music, podcasts or radio in a phone app",
+            "open_app" to "open_app opens an app",
             "media_control" to "media_control pauses, resumes or skips what plays",
             "now_playing" to "now_playing says what plays",
         )

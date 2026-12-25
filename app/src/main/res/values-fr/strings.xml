@@ -732,6 +732,7 @@
     <string name="ai_phase_speaking">Parole sur les lunettes…</string>
     <string name="phone_directions">Itinéraire vers %1$s</string>
     <string name="phone_play">Lire %1$s</string>
+    <string name="phone_open">Ouvrir %1$s</string>
 
     <string name="notify_apps_title">Notifications d\'applications</string>
     <string name="notify_apps_loading">Chargement des applications…</string>
@@ -778,7 +779,9 @@
     <string name="access_wifi">Wi-Fi à proximité</string>
     <string name="access_wifi_why">Pour les importations et la vue en direct en Wi-Fi Direct.</string>
     <string name="access_companion">Appareil associé</string>
-    <string name="access_companion_why">Pour que l\'assistant puisse ouvrir un itinéraire ou de la musique sur le téléphone quand Visor est en arrière-plan.</string>
+    <string name="access_companion_why">Pour que l\'assistant puisse ouvrir une application, un itinéraire ou de la musique sur le téléphone quand Visor est en arrière-plan.</string>
+    <string name="access_assistant">L\'assistant peut utiliser</string>
+    <string name="access_messages">Messages et notifications</string>
     <string name="texts_photo">Photo</string>
     <string name="texts_video">Vidéo</string>
     <string name="texts_attachment">Pièce jointe</string>

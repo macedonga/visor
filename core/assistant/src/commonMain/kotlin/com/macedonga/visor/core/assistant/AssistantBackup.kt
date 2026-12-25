@@ -17,7 +17,7 @@ fun AssistantConfigStore.toBackup(includeKeys: Boolean): JSONObject {
         .put("baseUrl", a.baseUrl).put("webSearch", a.webSearch).put("audioInput", a.audioInput).put("vision", a.vision)
         .put("alwaysPhoto", a.alwaysPhoto).put("voicePhotos", a.voicePhotos).put("glassesVoice", a.tts == TtsPath.GLASSES)
         .put("quietAfterActions", a.quietAfterActions).put("speechLanguage", a.speechLanguage)
-        .put("instructions", a.instructions).put("memoryMinutes", a.memoryMinutes)
+        .put("instructions", a.instructions).put("withheld", JSONArray(a.withheld.map { it.name })).put("memoryMinutes", a.memoryMinutes)
         .put("answerWaitSeconds", a.answerWaitSeconds)
         // The speech service's and Live AI's keys stay out unless explicitly encrypted, like the model's.
         .put("tts", a.tts.name).put("ttsBaseUrl", a.ttsBaseUrl).put("ttsModel", a.ttsModel).put("ttsVoice", a.ttsVoice)
@@ -65,6 +65,7 @@ fun AssistantConfigStore.restoreBackup(o: JSONObject, encrypted: Boolean) {
             quietAfterActions = o.optBoolean("quietAfterActions", it.quietAfterActions),
             speechLanguage = o.optString("speechLanguage", it.speechLanguage),
             instructions = o.optString("instructions", it.instructions),
+            withheld = o.optJSONArray("withheld")?.let { a -> phoneDataOf(a.strings()) } ?: it.withheld,
             memoryMinutes = o.optInt("memoryMinutes", it.memoryMinutes),
             answerWaitSeconds = o.optInt("answerWaitSeconds", it.answerWaitSeconds),
             chatGpt = if (encrypted && o.has("chatGpt")) o.optString("chatGpt", it.chatGpt) else it.chatGpt,

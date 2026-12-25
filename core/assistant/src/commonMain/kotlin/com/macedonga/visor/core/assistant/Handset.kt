@@ -3,6 +3,7 @@ package com.macedonga.visor.core.assistant
 import com.macedonga.visor.core.assistant.mcp.ToolAction
 import com.macedonga.visor.core.assistant.mcp.ToolResult
 import com.macedonga.visor.core.protocol.currentTimeMillis
+import kotlin.math.abs
 
 /**
  * The phone's own things the model may use for the wearer. Each answer is in words for the model: [HandsetDone.failed]
@@ -18,8 +19,14 @@ interface Handset {
     /** Texts [message] to [who], named as for [call]. */
     suspend fun text(who: String, kind: String, message: String): HandsetDone
 
-    /** The last [count] calls in the phone's call log, newest first; only missed ones when [missed]. */
-    suspend fun recentCalls(count: Int, missed: Boolean): HandsetDone
+    /** The last [count] calls in the phone's call log, newest first; only missed ones when [missed]; by number alone without [names]. */
+    suspend fun recentCalls(count: Int, missed: Boolean, names: Boolean): HandsetDone
+
+    /**
+     * The newest conversations in the phone's own texts, read or not, of those [wanted] takes by their name and app;
+     * null when Visor may not read them. People go by their number without [names].
+     */
+    suspend fun texts(names: Boolean, wanted: (name: String, app: String) -> Boolean): List<PhoneChat>? = null
 
     /** Rings the phone so the wearer can find it, or stops it when [stop]. */
     suspend fun findPhone(stop: Boolean): HandsetDone
@@ -46,10 +53,20 @@ interface Handset {
  */
 data class HandsetDone(val text: String, val failed: Boolean = false, val subject: String = "", val asked: Boolean = false)
 
-/** [Handset] and the phone's notifications ([messaging]) as tools for the model. */
-internal class HandsetTools(private val handset: Handset, private val messaging: () -> Messaging?) {
+/** What the wearer can keep from the model on the phone, as the model calls it, with the [tools] that read it. */
+enum class PhoneData(val words: String, vararg val tools: String) {
+    /** Names for numbers: without them the model calls and texts only numbers. */
+    CONTACTS("contacts"),
+    CALLS("call history", "recent_calls"),
+    MESSAGES("messages and notifications", "messages", "reply_message", "notifications"),
+    CALENDAR("calendar", "calendar"),
+    LOCATION("location", "location"),
+}
 
-    val tools: List<Triple<String, String, JSONObject>> = listOf(
+/** [Handset] and the phone's notifications ([messaging]) as tools for the model, without what the wearer has [withheld]. */
+internal class HandsetTools(private val handset: Handset, private val withheld: () -> Set<PhoneData>, private val messaging: () -> Messaging?) {
+
+    private val own: List<Triple<String, String, JSONObject>> = listOf(
         Triple(
             "call",
             "Call a contact or a number from the wearer's phone. When several contacts or numbers match, the result lists them: " +
@@ -74,8 +91,14 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
         ),
         Triple(
             "messages",
-            "Read the messages waiting in the phone's notifications (texts, WhatsApp, Telegram and other chats), newest first.",
+            "Read the messages waiting in the phone's notifications (texts, WhatsApp, Telegram and other chats), newest first, " +
+                "and, where Visor may read texts, the ones already seen.",
             schema("from" to text("A person, group or app to keep only their conversations; empty for all.")),
+        ),
+        Triple(
+            "notifications",
+            "Read the notifications on the phone from every app, newest first: mail, deliveries, reminders, news. For chats use messages.",
+            schema("from" to text("An app, or a word in it, to keep only those; empty for all.")),
         ),
         Triple(
             "reply_message",
@@ -131,18 +154,37 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
         ),
     ).filter { handset.offers(it.first) }
 
-    val prompt = if (tools.size == ALL) {
-        " On the phone you can also call a contact or a number with call, at once when the wearer asks, and send a " +
-            "text message with send_text. messages reads the chats in the phone's notifications and reply_message answers one. " +
-            "recent_calls says who called, find_phone rings the phone, location says where the wearer is, phone_status gives " +
-            "the phone's battery and sound mode, calendar reads the wearer's events, weather gives the weather here or in a " +
-            "place the wearer names."
-    } else {
-        " On the phone you can also " + tools.joinToString(", ") { CLAUSES.getValue(it.first) } + "."
+    val tools: List<Triple<String, String, JSONObject>> get() = withheld().let { off -> own.filter { (name) -> off.none { name in it.tools } } }
+
+    val prompt: String get() {
+        val off = withheld().filter { data -> data.tools.isEmpty() || own.any { it.first in data.tools } }
+        return " On the phone you can also " + tools.joinToString(", ") { CLAUSES.getValue(it.first) } + "." +
+            (if (off.isEmpty()) "" else " The wearer keeps their ${off.joinToString(" and ") { it.words }} from you, in Visor, Settings > " +
+                "Phone access. Say so when they ask for something that needs it, and never guess it.") +
+            if (PhoneData.CONTACTS in off) " Call and text only a number the wearer says." else ""
     }
 
-    /** Runs [name] when it is one of these tools: what the model is told, and the diary's line for it. Null for another tool. */
-    suspend fun run(name: String, input: JSONObject): Pair<ToolResult, ToolAction?>? = if (!handset.offers(name)) null else when (name) {
+    /**
+     * Runs [name] when it is one of these tools: what the model is told, and the diary's line for it. Null for another
+     * tool. A live session keeps the tools it opened with, so what is withheld is refused here too.
+     */
+    suspend fun run(name: String, input: JSONObject): Pair<ToolResult, ToolAction?>? = when {
+        !handset.offers(name) -> null
+        else -> refusal(name, input)?.let { ToolResult(it, true) to null } ?: perform(name, input)
+    }
+
+    /** What the model is told when [name] needs something the wearer has withheld; null when it may go. */
+    private fun refusal(name: String, input: JSONObject): String? {
+        val off = withheld()
+        val who = input.optString(if (name == "call") "who" else "to").trim()
+        val (kept, then) = off.firstOrNull { name in it.tools }?.let { it to "Tell them so." }
+            ?: (PhoneData.CONTACTS to "Ask them for the number.").takeIf { (name == "call" || name == "send_text") && who.isNotEmpty() && !isPhoneNumber(who) }
+            ?: (PhoneData.LOCATION to "Ask them which town they mean.").takeIf { name == "weather" && input.optString("place").isBlank() }
+            ?: return null
+        return if (kept in off) "The wearer keeps their ${kept.words} from you, in Visor, Settings > Phone access. $then" else null
+    }
+
+    private suspend fun perform(name: String, input: JSONObject): Pair<ToolResult, ToolAction?>? = when (name) {
         "call" -> {
             val who = input.optString("who").trim()
             if (who.isEmpty()) ToolResult("no one to call", true) to null
@@ -158,6 +200,7 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
             }
         }
         "messages" -> messages(input.optString("from").trim()) to null
+        "notifications" -> notifications(input.optString("from").trim()) to null
         "location" -> handset.location().let { ToolResult(it.text, it.failed) to null }
         "phone_status" -> handset.status().let { ToolResult(it.text, it.failed) to null }
         "calendar" -> handset.calendar(input.optInt("from", 0).coerceIn(-7, 365), input.optInt("days", 1).coerceIn(1, 14)).let {
@@ -171,7 +214,7 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
             val done = handset.findPhone(stop)
             ToolResult(done.text, done.failed) to if (stop) null else ToolAction("", "Ring the phone", !done.failed, kind = "find_phone")
         }
-        "recent_calls" -> handset.recentCalls(input.optInt("count", 5).coerceIn(1, 20), input.optBoolean("missed")).let {
+        "recent_calls" -> handset.recentCalls(input.optInt("count", 5).coerceIn(1, 20), input.optBoolean("missed"), withNames()).let {
             ToolResult(it.text, it.failed) to null
         }
         "reply_message" -> {
@@ -186,17 +229,50 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
         else -> null
     }
 
-    private fun messages(from: String): ToolResult {
-        val phone = messaging() ?: return ToolResult(NO_LISTENER, true)
-        val chats = phone.chats().filter { from.isEmpty() || matches(it, from) }
-        if (chats.isEmpty()) {
-            return ToolResult(if (from.isEmpty()) "No messages in the phone's notifications." else "No messages from $from in the phone's notifications.", false)
+    private fun withNames() = PhoneData.CONTACTS !in withheld()
+
+    private suspend fun messages(from: String): ToolResult {
+        val phone = messaging()
+        val all = phone?.chats().orEmpty()
+        val waiting = all.filter { from.isEmpty() || matches(it, from) }
+        // Texts already seen are for a person or an app the wearer names, or for when nothing waits.
+        val texts = if (from.isEmpty() && waiting.isNotEmpty()) null else {
+            handset.texts(withNames()) { name, app -> from.isEmpty() || named(name, from) || plain(app).contains(plain(from)) }
         }
-        return ToolResult(chats.joinToString("\n") { chat ->
-            val c = chat.conversation
-            "[${c.app}] ${c.sender}${if (chat.group) " (group)" else ""}${if (chat.canReply) "" else " (no reply from here)"}: " +
-                chat.lines.joinToString(" / ") { "${clock(it.time)} ${it.sender.ifEmpty { "the wearer" }}: ${it.text}" }
-        }, false)
+        if (phone == null && texts == null) return ToolResult(NO_LISTENER, true)
+        val shown = waiting.flatMap { it.lines }
+        val seen = texts.orEmpty().map { chat -> chat.copy(lines = chat.lines.filterNot { l -> shown.any { it.text == l.text && abs(it.time - l.time) < MINUTE_MS } }) }
+            .filter { it.lines.isNotEmpty() }
+        val told = listOfNotNull(
+            waiting.joinToString("\n") { told(it, if (it.canReply) "" else " (no reply from here)") }.ifEmpty {
+                (if (from.isEmpty()) "No messages in the phone's notifications." else "No messages from $from in the phone's notifications.") +
+                    all.takeIf { seen.isEmpty() && it.isNotEmpty() }?.let { others -> " There are some from ${others.joinToString("; ") { it.conversation.sender }}." }.orEmpty()
+            }.takeIf { phone != null },
+            seen.takeIf { it.isNotEmpty() }?.let { "Texts stored on the phone, answered with send_text:\n" + it.joinToString("\n") { chat -> told(chat, "") } },
+            NO_LISTENER.takeIf { phone == null },
+        )
+        return ToolResult(told.joinToString("\n"), false)
+    }
+
+    private fun told(chat: PhoneChat, note: String): String {
+        val c = chat.conversation
+        return "[${c.app}] ${c.sender}${if (chat.group) " (group)" else ""}$note: " +
+            chat.lines.joinToString(" / ") { "${clock(it.time)} ${it.sender.ifEmpty { "the wearer" }}: ${it.text}" }
+    }
+
+    private fun notifications(from: String): ToolResult {
+        val phone = messaging() ?: return ToolResult(NO_LISTENER, true)
+        val all = phone.notices()
+        val shown = all.filter { n -> listOf(n.app, n.title, n.text).any { plain(it).contains(plain(from)) } }
+        if (shown.isEmpty()) {
+            return ToolResult(if (all.isEmpty()) "No notifications on the phone." else "No notifications from $from. There are some from ${all.map { it.app }.distinct().joinToString("; ")}.", false)
+        }
+        val more = shown.size - MAX_NOTICES
+        return ToolResult(
+            shown.take(MAX_NOTICES).joinToString("\n") { "[${it.app}] ${clock(it.time)} ${listOf(it.title, it.text.take(MAX_NOTICE)).filter(String::isNotEmpty).joinToString(": ")}" } +
+                if (more > 0) "\nAnd $more older." else "",
+            false,
+        )
     }
 
     private fun reply(to: String, app: String, message: String): Pair<ToolResult, ToolAction?> {
@@ -219,9 +295,11 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
     /** A conversation named [what]: by its name, a sender in it, or its app. */
     private fun matches(chat: PhoneChat, what: String): Boolean {
         val w = plain(what)
-        return plain(chat.conversation.sender).contains(w) || plain(chat.conversation.app).contains(w) ||
-            chat.lines.any { plain(it.sender).contains(w) }
+        return named(chat.conversation.sender, what) || plain(chat.conversation.app).contains(w) || chat.lines.any { named(it.sender, what) }
     }
+
+    /** Whether [name] is [what]'s: it holds it, or is the same name in another alphabet. */
+    private fun named(name: String, what: String) = plain(name).contains(plain(what)) || isNamed(what, name)
 
     /** The result, and the diary's line "[what] · whom" for an action that went or failed; none when the wearer has to choose. */
     private fun acted(done: HandsetDone, what: String, kind: String, asked: String): Pair<ToolResult, ToolAction?> {
@@ -231,14 +309,17 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
     }
 
     private companion object {
-        const val ALL = 10
+        const val MINUTE_MS = 60_000L
+        const val MAX_NOTICES = 20
+        const val MAX_NOTICE = 400
 
-        // What each tool does, in the prompt's words, for a phone that offers only some.
+        // What each tool does, in the prompt's words.
         val CLAUSES = mapOf(
             "call" to "call a contact or a number with call, at once when the wearer asks",
             "send_text" to "send a text message with send_text",
-            "messages" to "read the chats in the phone's notifications with messages",
-            "reply_message" to "answer one with reply_message",
+            "messages" to "read the chats in the phone's notifications and the texts already seen with messages",
+            "notifications" to "read any other app's notifications with notifications",
+            "reply_message" to "answer a chat with reply_message",
             "recent_calls" to "say who called with recent_calls",
             "find_phone" to "ring the phone with find_phone",
             "location" to "say where the wearer is with location",

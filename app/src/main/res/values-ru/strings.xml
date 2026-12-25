@@ -760,6 +760,7 @@
     <string name="ai_phase_speaking">Говорим через очки…</string>
     <string name="phone_directions">Маршрут до %1$s</string>
     <string name="phone_play">Воспроизвести %1$s</string>
+    <string name="phone_open">Открыть %1$s</string>
 
     <string name="notify_apps_title">Уведомления приложений</string>
     <string name="notify_apps_loading">Составляем список приложений…</string>
@@ -808,7 +809,9 @@
     <string name="access_wifi">Wi-Fi поблизости</string>
     <string name="access_wifi_why">Для импорта и вида с камеры по Wi-Fi Direct.</string>
     <string name="access_companion">Сопутствующее устройство</string>
-    <string name="access_companion_why">Чтобы ассистент мог открывать маршруты и музыку на телефоне, пока Visor работает в фоне.</string>
+    <string name="access_companion_why">Чтобы ассистент мог открывать приложения, маршруты и музыку на телефоне, пока Visor работает в фоне.</string>
+    <string name="access_assistant">Что доступно ассистенту</string>
+    <string name="access_messages">Сообщения и уведомления</string>
     <string name="texts_photo">Фото</string>
     <string name="texts_video">Видео</string>
     <string name="texts_attachment">Вложение</string>

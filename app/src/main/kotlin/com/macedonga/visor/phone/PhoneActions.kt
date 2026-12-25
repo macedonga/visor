@@ -10,6 +10,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -29,12 +31,15 @@ import com.macedonga.visor.core.assistant.MediaControl
 import com.macedonga.visor.core.assistant.NowPlaying
 import com.macedonga.visor.core.assistant.Phone
 import com.macedonga.visor.core.assistant.PhoneDone
+import com.macedonga.visor.core.assistant.appsLike
+import com.macedonga.visor.core.assistant.sameName
 import com.macedonga.visor.notify.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import java.text.Normalizer
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -46,7 +51,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The phone's side of directions and music by voice. The map app gets a directions link; the music app is asked through
+ * The phone's side of directions, music and apps by voice. The map app gets a directions link; the music app is asked through
  * its media session or media browser service, the way the Meta app plays partner music. An app in the background may
  * open another only as a companion app ([companionAssociated]); otherwise, and while the phone is locked, it waits in a
  * notification.
@@ -117,6 +122,40 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
         if (pm.resolveActivity(search, 0) == null) return PhoneDone(label, "$label does not take searches from other apps", gaveUp = gaveUp)
         prefs.edit().putString(LAST, pkg).apply()
         return open(search, PLAY_ID, context.getString(R.string.phone_play, query.ifEmpty { label }), label).copy(gaveUp = gaveUp)
+    }
+
+    override suspend fun openApp(name: String): PhoneDone = withContext(Dispatchers.IO) {
+        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .map(::Launcher).distinctBy { it.full }
+        // Their own names are read only when the phone's do not settle it: each takes a look into the app.
+        val called = apps.filter { sameName(name, it.label) || name == it.component.packageName || name == it.full }
+            .ifEmpty { apps.filter { sameName(name, it.english) } }
+        val app = called.singleOrNull() ?: run {
+            val close = called.ifEmpty { appsLike(name, apps) { listOf(it.label, it.english) } }.take(MAX_CHOICES)
+            if (close.isEmpty()) return@withContext PhoneDone("", "there is no app called $name on the phone")
+            return@withContext PhoneDone("", choices = close.map { c -> if (close.count { it.label == c.label } > 1) c.full else c.label })
+        }
+        note("Opening ${app.label}")
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component)
+            .setPackage(app.component.packageName).addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        open(intent, OPEN_ID, context.getString(R.string.phone_open, app.label), app.label)
+    }
+
+    /** An app as the phone's launcher shows it. */
+    private inner class Launcher(info: ResolveInfo) {
+        val component = ComponentName(info.activityInfo.packageName, info.activityInfo.name)
+        val label = info.loadLabel(pm).toString()
+
+        /** Tells it from another app of the same name. */
+        val full = "$label (${component.packageName})"
+
+        /** Its name in English, which people use for an app the phone calls otherwise. */
+        val english: String by lazy {
+            val name = info.activityInfo.labelRes.takeIf { it != 0 } ?: info.activityInfo.applicationInfo.labelRes
+            runCatching {
+                pm.getResourcesForApplication(info.activityInfo.applicationInfo, Configuration().apply { setLocale(Locale.ENGLISH) }).getString(name)
+            }.getOrDefault(label)
+        }
     }
 
     override suspend fun control(control: MediaControl): PhoneDone {
@@ -330,6 +369,8 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
         const val CHANNEL = "assistant_actions"
         const val DIRECTIONS_ID = 11
         const val PLAY_ID = 12
+        const val OPEN_ID = 13
+        const val MAX_CHOICES = 6
         const val LAST = "last_player"
         const val PLAY_WAIT_MS = 6_000L
         const val POLL_MS = 250L

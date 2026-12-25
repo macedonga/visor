@@ -90,8 +90,11 @@ class PhoneCallControl @Inject constructor(
     /** A cellular call to [number], as the glasses' own requests place it: null when it started, else why not. */
     fun call(number: String): String? = placeCall(number).second
 
-    /** A WhatsApp call to the contact that owns [number]: null when it started, else why not. */
+    /** A WhatsApp call to [number], which a contact has to own: null when it started, else why not. */
     fun whatsAppCall(number: String): String? = startWhatsApp(number).second
+
+    /** The numbers WhatsApp calls for the contact that owns [number]. */
+    fun whatsAppNumbers(number: String): List<String> = whatsAppRows(number).map { "+${it.number}" }
 
     /** Telecom takes the call; the call itself rides HFP to the glasses. */
     @SuppressLint("MissingPermission") // checked with allows(), and a refusal is caught
@@ -128,8 +131,10 @@ class PhoneCallControl @Inject constructor(
     private fun startWhatsApp(number: String): Pair<Long, String?> {
         if (!context.allows(Manifest.permission.READ_CONTACTS)) return ERROR_PERMISSION to "Contacts permission is not allowed in Visor"
         if (!mayOpenApps(context)) return RESULT_UNKNOWN to "Visor cannot open WhatsApp from the background"
-        val row = whatsAppRow(number) ?: return RESULT_UNKNOWN to "No WhatsApp call for this number"
-        val intent = Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, row)).setPackage(WHATSAPP_PACKAGE)
+        val rows = whatsAppRows(number)
+        val row = rows.maxByOrNull { sameEnd(it.number, number) }?.takeIf { sameEnd(it.number, number) >= minOf(SAME_LINE, bare(number).length) }
+            ?: return RESULT_UNKNOWN to NOT_ON_WHATSAPP
+        val intent = Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, row.id)).setPackage(WHATSAPP_PACKAGE)
         return try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             RESULT_OK to null
@@ -138,21 +143,38 @@ class PhoneCallControl @Inject constructor(
         }
     }
 
-    /** The data row holding the WhatsApp call of the contact that owns [number]. */
-    private fun whatsAppRow(number: String): Long? {
-        if (number.isBlank()) return null
-        val contact = context.contentResolver.query(
+    private class WhatsAppRow(val id: Long, val number: String)
+
+    /** The WhatsApp call rows of the contacts that own [number], each with the number it calls: one per number they have on WhatsApp. */
+    private fun whatsAppRows(number: String): List<WhatsAppRow> {
+        if (bare(number).isEmpty()) return emptyList()
+        val contacts = context.contentResolver.query(
             Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
             arrayOf(ContactsContract.PhoneLookup._ID), null, null, null,
-        )?.use { if (it.moveToFirst()) it.getLong(0) else null } ?: return null
+        )?.use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0)) } }.orEmpty()
+        if (contacts.isEmpty()) return emptyList()
         return context.contentResolver.query(
             ContactsContract.Data.CONTENT_URI,
-            arrayOf(ContactsContract.Data._ID),
-            "${ContactsContract.Data.CONTACT_ID} = ? AND ${ContactsContract.Data.MIMETYPE} = ?",
-            arrayOf(contact.toString(), WHATSAPP_CALL),
+            arrayOf(ContactsContract.Data._ID, ContactsContract.Data.DATA1, ContactsContract.Data.DATA3),
+            "${ContactsContract.Data.CONTACT_ID} IN (${contacts.joinToString(",")}) AND ${ContactsContract.Data.MIMETYPE} = ?",
+            arrayOf(WHATSAPP_CALL),
             null,
-        )?.use { if (it.moveToFirst()) it.getLong(0) else null }
+        )?.use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    // The address is the number at s.whatsapp.net; one that hides the number leaves it in the row's words.
+                    val address = c.getString(1).orEmpty()
+                    val called = if (address.endsWith(WHATSAPP_NUMBER)) address.substringBefore('@') else c.getString(2).orEmpty()
+                    bare(called).ifEmpty { null }?.let { add(WhatsAppRow(c.getLong(0), it)) }
+                }
+            }.distinctBy { it.number }
+        }.orEmpty()
     }
+
+    /** How many digits two numbers share at their ends, where a country code or a leading zero makes no difference. */
+    private fun sameEnd(a: String, b: String): Int = bare(a).commonSuffixWith(bare(b)).length
+
+    private fun bare(number: String) = number.filter { it in '0'..'9' }.trimStart('0')
 
     /** AnswerIncomingCallRequest {1 provider, 2 request id, 3 call id}: the ringing cellular call is taken. */
     @Suppress("DEPRECATION")
@@ -232,7 +254,11 @@ class PhoneCallControl @Inject constructor(
         private const val RESULT_OK = 1L
         private const val ERROR_PERMISSION = 4L
         private const val RESULT_UNKNOWN = 12L
+        const val NOT_ON_WHATSAPP = "No WhatsApp call for this number"
         private const val WHATSAPP_PACKAGE = "com.whatsapp"
+        private const val WHATSAPP_NUMBER = "@s.whatsapp.net"
+        // One line is the same in its last 8 digits: WhatsApp drops the 9 Brazil put before them.
+        private const val SAME_LINE = 8
         private const val WHATSAPP_CALL = "vnd.android.cursor.item/vnd.com.whatsapp.voip.call"
         private const val STATE_RINGING_INBOUND = 1L
         private const val STATE_ACTIVE = 3L

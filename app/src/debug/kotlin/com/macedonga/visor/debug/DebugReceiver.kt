@@ -760,16 +760,16 @@ class DebugReceiver : BroadcastReceiver() {
                 classicBond.start(if (action == "CLASSIC_REBOND") ClassicBond.Action.REBOND else ClassicBond.Action.UNDO)
                 "started; LOG for the steps"
             }
-            // The assistant's phone tools, without the model: --es do call|text|calls|ring|unring|location|status|calendar|weather|chats,
-            // with --es who --es kind --ez whatsapp, --es text, --ei count --ez missed, --ei from --ei days, --es place. chats gives only
-            // each conversation's app, size and reply; --ez full true adds the words.
+            // The assistant's phone tools, without the model: --es do call|text|calls|ring|unring|location|status|calendar|weather|chats|texts|notices,
+            // with --es who --es kind --ez whatsapp, --es text, --ei count --ez missed, --ei from --ei days, --es place. chats, texts and
+            // notices give only each one's app and size; --ez full true adds the words.
             "HANDSET" -> answerLater {
                 val who = intent.getStringExtra("who").orEmpty()
                 val kind = intent.getStringExtra("kind").orEmpty()
                 when (intent.getStringExtra("do")) {
                     "call" -> line.call(who, kind, intent.getBooleanExtra("whatsapp", false)).toString()
                     "text" -> line.text(who, kind, intent.getStringExtra("text").orEmpty()).toString()
-                    "calls" -> line.recentCalls(intent.getIntExtra("count", 5), intent.getBooleanExtra("missed", false)).toString()
+                    "calls" -> line.recentCalls(intent.getIntExtra("count", 5), intent.getBooleanExtra("missed", false), names = true).toString()
                     "ring" -> line.findPhone(false).toString()
                     "unring" -> line.findPhone(true).toString()
                     "location" -> line.location().toString()
@@ -779,6 +779,13 @@ class DebugReceiver : BroadcastReceiver() {
                         if (intent.getBooleanExtra("full", false)) chats.joinToString("\n")
                         else chats.joinToString("\n") { "${it.conversation.app} lines=${it.lines.size} group=${it.group} reply=${it.canReply}" }.ifEmpty { "none" }
                     } ?: "no notification listener"
+                    "texts" -> line.texts(names = true) { name, _ -> name.contains(who, ignoreCase = true) }?.let { chats ->
+                        if (intent.getBooleanExtra("full", false)) chats.joinToString("\n") else chats.joinToString("\n") { "lines=${it.lines.size} group=${it.group}" }.ifEmpty { "none" }
+                    } ?: "no texts to read"
+                    "notices" -> assistant.messaging?.notices()?.let { notices ->
+                        if (intent.getBooleanExtra("full", false)) notices.joinToString("\n")
+                        else notices.joinToString("\n") { "${it.app} title=${it.title.length} text=${it.text.length}" }.ifEmpty { "none" }
+                    } ?: "no notification listener"
                     "reply" -> assistant.messaging?.let { m ->
                         val chat = m.chats().firstOrNull { it.conversation.sender.contains(who, ignoreCase = true) } ?: return@let "no chat with $who"
                         m.reply(chat.conversation, intent.getStringExtra("text").orEmpty()) ?: "replied"
@@ -786,11 +793,12 @@ class DebugReceiver : BroadcastReceiver() {
                     else -> line.status().toString()
                 }
             }
-            // --es do directions --es to --es mode | play --es q --es app | media --es c pause|resume|next|... | now.
+            // --es do directions --es to --es mode | play --es q --es app | open --es app | media --es c pause|resume|next|... | now.
             "PHONE" -> answerLater {
                 when (intent.getStringExtra("do")) {
                     "directions" -> phone.directions(intent.getStringExtra("to").orEmpty(), intent.getStringExtra("mode").orEmpty()).toString()
                     "play" -> phone.play(intent.getStringExtra("q").orEmpty(), intent.getStringExtra("app").orEmpty()).toString()
+                    "open" -> phone.openApp(intent.getStringExtra("app").orEmpty()).toString()
                     "media" -> phone.control(MediaControl.valueOf(intent.getStringExtra("c").orEmpty().uppercase())).toString()
                     else -> phone.nowPlaying().toString()
                 }
