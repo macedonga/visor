@@ -160,11 +160,17 @@ class MuseAccount(
 
     private val signingIn = Mutex()
 
-    /** One at a time: a new Meta AI token ends the one before it. */
+    private var metaAi: String? = null
+
+    /**
+     * One token for the run, renewed only when refused: each new one ends the one before it, and a burst of them was
+     * followed by Meta ending the login itself.
+     */
     private suspend fun withLogin(use: suspend (String) -> HttpAnswer): HttpAnswer = signingIn.withLock {
-        val token = login.token()
-        _loginEnded.value = token == null
-        use(token ?: throw MetaLoginEnded())
+        metaAi?.let { kept -> use(kept).let { if (it.code != 401) return@withLock it } }
+        metaAi = login.token()
+        _loginEnded.value = metaAi == null
+        use(metaAi ?: throw MetaLoginEnded())
     }
 
     /** Keeps the tokens of a mint's answer. */
