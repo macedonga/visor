@@ -299,11 +299,11 @@ class ChatGptPlan(private val prefs: Prefs, private val store: AssistantConfigSt
      * One Responses API call paid by the plan: streamed, as the plan requires, and read to its last event. The final
      * response object, or an error worded as the other providers' are.
      */
-    override suspend fun respond(body: JSONObject): JSONObject {
+    override suspend fun respond(body: JSONObject, heard: (JSONObject) -> Unit): JSONObject {
         val request = JSONObject(body.toString()).put("stream", true).put("store", false)
         var refreshed = false
         while (true) {
-            val (code, answer) = stream(request, token())
+            val (code, answer) = stream(request, token(), heard)
             if (code == 401) {
                 if (refreshed) throw ModelRefused(401, "the ChatGPT sign-in was refused", null)
                 refreshed = true
@@ -373,54 +373,23 @@ class ChatGptPlan(private val prefs: Prefs, private val store: AssistantConfigSt
     }
 
     /** The streamed call: the HTTP status and the final response; a stream that fails throws its error. */
-    private suspend fun stream(body: JSONObject, token: String): Pair<Int, JSONObject> = httpLines(
+    private suspend fun stream(body: JSONObject, token: String, heard: (JSONObject) -> Unit): Pair<Int, JSONObject> = httpLines(
         "$OPENAI_API/responses",
         mapOf("content-type" to "application/json", "accept" to "text/event-stream", "Authorization" to "Bearer $token"),
         body.toString().encodeToByteArray(), 5_000, 45_000,
     ) { code, next ->
         if (code == 401) return@httpLines 401 to JSONObject()
         if (code !in 200..299) {
-            val text = buildString { while (true) append(next() ?: break).append('\n') }
-            failed(code, runCatching { JSONObject(text) }.getOrNull())
+            failed(code, runCatching { JSONObject(readRest(next)) }.getOrNull())
         }
-        var done: JSONObject? = null
-        val items = JSONArray()
-        val deltas = StringBuilder()
-        val seen = linkedMapOf<String, Int>()
-        run lines@{
-            while (true) {
-                val line = next() ?: break
-                if (!line.startsWith("data:")) continue
-                val event = runCatching { JSONObject(line.removePrefix("data:").trim()) }.getOrNull() ?: continue
-                val type = event.optString("type")
-                seen[type] = (seen[type] ?: 0) + 1
-                when (type) {
-                    "response.output_item.done" -> event.optJSONObject("item")?.let(items::put)
-                    "response.output_text.delta" -> deltas.append(event.optString("delta"))
-                    "response.completed", "response.incomplete" -> {
-                        done = event.getJSONObject("response")
-                        return@lines
-                    }
-                    // Mid-stream there is no status: a failure counts as the server's, unless failed() knows better.
-                    "response.failed" -> failed(502, event.optJSONObject("response"))
-                    "error" -> failed(502, event)
-                }
-            }
+        val pieces = ResponsePieces { failed(502, it) }
+        val answer = try {
+            readPieces(pieces, next, heard)
+        } catch (cut: NoStream) {
+            throw IOException(cut.message, null)
         }
-        val answer = done ?: throw IOException("the answer stopped before it was complete", null)
-        // OpenAI's own client reads the answer from the stream, not from the last event: the items, else the text.
         if ((answer.optJSONArray("output")?.length() ?: 0) == 0) {
-            when {
-                items.length() > 0 -> answer.put("output", items)
-                deltas.isNotEmpty() -> answer.put(
-                    "output",
-                    JSONArray().put(
-                        JSONObject().put("type", "message").put("role", "assistant")
-                            .put("content", JSONArray().put(JSONObject().put("type", "output_text").put("text", deltas.toString()))),
-                    ),
-                )
-                else -> note("an answer came back with no output (${answer.optString("status")}; events ${seen.entries.joinToString { "${it.key} x${it.value}" }})")
-            }
+            note("an answer came back with no output (${answer.optString("status")}; events ${pieces.seen.entries.joinToString { "${it.key} x${it.value}" }})")
         }
         _limited.value = false
         _notShared.value = false

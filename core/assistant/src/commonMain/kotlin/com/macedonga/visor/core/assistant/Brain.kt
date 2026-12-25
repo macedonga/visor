@@ -19,7 +19,11 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -130,7 +134,11 @@ private class Turn(
     val did: Deeds = Deeds(),
     val quiet: Boolean = false,
     val conversation: String? = null,
+    /** What is said of the answer while it is written; null when it is said once whole. */
+    val draft: Draft? = null,
 ) {
+    // The model may search the web, so its words may hold sources.
+    var searching = false
     // Apps' tools by the name the model sees, which [Brain.specs] gives them.
     val appNames = HashMap<String, AppTool>()
     var ends = false
@@ -228,6 +236,8 @@ class Brain(
      * sent one; [canEnd] offers the end_conversation tool, [quiet] lets an action that worked end without words, and
      * [conversation], the one the question is in, offers the tools for a new or an earlier one.
      * Should a model refuse [audio], [fallbackQuestion] answers instead and the model is marked as unable to take audio.
+     * [say] gets the answer piece by piece while it is written, once it is sure to be the answer, and tells whether more
+     * is wanted; with it goes whether the model heard [audio]. The reply still has all of the answer.
      * Throws on any failure; [did] then still says what the tools did.
      */
     suspend fun answer(
@@ -247,6 +257,7 @@ class Brain(
         did: Deeds = Deeds(),
         quiet: Boolean = false,
         conversation: String? = null,
+        say: ((piece: String, heardAudio: Boolean) -> Boolean)? = null,
     ): Reply = withContext(Dispatchers.IO) {
         // With the camera off only a stop goes without the model; the model answers the rest, its camera tools withheld.
         val keyword = if (audio == null && cameraAction != null && audience == Audience.GLASSES) {
@@ -273,7 +284,9 @@ class Brain(
         } catch (_: Exception) {
             Toolbox(emptyList(), "")
         }
-        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience, did, quiet && c.provider != Provider.MUSE, conversation)
+        var usedAudio = false
+        val draft = say?.let { Draft { piece -> it(piece, usedAudio) } }
+        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience, did, quiet && c.provider != Provider.MUSE, conversation, draft)
         val lasting = (if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
             (if (audience == Audience.GLASSES) " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." else "") +
             memoryPrompt() +
@@ -293,7 +306,7 @@ class Brain(
         val tokens = if (audience == Audience.PHONE || c.lowVision) PHONE_TOKENS else GLASSES_TOKENS
         val search = c.webSearch && c.provider.search != null && !store.cannotSearch(c)
         val sentAudio = audio?.takeIf { (c.audioInput || (question.isBlank() && fallbackQuestion.isBlank())) && c.provider.audio && !store.cannotHear(c) }
-        var usedAudio = sentAudio != null
+        usedAudio = sentAudio != null
         val prompt = if (usedAudio) question.ifBlank { AUDIO_TURN_TEXT } else question.ifBlank { fallbackQuestion }
         check(usedAudio || prompt.isNotBlank()) { "no question was heard" }
         suspend fun askOnce(sys: Prompt, q: String, wav: ByteArray?, withSearch: Boolean): String = try {
@@ -312,7 +325,7 @@ class Brain(
             if (!withSearch || turn.toolsRan || !refusedAsWritten(error)) throw error
             askOnce(sys, q, wav, false).also { store.markCannotSearch(c) }
         }
-        val said = try {
+        val written = try {
             tryAsk(systemFor(usedAudio), prompt, sentAudio, search)
         } catch (error: IllegalStateException) {
             if (!usedAudio || turn.toolsRan || !refusedAsWritten(error)) throw error
@@ -323,10 +336,11 @@ class Brain(
             tryAsk(systemFor(false), fallback, null, search && !store.cannotSearch(c))
         }
         val searched = search && !store.cannotSearch(c)
-        val text = (if (searched) spoken(said) else said).replace(VISOR_NOTE, "").trim()
+        val text = said(written, searched).trim()
         // A goodbye may go without a word, like an action that needs none.
-        if (text.isEmpty() && !turn.silent && !(turn.ends && did.actions.all { it.ok })) throw NothingSaid()
-        Reply(text, did.remembered, did.actions, turn.ends, heardAudio = usedAudio, conversation = turn.movedTo, closes = turn.closes)
+        if (text.isEmpty() && draft?.begun != true && !turn.silent && !(turn.ends && did.actions.all { it.ok })) throw NothingSaid()
+        draft?.finish(text)
+        Reply(text.ifEmpty { draft?.said.orEmpty() }, did.remembered, did.actions, turn.ends, heardAudio = usedAudio, conversation = turn.movedTo, closes = turn.closes)
     }
 
     /** One sentence for the wearer, in [locale]'s language, written from [what]; outside the conversation. */
@@ -435,6 +449,7 @@ class Brain(
         tokens: Int, search: Boolean, turn: Turn,
     ): String {
         val model = c.answerModel
+        turn.searching = search
         return when {
             c.provider == Provider.CLAUDE -> claude(c, model, system, past, question, image, tokens, search, turn)
             c.provider == Provider.CHATGPT -> responses(c, model, system.whole, past, question, image, audio, tokens, search, turn)
@@ -715,18 +730,22 @@ class Brain(
                 if (last) put("tool_choice", JSONObject().put("type", "none"))
                 if (quick && effortKey !in refused) put("output_config", JSONObject().put("effort", "low"))
             }
+            val live = live(turn, ::ClaudePieces) { heard, answer ->
+                val blocks = answer.getJSONArray("content").objects()
+                // What is written before a search is dropped, so nothing is said until one ran.
+                val held = webSearch && !last && blocks.none { it.optString("type") in SEARCH_BLOCKS }
+                hear(heard, claudeWords(blocks), held || blocks.any { it.optString("type") == "tool_use" }, sure = last || tools.length() == 0)
+            }
             val answer = try {
-                post("$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), body())
+                post("$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), body(), live)
             } catch (error: ModelRefused) {
                 if (!quick || effortKey in refused || error.code != 400 || !EFFORT_REFUSED.containsMatchIn(error.detail)) throw error
                 refused += effortKey
-                post("$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), body())
+                post("$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), body(), live)
             }
             val blocks = answer.getJSONArray("content")
             val list = blocks.objects()
-            // With web search the answer is split into several text blocks around the citations, after the last search.
-            val searched = list.indexOfLast { it.optString("type") in SEARCH_BLOCKS }
-            val text = list.drop(searched + 1).filter { it.optString("type") == "text" }.joinToString("") { it.getString("text") }
+            val text = claudeWords(list)
             val uses = list.filter { it.optString("type") == "tool_use" }
             val stop = answer.optString("stop_reason")
             check(stop != "max_tokens" || (text.isNotBlank() && uses.isEmpty())) { "the model used its whole answer thinking" }
@@ -792,8 +811,12 @@ class Brain(
                 body.put("tools", it)
                 if (last) body.put("tool_choice", "none")
             }
+            val live = live(turn, ::ChatPieces) { heard, answer ->
+                val message = answer.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+                hear(heard, chatWords(message), message.has("tool_calls"), sure = last || tools == null)
+            }
             val answer = try {
-                send(url, headers, body)
+                send(url, headers, body, live)
             } catch (error: IllegalStateException) {
                 val unseen = pictured?.takeIf { refusedAsWritten(error) }
                 // A server without tools refuses the field; then the conversation goes on without memory. The person's
@@ -809,13 +832,12 @@ class Brain(
                             "that this model cannot use camera tools. Otherwise answer normally. Do not claim a camera action succeeded."))
                     body.apply { remove("tools"); remove("tool_choice") }
                 }
-                send(url, headers, body)
+                send(url, headers, body, live)
             }
             pictured = null
             val choice = answer.getJSONArray("choices").getJSONObject(0)
             val message = choice.getJSONObject("message")
-            val text = (message.optString("content").takeUnless { message.isNull("content") }.orEmpty()
-                .ifBlank { message.optJSONObject("audio")?.optString("transcript").orEmpty() }).replace(THINKING, "")
+            val text = chatWords(message)
             check(text.isNotBlank() || choice.optString("finish_reason") != "length") { "the model used its whole answer thinking" }
             val calls = message.optJSONArray("tool_calls")?.objects().orEmpty()
             if (calls.isEmpty() || turn == null || last) {
@@ -887,8 +909,14 @@ class Brain(
                     if (last) put("tool_choice", "none")
                 }
             }
+            val live = live(turn, { ResponsePieces() }) { heard, answer ->
+                val items = answer.optJSONArray("output")?.objects().orEmpty()
+                // What is written before a search is dropped, so nothing is said until one ran.
+                val held = search && !last && items.none { it.optString("type") == "web_search_call" }
+                hear(heard, responseWords(items), held || items.any { it.optString("type") == "function_call" }, sure = last || !search && functions.isEmpty())
+            }
             val answer = try {
-                respond(c, body(), tokens)
+                respond(c, body(), tokens, live)
             } catch (error: IllegalStateException) {
                 val unseen = pictured?.takeIf { refusedAsWritten(error) }
                 if (unseen != null) unseen.put("content", "[Visor: $UNSEEN]")
@@ -896,15 +924,11 @@ class Brain(
                     if (!plan || PLAN_FLAT in refused || functions.isEmpty() || !NAMESPACE_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
                     refused += PLAN_FLAT
                 }
-                respond(c, body(), tokens)
+                respond(c, body(), tokens, live)
             }
             pictured = null
             val items = answer.optJSONArray("output")?.objects().orEmpty()
-            val searched = items.indexOfLast { it.optString("type") == "web_search_call" }
-            val text = items.drop(searched + 1).filter { it.optString("type") == "message" && it.optString("phase") != "commentary" }
-                .flatMap { it.optJSONArray("content")?.objects().orEmpty() }
-                .filter { it.optString("type") == "output_text" }
-                .joinToString("") { it.optString("text") }.replace(THINKING, "")
+            val text = responseWords(items)
             val calls = items.filter { it.optString("type") == "function_call" }
             check(text.isNotBlank() || calls.isNotEmpty() || answer.optString("status") != "incomplete") { "the model used its whole answer thinking" }
             if (calls.isEmpty() || turn == null || last) {
@@ -938,13 +962,20 @@ class Brain(
      * its encrypted reasoning comes back for the next round; a model that does not reason refuses both, and is then
      * asked without them.
      */
-    private suspend fun respond(c: AssistantConfig, body: JSONObject, tokens: Int): JSONObject {
+    private suspend fun respond(c: AssistantConfig, body: JSONObject, tokens: Int, live: Live?): JSONObject {
         val plan = c.provider == Provider.CHATGPT
         val url = c.api.trimEnd('/') + "/responses"
         val key = (if (plan) "plan " else "$url ") + body.optString("model")
         // The plan takes no length limit; it sets its own.
         if (!plan) body.put("max_output_tokens", tokens + THINKING_TOKENS)
-        val call: suspend (JSONObject) -> JSONObject = if (plan) { b -> patiently { chatGpt.respond(b) } } else { b -> post(url, bearerHeaders(c.apiKey), b) }
+        val call: suspend (JSONObject) -> JSONObject = when {
+            !plan -> { b -> post(url, bearerHeaders(c.apiKey), b, live) }
+            live == null -> { b -> patiently { chatGpt.respond(b) } }
+            else -> { b ->
+                live.draft.ask()
+                patiently(live.draft) { written(live.draft) { chatGpt.respond(b) { live.heard(it) } } }
+            }
+        }
         if (key in refused) return call(body)
         return try {
             call(reasoned(JSONObject(body.toString())))
@@ -1015,20 +1046,24 @@ class Brain(
                     put("functionCallingConfig", JSONObject().put("mode", if (last) "NONE" else "VALIDATED"))
                 })
             }
-            val answer = if (!levels || thinkingKey in refused) post(url, headers, body) else try {
+            val live = live(turn, ::GeminiPieces, "$GEMINI_API/models/$id:streamGenerateContent?alt=sse") { heard, answer ->
+                val parts = answer.optJSONArray("candidates")?.getJSONObject(0)?.getJSONObject("content")?.getJSONArray("parts")?.objects().orEmpty()
+                hear(heard, geminiWords(parts), parts.any { it.has("functionCall") }, sure = last || tools.length() == 0)
+            }
+            val answer = if (!levels || thinkingKey in refused) post(url, headers, body, live) else try {
                 post(url, headers, JSONObject(body.toString()).apply {
                     getJSONObject("generationConfig").put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
-                })
+                }, live)
             } catch (error: IllegalStateException) {
                 if (!REASONING_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
                 refused += thinkingKey
-                post(url, headers, body)
+                post(url, headers, body, live)
             }
             val candidate = answer.optJSONArray("candidates")?.optJSONObject(0)
                 ?: error("the model gave no answer" + (answer.optJSONObject("promptFeedback")?.optString("blockReason")?.let { " ($it)" } ?: ""))
             val content = candidate.optJSONObject("content") ?: JSONObject().put("role", "model").put("parts", JSONArray())
             val parts = content.optJSONArray("parts")?.objects().orEmpty()
-            val text = parts.filter { it.has("text") && !it.optBoolean("thought") }.joinToString("") { it.getString("text") }
+            val text = geminiWords(parts)
             val calls = parts.mapNotNull { it.optJSONObject("functionCall") }
             check(text.isNotBlank() || calls.isNotEmpty() || candidate.optString("finishReason") != "MAX_TOKENS") { "the model used its whole answer thinking" }
             if (calls.isEmpty() || turn == null || last) {
@@ -1072,14 +1107,14 @@ class Brain(
      * models, and servers relaying them (Azure, a proxy), want max_completion_tokens. The first answer finds out which,
      * and that is kept for the address and model.
      */
-    private suspend fun send(url: String, headers: Map<String, String>, body: JSONObject): JSONObject {
+    private suspend fun send(url: String, headers: Map<String, String>, body: JSONObject, live: Live?): JSONObject {
         val key = url + " " + body.optString("model")
         val known = store.fields(key)
         // Every OpenAI model takes max_completion_tokens.
         var f = known ?: Fields(reasoningOff = true, completionTokens = "api.openai.com" in url)
         while (true) {
             try {
-                val answer = post(url, headers, shaped(body, f))
+                val answer = post(url, headers, shaped(body, f), live)
                 // A model that cannot stop thinking (Gemini's Pro models) spends a spoken answer's tokens on it.
                 if (known == null && !f.reasoningOff && !f.thinks && thoughtOnly(answer)) {
                     f = f.copy(thinks = true)
@@ -1113,14 +1148,14 @@ class Brain(
 
     /**
      * [call], tried again after a moment when it failed in passing: the server overloaded, the connection dropped. It
-     * asks the model only, so no tool runs twice; the turn's own time ends it.
+     * asks the model only, so no tool runs twice; the turn's own time ends it. Not once some of its [draft] is said.
      */
-    private suspend fun <T> patiently(call: suspend () -> T): T {
+    private suspend fun <T> patiently(draft: Draft? = null, call: suspend () -> T): T {
         for (wait in RETRY_MS) {
             try {
                 return call()
             } catch (error: Exception) {
-                if (!passing(error)) throw error
+                if (!passing(error) || draft?.saying == true) throw error
             }
             delay(wait)
         }
@@ -1134,17 +1169,84 @@ class Brain(
         else -> false
     }
 
-    /** Cancelled with its turn. */
-    private suspend fun post(url: String, headers: Map<String, String>, body: JSONObject): JSONObject = patiently {
-        // A local model reading a picture can take a while; each turn still has its own budget above.
-        val answer = http(url, mapOf("content-type" to "application/json") + headers, body.toString().encodeToByteArray(), connectMs = 5_000, readMs = 45_000)
-        val code = answer.code
-        val text = answer.text
-        if (code !in 200..299) {
-            val message = runCatching { JSONObject(text).getJSONObject("error").getString("message") }.getOrDefault(text.take(200))
-            throw ModelRefused(code, message, refusalOf(code, text))
+    /**
+     * The model has written [text] so far. Nothing is said when it is to [wait], as beside a tool's call, nor after
+     * actions that may be all the answer there is. [sure]: no tool can follow.
+     */
+    private fun hear(turn: Turn, text: String, wait: Boolean, sure: Boolean) {
+        if (wait || turn.quiet && turn.did.actions.isNotEmpty()) return
+        turn.draft?.hear(said(settled(text), turn.searching).trimStart(), sure)
+    }
+
+    /** How a request's answer is read while it is written: from [url] when streams have their own, put together by [pieces], each step to [heard]. */
+    private class Live(val draft: Draft, val url: String?, val pieces: () -> Pieces, val heard: (JSONObject) -> Unit)
+
+    private fun live(turn: Turn?, pieces: () -> Pieces, url: String? = null, heard: (Turn, JSONObject) -> Unit): Live? =
+        turn?.draft?.let { draft ->
+            Live(draft, url, pieces) {
+                draft.heardAt = currentTimeMillis()
+                heard(turn, it)
+            }
         }
-        JSONObject(text)
+
+    // The addresses and models whose streams were read to the end.
+    private val streams = concurrentSet<String>()
+
+    /** Cancelled with its turn. With [live] the answer is read while it is written, and whole from a server without streams. */
+    private suspend fun post(url: String, headers: Map<String, String>, body: JSONObject, live: Live? = null): JSONObject {
+        val key = "stream $url " + body.optString("model")
+        live?.draft?.ask()
+        if (live == null || key in refused) return patiently { postWhole(url, headers, body) }
+        return try {
+            patiently(live.draft) { written(live.draft) { stream(url, headers, body, live) } }.also { streams += key }
+        } catch (error: IllegalStateException) {
+            // Not every server says that it is the stream it refuses.
+            if (error !is NoStream && !refusesStream(error) && (key in streams || !refusedAsWritten(error))) throw error
+            patiently { postWhole(url, headers, body) }.also { if (key !in streams) refused += key }
+        }
+    }
+
+    // A local model reading a picture can take a while; each turn still has its own budget above.
+    private suspend fun postWhole(url: String, headers: Map<String, String>, body: JSONObject): JSONObject {
+        val answer = http(url, mapOf("content-type" to "application/json") + headers, body.toString().encodeToByteArray(), connectMs = 5_000, readMs = 45_000)
+        if (answer.code !in 200..299) throw refusal(answer.code, answer.text)
+        return JSONObject(answer.text)
+    }
+
+    private suspend fun stream(url: String, headers: Map<String, String>, body: JSONObject, live: Live): JSONObject {
+        val asked = if (live.url != null) body else JSONObject(body.toString()).put("stream", true)
+        val accepts = mapOf("content-type" to "application/json", "accept" to "text/event-stream, application/json", "accept-encoding" to "identity")
+        return httpLines(live.url ?: url, accepts + headers, asked.toString().encodeToByteArray(), connectMs = 5_000, readMs = 45_000) { code, line ->
+            if (code !in 200..299) throw refusal(code, readRest(line))
+            readPieces(live.pieces(), line, live.heard)
+        }
+    }
+
+    private fun refusal(code: Int, text: String): ModelRefused {
+        val message = runCatching { JSONObject(text).getJSONObject("error").getString("message") }.getOrDefault(text.take(200))
+        return ModelRefused(code, message, refusalOf(code, text))
+    }
+
+    /**
+     * One try at an answer read while it is written. Once some of it is said a failure is final: it goes on as an
+     * IOException, which nothing asks again after, and so does a model that stops writing.
+     */
+    private suspend fun written(draft: Draft, read: suspend () -> JSONObject): JSONObject = coroutineScope {
+        draft.heardAt = currentTimeMillis()
+        val watch = launch {
+            while (true) {
+                delay(1_000)
+                if (draft.saying && currentTimeMillis() - draft.heardAt > STALLED_MS) throw IOException("the model stopped writing", null)
+            }
+        }
+        try {
+            read()
+        } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
+            throw if (draft.saying && error !is IOException) IOException(error.message, error) else error
+        } finally {
+            watch.cancel()
+        }
     }
 
     private fun claudeImage(image: ByteArray): JSONObject = JSONObject().put("type", "image").put("source",
@@ -1160,6 +1262,33 @@ class Brain(
     )
 
     private companion object {
+        /** What the wearer hears or reads of [text]: no sources when it was [searched] for, and none of Visor's notes. */
+        fun said(text: String, searched: Boolean): String = (if (searched) spoken(text) else text).replace(VISOR_NOTE, "")
+
+        /** [text] without a tag, a note or a source that is still being written. */
+        fun settled(text: String): String {
+            val open = text.lastIndexOf('[')
+            val close = text.indexOf(']', maxOf(open, 0))
+            val whole = open < 0 || close >= 0 && close + 1 < text.length && (text[close + 1] != '(' || text.indexOf(')', close) >= 0)
+            return (if (whole) text else text.take(open)).substringBefore("<think>")
+        }
+
+        /** Claude's words: with web search they are split into several text blocks around the citations, after the last search. */
+        fun claudeWords(blocks: List<JSONObject>): String = blocks.drop(blocks.indexOfLast { it.optString("type") in SEARCH_BLOCKS } + 1)
+            .filter { it.optString("type") == "text" }.joinToString("") { it.getString("text") }
+
+        fun chatWords(message: JSONObject): String = (message.optString("content").takeUnless { message.isNull("content") }.orEmpty()
+            .ifBlank { message.optJSONObject("audio")?.optString("transcript").orEmpty() }).replace(THINKING, "")
+
+        fun responseWords(items: List<JSONObject>): String = items.drop(items.indexOfLast { it.optString("type") == "web_search_call" } + 1)
+            .filter { it.optString("type") == "message" && it.optString("phase") != "commentary" }
+            .flatMap { it.optJSONArray("content")?.objects().orEmpty() }
+            .filter { it.optString("type") == "output_text" }
+            .joinToString("") { it.optString("text") }.replace(THINKING, "")
+
+        fun geminiWords(parts: List<JSONObject>): String =
+            parts.filter { it.has("text") && !it.optBoolean("thought") }.joinToString("") { it.getString("text") }
+
         const val AUDIO_PROMPT = " The wearer's spoken question is attached as audio from the glasses' microphone. It may " +
             "begin with the wake phrase \"Hey Meta\"; ignore the wake phrase and answer what follows, in the language the wearer spoke."
         // A first line longer than this is no title but the summary itself.
@@ -1191,9 +1320,13 @@ class Brain(
         val TOOLS_REFUSED = Regex("tool|function", RegexOption.IGNORE_CASE)
         // A request the server turned down as written, not a key, a limit or an outage.
         fun refusedAsWritten(error: Exception): Boolean = error is ModelRefused && error.why == null && error.code in setOf(400, 404, 422)
+        fun refusesStream(error: Exception): Boolean = error is ModelRefused && STREAM_REFUSED.containsMatchIn(error.detail)
         val REASONING_REFUSED = Regex("reasoning|encrypted|include|thinking", RegexOption.IGNORE_CASE)
         val EFFORT_REFUSED = Regex("effort|output_config", RegexOption.IGNORE_CASE)
         val NAMESPACE_REFUSED = Regex("namespace", RegexOption.IGNORE_CASE)
+        val STREAM_REFUSED = Regex("\\bstream(ing|ed)?\\b", RegexOption.IGNORE_CASE)
+        // With some of the answer said, this long without a word from the model is the end of it.
+        const val STALLED_MS = 10_000L
         val RETRY_MS = listOf(500L, 1_500L)
         val TIMED_OUT = Regex("time(d )?out|after \\d+ ?ms", RegexOption.IGNORE_CASE)
         const val NAMESPACE = "visor"
