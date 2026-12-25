@@ -121,5 +121,3 @@ fun keepMuseWithWakeWord(scope: CoroutineScope, settings: GlassesSettings, log: 
         }
     }
 }
-
-private const val MUSE_KEY = "hatch_enabled"

@@ -9,6 +9,7 @@ import com.macedonga.visor.core.connection.Shutter
 import com.macedonga.visor.core.connection.VideoKind
 import com.macedonga.visor.core.media.GlassesConfig
 import com.macedonga.visor.core.media.keepPhotoSwitch
+import com.macedonga.visor.core.media.keepSwitch
 import com.macedonga.visor.core.media.takesPhotos
 import com.macedonga.visor.core.session.LinkState
 import kotlinx.coroutines.delay
@@ -54,6 +55,8 @@ import com.macedonga.visor.metaai.MetaAiDiary
 import com.macedonga.visor.settings.AssistantSettings
 import com.macedonga.visor.settings.ConfigAssistantSettings
 import com.macedonga.visor.settings.CWW_KEY
+import com.macedonga.visor.settings.LIVE_AI_WITH_MUSE
+import com.macedonga.visor.settings.MUSE_KEY
 import com.macedonga.visor.settings.WAKE_WORD_ENROLLED
 import com.macedonga.visor.settings.WAKE_WORD_PREFS
 import com.macedonga.visor.settings.WakeWordEnrolment
@@ -118,6 +121,7 @@ internal class IosAssistant(
     private val wakeNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val heyNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val photoNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val museNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val phoneNotes = MutableSharedFlow<String>(extraBufferCapacity = 32)
 
     val assistant = Assistant(
@@ -173,6 +177,17 @@ internal class IosAssistant(
                 glassesConfig.keepPhotoSwitch(on) { photoNotes.tryEmit(it) }
             }
         }
+        // Muse, which a custom phrase turns on, stops Live AI unless this is on. The glasses read it as they start.
+        scope.launch {
+            val ready = connection.state.map { it.link == LinkState.READY }.distinctUntilChanged()
+            val enabled = store.config.map { it.enabled }.distinctUntilChanged()
+            val muse = settings.state.map { asBool(settings.value(MUSE_KEY)) }.distinctUntilChanged()
+            combine(ready, enabled, muse) { ready, enabled, muse -> ready && enabled && muse }.collectLatest { on ->
+                if (!on) return@collectLatest
+                delay(SETTLE_MS)
+                glassesConfig.keepSwitch(LIVE_AI_WITH_MUSE, true, "keeping Live AI allowed while Muse is on, from the glasses' next restart") { museNotes.tryEmit(it) }
+            }
+        }
         // The phrase enrolled on the pair in use, so the phone hears it as a wake word too.
         scope.launch {
             connection.pair.collect { serial -> assistant.customWakePhrase = wakePrefs(serial).getString(WAKE_WORD_ENROLLED, null) }
@@ -220,7 +235,7 @@ internal class IosAssistant(
 
     /** What the assistant says, for the event log. */
     val notes: List<Pair<String, Flow<String>>> =
-        listOf("Assistant: " to assistant.notes, "ChatGPT: " to chatGpt.notes, "Muse: " to muse.notes, "Tools: " to hub.notes, "Custom wake word: " to wakeNotes, "Hey Meta: " to heyNotes, "Voice photos: " to photoNotes, "" to phoneNotes)
+        listOf("Assistant: " to assistant.notes, "ChatGPT: " to chatGpt.notes, "Muse: " to muse.notes, "Tools: " to hub.notes, "Custom wake word: " to wakeNotes, "Hey Meta: " to heyNotes, "Voice photos: " to photoNotes, "Live AI: " to museNotes, "" to phoneNotes)
 
     /** A photo or video asked by voice, as Android's AssistantCamera takes it. */
     private suspend fun act(action: CameraAction): Boolean = when (action) {
@@ -253,7 +268,6 @@ internal class IosAssistant(
 }
 
 private const val PACE = "meta_ai.speech_cps"
-private const val MUSE_KEY = "hatch_enabled"
 private const val PROCESSING_TIMEOUT = "assistant_on_sn.default_processing_timeout_s"
 private const val SETTLE_MS = 20_000L
 
