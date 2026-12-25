@@ -23,7 +23,7 @@ import com.macedonga.visor.settings.FlagsView
 import com.macedonga.visor.connection.RequestSource
 import com.macedonga.visor.connection.RequestBook
 import com.macedonga.visor.core.connection.Profiles
-import com.macedonga.visor.log.MemoryLog
+import com.macedonga.visor.log.FoldedLog
 import com.macedonga.visor.log.linkNotes
 import androidx.compose.ui.graphics.ImageBitmap
 import com.macedonga.visor.core.identity.look.GlassesLook
@@ -138,7 +138,7 @@ class FakePhone(val scene: String, library: CaptureLibrary? = null) : Phone {
     override val looks: LookBook = FakeLooks(if (known) serial else null)
     override val library: CaptureLibrary = library ?: FakeLibrary()
     override val band: BandModel = FakeBand(scene, glasses, serial)
-    override val log = MemoryLog().apply { if (known) linkNotes(GlassesState(), glasses.value) { null }.forEach(::add) }
+    override val log = FoldedLog().apply { if (known) linkNotes(GlassesState(), glasses.value) { null }.forEach(::add) }
     override val accounts = Accounts(
         CoroutineScope(SupervisorJob()),
         object : AccountLinker {

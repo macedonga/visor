@@ -172,6 +172,7 @@ class DeveloperMode @Inject constructor(
             log.add("Developer mode: ignored ${action.substringAfterLast('.')} without the token")
             return
         }
+        if (GlassesService.isOff(context)) return log.add("Developer mode: ignored ${action.substringAfterLast('.')}, Visor is off")
         if (connection.state.value.link != LinkState.READY) {
             runCatching { GlassesService.reconnect(context) }
             withTimeoutOrNull(WAKE_MS) { connection.state.first { it.link == LinkState.READY } }

@@ -86,6 +86,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        GlassesService.opened(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        GlassesService.left()
+    }
+
     // Also after the system's association dialog, which returns here.
     override fun onResume() {
         super.onResume()

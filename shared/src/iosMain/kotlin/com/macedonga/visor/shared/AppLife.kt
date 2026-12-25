@@ -5,7 +5,7 @@ package com.macedonga.visor.shared
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesLink
 import com.macedonga.visor.core.session.LinkState
-import com.macedonga.visor.log.LogBook
+import com.macedonga.visor.log.FoldedLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -91,7 +91,7 @@ internal fun bluetoothRefused(): Boolean =
  * session told the moment the glasses can be reached, time asked of iOS while a link comes up, and each step in the
  * event log.
  */
-internal fun CoroutineScope.keepInBackground(connection: GlassesConnection, log: LogBook) {
+internal fun CoroutineScope.keepInBackground(connection: GlassesConnection, log: FoldedLog) {
     launch { LeHold.notes.collect(log::add) }
     LeHold.cue = connection::retryNow
     LeHold.wanted = { connection.running.value && !connection.paused && connection.state.value.target?.link is GlassesLink.Bluetooth }
@@ -117,7 +117,11 @@ internal fun CoroutineScope.keepInBackground(connection: GlassesConnection, log:
         }
     }
     val center = NSNotificationCenter.defaultCenter
-    center.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, NSOperationQueue.mainQueue) { _ -> log.add("App: in the background") }
+    center.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, NSOperationQueue.mainQueue) { _ ->
+        log.add("App: in the background")
+        // iOS can end Visor from here on without a word.
+        log.save()
+    }
     center.addObserverForName(UIApplicationWillEnterForegroundNotification, null, NSOperationQueue.mainQueue) { _ -> log.add("App: in front") }
 }
 

@@ -51,7 +51,7 @@ class GlassesTile : TileService() {
             // The tap lets the service start from the background; if the system says no all the same, the app starts it.
             else -> {
                 outside.retrying()
-                runCatching { GlassesService.reconnect(this) }.onFailure { open(null) }
+                runCatching { GlassesService.connect(this) }.onFailure { open(null) }
             }
         }
     }
@@ -73,7 +73,7 @@ class GlassesTile : TileService() {
 
     private fun show(glimpse: Glimpse) {
         val tile = qsTile ?: return
-        val words = getString(moodWords(glimpse.mood))
+        val words = getString(if (glimpse.off) R.string.sum_off else moodWords(glimpse.mood))
         tile.state = if (glimpse.here || glimpse.mood == Mood.RECORDING || glimpse.mood == Mood.IMPORTING) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = getString(R.string.app_name)
         tile.subtitle = glimpse.glasses?.let { getString(R.string.tile_subtitle, words, it) } ?: words

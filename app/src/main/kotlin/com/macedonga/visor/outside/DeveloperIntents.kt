@@ -4,7 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import com.macedonga.visor.R
 import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.session.LinkState
@@ -88,7 +90,8 @@ class DeveloperActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val asked = intent
         // Woken from here, while the activity is in front, the connection may start from the background.
-        if (connection.state.value.link != LinkState.READY) runCatching { GlassesService.reconnect(this) }
+        if (GlassesService.isOff(this)) Toast.makeText(this, R.string.visor_off, Toast.LENGTH_LONG).show()
+        else if (connection.state.value.link != LinkState.READY) runCatching { GlassesService.reconnect(this) }
         developer.scope.launch { developer.handle(asked) }
         finish()
     }

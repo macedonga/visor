@@ -447,10 +447,11 @@ class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveR
         _notes.tryEmit(text)
     }
 
-    // Passwords stay out of the event log.
-    private fun shown(key: String, value: String?) = if ((specs[key]?.control as? Control.Text)?.what == "password") "***" else value
+    // Passwords, phone numbers and the person's own prompts stay out of the event log.
+    private fun shown(key: String, value: String?) = if ((specs[key]?.control as? Control.Text)?.what in PRIVATE) "***" else value
 
     companion object {
+        private val PRIVATE = setOf("password", "phone number", "prompt")
         private const val READ_TIMEOUT_MILLIS = 8_000L
         private const val SETTLE_MILLIS = 3_000L
         private const val ASSISTANT_ENABLED = "assistant_enabled"

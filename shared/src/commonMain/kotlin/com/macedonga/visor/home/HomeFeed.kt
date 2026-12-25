@@ -252,15 +252,38 @@ fun OtherPairPill(mood: Mood, seen: PairSeen?, peeking: Boolean, onConnect: (() 
         }
         if (onConnect != null) {
             Spacer(Modifier.size(12.dp))
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(colors.textPrimary)
-                    .padding(horizontal = 14.dp, vertical = 5.dp),
-            ) {
-                Text(stringResource(Res.string.glasses_connect), style = Visor.type.label, color = colors.canvas)
-            }
+            ConnectWord()
         }
+    }
+}
+
+/** Visor turned off by the person, in the same capsule: what it is, and Connect. */
+@Composable
+fun OffPill(onConnect: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .clip(RoundedCornerShape(50))
+            .background(Visor.colors.surface)
+            .clickable(onClickLabel = stringResource(Res.string.glasses_connect), onClick = onConnect)
+            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(Res.string.visor_off), style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(vertical = 5.dp))
+        Spacer(Modifier.size(12.dp))
+        ConnectWord()
+    }
+}
+
+/** Connect at the end of a capsule, which takes the tap. */
+@Composable
+private fun ConnectWord() {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Visor.colors.textPrimary)
+            .padding(horizontal = 14.dp, vertical = 5.dp),
+    ) {
+        Text(stringResource(Res.string.glasses_connect), style = Visor.type.label, color = Visor.colors.canvas)
     }
 }
 

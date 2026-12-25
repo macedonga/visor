@@ -87,7 +87,7 @@ class DesktopDoor @Inject constructor(
             "device" to "${Build.MANUFACTURER} ${Build.MODEL}",
             "computers" to "${store.peers.value.size} linked, ${connected.value.size} connected",
         ),
-        lines = Computers.reported(log.lines.value),
+        lines = Computers.reported(log),
     )
 
     override val connected: StateFlow<Set<String>> = server.connected

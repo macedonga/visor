@@ -74,6 +74,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The foreground service holding the one session with the glasses. */
 @AndroidEntryPoint
@@ -174,6 +175,11 @@ class GlassesService : Service() {
             live.stop()
             return START_STICKY
         }
+        if (intent?.action == ACTION_DISCONNECT) {
+            turnOff()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_CONNECT) setOff(this, false)
 
         // Without Bluetooth there is no link to hold.
         if (!bluetoothAllowed(this)) {
@@ -195,6 +201,12 @@ class GlassesService : Service() {
             if (!withMic) throw e
             startForeground(NOTIFICATION_ID, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         }
+        // Turned off after this start was asked for: only the person turns it on again.
+        if (isOff(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        getSystemService(NotificationManager::class.java).cancel(OFF_NOTIFICATION_ID)
         if (intent?.action == ACTION_HEAR) return START_STICKY
 
         // One session only: later intents switch pair or retry.
@@ -240,7 +252,7 @@ class GlassesService : Service() {
                     if (state.noGlasses) stopSelf()
                 }
             }
-        } else if (intent?.action == ACTION_RECONNECT) {
+        } else if (intent?.action == ACTION_RECONNECT || intent?.action == ACTION_CONNECT) {
             retry()
         } else if (intent?.action == ACTION_RELOAD) {
             reload(targetFrom(intent))
@@ -274,6 +286,19 @@ class GlassesService : Service() {
             connection.restart(scope, state.target?.takeIf { it.link is GlassesLink.Bluetooth }) {
                 it.link != LinkState.DISCONNECTED && it.link != LinkState.LOST
             }
+        }
+    }
+
+    /** Lets go of the glasses, on Bluetooth and on the Wi-Fi of a Live or an import, until the person connects them again. */
+    private fun turnOff() {
+        setOff(this, true)
+        log.add("App: turned off; it connects again when asked to")
+        getSystemService(NotificationManager::class.java).notify(OFF_NOTIFICATION_ID, offNotification())
+        live.stop()
+        scope.launch {
+            withTimeoutOrNull(IMPORT_STOP_MS) { media.stop() }
+            // Connect may have come while the import ended.
+            if (isOff(this@GlassesService)) stopSelf()
         }
     }
 
@@ -410,7 +435,25 @@ class GlassesService : Service() {
                     PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
+            .addAction(action(R.string.glasses_disconnect, ACTION_DISCONNECT))
             .build()
+
+    /** Left in the shade once Visor is off: what it is, and the way back. */
+    private fun offNotification(): Notification =
+        Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle(getString(R.string.visor_off))
+            .setContentText(getString(R.string.visor_off_text))
+            .setSmallIcon(R.drawable.ic_stat_visor)
+            .setShowWhen(false)
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .addAction(action(R.string.glasses_connect, ACTION_CONNECT))
+            .build()
+
+    private fun action(@StringRes label: Int, action: String): Notification.Action {
+        val intent = Intent(this, GlassesService::class.java).setAction(action)
+        return Notification.Action.Builder(null, getString(label), PendingIntent.getService(this, 2, intent, PendingIntent.FLAG_IMMUTABLE)).build()
+    }
 
     /** The widget's look in the shade: icons and numbers, tinted with the shade's own text colour. */
     private fun statusViews(status: Status): RemoteViews {
@@ -441,8 +484,13 @@ class GlassesService : Service() {
         const val CHANNEL_ID = "connection"
         const val LIVE_CHANNEL_ID = "live"
         const val NOTIFICATION_ID = 1
+        private const val OFF_NOTIFICATION_ID = 10
+        private const val IMPORT_STOP_MS = 10_000L
         const val ACTION_STOP_LIVE = "com.macedonga.visor.action.STOP_LIVE"
         const val ACTION_RECONNECT = "com.macedonga.visor.action.RECONNECT"
+        /** The person turns Visor off or on again, from its notification. */
+        private const val ACTION_DISCONNECT = "com.macedonga.visor.action.DISCONNECT"
+        private const val ACTION_CONNECT = "com.macedonga.visor.action.CONNECT"
         const val ACTION_RELOAD = "com.macedonga.visor.action.RELOAD"
         /** Only takes the foreground service's microphone type, now that Visor is in front. */
         const val ACTION_HEAR = "com.macedonga.visor.action.HEAR"
@@ -457,7 +505,7 @@ class GlassesService : Service() {
 
         /** With Visor in front: let the running service hear in the background too. */
         fun hearInBackground(context: Context) {
-            if (!running || stoppedByUser || !bluetoothAllowed(context) || !context.allows(Manifest.permission.RECORD_AUDIO)) return
+            if (!running || isOff(context) || !bluetoothAllowed(context) || !context.allows(Manifest.permission.RECORD_AUDIO)) return
             runCatching { context.startForegroundService(Intent(context, GlassesService::class.java).setAction(ACTION_HEAR)) }
         }
 
@@ -487,30 +535,59 @@ class GlassesService : Service() {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(live)
         }
 
-        /** The person disconnected: Home does not start the service again until a start or reconnect. */
         @Volatile
-        var stoppedByUser = false
-            private set
+        private var onScreen = false
 
+        // Turned off with Visor on the screen: coming back to it, as after the lock screen, does not turn it on again.
+        @Volatile
+        private var offInside = false
+
+        /** The person turned Visor off. Kept across restarts of Visor and the phone: only [start] and [connect] end it. */
+        fun isOff(context: Context): Boolean = prefs(context).getBoolean(OFF, false)
+
+        private fun setOff(context: Context, off: Boolean) {
+            offInside = off && onScreen
+            prefs(context).edit().putBoolean(OFF, off).apply()
+        }
+
+        private fun prefs(context: Context) = context.getSharedPreferences("connection", Context.MODE_PRIVATE)
+        private const val OFF = "off"
+
+        /** Visor came on the screen: turned off from outside it, or on an earlier run, it is on again. */
+        fun opened(context: Context) {
+            onScreen = true
+            if (isOff(context) && !offInside) start(context)
+        }
+
+        /** Visor left the screen. */
+        fun left() {
+            onScreen = false
+        }
+
+        /** The person asks for the glasses, or for [target]: this turns Visor on when it is off. */
         fun start(context: Context, target: GlassesTarget? = null) {
-            stoppedByUser = false
+            setOff(context, false)
             if (!bluetoothAllowed(context)) return
             val intent = Intent(context, GlassesService::class.java)
             if (target != null) (target.link as? GlassesLink.Bluetooth)?.let { intent.putExtra(EXTRA_SERIAL, target.serial).putExtra(EXTRA_ADDRESS, it.address) }
             context.startForegroundService(intent)
         }
 
-        /** Start the service, or have the running one try the glasses again now. */
+        /** The person asks for the glasses now: [reconnect], and Visor on again when it was off. */
+        fun connect(context: Context) {
+            setOff(context, false)
+            reconnect(context)
+        }
+
+        /** Start the service, or have the running one try the glasses again now. Not while Visor is off: anything may ask for this. */
         fun reconnect(context: Context) {
-            stoppedByUser = false
-            if (!bluetoothAllowed(context)) return
+            if (isOff(context) || !bluetoothAllowed(context)) return
             context.startForegroundService(Intent(context, GlassesService::class.java).setAction(ACTION_RECONNECT))
         }
 
         /** Start the service, or restart its session so newly restored keys take effect. */
         fun reload(context: Context, target: GlassesTarget? = null) {
-            stoppedByUser = false
-            if (!bluetoothAllowed(context)) return
+            if (isOff(context) || !bluetoothAllowed(context)) return
             val intent = Intent(context, GlassesService::class.java).setAction(ACTION_RELOAD)
             if (target != null) (target.link as? GlassesLink.Bluetooth)?.let { intent.putExtra(EXTRA_SERIAL, target.serial).putExtra(EXTRA_ADDRESS, it.address) }
             context.startForegroundService(intent)
@@ -523,9 +600,10 @@ class GlassesService : Service() {
             context.stopService(Intent(context, GlassesService::class.java))
         }
 
+        /** The person turns Visor off on the Glasses page. */
         fun disconnect(context: Context) {
-            stoppedByUser = true
-            stop(context)
+            setOff(context, true)
+            if (running) context.startService(Intent(context, GlassesService::class.java).setAction(ACTION_DISCONNECT))
         }
     }
 }

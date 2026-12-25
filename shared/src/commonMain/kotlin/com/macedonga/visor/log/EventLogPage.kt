@@ -17,7 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.macedonga.visor.core.assistant.parseDay
 import com.macedonga.visor.core.design.Visor
+import com.macedonga.visor.gallery.dayTitle
+import com.macedonga.visor.metaai.epochDays
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.settings.ConfirmSheet
@@ -27,6 +30,7 @@ import com.macedonga.visor.settings.RoundIcon
 import com.macedonga.visor.settings.SettingsPage
 import com.macedonga.visor.settings.cardItems
 import com.macedonga.visor.ui.VisorIcons
+import com.macedonga.visor.ui.asHeading
 import com.macedonga.visor.ui.stringResource
 
 /**
@@ -65,16 +69,22 @@ fun EventLogPage(log: LogBook, onSave: (() -> Unit)?, onShare: () -> Unit) {
     }
 }
 
-/** `HH:mm:ss.SSS  what happened`: the time in the margin, a failure in the signal colour. */
+/** `HH:mm:ss.SSS  what happened`: the time in the margin, a failure in the signal colour. A day is a heading. */
 @Composable
 private fun LogRow(line: String) {
     val colors = Visor.colors
+    if (isLogDay(line)) {
+        Text(
+            dayTitle(epochDays(parseDay(line))), style = Visor.type.label, color = colors.textSecondary,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).asHeading(),
+        )
+        return
+    }
     val time = line.substringBefore("  ", "")
     val text = line.substringAfter("  ", line)
-    val failed = text.startsWith("Warning") || text.contains("failed", ignoreCase = true) || text.contains("crashed")
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(time.dropLast(4), style = MONO, color = colors.textTertiary, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 56.dp).padding(top = 3.dp))
         Spacer(Modifier.width(8.dp))
-        Text(text, style = Visor.type.label, color = if (failed) colors.signal else colors.textPrimary)
+        Text(text, style = Visor.type.label, color = if (isTrouble(text)) colors.signal else colors.textPrimary)
     }
 }
