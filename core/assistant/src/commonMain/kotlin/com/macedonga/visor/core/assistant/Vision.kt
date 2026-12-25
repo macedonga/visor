@@ -1,5 +1,8 @@
 package com.macedonga.visor.core.assistant
 
+import com.macedonga.visor.core.protocol.Thrift
+import kotlin.io.encoding.Base64
+
 /** What a fulfilment request says about the camera. */
 internal class Visual(
     // UnderstandingResult.visualContext (2.4): the image itself, when it is small enough to ship inline.
@@ -9,6 +12,10 @@ internal class Visual(
     // The glasses decided this question needs the camera (visualContext.requiresImageCapture,
     // UnderstandingResult.imageCaptureConfirmation, OnDeviceIntent.multimodalInvocationConfirmed).
     val glassesWantImage: Boolean,
+    // The text the glasses read in the photo (visualContext.ocrText), when it came with the question.
+    val ocr: String = "",
+    // visualContext.requiresOcr; null when they do not say.
+    val requiresOcr: Boolean? = null,
 ) {
     val glassesCaptured: Boolean get() = inline != null || imageUuid.isNotEmpty() || captureHandle.isNotEmpty()
 
@@ -30,10 +37,25 @@ internal class Visual(
                 imageUuid = context[3].asText(),
                 captureHandle = context[8].asText(),
                 glassesWantImage = context[20] == true || understanding[5] == true || onDevice[8] == true || IMAGE_INTENT.containsMatchIn(intent),
+                // As in ev65, or plain; a gzip that does not open is no text.
+                ocr = context[1].asText().let { glassesOcr(it) ?: it.takeUnless { t -> t.startsWith("H4sI") }.orEmpty() }.trim(),
+                requiresOcr = context[10] as? Boolean,
             )
         }
     }
 }
+
+/**
+ * The glasses' OCR as text, line by line; null when [encoded] is not one. It is base64 of a gzipped struct: {1 lines,
+ * each {1 box, 2 word indices}, 2 words, each {2 text}}, lines top to bottom.
+ */
+internal fun glassesOcr(encoded: String): String? = runCatching {
+    val ocr = Thrift.loads(gunzip(Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encoded)))
+    val words = (ocr[2] as? List<*>).orEmpty().map { it.asStruct()[2].asText() }
+    (ocr[1] as? List<*>).orEmpty().map { line ->
+        (line.asStruct()[2] as? List<*>).orEmpty().mapNotNull { words.getOrNull((it as? Long)?.toInt() ?: -1) }.joinToString(" ")
+    }.filter { it.isNotBlank() }.joinToString("\n")
+}.getOrNull()
 
 /** A question that is about what the wearer is looking at. */
 internal fun soundsVisual(transcript: String): Boolean = VISUAL.containsMatchIn(transcript.lowercase())

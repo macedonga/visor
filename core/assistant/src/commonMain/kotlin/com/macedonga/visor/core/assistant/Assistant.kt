@@ -17,7 +17,6 @@ import com.macedonga.visor.core.session.DataXMessage
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.session.Responder
 import kotlin.concurrent.Volatile
-import kotlin.io.encoding.Base64
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -1127,22 +1126,16 @@ class Assistant(
 
     /**
      * ev65 MmaiInteractionRequest {1 interactionId, 2 ocrResult, 3 ocrPatchUuids}: the text the glasses' own OCR read in
-     * the photo for a visual question. ocrResult is base64 of a gzipped struct: {1 lines, each {1 box, 2 word indices},
-     * 2 words, each {2 text}}, lines top to bottom.
+     * the photo for a visual question.
      */
     private fun mmaiRequest(l: Link, body: ByteArray) {
         val f = runCatching { Thrift.loads(body) }.getOrNull() ?: return say("An unreadable MmaiInteractionRequest")
         val interaction = f[1].asText()
         pending?.saw("ev65")
-        val text = runCatching {
-            val ocr = Thrift.loads(gunzip(Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(f[2].asText())))
-            val words = (ocr[2] as? List<*>).orEmpty().map { it.asStruct()[2].asText() }
-            (ocr[1] as? List<*>).orEmpty().map { line ->
-                (line.asStruct()[2] as? List<*>).orEmpty().mapNotNull { words.getOrNull((it as? Long)?.toInt() ?: -1) }.joinToString(" ")
-            }.filter { it.isNotBlank() }.joinToString("\n")
-        }.getOrElse { return say("Unreadable OCR from the glasses (${it.message})") }
-        say("The glasses read ${text.lines().size} lines of text in the photo")
-        l.ocrOf(interaction).complete(text)
+        val text = glassesOcr(f[2].asText())
+        say(if (text == null) "Unreadable OCR from the glasses" else "The glasses read ${text.lines().count { it.isNotEmpty() }} lines of text in the photo")
+        // Without text the question goes on at once.
+        l.ocrOf(interaction).complete(text.orEmpty())
     }
 
     /** ev339 echoed straight back as ev333, field for field. */
@@ -1593,7 +1586,7 @@ class Assistant(
             }
         } else null
         // The glasses' OCR of the photo they took comes just after the question; a model without vision has only this.
-        val read = if (visual.glassesCaptured) withTimeoutOrNull(OCR_WAIT_MS) { l.ocrOf(interaction).await() } else null
+        val read = visual.ocr.ifEmpty { if (visual.glassesCaptured) ocrAfter(l, interaction, visual, started, seen = image != null) else null }
         val note = listOfNotNull(
             (if (alwaysPhoto && !visual.glassesCaptured && !visual.glassesWantImage) {
                 "A photo from the glasses was requested with this question, but it did not arrive; mention that only if the question needs what the wearer sees."
@@ -1666,6 +1659,18 @@ class Assistant(
             waiting.cancel()
             setPhase(l, AssistantPhase.LISTENING)
         }
+    }
+
+    /**
+     * The glasses' OCR in ev65, waited for from the question's arrival at [started]; null when none came. Without the
+     * photo, [seen] false, it is all there is to answer from.
+     */
+    private suspend fun ocrAfter(l: Link, interaction: String, visual: Visual, started: Long, seen: Boolean): String? {
+        val coming = l.ocrOf(interaction)
+        val wait = if (seen && visual.requiresOcr == false) OCR_SOON_MS else OCR_WAIT_MS
+        val text = if (coming.isCompleted) coming.await() else withTimeoutOrNull(wait - (currentTimeMillis() - started)) { coming.await() }
+        if (text == null) say("The glasses sent no text read in the photo (requiresOcr ${visual.requiresOcr ?: "absent"})")
+        return text
     }
 
     /**
@@ -2538,8 +2543,10 @@ class Assistant(
         // Some pairs send the question's photo on "Sharing" just before it; a low-res one is about 13 KB.
         const val EARLY_IMAGE_MS = 10_000L
         const val EARLY_MAX_BYTES = 2_000_000L
-        // The glasses' OCR (ev65) follows the question within about 1.2 s.
-        const val OCR_WAIT_MS = 2_500L
+        // The glasses' OCR (ev65) follows the question within about 1.2 s, mostly within half a second. Not every
+        // photo gets one; whether requiresOcr false means none comes is not known, so that still waits a little.
+        const val OCR_WAIT_MS = 1_500L
+        const val OCR_SOON_MS = 500L
         const val MAX_OCR = 4_000
 
         // How long a reply asked for waits for its words.
