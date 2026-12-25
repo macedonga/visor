@@ -37,6 +37,7 @@ class PhoneHome(private val phone: Phone, scope: CoroutineScope, private val mom
     override val current get() = phone.pair
     override val nearby: StateFlow<Boolean> = phone.glasses.map { it.link == LinkState.READY }.stateIn(scope, SharingStarted.Eagerly, false)
     override val paired: StateFlow<Boolean?> = phone.pairs.map { it.isNotEmpty() }.stateIn(scope, SharingStarted.Eagerly, phone.pairs.value.isNotEmpty())
+    override val keyLost = MutableStateFlow(false)
     override val pairs: StateFlow<List<KnownPair>> =
         phone.pairs.map { all -> all.map { KnownPair(it.serial, "") } }.stateIn(scope, SharingStarted.Eagerly, phone.pairs.value.map { KnownPair(it.serial, "") })
     override val peeking = MutableStateFlow<String?>(null)

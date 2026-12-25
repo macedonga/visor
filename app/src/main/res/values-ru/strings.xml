@@ -20,6 +20,7 @@
     <string name="mood_low_battery">Низкий заряд батареи</string>
     <string name="home_allow_bluetooth">Разрешить Bluetooth</string>
     <string name="home_set_up">Настроить очки</string>
+    <string name="home_key_lost">Ключ утерян, настройте их заново</string>
     <string name="home_key_refused_meta_ai">Возможно, они у приложения Meta AI</string>
     <string name="key_refused_meta_ai_title">Возможно, приложение Meta AI снова забрало очки</string>
     <string name="key_refused_meta_ai_text">Сначала удалите его, иначе оно снова заберёт очки.</string>

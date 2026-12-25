@@ -20,6 +20,7 @@
     <string name="mood_low_battery">Pin yếu</string>
     <string name="home_allow_bluetooth">Cho phép Bluetooth</string>
     <string name="home_set_up">Thiết lập kính</string>
+    <string name="home_key_lost">Mất khóa, hãy thiết lập lại</string>
     <string name="home_key_refused_meta_ai">Có thể ứng dụng Meta AI đang giữ kính</string>
     <string name="key_refused_meta_ai_title">Có thể ứng dụng Meta AI đã lấy lại kính</string>
     <string name="key_refused_meta_ai_text">Hãy gỡ ứng dụng đó trước, nếu không nó sẽ lấy lại.</string>

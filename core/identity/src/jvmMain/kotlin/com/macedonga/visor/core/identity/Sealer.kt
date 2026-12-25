@@ -8,4 +8,7 @@ interface Sealer {
 }
 
 /** The sealed blob would not open, or would not seal. */
-class SealingException(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class SealingException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** What was sealed never opens again: its key is gone from the phone, or the blob is damaged. */
+class SealLostException(message: String, cause: Throwable? = null) : SealingException(message, cause)

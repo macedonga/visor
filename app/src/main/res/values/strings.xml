@@ -21,6 +21,7 @@
     <string name="mood_low_battery">Battery low</string>
     <string name="home_allow_bluetooth">Allow Bluetooth</string>
     <string name="home_set_up">Set up glasses</string>
+    <string name="home_key_lost">Key lost, set them up again</string>
     <string name="home_key_refused_meta_ai">The Meta AI app may have them</string>
     <string name="key_refused_meta_ai_title">The Meta AI app may have taken them back</string>
     <string name="key_refused_meta_ai_text">Uninstall it first, or it takes them again.</string>

@@ -3,6 +3,7 @@ package com.macedonga.visor.dat
 import android.content.Context
 import android.util.Base64
 import com.macedonga.visor.core.identity.KeystoreSealer
+import com.macedonga.visor.core.identity.SealLostException
 import com.macedonga.visor.core.protocol.Ecdh
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -99,7 +100,7 @@ class ToolkitStore @Inject constructor(@ApplicationContext context: Context) {
 
     /** The unsealed toolkit state for an encrypted backup, or null when none is saved. */
     @Synchronized
-    fun exportState(): JSONObject? = if (file.exists()) runCatching { read() }.getOrNull() else null
+    fun exportState(): JSONObject? = if (file.exists()) runCatching { read() }.getOrNull()?.takeIf { it.length() > 0 } else null
 
     /** Restores toolkit state from an encrypted backup, validating its keys before resealing. */
     @Synchronized
@@ -115,8 +116,12 @@ class ToolkitStore @Inject constructor(@ApplicationContext context: Context) {
         write(json)
     }
 
-    private fun read(): JSONObject =
+    // With its key gone from the phone the state is nothing: the app key and each pair's are made again.
+    private fun read(): JSONObject = try {
         if (file.exists()) JSONObject(sealer.unseal(file.readBytes()).decodeToString()) else JSONObject()
+    } catch (_: SealLostException) {
+        JSONObject()
+    }
 
     private fun write(json: JSONObject) {
         val next = File(file.path + ".new")

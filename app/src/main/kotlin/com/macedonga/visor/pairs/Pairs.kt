@@ -7,6 +7,7 @@ import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.GlassesLink
 import com.macedonga.visor.core.connection.GlassesTarget
 import com.macedonga.visor.core.connection.RealSessionHostFactory
+import com.macedonga.visor.core.identity.IdentityBundle
 import com.macedonga.visor.core.identity.IdentityStore
 import com.macedonga.visor.core.media.LiveStream
 import com.macedonga.visor.core.media.MediaImport
@@ -22,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,6 +52,10 @@ class Pairs @Inject constructor(
 
     /** The pairs in the identity store; null until it has been read. */
     val stored: StateFlow<List<KnownPair>?> = _stored.asStateFlow()
+    private val _keyLost = MutableStateFlow(false)
+
+    /** Pairs were set up here, but the phone lost the key they are kept under: they have to be set up again. */
+    val keyLost: StateFlow<Boolean> = _keyLost.asStateFlow()
     private val demoPair = MutableStateFlow<KnownPair?>(null)
     val all: StateFlow<List<KnownPair>> = combine(_stored, demoPair) { pairs, extra -> pairs.orEmpty() + listOfNotNull(extra) }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
@@ -64,11 +70,20 @@ class Pairs @Inject constructor(
 
     fun refresh() {
         scope.launch {
-            val bundles = withContext(Dispatchers.IO) { runCatching { store.all() }.getOrDefault(emptyList()) }
+            val bundles = bundles()
+            _keyLost.value = store.lost
             _stored.value = bundles.sortedBy { it.createdAt }.map { KnownPair(it.serial, it.glassesAddress) }
             bundles.forEach { looks.want(it.serial) }
             // Meta's picture of each pair: pairs not connected and frames without a 3D model show it.
             looks.wantPictures(bundles.map { it.serial })
+        }
+    }
+
+    // Not to be read is not the same as none: the store is asked again until the phone opens it.
+    private suspend fun bundles(): List<IdentityBundle> {
+        while (true) {
+            withContext(Dispatchers.IO) { runCatching { store.all() } }.onSuccess { return it }
+            delay(STORE_RETRY_MS)
         }
     }
 
@@ -126,6 +141,7 @@ class Pairs @Inject constructor(
     }
 
     private companion object {
+        const val STORE_RETRY_MS = 3_000L
         const val PEEK_EVERY_MS = 60_000L
         const val LE_WAIT_MS = 6_000L
         const val PEEK_MS = 20_000L

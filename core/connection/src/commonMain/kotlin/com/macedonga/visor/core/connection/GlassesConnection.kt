@@ -185,12 +185,7 @@ class GlassesConnection(
         lastOverride = override
         _running.value = true
         job = scope.launch {
-            // Off the caller's dispatcher: the store is files. The pair connected to is the one chosen from now on.
-            val bundle = withContext(Dispatchers.IO) {
-                val bundle = if (override != null) store.load(override.serial) else store.chosen()
-                if (chooses) (override?.serial ?: bundle?.serial)?.let(store::choose)
-                bundle
-            }
+            val bundle = choose(override)
             val target = override ?: bundle?.let {
                 GlassesTarget(GlassesLink.Bluetooth(it.glassesAddress), it.serial)
             }
@@ -205,6 +200,25 @@ class GlassesConnection(
             host = opened
             opened.start(this)
             opened.events.collect { event -> onEvent(event, opened, bundle, this) }
+        }
+    }
+
+    /** The pair to connect to, which is the one chosen from now on. A store that does not open is asked again until it does. */
+    private suspend fun choose(override: GlassesTarget?): IdentityBundle? {
+        var said = false
+        while (true) {
+            // Off the caller's dispatcher: the store is files.
+            val read = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bundle = if (override != null) store.load(override.serial) else store.chosen()
+                    if (chooses) (override?.serial ?: bundle?.serial)?.let(store::choose)
+                    bundle
+                }
+            }
+            read.onSuccess { return it }
+            if (!said) _warnings.tryEmit("the phone does not open the glasses' keys, trying again: ${read.exceptionOrNull()?.message}")
+            said = true
+            delay(STORE_RETRY_MILLIS)
         }
     }
 
@@ -434,7 +448,9 @@ class GlassesConnection(
         val diagnosis = diagnose(host.trustComplete, canaryAnswered, host.credentialReceived)
         // Against what is stored now: a pair forgotten meanwhile stays gone.
         if (bundle != null) withContext(Dispatchers.IO) {
-            store.update(bundle.serial) { it.copy(state = stateAfter(it.state, diagnosis)) }
+            // Only a note of the verdict: a store that will not take it now gets the next one.
+            runCatching { store.update(bundle.serial) { it.copy(state = stateAfter(it.state, diagnosis)) } }
+                .onFailure { _warnings.tryEmit("could not keep the verdict: ${it.message}") }
         }
         _state.update { it.copy(diagnosis = diagnosis) }
     }
@@ -446,6 +462,8 @@ class GlassesConnection(
         private const val STATUS_HOLD_MILLIS: Long = 5_000
 
         private const val HELD_STATUS = 64
+
+        private const val STORE_RETRY_MILLIS: Long = 3_000
 
         /** DataX status of a service the glasses do not host. */
         private const val SERVICE_NOT_FOUND = 0xC001

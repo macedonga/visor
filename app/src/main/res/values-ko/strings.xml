@@ -20,6 +20,7 @@
     <string name="mood_low_battery">배터리 부족</string>
     <string name="home_allow_bluetooth">블루투스 허용</string>
     <string name="home_set_up">안경 설정</string>
+    <string name="home_key_lost">키를 잃었습니다. 다시 설정하세요</string>
     <string name="home_key_refused_meta_ai">Meta AI 앱이 안경을 사용 중일 수 있습니다</string>
     <string name="key_refused_meta_ai_title">Meta AI 앱이 연결을 가져갔을 수 있습니다</string>
     <string name="key_refused_meta_ai_text">먼저 Meta AI 앱을 삭제하지 않으면 연결을 다시 가져갑니다.</string>
