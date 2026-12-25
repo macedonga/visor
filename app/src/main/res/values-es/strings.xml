@@ -698,6 +698,7 @@
     <string name="ai_voice_photos">Fotos por voz</string>
     <string name="ai_web">Buscar en la web</string>
     <string name="ai_quiet_actions">En silencio cuando las acciones salen bien</string>
+    <string name="ai_low_vision">Respuestas para personas ciegas o con baja visión</string>
     <string name="ai_memory_window">Una conversación sigue abierta</string>
     <string name="ai_minutes">%1$d min</string>
     <string name="ai_answer_wait">Las gafas esperan una respuesta</string>

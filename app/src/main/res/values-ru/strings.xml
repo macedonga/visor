@@ -739,6 +739,7 @@
     <string name="ai_voice_photos">Фото голосом</string>
     <string name="ai_web">Искать в интернете</string>
     <string name="ai_quiet_actions">Без ответа, если действия удались</string>
+    <string name="ai_low_vision">Ответы для незрячих и слабовидящих</string>
     <string name="ai_memory_window">Разговор остаётся открытым</string>
     <string name="ai_minutes">%1$d мин</string>
     <string name="ai_answer_wait">Очки ждут ответа</string>

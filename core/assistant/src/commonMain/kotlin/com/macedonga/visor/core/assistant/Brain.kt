@@ -264,13 +264,15 @@ class Brain(
             (if (turn.quiet) QUIET_PROMPT else "") +
             turn.box.prompt +
             (if ((image != null || capturePhoto != null) && turn.box.tools.isNotEmpty()) PHOTO_PROMPT else "")) +
+            (if (c.lowVision) LOW_VISION else "") +
             if (c.instructions.isNotBlank()) " " + c.instructions else ""
         val clock = if (c.provider == Provider.MUSE) "" else clockPrompt()
         fun systemFor(withAudio: Boolean) = Prompt(
             lasting, clock + (if (withAudio) audioPrompt() else "") + if (note.isNotBlank()) " $note" else "",
         )
         var recent = past.takeLast(MAX_EXCHANGES)
-        val tokens = if (audience == Audience.PHONE) PHONE_TOKENS else GLASSES_TOKENS
+        // Text read out word for word is long.
+        val tokens = if (audience == Audience.PHONE || c.lowVision) PHONE_TOKENS else GLASSES_TOKENS
         val search = c.webSearch && c.provider.search != null && !store.cannotSearch(c)
         val sentAudio = audio?.takeIf { (c.audioInput || (question.isBlank() && fallbackQuestion.isBlank())) && c.provider.audio && !store.cannotHear(c) }
         var usedAudio = sentAudio != null
@@ -355,6 +357,7 @@ class Brain(
             phoneTools?.prompt.orEmpty() + handsetTools?.prompt.orEmpty() + computers() +
             box.prompt +
             (if ((hasCamera || capturePhoto != null) && box.tools.isNotEmpty()) PHOTO_PROMPT else "") +
+            (if (c.lowVision) LOW_VISION else "") +
             (if (c.instructions.isNotBlank()) " " + c.instructions else "") +
             clockPrompt() +
             if (note.isNotBlank()) " $note" else ""
@@ -1176,6 +1179,13 @@ class Brain(
                 NO_PROMISES +
                 "Reply in the language the wearer speaks. When an image is attached to the question, it is what the wearer is looking at " +
                 "through the glasses' camera right now."
+        const val LOW_VISION = " The wearer is blind or sees little. When they ask what a text says, read it word for word, in " +
+            "full, in its own language, without summing it up; say which parts are cut off, blurred or too small to read, and " +
+            "never guess them. When they ask about their surroundings, start with what matters most to them, such as people, " +
+            "obstacles, steps and doors, and say where things are by the clock, twelve o'clock being straight ahead. Give " +
+            "distances only as estimates, and say so. When you are not sure of what you see, say it, and how to hold the head " +
+            "for a better view. Never say or imply that something is safe, such as crossing a street, taking a step or a " +
+            "medicine: say what you see, and that a picture cannot tell whether it is safe. Answers may be longer for this."
         const val PHONE_PROMPT =
             "You are the assistant of a person who wears Meta smart glasses, run by their own app, Visor. Right now " +
                 "they are writing to you in the app on their phone, often to continue what they asked the glasses; your " +

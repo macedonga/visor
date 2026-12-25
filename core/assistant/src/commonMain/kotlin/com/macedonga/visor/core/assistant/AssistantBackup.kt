@@ -16,7 +16,7 @@ fun AssistantConfigStore.toBackup(includeKeys: Boolean): JSONObject {
         .put("enabled", a.enabled).put("provider", a.provider.name).put("model", a.model).put("linesModel", a.linesModel)
         .put("baseUrl", a.baseUrl).put("webSearch", a.webSearch).put("audioInput", a.audioInput).put("vision", a.vision)
         .put("alwaysPhoto", a.alwaysPhoto).put("voicePhotos", a.voicePhotos).put("glassesVoice", a.tts == TtsPath.GLASSES)
-        .put("quietAfterActions", a.quietAfterActions).put("speechLanguage", a.speechLanguage)
+        .put("quietAfterActions", a.quietAfterActions).put("lowVision", a.lowVision).put("speechLanguage", a.speechLanguage)
         .put("instructions", a.instructions).put("memoryMinutes", a.memoryMinutes)
         .put("answerWaitSeconds", a.answerWaitSeconds)
         // The speech service's and Live AI's keys stay out unless explicitly encrypted, like the model's.
@@ -63,6 +63,7 @@ fun AssistantConfigStore.restoreBackup(o: JSONObject, encrypted: Boolean) {
             phraseApiKey = if (encrypted && o.has("phraseApiKey")) o.optString("phraseApiKey", it.phraseApiKey) else it.phraseApiKey,
             phraseModel = o.optString("phraseModel", it.phraseModel),
             quietAfterActions = o.optBoolean("quietAfterActions", it.quietAfterActions),
+            lowVision = o.optBoolean("lowVision", it.lowVision),
             speechLanguage = o.optString("speechLanguage", it.speechLanguage),
             instructions = o.optString("instructions", it.instructions),
             memoryMinutes = o.optInt("memoryMinutes", it.memoryMinutes),

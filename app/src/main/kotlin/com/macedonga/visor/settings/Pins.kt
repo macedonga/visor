@@ -192,6 +192,10 @@ class VisorToggles @Inject constructor(
             assistant.config.on { it.quietAfterActions }, { on -> assistant.update { it.copy(quietAfterActions = on) } },
         ),
         VisorToggle(
+            "low_vision", R.string.ai_low_vision, null, Topic.META_AI,
+            assistant.config.on { it.lowVision }, { on -> assistant.update { it.copy(lowVision = on) } },
+        ),
+        VisorToggle(
             "web", R.string.ai_web, null, Topic.META_AI,
             assistant.config.on { it.webSearch }, { on -> assistant.update { it.copy(webSearch = on) } },
         ),

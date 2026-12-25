@@ -711,6 +711,7 @@
     <string name="ai_voice_photos">Foto con la voce</string>
     <string name="ai_web">Cerca sul web</string>
     <string name="ai_quiet_actions">Nessuna risposta se le azioni riescono</string>
+    <string name="ai_low_vision">Risposte per ciechi e ipovedenti</string>
     <string name="ai_memory_window">Una conversazione resta aperta</string>
     <string name="ai_minutes">%1$d min</string>
     <string name="ai_answer_wait">Gli occhiali aspettano una risposta</string>
