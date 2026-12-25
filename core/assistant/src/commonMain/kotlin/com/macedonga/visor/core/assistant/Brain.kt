@@ -13,6 +13,7 @@ import com.macedonga.visor.core.assistant.muse.MuseSession
 import com.macedonga.visor.core.protocol.currentTimeMillis
 import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -39,11 +40,12 @@ private fun JSONArray.putPast(past: List<Exchange>): JSONArray = apply {
 /**
  * An answer, what the model chose to remember while giving it, and what it did with the person's tools. [ends]: the
  * model ended the conversation, so the glasses should stop listening after the answer. [heardAudio]: the model answered
- * from the recorded question rather than a transcript.
+ * from the recorded question rather than a transcript. [conversation]: the one the question moves to, when the wearer
+ * asked for a new or an earlier one; with [closes] the next question starts another.
  */
 data class Reply(
     val text: String, val remembered: List<String> = emptyList(), val actions: List<ToolAction> = emptyList(), val ends: Boolean = false,
-    val heardAudio: Boolean = false,
+    val heardAudio: Boolean = false, val conversation: String? = null, val closes: Boolean = false,
 )
 
 internal class LiveToolOutcome(
@@ -59,7 +61,7 @@ internal class LiveToolset(
 
 /**
  * What one answer may use and what it did with it; [photo] is the glasses' JPEG that came with the question, [canEnd]
- * whether the model may end the conversation.
+ * whether the model may end the conversation, [conversation] the diary's one it may leave for another.
  */
 private class Turn(
     val box: Toolbox, var photo: ByteArray? = null, val glasses: GlassesToolbox? = null, val canEnd: Boolean = false,
@@ -67,12 +69,15 @@ private class Turn(
     val cameraAction: (suspend (CameraAction) -> Boolean)? = null,
     val apps: List<AppTool> = emptyList(),
     val audience: Audience = Audience.GLASSES,
+    val conversation: String? = null,
 ) {
     val remembered = ArrayList<String>()
     val actions = ArrayList<ToolAction>()
     // Apps' tools by the name the model sees, which [Brain.specs] gives them.
     val appNames = HashMap<String, AppTool>()
     var ends = false
+    var closes = false
+    var movedTo: String? = null
     var cameraRequested = false
     // A tool ran: asking again would run it twice.
     var toolsRan = false
@@ -143,7 +148,8 @@ class Brain(
 
     /**
      * The answer to [question] (or [audio], a WAV recording of it) after [past], with [image] (a JPEG) when the glasses
-     * sent one; [canEnd] offers the end_conversation tool. Should a model refuse [audio], [fallbackQuestion] answers
+     * sent one; [canEnd] offers the end_conversation tool, and [conversation], the one the question is in, those for a
+     * new or an earlier one. Should a model refuse [audio], [fallbackQuestion] answers
      * instead and the model is marked as unable to take audio. Throws on any failure.
      */
     suspend fun answer(
@@ -160,6 +166,7 @@ class Brain(
         audio: ByteArray? = null,
         fallbackQuestion: String = "",
         byPhrase: Boolean = false,
+        conversation: String? = null,
     ): Reply = withContext(Dispatchers.IO) {
         // With the camera off only a stop goes without the model; the model answers the rest, its camera tools withheld.
         val keyword = if (audio == null && cameraAction != null && audience == Audience.GLASSES) {
@@ -186,7 +193,7 @@ class Brain(
         } catch (_: Exception) {
             Toolbox(emptyList(), "")
         }
-        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience)
+        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience, conversation)
         val baseSystem = if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
             " It is ${formatTime(currentTimeMillis(), "EEEE d MMMM yyyy, HH:mm")}." +
             (if (audience == Audience.GLASSES) " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." else "") +
@@ -227,7 +234,7 @@ class Brain(
         val searched = search && !store.cannotSearch(c)
         val text = (if (searched) spoken(said) else said).replace(VISOR_NOTE, "").trim()
         check(text.isNotEmpty()) { "the model gave an empty answer" }
-        Reply(text, turn.remembered, turn.actions, turn.ends, heardAudio = usedAudio)
+        Reply(text, turn.remembered, turn.actions, turn.ends, heardAudio = usedAudio, conversation = turn.movedTo, closes = turn.closes)
     }
 
     /** One sentence for the wearer, in [locale]'s language, written from [what]; outside the conversation. */
@@ -371,7 +378,10 @@ class Brain(
                 }
             }
         }
-        return muse.answer(system, past.map { it.asked() to it.answer }, question, image, audio, turn.audience == Audience.GLASSES, offered)
+        val said = muse.answer(system, past.map { it.asked() to it.answer }, question, image, audio, turn.audience == Audience.GLASSES, offered)
+        // Its own chat holds what the wearer left: the next question starts one, with what was said where it moved to.
+        if (turn.movedTo != null) muse.leave(said)
+        return said
     }
 
     /** The tools' instructions as the gadget's guide, which holds 4096 bytes. */
@@ -425,8 +435,14 @@ class Brain(
         }
         if (turn.canEnd && name == END_TOOL) {
             turn.ends = true
+            turn.closes = input.optBoolean("close")
             return ToolResult("the glasses stop listening after your answer", false)
         }
+        if (turn.conversation != null && name == NEW_TOOL) {
+            turn.movedTo = Uuid.random().toString()
+            return ToolResult("a new conversation starts with this question; leave out what was said before it", false)
+        }
+        if (turn.conversation != null && name == CONTINUE_TOOL) return goBack(input.optString("id").trim(), turn, turn.conversation)
         if (name == "remember") {
             val fact = input.optString("fact").trim()
             if (fact.isEmpty()) return ToolResult("nothing to remember", true)
@@ -454,6 +470,32 @@ class Brain(
         return result
     }
 
+    /** The wearer's recent conversations to choose from, or with an [id] of theirs that one, where the question then goes. */
+    private fun goBack(id: String, turn: Turn, now: String): ToolResult {
+        val earlier = diary.conversations(except = now)
+        if (earlier.isEmpty()) return ToolResult("there is no earlier conversation", true)
+        if (id.isEmpty()) {
+            fun TurnRecord.about() = "\"" + question.ifBlank { answer }.take(MAX_LISTED_WORDS) + "\""
+            return ToolResult(
+                earlier.take(MAX_LISTED).joinToString("\n") { turns ->
+                    val first = turns.first()
+                    "[${first.conversation.take(LISTED_ID)}] ${formatTime(first.at, "EEEE d MMMM, HH:mm")}, ${first.about()}" +
+                        if (turns.size > 1) ", then ${turns.last().about()}" else ""
+                },
+                false,
+            )
+        }
+        val found = earlier.firstOrNull { id.length >= LISTED_ID && it.first().conversation.startsWith(id) }
+            ?: return ToolResult("no conversation has that id; call without one for the list", true)
+        turn.movedTo = found.first().conversation
+        return ToolResult(
+            "this question now goes on with that conversation, in which was said:\n" + found.takeLast(MAX_EXCHANGES).joinToString("\n") {
+                "Wearer: ${it.question.ifBlank { "(spoken question)" }}\nYou: ${it.answer}"
+            },
+            false,
+        )
+    }
+
     /** A server's tool, described for the model with where it comes from. */
     private fun ExposedTool.help(): String =
         ("[${server.name}] " + (if (tool.title.isNotEmpty()) "${tool.title}. " else "") + tool.description).take(MAX_TOOL_HELP)
@@ -465,7 +507,11 @@ class Brain(
     private fun specs(c: AssistantConfig, turn: Turn): List<Triple<String, String, JSONObject>> = buildList {
         add(Triple("remember", REMEMBER_HELP, schema("fact", FACT_HELP)))
         add(Triple("forget", FORGET_HELP, schema("id", "The fact's id.")))
-        if (turn.canEnd) add(Triple(END_TOOL, END_HELP, NO_INPUT))
+        if (turn.canEnd) add(Triple(END_TOOL, END_HELP, optional("close", "boolean", CLOSE_HELP)))
+        if (turn.conversation != null) {
+            add(Triple(NEW_TOOL, NEW_HELP, NO_INPUT))
+            add(Triple(CONTINUE_TOOL, CONTINUE_HELP, optional("id", "string", "The conversation's id, from the list.")))
+        }
         if (turn.capturePhoto != null) add(Triple(PHOTO_TOOL, PHOTO_HELP, NO_INPUT))
         if (turn.cameraAction != null) cameraTools(c).forEach { add(Triple(it.tool, it.help, NO_INPUT)) }
         phoneTools?.tools?.let(::addAll)
@@ -1017,6 +1063,18 @@ class Brain(
         const val END_HELP = "After each answer the glasses keep listening for another question. Call this when the wearer is " +
             "done: they say no, that's all, thanks, stop or goodbye, or they turn down what you offered. The glasses then " +
             "stop listening after this answer. Still answer, in a few words."
+        const val CLOSE_HELP = "True when they ask to end or close the conversation itself, so that their next question starts a new one."
+        const val NEW_TOOL = "new_conversation"
+        const val NEW_HELP = "Start a new conversation with this question. Call this when the wearer asks for a new conversation, " +
+            "a new topic or to start over, not whenever the subject changes. Then answer what else they asked, or say in a few " +
+            "words that you start afresh."
+        const val CONTINUE_TOOL = "continue_conversation"
+        const val CONTINUE_HELP = "Go back to an earlier conversation, when the wearer asks to or means something said in one you do " +
+            "not have here. Without an id it lists the recent ones; call it again with the id of the one they mean, then " +
+            "answer from what was said in it. If none fits, say so."
+        const val LISTED_ID = 8
+        const val MAX_LISTED = 30
+        const val MAX_LISTED_WORDS = 100
         val NO_INPUT: JSONObject get() = JSONObject().put("type", "object").put("properties", JSONObject())
         const val END_PROMPT = " After each answer the glasses keep listening. When the wearer thanks you, says goodbye, " +
             "says they need nothing more or turns down what you offered, call end_conversation and answer in a few words."
@@ -1024,6 +1082,10 @@ class Brain(
         fun schema(field: String, help: String): JSONObject = JSONObject().put("type", "object")
             .put("properties", JSONObject().put(field, JSONObject().put("type", "string").put("description", help)))
             .put("required", JSONArray().put(field))
+
+        /** One input the model may leave out. */
+        fun optional(field: String, type: String, help: String): JSONObject = JSONObject().put("type", "object")
+            .put("properties", JSONObject().put(field, JSONObject().put("type", type).put("description", help)))
 
         fun function(name: String, help: String, parameters: JSONObject): JSONObject = JSONObject().put("type", "function")
             .put("function", JSONObject().put("name", name).put("description", help).put("parameters", parameters))

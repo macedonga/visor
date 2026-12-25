@@ -1640,7 +1640,7 @@ class Assistant(
             withTimeout(left) {
                 brain.answer(withoutCustomWake(transcript), spoken(l), pastOf(turn), image, note, glasses = glasses,
                     canEnd = interaction !in l.partnerTurns, capturePhoto = capturePhoto, cameraAction = cameraForTurn,
-                    audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase)
+                    audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase, conversation = diary.turn(turn)?.conversation)
             }
         } catch (error: Exception) {
             problem = error.why() + lanHint(error)
@@ -1654,6 +1654,7 @@ class Assistant(
         if (l.simplified && interaction !in l.partnerTurns) waiting.cancel()
         val modelMs = currentTimeMillis() - started
         if (problem.isNotEmpty()) say("The model did not answer: $problem")
+        if (reply.conversation != null || reply.closes) update(turn) { it.copy(conversation = reply.conversation ?: it.conversation, closes = reply.closes) }
         if (interaction in l.closed || (interaction in l.partnerTurns && (link !== l || !l.partnerCanAnswer(interaction)))) {
             waiting.cancel()
             say("The glasses closed this turn before the answer was ready (${modelMs / 1000} s); not sending it")
