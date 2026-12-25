@@ -338,6 +338,7 @@
     <string name="meta_ai_unanswered">Chưa có câu trả lời</string>
     <string name="meta_ai_on_glasses">Đã thực hiện trên kính</string>
     <string name="meta_ai_too_late">Quá muộn để thực hiện trên kính</string>
+    <string name="meta_ai_cut_short">Kính chỉ đọc được một phần</string>
     <string name="meta_ai_phone">Điện thoại</string>
     <string name="meta_ai_voice_question">Câu hỏi bằng giọng nói</string>
     <string name="meta_ai_call">Gọi %1$s</string>

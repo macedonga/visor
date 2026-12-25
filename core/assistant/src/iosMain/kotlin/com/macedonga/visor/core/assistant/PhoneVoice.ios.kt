@@ -7,6 +7,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.get
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -16,6 +17,7 @@ import platform.AVFAudio.AVAudioBuffer
 import platform.AVFAudio.AVAudioPCMBuffer
 import platform.AVFAudio.AVAudioPCMFormatFloat32
 import platform.AVFAudio.AVAudioPCMFormatInt16
+import platform.AVFAudio.AVSpeechBoundary
 import platform.AVFAudio.AVSpeechSynthesisVoice
 import platform.AVFAudio.AVSpeechSynthesizer
 import platform.AVFAudio.AVSpeechUtterance
@@ -85,8 +87,13 @@ class PhoneVoice : SpeechOut {
             }
         }
         // The end is an empty buffer; should it not come, a pause after the last buffer ends it too.
-        withTimeoutOrNull(SYNTH_MS) {
-            while (!done.isCompleted && synchronized(pieces) { lastAt == 0L || clockMs() - lastAt < IDLE_MS }) delay(50)
+        try {
+            withTimeoutOrNull(SYNTH_MS) {
+                while (!done.isCompleted && synchronized(pieces) { lastAt == 0L || clockMs() - lastAt < IDLE_MS }) delay(50)
+            }
+        } finally {
+            // Given up: it would finish this before it says anything else.
+            if (!done.isCompleted) withContext(NonCancellable + Dispatchers.Main) { synthesizer?.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate) }
         }
         return synchronized(pieces) {
             val all = ShortArray(pieces.sumOf { it.size })

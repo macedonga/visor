@@ -54,6 +54,7 @@ import androidx.compose.ui.window.Dialog
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.ui.nowMillis
+import com.macedonga.visor.core.assistant.ANSWER_CUT_SHORT
 import com.macedonga.visor.core.assistant.ANSWER_TOO_LATE
 import com.macedonga.visor.core.assistant.CameraAction
 import com.macedonga.visor.core.assistant.MediaControl
@@ -265,7 +266,7 @@ private fun Answer(turn: TurnRecord, shown: Int, waiting: Boolean) {
     val colors = Visor.colors
     when {
         turn.problem == ON_GLASSES -> Text(stringResource(Res.string.meta_ai_on_glasses), style = Visor.type.label, color = colors.textTertiary)
-        (turn.problem.isNotEmpty() && turn.problem != ANSWER_TOO_LATE) || (turn.answer.isEmpty() && !waiting) ->
+        (turn.problem.isNotEmpty() && turn.problem != ANSWER_TOO_LATE && turn.problem != ANSWER_CUT_SHORT) || (turn.answer.isEmpty() && !waiting) ->
             Text(stringResource(Res.string.meta_ai_unanswered), style = Visor.type.label, color = colors.textTertiary)
         turn.answer.isEmpty() -> Thinking()
         else -> {
@@ -278,8 +279,8 @@ private fun Answer(turn: TurnRecord, shown: Int, waiting: Boolean) {
                 withStyle(SpanStyle(color = Color.Transparent)) { append(text.substring(shown)) }
             }
             Text(annotated, style = Visor.type.body, color = colors.textPrimary)
-            if (turn.problem == ANSWER_TOO_LATE) {
-                Text(stringResource(Res.string.meta_ai_too_late), style = Visor.type.label, color = colors.textTertiary, modifier = Modifier.padding(top = 6.dp))
+            if (turn.problem.isNotEmpty()) {
+                Text(stringResource(if (turn.problem == ANSWER_TOO_LATE) Res.string.meta_ai_too_late else Res.string.meta_ai_cut_short), style = Visor.type.label, color = colors.textTertiary, modifier = Modifier.padding(top = 6.dp))
             }
         }
     }

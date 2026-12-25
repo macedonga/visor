@@ -157,15 +157,18 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
 
     /** The conversations with an answer other than [except], the last one spoken in first; Live AI's sessions are not among them. */
     fun conversations(except: String): List<List<TurnRecord>> = _turns.value
-        .filter { it.source != TurnSource.LIVE_AI && it.note == null && it.conversation.isNotEmpty() && it.conversation != except && it.answer.isNotBlank() && it.problem.isEmpty() }
+        .filter { it.source != TurnSource.LIVE_AI && it.note == null && it.conversation.isNotEmpty() && it.conversation != except && it.answered }
         .groupBy { it.conversation }.values.sortedByDescending { it.last().at }
 
     /** The turns of [conversation] before [before] (all of them if null) that got an answer or did something, oldest first. */
     fun past(conversation: String, before: String? = null): List<TurnRecord> {
         val all = _turns.value.filter { it.conversation == conversation }
         val upTo = before?.let { id -> all.indexOfFirst { it.interactionId == id }.takeIf { it >= 0 } } ?: all.size
-        return all.take(upTo).filter { (it.answer.isNotBlank() && it.problem.isEmpty()) || it.actions.isNotEmpty() }
+        return all.take(upTo).filter { it.answered || it.actions.isNotEmpty() }
     }
+
+    // One cut short was heard in part, and what comes next may be about it.
+    private val TurnRecord.answered: Boolean get() = answer.isNotBlank() && (problem.isEmpty() || problem == ANSWER_CUT_SHORT)
 
     // --- a day's lines -------------------------------------------------------
 

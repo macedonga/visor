@@ -340,6 +340,7 @@
     <string name="meta_ai_unanswered">응답 없음</string>
     <string name="meta_ai_on_glasses">안경에서 완료됨</string>
     <string name="meta_ai_too_late">안경 응답 시간 초과</string>
+    <string name="meta_ai_cut_short">안경에서 일부만 재생됨</string>
     <string name="meta_ai_phone">휴대전화</string>
     <string name="meta_ai_voice_question">음성 질문</string>
     <string name="meta_ai_call">%1$s에게 전화 걸기</string>

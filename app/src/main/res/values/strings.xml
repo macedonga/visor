@@ -347,6 +347,7 @@
     <string name="meta_ai_unanswered">No answer</string>
     <string name="meta_ai_on_glasses">Done on the glasses</string>
     <string name="meta_ai_too_late">Too late for the glasses</string>
+    <string name="meta_ai_cut_short">The glasses said only part of it</string>
     <string name="meta_ai_phone">Phone</string>
     <string name="meta_ai_voice_question">Voice question</string>
     <string name="meta_ai_call">Call %1$s</string>

@@ -340,6 +340,7 @@
     <string name="meta_ai_unanswered">没有回答</string>
     <string name="meta_ai_on_glasses">已在眼镜上完成</string>
     <string name="meta_ai_too_late">太迟了，眼镜已错过</string>
+    <string name="meta_ai_cut_short">眼镜只说了一部分</string>
     <string name="meta_ai_phone">手机</string>
     <string name="meta_ai_voice_question">语音提问</string>
     <string name="meta_ai_call">呼叫%1$s</string>
