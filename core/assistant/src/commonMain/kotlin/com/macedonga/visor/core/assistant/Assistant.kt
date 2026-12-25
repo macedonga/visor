@@ -23,6 +23,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -531,6 +532,8 @@ class Assistant(
         // The interaction whose answer may play. A newer one takes its place, and the one playing stops.
         @Volatile var voiced = ""
         val playing = Mutex()
+        // The newest question's answer.
+        @Volatile var asking: Asking? = null
         // The ids of the lines the glasses asked a voice for: what they say themselves, the phone does not answer too.
         val lines: MutableSet<String> = concurrentSet()
         // Interactions whose ev71 has gone out.
@@ -772,6 +775,40 @@ class Assistant(
     // A turn on a link that has gone leaves the phase alone.
     private fun setPhase(l: Link, p: AssistantPhase) {
         if (link === l) _phase.value = p
+    }
+
+    /** [interaction]'s turn is over: the glasses listen again, unless a newer one has taken its place. */
+    private fun setDone(l: Link, interaction: String) {
+        if (l.voiced == interaction) setPhase(l, AssistantPhase.LISTENING)
+    }
+
+    /** The model at work on [interaction]'s answer, which ends when the wearer gives it up or asks something else. */
+    private class Asking(val interaction: String, val did: Deeds) {
+        @Volatile
+        private var work: Job? = null
+
+        suspend fun <T> run(ask: suspend () -> T): T = coroutineScope {
+            val asked = async(start = CoroutineStart.LAZY) { ask() }
+            work = asked
+            if (did.over) asked.cancel()
+            asked.await()
+        }
+
+        fun stop() {
+            did.over = true
+            work?.cancel()
+        }
+    }
+
+    /** Stops the model still at work on an answer before [interaction]'s: [now], or once what a tool is changing is done. */
+    private fun stopAnswer(l: Link, interaction: String, now: Boolean) {
+        val last = l.asking?.takeIf { it.interaction != interaction } ?: return
+        if (now) return last.stop()
+        last.did.over = true
+        scope.launch {
+            last.did.settled()
+            last.stop()
+        }
     }
 
     @Volatile
@@ -1089,7 +1126,11 @@ class Assistant(
         // A press or "Hey Meta" stops the answer still playing, before the new question is heard. Not a start of the
         // glasses' own, such as a notification read out (use case 10), nor another of the answer's own session.
         val asks = l.sessionTurn || (fields[5] ?: PLAIN_USE_CASE) == PLAIN_USE_CASE
-        if (id.isNotEmpty() && asks && l.sessionOf[l.voiced] != id) l.voiced = id
+        if (id.isNotEmpty() && asks && l.voiced != id && l.sessionOf[l.voiced] != id) {
+            l.voiced = id
+            stopAnswer(l, id, now = false)
+            setPhase(l, AssistantPhase.LISTENING)
+        }
         l.rememberKillswitch(id, namedKillswitch(fields))
         // On a voice's session turns the glasses never speak the phone's text, so the phone speaks; a plain turn undoes it.
         fields[4].asText().takeIf { it.isNotEmpty() && !it.startsWith("3p_") }?.let { voice ->
@@ -1680,8 +1721,11 @@ class Assistant(
                 return
             }
         }
-        // A new question stops the answer still playing.
+        // A new question stops the answer still playing, and the model still at work on it.
         l.voiced = interaction
+        stopAnswer(l, interaction, now = false)
+        val did = Deeds()
+        val asking = Asking(interaction, did).also { l.asking = it }
         setPhase(l, AssistantPhase.THINKING)
         var problem = ""
         // During the Live every question comes with the picture: the wearer is showing it.
@@ -1735,7 +1779,6 @@ class Assistant(
         if (byPhrase && !l.byPhrase.containsKey(interaction)) say("The question starts with \"$customWakePhrase\": it goes to ${store.config.value.phraseBaseUrl}")
         val waiting = scope.launch { holdOn(l, interaction) }
         val mayBeQuiet = !l.sessionTurn || partner
-        val did = Deeds()
         val aloud = aloud(l, interaction, transcript, fallbackTranscript.takeIf { audio != null }.orEmpty(), started) {
             if (l.simplified) waiting.cancel()
         }
@@ -1743,17 +1786,20 @@ class Assistant(
             // The glasses give up after their processing timeout; speech and streaming need the last seconds of it.
             val budget = (processingTimeoutS() ?: FACTORY_PROCESSING_S) * 1000 - DELIVERY_MS
             val left = (budget - (currentTimeMillis() - started)).coerceAtLeast(MIN_MODEL_MS)
-            within(left, aloud) {
-                brain.answer(withoutCustomWake(transcript), spoken(l), pastOf(turn, image == null), image, note, glasses = glasses,
-                    canEnd = interaction !in l.partnerTurns, capturePhoto = capturePhoto, cameraAction = cameraForTurn,
-                    audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase, did = did,
-                    quiet = mayBeQuiet && store.config.value.quietAfterActions, conversation = diary.turn(turn)?.conversation, budgetMs = left, say = aloud?.let { it::say })
+            asking.run {
+                within(left, aloud) {
+                    brain.answer(withoutCustomWake(transcript), spoken(l), pastOf(turn, image == null), image, note, glasses = glasses,
+                        canEnd = interaction !in l.partnerTurns, capturePhoto = capturePhoto, cameraAction = cameraForTurn,
+                        audio = audio, fallbackQuestion = fallbackTranscript, byPhrase = byPhrase, did = did,
+                        quiet = mayBeQuiet && store.config.value.quietAfterActions, conversation = diary.turn(turn)?.conversation, budgetMs = left, say = aloud?.let { it::say })
+                }
             }
         } catch (error: Exception) {
             if (aloud?.begun == true) aloud.stopped(error, did) else {
                 // A model with nothing to say after its tools did what was asked, or while one goes on, is no failure.
-                if (error !is NothingSaid || !did.worked && !did.running) problem = error.why() + lanHint(error)
-                Reply(fallback(spoken(l), error, did), did.remembered, did.actions, conversation = did.movedTo, closes = did.closes)
+                if (did.over) problem = ANSWER_STOPPED
+                else if (error !is NothingSaid || !did.worked && !did.running) problem = error.why() + lanHint(error)
+                Reply(if (did.over) "" else fallback(spoken(l), error, did), did.remembered, did.actions, conversation = did.movedTo, closes = did.closes)
             }
         }
         val begun = aloud?.begun == true
@@ -1765,15 +1811,16 @@ class Assistant(
         // Without simplified forwarding the VARM follows the audio, and the glasses keep waiting for it until then.
         if (l.simplified && interaction !in l.partnerTurns) waiting.cancel()
         val modelMs = currentTimeMillis() - started
-        if (problem.isNotEmpty() && !begun) say("The model did not answer: $problem")
+        if (problem.isNotEmpty() && problem != ANSWER_STOPPED && !begun) say("The model did not answer: $problem")
         if (reply.conversation != null || reply.closes) update(turn) { it.copy(conversation = reply.conversation ?: it.conversation, closes = reply.closes) }
-        if (!begun && (interaction in l.closed || interaction in l.partnerTurns && (link !== l || !l.partnerCanAnswer(interaction)))) {
+        if (!begun && (did.over || interaction in l.closed || interaction in l.partnerTurns && (link !== l || !l.partnerCanAnswer(interaction)))) {
             waiting.cancel()
-            say("The glasses closed this turn before the answer was ready (${modelMs / 1000} s); not sending it")
+            say("${if (did.over) "The wearer moved on" else "The glasses closed this turn"} before the answer was ready (${modelMs / 1000} s); not sending it")
             // A turn whose every action worked and that has nothing to say lost nothing to the close.
             val done = text.isEmpty() && problem.isEmpty() && reply.actions.isNotEmpty() && reply.actions.all { it.ok }
-            update(turn) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = diaryText, problem = if (done) "" else ANSWER_TOO_LATE, modelMs = modelMs, remembered = reply.remembered, actions = reply.actions) }
-            setPhase(l, AssistantPhase.LISTENING)
+            val why = if (done) "" else if (problem == ANSWER_STOPPED) problem else ANSWER_TOO_LATE
+            update(turn) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = diaryText, problem = why, modelMs = modelMs, remembered = reply.remembered, actions = reply.actions) }
+            setDone(l, interaction)
             return
         }
         update(turn) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = diaryText, problem = problem, modelMs = modelMs, remembered = reply.remembered, actions = reply.actions) }
@@ -1800,18 +1847,20 @@ class Assistant(
             update(turn) { it.copy(problem = error.why()) }
         } finally {
             waiting.cancel()
-            setPhase(l, AssistantPhase.LISTENING)
+            setDone(l, interaction)
         }
     }
 
     /**
-     * The wearer gave up what they were asking, saying [words]: the turn ends without the model and without a word, and
-     * nothing of it goes in the diary. In a session the ev60 that ends it ends the session too, which is what they want.
+     * The wearer gave up what they were asking, saying [words]: the answer they still waited for is stopped, and the turn
+     * ends without the model and without a word, and nothing of it goes in the diary. In a session the ev60 that ends it
+     * ends the session too, which is what they want.
      */
     private suspend fun giveUp(l: Link, interaction: String, words: String) {
         // Else what they say next would be sent as the reply.
         awaitingReply = null
         l.voiced = interaction
+        stopAnswer(l, interaction, now = true)
         say("The wearer gave up: ending the turn")
         try {
             if (interaction in l.partnerTurns) preamble(l, interaction, words, words)
@@ -1824,7 +1873,7 @@ class Assistant(
             l.partnerSession(interaction)?.let(l::end)
             say("The turn could not be ended: ${e.message}")
         } finally {
-            setPhase(l, AssistantPhase.LISTENING)
+            setDone(l, interaction)
         }
     }
 
@@ -1879,7 +1928,7 @@ class Assistant(
             if (!currentCoroutineContext().isActive) {
                 aloud?.cancel()
                 val said = if (aloud?.begun == true) aloud.said else ""
-                update(sub) { it.copy(answer = said, problem = if (said.isEmpty()) "stopped before the answer" else ANSWER_CUT_SHORT, remembered = did.remembered, actions = did.actions) }
+                update(sub) { it.copy(answer = said, problem = if (said.isEmpty()) ANSWER_STOPPED else ANSWER_CUT_SHORT, remembered = did.remembered, actions = did.actions) }
                 throw error
             }
             if (aloud?.begun == true) aloud.stopped(error, did) else {
@@ -2617,13 +2666,13 @@ class Assistant(
         if (streamId.isEmpty()) say("No stream id from the glasses for this audio; it may not play")
         l.mux.send(s0, header, messageType = MT_STREAM_HEADER)
 
-        setPhase(l, AssistantPhase.SPEAKING)
         var start = monoNanos()
         var dueUs = 0L
         var opened = false
         val queue = ArrayDeque(first)
         var more = rest != null
         try {
+            if (goes()) setPhase(l, AssistantPhase.SPEAKING)
             while (goes()) {
                 if (more && queue.size < 2) {
                     val next = rest!!.tryReceive()
@@ -3187,6 +3236,9 @@ internal fun namedKillswitch(fields: Map<Int, Any?>): Boolean? =
 
 /** The problem of an answer that came after the glasses had closed its turn: kept, never spoken. */
 const val ANSWER_TOO_LATE = "too late for the glasses"
+
+/** The problem of a question the wearer gave up, or asked another after, before its answer. */
+private const val ANSWER_STOPPED = "stopped before the answer"
 
 /** The problem of an answer the wearer heard only the beginning of. */
 const val ANSWER_CUT_SHORT = "the answer stopped half way"

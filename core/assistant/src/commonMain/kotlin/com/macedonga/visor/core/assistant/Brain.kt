@@ -24,6 +24,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -96,6 +99,35 @@ class Deeds {
 
     internal fun add(action: ToolAction) {
         synchronized(lock) { actions = actions + action }
+    }
+
+    /** [work] with [begun] listed as not confirmed for as long as it runs and if it is cut off; then the action it gives, or none. */
+    internal suspend fun <T> during(begun: ToolAction, work: suspend () -> Pair<T, ToolAction?>): T {
+        val cut = begun.copy(ok = false, cut = true)
+        add(cut)
+        val (result, action) = acting(work)
+        synchronized(lock) { actions = actions.mapNotNull { if (it === cut) action else it } }
+        return result
+    }
+
+    // Tools at work that change something, and whether the wearer has moved on, after which none starts.
+    private val underWay = MutableStateFlow(0)
+
+    @Volatile
+    internal var over = false
+
+    internal suspend fun <T> acting(work: suspend () -> T): T {
+        underWay.update { it + 1 }
+        try {
+            return work()
+        } finally {
+            underWay.update { it - 1 }
+        }
+    }
+
+    /** Until no tool is in the middle of changing something. */
+    internal suspend fun settled() {
+        underWay.first { it == 0 }
     }
 
     /** The conversation the question moves to; with [closes] the next question starts another. */
@@ -621,32 +653,14 @@ class Brain(
     }
 
     private suspend fun perform(name: String, input: JSONObject, turn: Turn): ToolResult {
+        if (turn.did.over) return ToolResult("the wearer moved on; nothing more is done for this question", true)
         val cameraAction = CameraAction.entries.firstOrNull { it.tool == name }
-        if (name == PHOTO_TOOL || cameraAction != null) {
-            val result = if (turn.cameraRequested) ToolResult("a camera request was already made for this question; use that result", true) else {
-                turn.cameraRequested = true
-                try {
-                    if (cameraAction != null) {
-                        val perform = checkNotNull(turn.cameraAction) { "camera commands are not available for this question" }
-                        if (perform(cameraAction)) ToolResult("the glasses confirmed ${cameraAction.confirmed}; do not describe the scene", false)
-                        else ToolResult("the glasses did not confirm ${cameraAction.title}; do not report success", true)
-                    } else {
-                        val capture = checkNotNull(turn.capturePhoto) { "the glasses camera is not available for this question" }
-                        val photo = capture()
-                        turn.photo = photo
-                        if (photo == null) ToolResult("no photo arrived from the glasses; do not guess what the wearer sees", true)
-                        else ToolResult("the glasses photo is attached", false, listOf(photo))
-                    }
-                } catch (cancel: CancellationException) {
-                    // The glasses may still have done it.
-                    if (cameraAction != null) turn.did.add(ToolAction("Glasses", cameraAction.title, false, kind = cameraAction.tool, cut = true))
-                    throw cancel
-                } catch (error: Exception) {
-                    ToolResult(error.message ?: "the glasses could not complete the camera request", true)
-                }
-            }
-            if (cameraAction != null) turn.did.add(ToolAction("Glasses", cameraAction.title, !result.isError, kind = cameraAction.tool))
-            return result
+        if (cameraAction != null) {
+            val action = ToolAction("Glasses", cameraAction.title, false, kind = cameraAction.tool)
+            return turn.did.during(action) { camera(cameraAction, turn).let { it to action.copy(ok = !it.isError) } }
+        }
+        if (name == PHOTO_TOOL) {
+            return camera(null, turn)
         }
         if (turn.canEnd && name == END_TOOL) {
             turn.ends = true
@@ -657,7 +671,9 @@ class Brain(
             turn.did.movedTo = Uuid.random().toString()
             return ToolResult("a new conversation starts with this question; leave out what was said before it", false)
         }
-        if (turn.conversation != null && name == CONTINUE_TOOL) return goBack(input.optString("id").trim(), turn, turn.conversation)
+        if (turn.conversation != null && name == CONTINUE_TOOL) {
+            return goBack(input.optString("id").trim(), turn, turn.conversation)
+        }
         if (turn.quiet && name == QUIET_TOOL) {
             turn.wordless = true
             return ToolResult("understood; if an action failed, say so", false)
@@ -673,29 +689,33 @@ class Brain(
             return if (diary.forget(input.optString("id")) != null) ToolResult("forgotten", false) else ToolResult("no such fact", true)
         }
         // Also when the last one ended since the model was offered it.
-        if (name == ERRANDS_TOOL && name !in turn.appNames) return errands.ask(input.optString("id").trim())
-        val onPhone = try {
-            phoneTools?.run(name, input) ?: handsetTools?.run(name, input)
-        } catch (cancel: CancellationException) {
-            // The text may have gone, the call may have started.
-            PHONE_ACTS[name]?.let { (what, field) ->
-                val whom = input.optString(field).trim()
-                turn.did.add(ToolAction("", if (whom.isEmpty()) what else "$what · $whom", false, kind = name, subject = whom, cut = true))
-            }
-            throw cancel
+        if (name == ERRANDS_TOOL && name !in turn.appNames) {
+            return errands.ask(input.optString("id").trim())
         }
-        onPhone?.let { (result, action) ->
+        val act = PHONE_ACTS[name]?.let { (what, field) ->
+            val whom = input.optString(field).trim()
+            ToolAction("", if (whom.isEmpty()) what else "$what · $whom", false, kind = name, subject = whom)
+        }
+        val onPhone: suspend () -> Pair<ToolResult?, ToolAction?> = {
+            val done = phoneTools?.run(name, input) ?: handsetTools?.run(name, input)
+            done?.first to done?.second
+        }
+        // The text may have gone and the call may have started, whoever cuts it off.
+        val said = if (act != null) turn.did.during(act, onPhone) else turn.did.acting(onPhone).let { (result, action) ->
             action?.let(turn.did::add)
-            return result
+            result
         }
-        val glasses = turn.glasses
-        if (glasses != null) glasses.tools.find { it.short == name }?.let { return glasses.call(it.full, input) }
+        if (said != null) return said
+        turn.glasses?.let { glasses ->
+            val tool = glasses.tools.find { it.short == name } ?: return@let
+            return turn.did.acting { glasses.call(tool.full, input) }
+        }
         turn.box.find(name)?.let { tool ->
             val photo = turn.photo
             val same = written(input)
             val key = "${tool.server.id}/${tool.tool.name} $same" + if (PHOTO_BASE64 in same) photo.contentHashCode() else ""
             val call = ErrandCall(key, tool.line(input), tool.looksUp, turn.question, turn.locale) { hub.call(tool, input, photo) }
-            return errands.run(call, turn.patience(), turn.did)
+            return connected(call, turn)
         }
         // An app has 15 seconds to answer, which may be more than the wearer's answer can wait.
         val app = turn.appNames[name] ?: return ToolResult("unknown tool", true)
@@ -703,7 +723,33 @@ class Brain(
         val call = ErrandCall("${app.app}//${app.name} ${written(input)}", action, false, turn.question, turn.locale) {
             app.run(input).let { it to action.copy(ok = !it.isError, cut = it.unsure) }
         }
-        return errands.run(call, turn.patience(), turn.did)
+        return connected(call, turn)
+    }
+
+    private suspend fun connected(call: ErrandCall, turn: Turn): ToolResult =
+        if (call.reads) errands.run(call, turn.patience(), turn.did) else turn.did.acting { errands.run(call, turn.patience(), turn.did) }
+
+    /** The glasses' camera, once for a question: [action], or a photo for the model. */
+    private suspend fun camera(action: CameraAction?, turn: Turn): ToolResult {
+        if (turn.cameraRequested) return ToolResult("a camera request was already made for this question; use that result", true)
+        turn.cameraRequested = true
+        return try {
+            if (action != null) {
+                val perform = checkNotNull(turn.cameraAction) { "camera commands are not available for this question" }
+                if (perform(action)) ToolResult("the glasses confirmed ${action.confirmed}; do not describe the scene", false)
+                else ToolResult("the glasses did not confirm ${action.title}; do not report success", true)
+            } else {
+                val capture = checkNotNull(turn.capturePhoto) { "the glasses camera is not available for this question" }
+                val photo = capture()
+                turn.photo = photo
+                if (photo == null) ToolResult("no photo arrived from the glasses; do not guess what the wearer sees", true)
+                else ToolResult("the glasses photo is attached", false, listOf(photo))
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            ToolResult(error.message ?: "the glasses could not complete the camera request", true)
+        }
     }
 
     /** A Live AI session keeps the tools it began with, so there it is offered wherever an errand can start. */
