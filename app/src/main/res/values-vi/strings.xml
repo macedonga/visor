@@ -646,6 +646,8 @@
     <string name="ai_muse_get_token">Lấy token</string>
     <string name="ai_muse_account">Muse của bạn</string>
     <string name="ai_muse_pair">Ghép nối</string>
+    <string name="ai_muse_sign_in_sub">Bằng tài khoản Meta bạn dùng trong Visor</string>
+    <string name="ai_muse_pair_app">Ghép nối bằng ứng dụng Muse</string>
     <string name="ai_muse_pair_sub">Một lần, bằng ứng dụng Muse trên điện thoại hoặc máy tính bảng khác</string>
     <string name="ai_muse_find">Tìm %1$s trong ứng dụng Muse</string>
     <string name="ai_muse_steps">Mở ứng dụng Muse trên điện thoại hoặc máy tính bảng khác, đã đăng nhập tài khoản của bạn. Trong Settings &gt; Devices &gt; Developer mode, bật Allow community devices. Sau đó quay lại Devices, chạm + và chọn %1$s. Khi được hỏi về Wi-Fi, hãy chọn mạng trong danh sách. Giữ màn hình này mở cho đến khi xong.</string>

@@ -657,6 +657,8 @@
     <string name="ai_muse_get_token">Obtener un token</string>
     <string name="ai_muse_account">Tu Muse</string>
     <string name="ai_muse_pair">Vincular</string>
+    <string name="ai_muse_sign_in_sub">Con la cuenta de Meta que usas en Visor</string>
+    <string name="ai_muse_pair_app">Vincular con la app Muse</string>
     <string name="ai_muse_pair_sub">Una sola vez, con la app Muse en otro teléfono o tableta</string>
     <string name="ai_muse_find">Busca %1$s en la app Muse</string>
     <string name="ai_muse_steps">Abre la app Muse en otro teléfono o tableta, con tu cuenta. En Settings &gt; Devices &gt; Developer mode, activa Allow community devices. Luego vuelve a Devices, toca + y elige %1$s. Cuando pida el Wi-Fi, elige la red que muestra. Deja esto abierto hasta que termine.</string>

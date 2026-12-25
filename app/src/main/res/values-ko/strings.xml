@@ -654,6 +654,8 @@
     <string name="ai_muse_get_token">토큰 발급받기</string>
     <string name="ai_muse_account">내 Muse</string>
     <string name="ai_muse_pair">페어링</string>
+    <string name="ai_muse_sign_in_sub">Visor에서 사용하는 Meta 계정으로</string>
+    <string name="ai_muse_pair_app">Muse 앱으로 페어링</string>
     <string name="ai_muse_pair_sub">다른 휴대전화나 태블릿의 Muse 앱으로 한 번만</string>
     <string name="ai_muse_find">Muse 앱에서 %1$s 찾기</string>
     <string name="ai_muse_steps">다른 휴대전화나 태블릿에서 내 계정으로 로그인된 Muse 앱을 여세요. Settings &gt; Devices &gt; Developer mode에서 Allow community devices를 켜세요. 그런 다음 Devices로 돌아가 +를 누르고 %1$s 기기를 선택하세요. Wi-Fi를 물으면 목록에 나온 네트워크를 고르세요. 끝날 때까지 이 화면을 열어 두세요.</string>

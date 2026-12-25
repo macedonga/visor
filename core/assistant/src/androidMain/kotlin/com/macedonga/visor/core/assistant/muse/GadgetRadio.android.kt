@@ -29,8 +29,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 
-fun MuseAccount(context: Context, store: AssistantConfigStore): MuseAccount =
-    MuseAccount(context.getSharedPreferences("muse", Context.MODE_PRIVATE), store, AndroidGadgetRadio(context))
+fun MuseAccount(context: Context, store: AssistantConfigStore, login: MetaAiLogin): MuseAccount =
+    MuseAccount(context.getSharedPreferences("muse", Context.MODE_PRIVATE), store, AndroidGadgetRadio(context), login)
 
 /**
  * A GATT server and an advertisement, up only while the person pairs. Android advertises no name but the phone's own,

@@ -11,6 +11,7 @@ import com.macedonga.visor.band.DeviceLease
 import com.macedonga.visor.band.GlassesManifest
 import com.macedonga.visor.band.ManifestError
 import com.macedonga.visor.band.PairManifests
+import com.macedonga.visor.core.assistant.muse.MetaAiLogin
 import com.macedonga.visor.core.identity.devicePublicKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -86,6 +87,7 @@ import com.macedonga.visor.core.identity.nowIso
 import com.macedonga.visor.core.identity.parseBundles
 import com.macedonga.visor.core.identity.provision.WrongOwnerError
 import com.macedonga.visor.core.identity.provision.provision
+import com.macedonga.visor.core.identity.token.exchangeMetaAiToken
 import com.macedonga.visor.core.identity.token.META_REDIRECT_URI
 import com.macedonga.visor.core.identity.token.WebLoginSource
 import com.macedonga.visor.core.media.AirshipReceiver
@@ -201,7 +203,7 @@ class IosPhone(appVersion: String) : Phone {
     // The tools linked computers offer the assistant: this iPhone holds no VDK apps.
     private val offers = ToolOffers { it }
     private val heyMeta: IosAssistant =
-        IosAssistant(connection, glassesSettings, hearing, airship, liveStream, config, start, appVersion, scope, offers) { door.note() }
+        IosAssistant(connection, glassesSettings, hearing, airship, liveStream, config, start, appVersion, scope, MetaAiLogin({ login.hasCachedLogin }) { login.cachedToken()?.let { exchangeMetaAiToken(it).value } }, offers) { door.note() }
     override val assistant: PhoneAssistant = heyMeta
     override val live: PhoneLive = IosLive(liveStream, liveOutputs, connection, importer.importing, heyMeta.assistant, scope)
 

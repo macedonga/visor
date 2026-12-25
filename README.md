@@ -159,7 +159,7 @@ Visor has no server of its own, no analytics and no crash reporting. It connects
 | Meta (`ar.graph.meta.com`, `graph.facebook.com`, `i.instagram.com`) | When you link a Facebook, Instagram or Threads account to the glasses | That account's tokens and ids, which Visor hands to the glasses |
 | Your model provider | When you ask the assistant | Your question, with your own API key, ChatGPT plan or Muse |
 | OpenAI (`auth.openai.com`) | When you sign in with ChatGPT | The sign-in, and the tokens that let your plan pay for answers |
-| Muse (`api.muse.ai`, `hatch.metaaivm.com`) | When Muse is your provider | The questions, their photos and audio, what the tools answered, and the tokens of the pairing with your Muse |
+| Muse (`api.muse.ai`, `hatch.metaaivm.com`, `api.meta.ai`, `hatch-api.meta.ai`) | When Muse is your provider | The questions, their photos and audio, what the tools answered, the tokens of the pairing with your Muse, and your Meta login to pair and to wake it |
 | Your RTMP server | When you broadcast from the Live view | The broadcast |
 | OpenStreetMap (`nominatim.openstreetmap.org`, `routing.openstreetmap.de`) | When Maps on the Display searches or plans a route | The search with your position, and the route's start and end |
 | Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`) | When you ask the assistant about the weather | Your position rounded to about a kilometre, or the town you named |

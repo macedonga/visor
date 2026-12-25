@@ -42,9 +42,12 @@ import com.macedonga.visor.core.assistant.Timers
 import com.macedonga.visor.core.assistant.Voice
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.mcp.McpStore
+import com.macedonga.visor.core.assistant.muse.MetaAiLogin
 import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.connection.Captions
 import com.macedonga.visor.core.connection.GlassesConnection
+import com.macedonga.visor.core.identity.token.exchangeMetaAiToken
+import com.macedonga.visor.login.MetaLogin
 import com.macedonga.visor.core.connection.GlassesWifi
 import com.macedonga.visor.core.connection.RealSessionHostFactory
 import com.macedonga.visor.core.connection.SVC_PEER_BUILD_INFO
@@ -252,7 +255,8 @@ object ConnectionModule {
 
     @Provides
     @Singleton
-    fun muse(@ApplicationContext context: Context, config: AssistantConfigStore): MuseAccount = MuseAccount(context, config)
+    fun muse(@ApplicationContext context: Context, config: AssistantConfigStore, login: MetaLogin): MuseAccount =
+        MuseAccount(context, config, MetaAiLogin({ login.source.hasCachedLogin }) { login.source.cachedToken()?.let { exchangeMetaAiToken(it).value } })
 
     @Provides
     @Singleton

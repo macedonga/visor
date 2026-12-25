@@ -227,6 +227,7 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
     val pairing by model.muse.pairing.collectAsStateWithLifecycle()
     val museToken by model.muse.sdkToken.collectAsStateWithLifecycle()
     val advertise = phone.advertise()
+    val pairNearby = { if (advertise.allowed) model.muse.pair() else advertise.ask() }
     // The Muse app finds the phone only while its screen is on and this page is there.
     DisposableEffect(Unit) { onDispose { model.muse.stopPairing() } }
     val noSearch by model.store.noSearch.collectAsStateWithLifecycle()
@@ -289,8 +290,13 @@ fun AssistantSettingsPage(model: AssistantSettings, open: (PlaceKey) -> Unit) {
                     if (ownMuse) row {
                         MuseRow(
                             config.muse, pairing, check, ready = museToken.isNotEmpty(),
-                            onPair = { if (advertise.allowed) model.muse.pair() else advertise.ask() }, onOpen = { sheet = "muse" },
+                            sub = stringResource(if (model.muse.canSignIn) Res.string.ai_muse_sign_in_sub else Res.string.ai_muse_pair_sub),
+                            onPair = { if (model.muse.canSignIn) model.muse.signIn() else pairNearby() }, onOpen = { sheet = "muse" },
                         )
+                    } else null,
+                    // For a Muse on another account than the Meta login's.
+                    if (ownMuse && config.muse.isEmpty() && museToken.isNotEmpty() && model.muse.canSignIn && pairing !is MuseAccount.Pairing.Finishing) row {
+                        ValueRow(stringResource(Res.string.ai_muse_pair_app), null, onClick = pairNearby, sub = stringResource(Res.string.ai_muse_pair_sub))
                     } else null,
                     // Shown while the browser is out too: a refused page tells Visor nothing.
                     if (plan && config.chatGpt.isEmpty() && registered && signIn !is ChatGptPlan.SignIn.Finishing) row {
@@ -873,14 +879,14 @@ private fun ChatGptRow(
 
 /** The person's Muse: Pair while there is none, with how the pairing goes; paired, its name and whether it still knows this phone. */
 @Composable
-private fun MuseRow(name: String, pairing: MuseAccount.Pairing, check: KeyCheck, ready: Boolean, onPair: () -> Unit, onOpen: () -> Unit) {
+private fun MuseRow(name: String, pairing: MuseAccount.Pairing, check: KeyCheck, ready: Boolean, sub: String, onPair: () -> Unit, onOpen: () -> Unit) {
     val title = stringResource(Res.string.ai_muse_account)
     if (name.isNotEmpty()) {
         return ValueRow(title, name, onClick = onOpen, problem = keyWords(check).second, busy = check == KeyCheck.Checking)
     }
     val busy = pairing is MuseAccount.Pairing.Waiting || pairing is MuseAccount.Pairing.Finishing
     RowFrame(
-        title, onClick = null, busy = busy, sub = stringResource(Res.string.ai_muse_pair_sub),
+        title, onClick = null, busy = busy, sub = sub,
         problem = (pairing as? MuseAccount.Pairing.Failed)?.let {
             when (it.why) {
                 MuseAccount.Why.NOBODY_CAME -> stringResource(Res.string.ai_muse_nobody)

@@ -4,6 +4,7 @@ package com.macedonga.visor.shared
 
 import com.macedonga.visor.core.assistant.CameraAction
 import com.macedonga.visor.core.assistant.VOICE_PHOTOS_OFF
+import com.macedonga.visor.core.assistant.muse.MetaAiLogin
 import com.macedonga.visor.core.connection.Shutter
 import com.macedonga.visor.core.connection.VideoKind
 import com.macedonga.visor.core.media.GlassesConfig
@@ -92,6 +93,7 @@ internal class IosAssistant(
     start: PhoneStart,
     version: String,
     scope: CoroutineScope,
+    museLogin: MetaAiLogin,
     /** The tools linked computers offer, and what the model is told of the computers while none can be asked. */
     tools: AppTools = AppTools { emptyList() },
     computers: () -> String = { "" },
@@ -99,7 +101,7 @@ internal class IosAssistant(
     private val shutter = Shutter(connection)
     override val store = AssistantConfigStore(UserDefaultsPrefs("assistant"))
     internal val chatGpt = ChatGptPlan(UserDefaultsPrefs("chatgpt_plan"), store)
-    private val muse = MuseAccount(UserDefaultsPrefs("muse"), store, IosGadgetRadio())
+    private val muse = MuseAccount(UserDefaultsPrefs("muse"), store, IosGadgetRadio(), museLogin)
     override val hub = McpHub(McpStore(UserDefaultsPrefs("mcp")), version)
 
     // Every change of network, as Android watches it: a server out of reach may be reachable on the new one.

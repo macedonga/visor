@@ -647,6 +647,8 @@
     <string name="ai_muse_get_token">获取令牌</string>
     <string name="ai_muse_account">你的 Muse</string>
     <string name="ai_muse_pair">配对</string>
+    <string name="ai_muse_sign_in_sub">使用你在 Visor 中登录的 Meta 账号</string>
+    <string name="ai_muse_pair_app">改用 Muse 应用配对</string>
     <string name="ai_muse_pair_sub">用另一部手机或平板上的 Muse 应用配对一次</string>
     <string name="ai_muse_find">在 Muse 应用中找到 %1$s</string>
     <string name="ai_muse_steps">在另一部手机或平板上打开已登录你账号的 Muse 应用。在 Settings &gt; Devices &gt; Developer mode 中打开 Allow community devices。然后回到 Devices，点按 +，选择 %1$s。询问 Wi-Fi 时，选择列出的网络。完成前请保持此页面打开。</string>

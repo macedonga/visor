@@ -37,12 +37,18 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
+/** The person's Meta login as Muse takes it: whether there is one, and a new Meta AI token of it. */
+class MetaAiLogin(val present: () -> Boolean, val token: suspend () -> String?)
+
 /**
  * The person's own Muse, reached as a gadget of Meta's Muse Gadget SDK. The Muse app pairs this phone over Bluetooth
  * with the person's SDK token and leaves the tokens in [prefs]; a question then goes to their Muse's machine in a side
  * chat. The SDK's terms make the token personal, so Visor has none of its own.
  */
-class MuseAccount(private val prefs: Prefs, private val store: AssistantConfigStore, private val radio: GadgetRadio?) {
+class MuseAccount(
+    private val prefs: Prefs, private val store: AssistantConfigStore, private val radio: GadgetRadio?,
+    private val login: MetaAiLogin = MetaAiLogin({ false }, { null }),
+) {
 
     /** Where pairing stands. [Waiting.name] is what the Muse app lists. */
     sealed interface Pairing {
@@ -116,6 +122,51 @@ class MuseAccount(private val prefs: Prefs, private val store: AssistantConfigSt
         window?.cancel()
         window = null
         if (_pairing.value !is Pairing.Failed) _pairing.value = Pairing.Idle
+    }
+
+    /** Whether Visor has a Meta login to pair with. */
+    val canSignIn: Boolean get() = login.present()
+
+    /** Pairs with the Meta login Visor already has: Muse gives the gadget's tokens to the account that login is of. */
+    fun signIn() {
+        if (window?.isActive == true) return
+        _pairing.value = Pairing.Finishing
+        window = scope.launch {
+            try {
+                val body = JSONObject().put("device_id", me.node).put("sdk_token", _sdkToken.value).put("abra_device_app_fbid", GADGET_APP)
+                val answer = withLogin { ask("$HATCH/device_token/mint", it, body) }
+                minted(answer.code, answer.text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                note("signing in failed: ${e.message}")
+                _pairing.value = Pairing.Failed(Why.OTHER, e.message ?: e::class.simpleName.orEmpty())
+            }
+        }
+    }
+
+    private val signingIn = Mutex()
+
+    /** One at a time: a new Meta AI token ends the one before it. */
+    private suspend fun withLogin(use: suspend (String) -> HttpAnswer): HttpAnswer = signingIn.withLock {
+        use(login.token() ?: throw IOException("log in to Meta first", null))
+    }
+
+    /** Keeps the tokens of a mint's answer. */
+    private suspend fun minted(status: Int, words: String) {
+        val tokens = runCatching { JSONObject(words) }.getOrNull()?.let { it.optJSONObject("payload") ?: it }
+        val access = tokens?.words("access_token")
+        val refresh = tokens?.words("refresh_token")
+        if (status !in 200..299 || access == null || refresh == null) {
+            // Without a refusal the answer may hold a token: only its shape is said.
+            val why = if (status in 200..299) "no tokens in the answer" else words.take(200)
+            note("Muse gave no tokens: HTTP $status $why")
+            _pairing.value = Pairing.Failed(Why.OTHER, "HTTP $status $why")
+            return
+        }
+        note("Muse gave a gadget's tokens")
+        val kept = accept(MuseHandover(access, refresh, "", API, NOISE_HOST, ""))
+        _pairing.value = if (kept) Pairing.Idle else Pairing.Failed(Why.OTHER, "the tokens reach no Muse")
     }
 
     private suspend fun serve(link: GadgetLink) {
@@ -301,7 +352,7 @@ class MuseAccount(private val prefs: Prefs, private val store: AssistantConfigSt
                     e.status == 401 && attempt == 0 -> machine = machine()
                     // The edge has no way to a machine that sleeps until something wakes it.
                     e.status in 502..504 -> {
-                        if (!woken) ask("${server()}/vm/wake", access(), JSONObject().put("vm_id", machine.id)).let { note("waking Muse: HTTP ${it.code}") }
+                        if (!woken) wake(machine.id)
                         woken = true
                         delay(WAKE_MS)
                     }
@@ -310,6 +361,14 @@ class MuseAccount(private val prefs: Prefs, private val store: AssistantConfigSt
             }
         }
         throw IOException("Muse did not wake up", null)
+    }
+
+    /** Only the person's own login wakes a machine; a gadget's token is refused (401). */
+    private suspend fun wake(machine: String) {
+        if (!login.present()) throw IOException("Muse is asleep, and waking it takes the Meta login", null)
+        val answer = withLogin { ask("$HATCH/vm/wake", it, JSONObject().put("vm_id", machine).put("retry_count", 0)) }
+        note("waking Muse: HTTP ${answer.code}")
+        if (answer.code !in 200..299) throw IOException("Muse did not wake up: HTTP ${answer.code}", null)
     }
 
     private fun learnName(from: MuseSession) {
@@ -429,5 +488,11 @@ class MuseAccount(private val prefs: Prefs, private val store: AssistantConfigSt
         const val OPEN_TRIES = 8
         const val TICK_MS = 250L
         const val MAX_CHATS = 20
+        // Where the Meta AI app asks for the same things as Muse's own app.
+        const val HATCH = "https://hatch-api.meta.ai/hatch"
+
+        // The app id the Muse app gives a gadget of the SDK.
+        const val GADGET_APP = 1503079994796347L
+
     }
 }
