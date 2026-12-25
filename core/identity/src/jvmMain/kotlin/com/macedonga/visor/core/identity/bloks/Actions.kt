@@ -185,6 +185,7 @@ internal fun Registry.core() {
     on("bk.action.dialog.OpenDialog") {
         val d = node(0)!!
         fun button(attr: Int): Pair<String?, Lambda?>? = (d[attr] as? Node)?.let { it[36]?.toString() to (it[35] as? Lambda) }
+        session.logDialog(screen, d[40] as? String, d[35] as? String)
         session.dialog = BloksSession.Dialog(d[40] as? String, d[35] as? String, listOfNotNull(button(38), button(44), button(36)))
         null
     }

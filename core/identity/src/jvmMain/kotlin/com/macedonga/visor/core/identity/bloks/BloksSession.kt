@@ -418,7 +418,7 @@ class BloksSession(
             return handler?.invoke(ActionCall(this, screen, ctx, name, args))
         }
         // What the user typed (an email, a code, a password) is copied around by the scripts: never shown.
-        val hidden = (typed.values + screen?.texts?.values.orEmpty()).filter { it.isNotEmpty() }.toSet()
+        val hidden = typedOn(screen)
         val shown = if (name in SECRET_ARGS) "<hidden>" else args.joinToString(", ") { brief(it, hidden) }
         if (handler == null) {
             // Skipped rather than stopping the script, so what follows (a loading flag, the next screen) still runs.
@@ -434,6 +434,16 @@ class BloksSession(
         }
         trace("call $name($shown) ok -> ${if (name in SECRET_RESULT) "<hidden>" else brief(result, hidden)}")
         return result
+    }
+
+    private fun typedOn(screen: Screen?): Set<String> = (typed.values + screen?.texts?.values.orEmpty()).filter { it.isNotEmpty() }.toSet()
+
+    /** What a dialog of Meta's says, such as why a password was refused (#200): no email, number or typed text in it. */
+    internal fun logDialog(screen: Screen?, title: String?, message: String?) {
+        val hidden = typedOn(screen).sortedByDescending { it.length }
+        val words = listOfNotNull(title, message).joinToString(": ")
+        val shown = hidden.fold(words) { text, secret -> text.replace(secret, "<typed>", ignoreCase = true) }
+        log("Meta says: " + shown.replace(EMAIL, "<email>").replace(DIGITS, "<number>").take(300))
     }
 
     /** A value in a trace line: short, and with no secret in it (long strings cut, maps by their keys only). */
@@ -503,6 +513,7 @@ class BloksSession(
             else -> 32
         }
 
+        private val DIGITS = Regex("""\+?\d[\d\s().*-]{3,}\d""")
         private val EMAIL = Regex("""[^@\s]+@[^@\s]+\.[^@\s]+""")
 
         /** Calls whose arguments are a password, a code or a token. */
