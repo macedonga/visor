@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="requests_title">Requêtes</string>
+    <string name="requests_empty">Aucune requête pour l\'instant</string>
+    <string name="requests_copied">Lien copié</string>
+    <string name="requests_running">en cours</string>
+    <string name="requests_source">source %1$d</string>
+    <string name="requests_tunnel">tunnel</string>
+    <string name="requests_meta">Meta</string>
+    <string name="requests_location">position</string>
+    <string name="requests_sms">SMS</string>
+    <string name="requests_calls">appels</string>
+    <string name="requests_maps">cartes</string>
+</resources>

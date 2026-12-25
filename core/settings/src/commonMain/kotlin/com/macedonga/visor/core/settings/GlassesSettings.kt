@@ -102,7 +102,16 @@ class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveR
 
     override val catalogue: Map<String, SettingInfo> by lazy { loadCatalogue() }
 
-    override val specs: Map<String, SettingSpec> by lazy { loadSpecs() }
+    // Reloaded if the user switches the app's language at runtime.
+    @Volatile
+    private var specsCache: Pair<String, Map<String, SettingSpec>>? = null
+
+    override val specs: Map<String, SettingSpec>
+        get() {
+            val lang = phoneLanguage()
+            specsCache?.takeIf { it.first == lang }?.let { return it.second }
+            return loadSpecs(lang).also { specsCache = lang to it }
+        }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

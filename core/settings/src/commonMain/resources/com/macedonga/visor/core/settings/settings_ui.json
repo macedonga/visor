@@ -2,7 +2,9 @@
 {
 "key":"accessibility_display_daltonizer",
 "label":"Color correction",
+"label_fr":"Correction des couleurs",
 "note":"Choose a filter to adjust colors on the glasses display.",
+"note_fr":"Choisissez un filtre pour ajuster les couleurs sur l'écran des lunettes.",
 "group":"Accessibility",
 "invert":false,"confidence":"medium",
 "control":{
@@ -11,35 +13,43 @@
 {
 "value":"-1",
 "label":"Off",
+"label_fr":"Désactivé",
 "label_it":"No",
 "label_zh":"关闭"
 },
 {
 "value":"0",
 "label":"Grayscale",
+"label_fr":"Niveaux de gris",
 "label_it":"Scala dei grigi",
 "label_zh":"灰度"
 },
 {
 "value":"11",
 "label":"Red/green filter",
+"label_fr":"Filtre rouge/vert",
 "label_it":"Filtro rosso/verde",
 "label_zh":"红/绿滤镜",
-"detail":"Protanopia"
+"detail":"Protanopia",
+"detail_fr":"Protanopie"
 },
 {
 "value":"12",
 "label":"Green/red filter",
+"label_fr":"Filtre vert/rouge",
 "label_it":"Filtro verde/rosso",
 "label_zh":"绿/红滤镜",
-"detail":"Deuteranopia"
+"detail":"Deuteranopia",
+"detail_fr":"Deutéranopie"
 },
 {
 "value":"13",
 "label":"Blue/yellow filter",
+"label_fr":"Filtre bleu/jaune",
 "label_it":"Filtro blu/giallo",
 "label_zh":"蓝/黄滤镜",
-"detail":"Tritanopia"
+"detail":"Tritanopia",
+"detail_fr":"Tritanopie"
 }
 ]
 },
@@ -51,7 +61,9 @@
 {
 "key":"accessibility_display_daltonizer_enabled",
 "label":"Color correction",
+"label_fr":"Correction des couleurs",
 "note":"Turns color correction on or off. Changing it wakes the display.",
+"note_fr":"Active ou désactive la correction des couleurs. Modifier ce réglage allume l'écran.",
 "group":"Accessibility",
 "invert":false,"confidence":"medium",
 "control":{
@@ -63,7 +75,9 @@
 {
 "key":"accessibility_display_magnification_enabled",
 "label":"Enable magnification",
+"label_fr":"Activer l'agrandissement",
 "note":"Turns the glasses' custom accessibility service on or off. TalkBack stays as it was.",
+"note_fr":"Active ou désactive le service d'accessibilité des lunettes. TalkBack reste inchangé.",
 "group":"Accessibility",
 "invert":false,"confidence":"medium",
 "control":{
@@ -75,10 +89,12 @@
 {
 "key":"action_button_assistant_custom_prompt",
 "label":"Action button prompt",
+"label_fr":"Requête du bouton d'action",
 "label_it":"Prompt del pulsante di azione",
 "label_zh":"操作按钮提示语",
 "label_ru":"Запрос для кнопки действия",
 "note":"Text sent to Meta AI when the action button runs a custom prompt.",
+"note_fr":"Texte envoyé à Meta AI lorsque le bouton d'action lance une requête personnalisée.",
 "note_zh":"当操作按钮运行自定义提示语时发送给 Meta AI 的文本。",
 "group":"Glasses",
 "invert":false,"confidence":"medium",
@@ -187,10 +203,12 @@
 {
 "key":"assignable_action_button_long_press_mapping",
 "label":"Action button long press",
+"label_fr":"Appui long sur le bouton d'action",
 "label_it":"Pressione prolungata del pulsante di azione",
 "label_zh":"长按操作按钮",
 "label_ru":"Удержание кнопки действия",
 "note":"What the action button does when you hold it.",
+"note_fr":"Action effectuée lorsque vous maintenez le bouton d'action enfoncé.",
 "note_zh":"长按操作按钮时的功能。",
 "group":"Glasses",
 "invert":false,"confidence":"high",
@@ -200,12 +218,14 @@
 {
 "value":"0",
 "label":"Unknown",
+"label_fr":"Inconnu",
 "label_zh":"未知",
 "hidden":true
 },
 {
 "value":"1",
 "label":"Off",
+"label_fr":"Désactivé",
 "label_it":"Disattivato",
 "label_zh":"关闭",
 "label_ru":"Выкл."
@@ -218,6 +238,7 @@
 {
 "value":"3",
 "label":"Wellness partner 6",
+"label_fr":"Partenaire bien-être 6",
 "label_it":"Partner benessere 6",
 "label_zh":"健康伙伴 6",
 "label_ru":"Партнёр по здоровью 6"
@@ -232,6 +253,7 @@
 {
 "value":"5",
 "label":"Tap to call",
+"label_fr":"Appuyer pour appeler",
 "label_it":"Tocca per chiamare",
 "label_zh":"轻点拨打电话",
 "label_ru":"Звонок нажатием"
@@ -239,6 +261,7 @@
 {
 "value":"6",
 "label":"Custom Meta AI prompt",
+"label_fr":"Requête Meta AI personnalisée",
 "label_it":"Prompt personalizzato per Meta AI",
 "label_zh":"自定义 Meta AI 提示语",
 "label_ru":"Свой запрос к Meta AI"
@@ -251,6 +274,7 @@
 {
 "value":"8",
 "label":"Music app 1",
+"label_fr":"Application musicale 1",
 "label_it":"App musicale 1",
 "label_zh":"音乐应用 1",
 "label_ru":"Музыкальное приложение 1"
@@ -258,6 +282,7 @@
 {
 "value":"9",
 "label":"Music app 2",
+"label_fr":"Application musicale 2",
 "label_it":"App musicale 2",
 "label_zh":"音乐应用 2",
 "label_ru":"Музыкальное приложение 2"
@@ -265,6 +290,7 @@
 {
 "value":"10",
 "label":"Music app 3",
+"label_fr":"Application musicale 3",
 "label_it":"App musicale 3",
 "label_zh":"音乐应用 3",
 "label_ru":"Музыкальное приложение 3"
@@ -272,6 +298,7 @@
 {
 "value":"11",
 "label":"Autocapture",
+"label_fr":"Capture automatique",
 "label_it":"Acquisisci automaticamente",
 "label_zh":"自动拍摄",
 "label_ru":"Автосъёмка"
@@ -284,6 +311,7 @@
 {
 "value":"13",
 "label":"Live translation",
+"label_fr":"Traduction en direct",
 "label_it":"Traduzione in tempo reale",
 "label_zh":"实时翻译",
 "label_ru":"Перевод в реальном времени"
@@ -296,6 +324,7 @@
 {
 "value":"15",
 "label":"Heart rate",
+"label_fr":"Fréquence cardiaque",
 "label_it":"Frequenza cardiaca",
 "label_zh":"心率",
 "label_ru":"Пульс"
@@ -303,6 +332,7 @@
 {
 "value":"16",
 "label":"Workout duration",
+"label_fr":"Durée de l'entraînement",
 "label_it":"Durata dell'allenamento",
 "label_zh":"运动时长",
 "label_ru":"Длительность тренировки"
@@ -310,6 +340,7 @@
 {
 "value":"17",
 "label":"Workout distance",
+"label_fr":"Distance de l'entraînement",
 "label_it":"Distanza dell'allenamento",
 "label_zh":"运动距离",
 "label_ru":"Дистанция тренировки"
@@ -317,6 +348,7 @@
 {
 "value":"18",
 "label":"Workout pace",
+"label_fr":"Allure de l'entraînement",
 "label_it":"Ritmo dell'allenamento",
 "label_zh":"运动配速",
 "label_ru":"Темп тренировки"
@@ -324,6 +356,7 @@
 {
 "value":"19",
 "label":"Sensing",
+"label_fr":"Détection",
 "label_it":"Rilevamento",
 "label_zh":"感知",
 "label_ru":"Распознавание"
@@ -331,6 +364,7 @@
 {
 "value":"20",
 "label":"Mute or unmute",
+"label_fr":"Couper ou réactiver le son",
 "label_it":"Disattiva o riattiva l'audio",
 "label_zh":"静音或取消静音",
 "label_ru":"Выключить или включить звук"
@@ -338,6 +372,7 @@
 {
 "value":"21",
 "label":"Music",
+"label_fr":"Musique",
 "label_it":"Musica",
 "label_zh":"音乐",
 "label_ru":"Музыка"
@@ -345,6 +380,7 @@
 {
 "value":"22",
 "label":"Hearing",
+"label_fr":"Audition",
 "label_it":"Udito",
 "label_zh":"听力",
 "label_ru":"Слух"
@@ -352,6 +388,7 @@
 {
 "value":"23",
 "label":"Hearing assist 2",
+"label_fr":"Aide auditive 2",
 "label_it":"Assistenza uditiva 2",
 "label_zh":"听力辅助 2",
 "label_ru":"Помощь слуху 2"
@@ -359,6 +396,7 @@
 {
 "value":"24",
 "label":"Share to Instagram",
+"label_fr":"Partager sur Instagram",
 "label_it":"Condividi su Instagram",
 "label_zh":"分享到 Instagram",
 "label_ru":"Поделиться в Instagram"
@@ -366,6 +404,7 @@
 {
 "value":"25",
 "label":"Switch audio source",
+"label_fr":"Changer de source audio",
 "label_it":"Cambia sorgente audio",
 "label_zh":"切换音频源",
 "label_ru":"Сменить источник звука"
@@ -373,6 +412,7 @@
 {
 "value":"26",
 "label":"Pause or resume announcements",
+"label_fr":"Mettre en pause ou reprendre les annonces",
 "label_it":"Metti in pausa o riprendi gli annunci",
 "label_zh":"暂停或继续播报",
 "label_ru":"Пауза или возобновление объявлений"
@@ -389,10 +429,12 @@
 {
 "key":"assignable_action_button_short_press_mapping",
 "label":"Action button press",
+"label_fr":"Appui sur le bouton d'action",
 "label_it":"Pressione del pulsante di azione",
 "label_zh":"轻按操作按钮",
 "label_ru":"Нажатие кнопки действия",
 "note":"What the action button does when you press it once.",
+"note_fr":"Action effectuée lorsque vous appuyez une fois sur le bouton d'action.",
 "note_zh":"轻按一次操作按钮时的功能。",
 "group":"Glasses",
 "invert":false,"confidence":"high",
@@ -402,12 +444,14 @@
 {
 "value":"0",
 "label":"Unknown",
+"label_fr":"Inconnu",
 "label_zh":"未知",
 "hidden":true
 },
 {
 "value":"1",
 "label":"Off",
+"label_fr":"Désactivé",
 "label_it":"Disattivato",
 "label_zh":"关闭",
 "label_ru":"Выкл."
@@ -420,6 +464,7 @@
 {
 "value":"3",
 "label":"Wellness partner 6",
+"label_fr":"Partenaire bien-être 6",
 "label_it":"Partner benessere 6",
 "label_zh":"健康伙伴 6",
 "label_ru":"Партнёр по здоровью 6"
@@ -434,6 +479,7 @@
 {
 "value":"5",
 "label":"Tap to call",
+"label_fr":"Appuyer pour appeler",
 "label_it":"Tocca per chiamare",
 "label_zh":"轻点拨打电话",
 "label_ru":"Звонок нажатием"
@@ -441,6 +487,7 @@
 {
 "value":"6",
 "label":"Custom Meta AI prompt",
+"label_fr":"Requête Meta AI personnalisée",
 "label_it":"Prompt personalizzato per Meta AI",
 "label_zh":"自定义 Meta AI 提示语",
 "label_ru":"Свой запрос к Meta AI"
@@ -453,6 +500,7 @@
 {
 "value":"8",
 "label":"Music app 1",
+"label_fr":"Application musicale 1",
 "label_it":"App musicale 1",
 "label_zh":"音乐应用 1",
 "label_ru":"Музыкальное приложение 1"
@@ -460,6 +508,7 @@
 {
 "value":"9",
 "label":"Music app 2",
+"label_fr":"Application musicale 2",
 "label_it":"App musicale 2",
 "label_zh":"音乐应用 2",
 "label_ru":"Музыкальное приложение 2"
@@ -467,6 +516,7 @@
 {
 "value":"10",
 "label":"Music app 3",
+"label_fr":"Application musicale 3",
 "label_it":"App musicale 3",
 "label_zh":"音乐应用 3",
 "label_ru":"Музыкальное приложение 3"
@@ -474,6 +524,7 @@
 {
 "value":"11",
 "label":"Autocapture",
+"label_fr":"Capture automatique",
 "label_it":"Acquisisci automaticamente",
 "label_zh":"自动拍摄",
 "label_ru":"Автосъёмка"
@@ -486,6 +537,7 @@
 {
 "value":"13",
 "label":"Live translation",
+"label_fr":"Traduction en direct",
 "label_it":"Traduzione in tempo reale",
 "label_zh":"实时翻译",
 "label_ru":"Перевод в реальном времени"
@@ -498,6 +550,7 @@
 {
 "value":"15",
 "label":"Heart rate",
+"label_fr":"Fréquence cardiaque",
 "label_it":"Frequenza cardiaca",
 "label_zh":"心率",
 "label_ru":"Пульс"
@@ -505,6 +558,7 @@
 {
 "value":"16",
 "label":"Workout duration",
+"label_fr":"Durée de l'entraînement",
 "label_it":"Durata dell'allenamento",
 "label_zh":"运动时长",
 "label_ru":"Длительность тренировки"
@@ -512,6 +566,7 @@
 {
 "value":"17",
 "label":"Workout distance",
+"label_fr":"Distance de l'entraînement",
 "label_it":"Distanza dell'allenamento",
 "label_zh":"运动距离",
 "label_ru":"Дистанция тренировки"
@@ -519,6 +574,7 @@
 {
 "value":"18",
 "label":"Workout pace",
+"label_fr":"Allure de l'entraînement",
 "label_it":"Ritmo dell'allenamento",
 "label_zh":"运动配速",
 "label_ru":"Темп тренировки"
@@ -526,6 +582,7 @@
 {
 "value":"19",
 "label":"Sensing",
+"label_fr":"Détection",
 "label_it":"Rilevamento",
 "label_zh":"感知",
 "label_ru":"Распознавание"
@@ -533,6 +590,7 @@
 {
 "value":"20",
 "label":"Mute or unmute",
+"label_fr":"Couper ou réactiver le son",
 "label_it":"Disattiva o riattiva l'audio",
 "label_zh":"静音或取消静音",
 "label_ru":"Выключить или включить звук"
@@ -540,6 +598,7 @@
 {
 "value":"21",
 "label":"Music",
+"label_fr":"Musique",
 "label_it":"Musica",
 "label_zh":"音乐",
 "label_ru":"Музыка"
@@ -547,6 +606,7 @@
 {
 "value":"22",
 "label":"Hearing",
+"label_fr":"Audition",
 "label_it":"Udito",
 "label_zh":"听力",
 "label_ru":"Слух"
@@ -554,6 +614,7 @@
 {
 "value":"23",
 "label":"Hearing assist 2",
+"label_fr":"Aide auditive 2",
 "label_it":"Assistenza uditiva 2",
 "label_zh":"听力辅助 2",
 "label_ru":"Помощь слуху 2"
@@ -561,6 +622,7 @@
 {
 "value":"24",
 "label":"Share to Instagram",
+"label_fr":"Partager sur Instagram",
 "label_it":"Condividi su Instagram",
 "label_zh":"分享到 Instagram",
 "label_ru":"Поделиться в Instagram"
@@ -568,6 +630,7 @@
 {
 "value":"25",
 "label":"Switch audio source",
+"label_fr":"Changer de source audio",
 "label_it":"Cambia sorgente audio",
 "label_zh":"切换音频源",
 "label_ru":"Сменить источник звука"
@@ -575,6 +638,7 @@
 {
 "value":"26",
 "label":"Pause or resume announcements",
+"label_fr":"Mettre en pause ou reprendre les annonces",
 "label_it":"Metti in pausa o riprendi gli annunci",
 "label_zh":"暂停或继续播报",
 "label_ru":"Пауза или возобновление объявлений"
@@ -932,7 +996,9 @@
 {
 "key":"assistant_display_enabled",
 "label":"Meta AI display",
+"label_fr":"Affichage Meta AI",
 "note":"Nothing on the glasses acts on this switch; it is stored and synced only.",
+"note_fr":"Les lunettes n'utilisent pas ce réglage ; il est uniquement enregistré et synchronisé.",
 "note_zh":"此开关仅用于存储和同步，眼镜上不会有任何功能随之改变。",
 "group":"Meta AI",
 "invert":false,"confidence":"medium",
@@ -945,6 +1011,7 @@
 "label":"Meta AI",
 "label_zh":"Meta AI",
 "note":"Turns Meta AI on or off on the glasses.",
+"note_fr":"Active ou désactive Meta AI sur les lunettes.",
 "note_zh":"开启或关闭眼镜上的 Meta AI。",
 "group":"Meta AI",
 "invert":false,"confidence":"high",
@@ -955,8 +1022,10 @@
 {
 "key":"assistant_follow_up_enabled",
 "label":"Respond without \"Hey Meta\"",
+"label_fr":"Répondre sans « Hey Meta »",
 "label_ru":"Отвечать без «Hey Meta»",
 "note":"Your glasses' microphone will stay on and listen for another prompt for a brief period after your prompt is completed. You can skip saying \"Hey Meta.\"",
+"note_fr":"Le micro de vos lunettes reste actif quelques instants après votre requête pour en écouter une autre. Vous n'avez pas besoin de redire « Hey Meta ».",
 "group":"Meta AI",
 "invert":false,"confidence":"high",
 "control":{
@@ -1010,10 +1079,12 @@
 {
 "key":"assistant_store_voice_recordings",
 "label":"Store voice recordings",
+"label_fr":"Enregistrer les enregistrements vocaux",
 "label_it":"Memorizza registrazioni vocali",
 "label_zh":"保存语音记录",
 "label_ru":"Хранить записи голоса",
 "note":"Lets Meta keep recordings of what you say to Meta AI.",
+"note_fr":"Autorise Meta à conserver les enregistrements de ce que vous dites à Meta AI.",
 "note_zh":"允许 Meta 保留你对 Meta AI 说话时的录音。",
 "group":"Privacy and data",
 "invert":false,"confidence":"high",
@@ -1024,8 +1095,10 @@
 {
 "key":"assistant_store_voice_transcripts",
 "label":"Store transcripts",
+"label_fr":"Enregistrer les transcriptions",
 "label_ru":"Хранить расшифровки",
 "note":"Store a text copy and related data of what you say.",
+"note_fr":"Conserve une copie texte et les données associées de ce que vous dites.",
 "group":"Privacy and data",
 "invert":false,"confidence":"low",
 "control":{
@@ -1095,7 +1168,9 @@
 {
 "key":"assistant_voice_verification_enabled",
 "label":"Voice verification",
+"label_fr":"Vérification vocale",
 "note":"Nothing on the glasses acts on this switch; it is stored and synced only.",
+"note_fr":"Les lunettes n'utilisent pas ce réglage ; il est uniquement enregistré et synchronisé.",
 "note_zh":"此开关仅用于存储和同步，眼镜上不会有任何功能随之改变。",
 "group":"Meta AI",
 "invert":false,"confidence":"medium",
@@ -1118,8 +1193,10 @@
 {
 "key":"attention_deferral_user_enabled",
 "label":"Reduce interruptions",
+"label_fr":"Réduire les interruptions",
 "label_ru":"Меньше прерываний",
 "note":"Waits to deliver notifications until you're no longer speaking.",
+"note_fr":"Attend que vous ayez fini de parler avant d'annoncer les notifications.",
 "group":"Notifications",
 "invert":false,"confidence":"medium",
 "control":{
@@ -1133,7 +1210,9 @@
 {
 "key":"audio_balance",
 "label":"Audio balance",
+"label_fr":"Balance audio",
 "note":"Adjust the balance between the left and right channels.",
+"note_fr":"Ajuste la balance entre les canaux gauche et droit.",
 "group":"Sound",
 "invert":false,"confidence":"high",
 "control":{
@@ -1151,10 +1230,12 @@
 {
 "key":"audio_noise_reduction_enabled",
 "label":"Audio noise reduction",
+"label_fr":"Réduction du bruit audio",
 "label_it":"Riduzione del rumore",
 "label_zh":"音频降噪",
 "label_ru":"Шумоподавление",
 "note":"Reduces background noise in video audio when the phone processes it.",
+"note_fr":"Réduit le bruit de fond de l'audio des vidéos lors du traitement sur le téléphone.",
 "note_zh":"由手机处理时，降低视频音频中的背景噪声。",
 "group":"Camera",
 "invert":false,"confidence":"medium",
@@ -1165,8 +1246,10 @@
 {
 "key":"audio_playback_during_capture_enabled",
 "label":"Listen while recording",
+"label_fr":"Écouter pendant l'enregistrement",
 "label_ru":"Слушать во время записи",
 "note":"Audio will continue to play when capturing videos",
+"note_fr":"La lecture audio continue pendant l'enregistrement de vidéos.",
 "group":"Camera",
 "invert":false,"confidence":"low",
 "control":{
@@ -1186,10 +1269,12 @@
 {
 "key":"auto_play_pause_on_don_doff",
 "label":"Pause music when glasses come off",
+"label_fr":"Mettre la musique en pause hors des yeux",
 "label_it":"Metti in pausa la musica quando togli gli occhiali",
 "label_zh":"摘下眼镜时暂停音乐",
 "label_ru":"Пауза музыки при снятии очков",
 "note":"Pauses music when the glasses come off.",
+"note_fr":"Met la musique en pause lorsque vous retirez les lunettes.",
 "note_zh":"摘下眼镜时暂停播放音乐。",
 "group":"Music and media",
 "invert":false,"confidence":"high",
@@ -1210,7 +1295,9 @@
 {
 "key":"autocapture_capture_earcon",
 "label":"Autocapture sounds",
+"label_fr":"Sons de capture automatique",
 "note":"Your glasses will make a sound each time an autocapture starts and stops.",
+"note_fr":"Vos lunettes émettent un son à chaque début et fin de capture automatique.",
 "group":"Video and live",
 "invert":false,"confidence":"medium",
 "control":{
@@ -1318,7 +1405,9 @@
 {
 "key":"autocapture_low_power_mode_enabled",
 "label":"Switch to low power mode",
+"label_fr":"Passer en mode basse consommation",
 "note":"Say \"Hey Meta, switch to low power autocapture.\"",
+"note_fr":"Dites « Hey Meta, passe en capture automatique basse consommation ».",
 "group":"Video and live",
 "invert":false,"confidence":"high",
 "control":{
@@ -1363,7 +1452,9 @@
 {
 "key":"autocapture_show_viewfinder",
 "label":"Viewfinder",
+"label_fr":"Viseur",
 "note":"See what you’re capturing when your display is on.",
+"note_fr":"Voyez ce que vous capturez lorsque l'écran est allumé.",
 "group":"Video and live",
 "invert":false,"confidence":"medium",
 "control":{
@@ -1430,8 +1521,10 @@
 {
 "key":"avc_enabled",
 "label":"Adaptive volume",
+"label_fr":"Volume adaptatif",
 "label_ru":"Адаптивная громкость",
 "note":"Automatically adjust glasses volume based on your environment.",
+"note_fr":"Ajuste automatiquement le volume des lunettes selon votre environnement.",
 "group":"Sound",
 "invert":false,"confidence":"medium",
 "control":{
@@ -1445,8 +1538,10 @@
 {
 "key":"battery_saver_mode_enabled",
 "label":"Battery saver",
+"label_fr":"Économiseur de batterie",
 "label_ru":"Экономия батареи",
 "note":"Nothing on the glasses acts on this switch; it is stored and synced only.",
+"note_fr":"Les lunettes n'utilisent pas ce réglage ; il est uniquement enregistré et synchronisé.",
 "note_zh":"此开关仅用于存储和同步，眼镜上不会有任何功能随之改变。",
 "group":"Glasses",
 "invert":false,"confidence":"medium",
@@ -1470,8 +1565,10 @@
 {
 "key":"blv_scene_reader_enabled",
 "label":"Detailed responses",
+"label_fr":"Réponses détaillées",
 "label_ru":"Подробные ответы",
 "note":"You'll hear more about objects, signage and people. Do not use as a mobility aid.",
+"note_fr":"Vous entendrez plus de détails sur les objets, les panneaux et les personnes. Ne pas utiliser comme aide à la mobilité.",
 "group":"Accessibility",
 "invert":false,"confidence":"medium",
 "control":{
@@ -4855,8 +4952,10 @@
 {
 "key":"captouch_enabled",
 "label":"Touchpad gestures",
+"label_fr":"Gestes du pavé tactile",
 "label_ru":"Жесты сенсорной панели",
 "note":"Turn off the touchpad until you close the hinges to avoid accidental gestures.",
+"note_fr":"Désactive le pavé tactile jusqu'à la fermeture des branches pour éviter les gestes accidentels.",
 "group":"Touch and gestures",
 "invert":false,"confidence":"low",
 "control":{
@@ -4875,8 +4974,10 @@
 {
 "key":"capture_aspect_ratio",
 "label":"Media orientation",
+"label_fr":"Orientation des médias",
 "label_ru":"Ориентация снимков",
 "note":"Portrait (3:4) or landscape (4:3) photos and videos. The glasses always take the whole portrait frame; Visor crops landscape ones to 4:3 as it brings them over.",
+"note_fr":"Photos et vidéos en portrait (3:4) ou paysage (4:3). Les lunettes capturent toujours le cadre portrait complet ; Visor recadre celles en paysage en 4:3 lors de l'importation.",
 "group":"Camera",
 "invert":false,"confidence":"medium",
 "control":{
@@ -4894,6 +4995,7 @@
 {
 "value":"1",
 "label":"Landscape",
+"label_fr":"Paysage",
 "label_it":"Orizzontale",
 "label_zh":"横版",
 "label_ru":"Горизонтальная",
@@ -4903,6 +5005,7 @@
 {
 "value":"-1",
 "label":"Current orientation",
+"label_fr":"Orientation actuelle",
 "label_it":"Orientamento attuale",
 "label_zh":"当前方向",
 "hidden":true
@@ -4921,8 +5024,10 @@
 {
 "key":"capture_auto_review",
 "label":"Auto review",
+"label_fr":"Aperçu automatique",
 "label_ru":"Автопросмотр",
 "note":"Auto review provides a quick glance at what you've captured, making it easy to review and share on the go.",
+"note_fr":"L'aperçu automatique vous montre rapidement ce que vous venez de capturer pour le vérifier et le partager facilement.",
 "group":"Camera",
 "invert":false,"confidence":"medium",
 "control":{
@@ -4962,8 +5067,10 @@
 {
 "key":"capture_button_short_long_press",
 "label":"Capture button",
+"label_fr":"Bouton de capture",
 "label_ru":"Кнопка съёмки",
 "note":"Swaps what a short and a long press of the capture button do: photo or video.",
+"note_fr":"Inverse l'action d'un appui court et d'un appui long sur le bouton de capture : photo ou vidéo.",
 "group":"Camera",
 "invert":false,"confidence":"high",
 "control":{
@@ -4972,20 +5079,24 @@
 {
 "value":"0",
 "label":"Photo-first (default)",
+"label_fr":"Photo d'abord (par défaut)",
 "label_it":"Foto prima (predefinito)",
 "label_zh":"优先拍照（默认）",
 "label_ru":"Сначала фото (по умолчанию)",
 "detail":"Pressing the capture button once will take a photo. Press and hold will record a video.",
+"detail_fr":"Un appui court prend une photo. Un appui long enregistre une vidéo.",
 "detail_it":"Premi il pulsante di acquisizione una volta per scattare una foto. Tienilo premuto per registrare video.",
 "detail_ru":"Одно нажатие кнопки съёмки делает фото. Нажатие с удержанием записывает видео."
 },
 {
 "value":"1",
 "label":"Video-first",
+"label_fr":"Vidéo d'abord",
 "label_it":"Video prima",
 "label_zh":"优先录像",
 "label_ru":"Сначала видео",
 "detail":"Pressing the capture button once will record a video. Press and hold will take photos.",
+"detail_fr":"Un appui court enregistre une vidéo. Un appui long prend une photo.",
 "detail_it":"Premi il pulsante di acquisizione una volta per registrare video. Tienilo premuto per scattare foto.",
 "detail_ru":"Одно нажатие кнопки съёмки записывает видео. Нажатие с удержанием делает фото."
 }
@@ -4997,8 +5108,10 @@
 {
 "key":"capture_mode",
 "label":"Alternative capture modes",
+"label_fr":"Modes de capture alternatifs",
 "label_ru":"Другие режимы съёмки",
 "note":"Choose what the action button does",
+"note_fr":"Choisissez l'action du bouton d'action",
 "group":"Camera",
 "invert":false,"confidence":"medium",
 "control":{
@@ -5010,6 +5123,7 @@
 "label_ru":"Гиперлапс",
 "label_zh":"延时摄影",
 "detail":"Condense long time lapses into short, shareable clips.",
+"detail_fr":"Condense de longs accélérés en courts clips faciles à partager.",
 "detail_it":"Condensa lunghi time-lapse in brevi clip da condividere.",
 "detail_zh":"将长时间的延时摄影压缩成简短、可分享的片段。",
 "detail_ru":"Сжимает долгую съёмку в короткие клипы, которыми удобно делиться."
@@ -5017,9 +5131,11 @@
 {
 "value":"6",
 "label":"Slow motion",
+"label_fr":"Ralenti",
 "label_ru":"Замедленная съёмка",
 "label_zh":"慢动作",
 "detail":"Record video in 4x slow motion.",
+"detail_fr":"Enregistre des vidéos au ralenti 4x.",
 "detail_it":"Registra video in slow motion 4x.",
 "detail_zh":"以 4 倍慢动作录制视频。",
 "detail_ru":"Видео с замедлением в 4 раза."
@@ -5027,10 +5143,12 @@
 {
 "value":"5",
 "label":"Autocapture",
+"label_fr":"Capture automatique",
 "label_it":"Acquisisci automaticamente",
 "label_zh":"自动拍摄",
 "label_ru":"Автосъёмка",
 "detail":"Automatically capture photos of important things around you",
+"detail_fr":"Prend automatiquement en photo les moments importants autour de vous.",
 "detail_it":"Acquisisci automaticamente foto dei momenti importanti intorno a te.",
 "detail_zh":"自动拍摄周围重要事物的照片",
 "detail_ru":"Автоматически снимает фото важных моментов вокруг вас."
@@ -5038,6 +5156,7 @@
 {
 "value":"1",
 "label":"Video",
+"label_fr":"Vidéo",
 "label_it":"Video",
 "label_zh":"视频",
 "hidden":true
@@ -5045,6 +5164,7 @@
 {
 "value":"2",
 "label":"Dynamic photo",
+"label_fr":"Photo dynamique",
 "label_it":"Foto dinamica",
 "label_zh":"动态照片",
 "hidden":true
@@ -5058,6 +5178,7 @@
 {
 "value":"7",
 "label":"Dash cam",
+"label_fr":"Caméra embarquée",
 "label_zh":"行车记录仪",
 "hidden":true
 }
@@ -5094,7 +5215,9 @@
 {
 "key":"cellular_updates",
 "label":"Cellular data",
+"label_fr":"Données cellulaires",
 "note":"Updates will use cellular data if you're not connected to Wi-Fi.",
+"note_fr":"Les mises à jour utilisent les données cellulaires si vous n'êtes pas connecté en Wi-Fi.",
 "group":"Updates and system",
 "invert":false,"confidence":"low",
 "control":{
@@ -5108,7 +5231,9 @@
 {
 "key":"cloud_ai_understanding_enabled",
 "label":"Camera use",
+"label_fr":"Utilisation de la caméra",
 "note":"When you interact with Meta AI, an image may be taken.",
+"note_fr":"Une photo peut être prise lorsque vous interagissez avec Meta AI.",
 "group":"Meta AI",
 "invert":false,"confidence":"medium",
 "control":{
@@ -5122,8 +5247,10 @@
 {
 "key":"cloud_media_processing_enabled",
 "label":"Cloud media",
+"label_fr":"Médias dans le cloud",
 "label_ru":"Медиа в облаке",
 "note":"Allow your photos and videos to be sent to Meta's cloud for processing and temporary storage.",
+"note_fr":"Autorise l'envoi de vos photos et vidéos vers le cloud de Meta pour traitement et stockage temporaire.",
 "group":"Privacy and data",
 "invert":false,"confidence":"medium",
 "control":{
@@ -5137,7 +5264,9 @@
 {
 "key":"cloud_ota_enabled",
 "label":"Automatic updates",
+"label_fr":"Mises à jour automatiques",
 "note":"Lets the glasses check for and download firmware updates from the cloud.",
+"note_fr":"Autorise les lunettes à rechercher et télécharger les mises à jour du firmware.",
 "group":"Updates and system",
 "invert":false,"confidence":"medium",
 "control":{
@@ -5170,7 +5299,9 @@
 {
 "key":"comms_in_hatch_enabled",
 "label":"Messages while in case",
+"label_fr":"Messages dans l'étui",
 "note":"Nothing on the glasses acts on this switch; it is stored and synced only.",
+"note_fr":"Les lunettes n'utilisent pas ce réglage ; il est uniquement enregistré et synchronisé.",
 "note_zh":"此开关仅用于存储和同步，眼镜上不会有任何功能随之改变。",
 "group":"Calls and messages",
 "invert":false,"confidence":"medium",
@@ -5696,10 +5827,12 @@
 {
 "key":"detailed_responses_live_ai_enabled",
 "label":"Detailed Live AI answers",
+"label_fr":"Réponses Live AI détaillées",
 "label_it":"Risposte dettagliate di Live AI",
 "label_zh":"详细的 Live AI 回答",
 "label_ru":"Подробные ответы Live AI",
 "note":"Gives more detailed answers in Live AI.",
+"note_fr":"Fournit des réponses plus détaillées dans Live AI.",
 "note_zh":"让 Live AI 提供更详细的回答。",
 "group":"Live AI and translation",
 "invert":false,"confidence":"low",
@@ -5720,7 +5853,9 @@
 {
 "key":"developer_mode",
 "label":"Developer Mode",
+"label_fr":"Mode développeur",
 "note":"If you are developing for Meta AI Glasses, Developer Mode allows you to use features required for app development",
+"note_fr":"Si vous développez pour les lunettes Meta AI, le mode développeur active les fonctions nécessaires au développement d'applications.",
 "group":"Developer and tests",
 "invert":false,"confidence":"medium",
 "control":{
@@ -5734,7 +5869,9 @@
 {
 "key":"device_custom_name",
 "label":"Name",
+"label_fr":"Nom",
 "note":"The name you give these glasses. Free text.",
+"note_fr":"Le nom donné à ces lunettes. Texte libre.",
 "group":"Glasses",
 "invert":false,"confidence":"medium",
 "control":{
@@ -5760,8 +5897,10 @@
 {
 "key":"device_share_additional_data_enabled",
 "label":"Share additional data",
+"label_fr":"Partager des données supplémentaires",
 "label_ru":"Передавать дополнительные данные",
 "note":"By default, Meta collects the data needed to make your devices work properly. You may also share additional data, including things like how often you wear your glasses pushed back on your head, instead of on your nose.",
+"note_fr":"Par défaut, Meta collecte les données nécessaires au bon fonctionnement de vos appareils. Vous pouvez aussi partager des données supplémentaires, comme la fréquence à laquelle vous portez vos lunettes relevées sur la tête plutôt que sur le nez.",
 "group":"Privacy and data",
 "invert":false,"confidence":"low",
 "control":{
@@ -5825,8 +5964,10 @@
 {
 "key":"eis_mode",
 "label":"Video stabilization",
+"label_fr":"Stabilisation vidéo",
 "label_ru":"Стабилизация видео",
 "note":"How the camera stabilizes video.",
+"note_fr":"Mode de stabilisation vidéo de la caméra.",
 "note_zh":"相机稳定视频的方式。",
 "group":"Video and live",
 "invert":false,"confidence":"high",
@@ -5836,10 +5977,12 @@
 {
 "value":"0",
 "label":"Auto-select",
+"label_fr":"Sélection automatique",
 "label_it":"Selezione automatica",
 "label_zh":"自动选择",
 "label_ru":"Автовыбор",
 "detail":"Default / High, med or low stabilization selected automatically based on video motion",
+"detail_fr":"Par défaut / Stabilisation élevée, moyenne ou faible choisie automatiquement selon le mouvement",
 "detail_it":"Stabilizzazione predefinita, alta, media o bassa selezionata automaticamente in base al movimento del video",
 "detail_zh":"默认。根据视频画面的晃动情况自动选择高、中或低防抖",
 "detail_ru":"Стандартная, высокая, средняя или низкая стабилизация выбирается автоматически по движению в кадре"
@@ -5847,10 +5990,12 @@
 {
 "value":"1",
 "label":"High",
+"label_fr":"Élevée",
 "label_it":"Alta",
 "label_zh":"高",
 "label_ru":"Высокая",
 "detail":"Smoothest stabilization",
+"detail_fr":"Stabilisation la plus fluide",
 "detail_it":"Stabilizzazione più omogenea",
 "detail_zh":"最平滑的防抖效果",
 "detail_ru":"Самая плавная стабилизация"
@@ -5858,10 +6003,12 @@
 {
 "value":"2",
 "label":"Medium",
+"label_fr":"Moyenne",
 "label_it":"Media",
 "label_zh":"中",
 "label_ru":"Средняя",
 "detail":"Some stabilization and horizon correction",
+"detail_fr":"Stabilisation modérée et correction de l'horizon",
 "detail_it":"Stabilizzazione parziale e correzione dell'orizzonte",
 "detail_zh":"一定程度的防抖和水平校正",
 "detail_ru":"Частичная стабилизация и выравнивание горизонта"
@@ -5869,10 +6016,12 @@
 {
 "value":"3",
 "label":"Low",
+"label_fr":"Faible",
 "label_it":"Bassa",
 "label_zh":"低",
 "label_ru":"Низкая",
 "detail":"Maintains action but removes high jitter",
+"detail_fr":"Préserve l'action tout en supprimant les fortes secousses",
 "detail_it":"Mantiene l'azione ma rimuove il jitter elevato",
 "detail_zh":"保留动态感，同时消除明显抖动",
 "detail_ru":"Сохраняет динамику, но убирает сильную тряску"
@@ -5904,8 +6053,10 @@
 {
 "key":"enable_calendar_event_alert",
 "label":"Calendar alerts",
+"label_fr":"Alertes du calendrier",
 "label_ru":"Уведомления календаря",
 "note":"Get alerts for upcoming calendar events",
+"note_fr":"Recevez des alertes pour vos prochains événements du calendrier.",
 "group":"Notifications",
 "invert":false,"confidence":"medium",
 "control":{
@@ -5919,8 +6070,10 @@
 {
 "key":"enable_calendar_event_alert_announce_details",
 "label":"Read event details",
+"label_fr":"Lire les détails de l'événement",
 "label_ru":"Зачитывать детали события",
 "note":"Read out event details",
+"note_fr":"Lire à voix haute les détails de l'événement",
 "group":"Notifications",
 "invert":false,"confidence":"medium",
 "control":{
@@ -5934,7 +6087,9 @@
 {
 "key":"enable_calendar_event_alert_wake_display",
 "label":"Wake display",
+"label_fr":"Allumer l'écran",
 "note":"Wake the display for calendar notifications",
+"note_fr":"Allume l'écran pour les notifications du calendrier.",
 "group":"Notifications",
 "invert":false,"confidence":"medium",
 "control":{
@@ -5948,10 +6103,12 @@
 {
 "key":"enable_calling_with_meta_ai",
 "label":"Calling with Meta AI",
+"label_fr":"Appels avec Meta AI",
 "label_it":"Chiamate con Meta AI",
 "label_zh":"使用 Meta AI 通话",
 "label_ru":"Звонки через Meta AI",
 "note":"Switch for calling with Meta AI. The glasses carry the flag in their config tables.",
+"note_fr":"Active ou désactive les appels avec Meta AI.",
 "note_zh":"与 Meta AI 通话的开关。眼镜的配置表中会保存该标志位。",
 "group":"Calls and messages",
 "invert":false,"confidence":"low",
@@ -5982,7 +6139,9 @@
 {
 "key":"enable_outlook_calendar_event_alert",
 "label":"Audio notifications",
+"label_fr":"Notifications audio",
 "note":"Enable calendar event audio alerts",
+"note_fr":"Active les alertes audio pour les événements du calendrier.",
 "group":"Notifications",
 "invert":false,"confidence":"medium",
 "control":{
@@ -5996,7 +6155,9 @@
 {
 "key":"enable_outlook_calendar_event_alert_announce_details",
 "label":"Read event details",
+"label_fr":"Lire les détails de l'événement",
 "note":"Read out event details",
+"note_fr":"Lire à voix haute les détails de l'événement",
 "group":"Notifications",
 "invert":false,"confidence":"low",
 "control":{
@@ -6010,7 +6171,9 @@
 {
 "key":"enable_outlook_calendar_event_alert_wake_display",
 "label":"Wake display",
+"label_fr":"Allumer l'écran",
 "note":"Wake the display for calendar notifications",
+"note_fr":"Allume l'écran pour les notifications du calendrier.",
 "group":"Notifications",
 "invert":false,"confidence":"medium",
 "control":{
@@ -6024,10 +6187,12 @@
 {
 "key":"enable_phone_to_wearable_call_log_sync",
 "label":"Sync call log to glasses",
+"label_fr":"Synchroniser le journal d'appels",
 "label_it":"Sincronizza il registro chiamate con gli occhiali",
 "label_zh":"将通话记录同步到眼镜",
 "label_ru":"Синхронизация журнала звонков с очками",
 "note":"Stored and synced to the glasses. Nothing on the glasses uses it.",
+"note_fr":"Enregistré et synchronisé avec les lunettes. Aucune fonction des lunettes ne l'utilise.",
 "note_zh":"存储并同步到眼镜。眼镜上没有任何功能会使用它。",
 "group":"Calls and messages",
 "invert":false,"confidence":"low",
@@ -6038,10 +6203,12 @@
 {
 "key":"enable_phone_to_wearable_contacts_sync",
 "label":"Sync contacts to glasses",
+"label_fr":"Synchroniser les contacts",
 "label_it":"Sincronizza i contatti con gli occhiali",
 "label_zh":"将联系人同步到眼镜",
 "label_ru":"Синхронизация контактов с очками",
 "note":"Sync phone contacts to the glasses. Nothing on the glasses reads this key.",
+"note_fr":"Synchronise les contacts du téléphone avec les lunettes. Les lunettes ne lisent pas cette clé.",
 "note_zh":"将手机通讯录同步到眼镜。眼镜上没有任何功能会读取该配置项。",
 "group":"Calls and messages",
 "invert":false,"confidence":"low",
@@ -6138,7 +6305,9 @@
 {
 "key":"font_weight_adjustment",
 "label":"Bold text",
+"label_fr":"Texte en gras",
 "note":"Android's bold text: it adds this much to every font weight (Settings.Secure.FONT_WEIGHT_ADJUSTMENT).",
+"note_fr":"Texte en gras d'Android : ajoute cette valeur à la graisse des polices (Settings.Secure.FONT_WEIGHT_ADJUSTMENT).",
 "group":"Accessibility",
 "invert":false,"confidence":"medium",
 "control":{
@@ -6150,7 +6319,8 @@
 },
 {
 "value":"300",
-"label":"Bold"
+"label":"Bold",
+"label_fr":"Gras"
 }
 ]
 },
@@ -10603,7 +10773,9 @@
 {
 "key":"hand_tracking_enabled",
 "label":"Hand gestures",
+"label_fr":"Gestes des mains",
 "note":"Toggle to enable hand gestures.",
+"note_fr":"Active ou désactive les gestes des mains.",
 "group":"Neural band gestures",
 "invert":false,"confidence":"medium",
 "control":{
@@ -10795,7 +10967,9 @@
 {
 "key":"landscape_mode_enabled",
 "label":"Landscape mode",
+"label_fr":"Mode paysage",
 "note":"The older landscape switch. Visor keeps it in line with Media orientation.",
+"note_fr":"Ancien réglage paysage. Visor le maintient aligné sur l'orientation des médias.",
 "group":"Camera",
 "invert":false,"confidence":"medium",
 "control":{
@@ -10825,7 +10999,9 @@
 {
 "key":"leak_crusher_enabled",
 "label":"Discreet audio sensitivity",
+"label_fr":"Sensibilité audio discrète",
 "note":"Adjust to your level of comfort",
+"note_fr":"Ajustez selon votre niveau de confort",
 "group":"Sound",
 "invert":false,"confidence":"high",
 "control":{
@@ -10839,7 +11015,9 @@
 {
 "key":"leak_crusher_intensity",
 "label":"Discreet audio sensitivity",
+"label_fr":"Sensibilité audio discrète",
 "note":"Adjust to your level of comfort",
+"note_fr":"Ajustez selon votre niveau de confort",
 "group":"Sound",
 "invert":false,"confidence":"medium",
 "control":{
@@ -10933,6 +11111,7 @@
 "label":"Live AI",
 "label_zh":"Live AI",
 "note":"Turns Live AI on or off.",
+"note_fr":"Active ou désactive Live AI.",
 "note_zh":"开启或关闭 Live AI。",
 "group":"Live AI and translation",
 "invert":false,"confidence":"medium",
@@ -10953,10 +11132,12 @@
 {
 "key":"live_ai_voice_only",
 "label":"Live AI voice only",
+"label_fr":"Live AI voix uniquement",
 "label_it":"Live AI solo voce",
 "label_zh":"Live AI 仅语音",
 "label_ru":"Live AI только голосом",
 "note":"Sets Live AI to voice only. The phone sends this flag with each voice stream.",
+"note_fr":"Passe Live AI en mode voix uniquement. Le téléphone envoie cet indicateur à chaque flux vocal.",
 "note_zh":"将 Live AI 设置为仅语音。手机会在每次语音流传输时发送该标志位。",
 "group":"Live AI and translation",
 "invert":false,"confidence":"medium",
@@ -11103,10 +11284,12 @@
 {
 "key":"location_camera_geotagging_enabled",
 "label":"Location tags on photos",
+"label_fr":"Géolocalisation des photos",
 "label_it":"Posizione nelle foto",
 "label_zh":"照片位置标记",
 "label_ru":"Геометки на фото",
 "note":"Whether photos and videos get a location tag. The glasses do not read it.",
+"note_fr":"Ajoute ou non la position aux photos et vidéos. Les lunettes ne lisent pas ce réglage.",
 "note_zh":"决定是否为照片和视频添加位置标记。眼镜不会读取该设置。",
 "group":"Privacy and data",
 "invert":false,"confidence":"medium",
@@ -11117,10 +11300,12 @@
 {
 "key":"location_chatbot_enabled",
 "label":"Location for Meta AI",
+"label_fr":"Position pour Meta AI",
 "label_it":"Posizione per Meta AI",
 "label_zh":"Meta AI 的位置权限",
 "label_ru":"Геолокация для Meta AI",
 "note":"Lets Meta AI use the phone's location for glasses requests. When off, location requests are refused.",
+"note_fr":"Autorise Meta AI à utiliser la position du téléphone pour vos requêtes. Une fois désactivé, ces demandes sont refusées.",
 "note_zh":"允许 Meta AI 在处理眼镜请求时使用手机位置。关闭后将拒绝位置请求。",
 "group":"Privacy and data",
 "invert":false,"confidence":"medium",
@@ -11131,10 +11316,12 @@
 {
 "key":"location_global_enabled",
 "label":"Location services",
+"label_fr":"Services de localisation",
 "label_it":"Servizi di localizzazione",
 "label_zh":"位置服务",
 "label_ru":"Службы геолокации",
 "note":"Turns location on or off for the glasses.",
+"note_fr":"Active ou désactive la localisation pour les lunettes.",
 "note_zh":"为眼镜开启或关闭位置功能。",
 "group":"Privacy and data",
 "invert":false,"confidence":"high",
@@ -11155,8 +11342,10 @@
 {
 "key":"media_auto_leveling_enabled",
 "label":"Auto level",
+"label_fr":"Mise à niveau automatique",
 "label_ru":"Автовыравнивание",
 "note":"Automatically frame your captures for best quality.",
+"note_fr":"Recadre automatiquement vos captures pour une qualité optimale.",
 "group":"Camera",
 "invert":false,"confidence":"low",
 "control":{
@@ -11170,10 +11359,12 @@
 {
 "key":"media_cloud_enabled",
 "label":"Cloud features for media",
+"label_fr":"Fonctions cloud pour les médias",
 "label_it":"Funzioni cloud per i contenuti multimediali",
 "label_zh":"媒体云端功能",
 "label_ru":"Облачные функции для медиа",
 "note":"Lets Meta AI use the cloud for photos and videos.",
+"note_fr":"Autorise Meta AI à utiliser le cloud pour les photos et vidéos.",
 "note_zh":"允许 Meta AI 在云端处理照片和视频。",
 "group":"Camera",
 "invert":false,"confidence":"low",
@@ -12444,8 +12635,10 @@
 {
 "key":"media_occlusion_removal_enabled",
 "label":"Media quality",
+"label_fr":"Qualité des médias",
 "label_ru":"Качество медиа",
 "note":"Automatically crop captures when the camera is partially blocked by objects like a hat brim or hair.",
+"note_fr":"Recadre automatiquement les captures lorsque la caméra est partiellement masquée par un chapeau ou des cheveux.",
 "group":"Camera",
 "invert":false,"confidence":"low",
 "control":{
@@ -12553,8 +12746,10 @@
 {
 "key":"mono_audio_enabled",
 "label":"Mono audio",
+"label_fr":"Audio mono",
 "label_ru":"Монозвук",
 "note":"Play the same audio from the left and right speakers.",
+"note_fr":"Diffuse le même son dans les haut-parleurs gauche et droit.",
 "group":"Sound",
 "invert":false,"confidence":"high",
 "control":{
@@ -12568,10 +12763,12 @@
 {
 "key":"motion_blur_reduction_enabled",
 "label":"Motion blur reduction",
+"label_fr":"Réduction du flou de mouvement",
 "label_it":"Riduzione della sfocatura di movimento",
 "label_zh":"动态模糊降低",
 "label_ru":"Уменьшение размытия в движении",
 "note":"Turns motion blur reduction on or off for video.",
+"note_fr":"Active ou désactive la réduction du flou de mouvement en vidéo.",
 "note_zh":"开启或关闭视频的动态模糊降低。",
 "group":"Camera",
 "invert":false,"confidence":"medium",
@@ -12624,8 +12821,10 @@
 {
 "key":"music_concurrency_enabled",
 "label":"Playback while recording",
+"label_fr":"Lecture pendant l'enregistrement",
 "label_ru":"Воспроизведение во время записи",
 "note":"Allow media to play while recording videos. Sound from your media may be captured.",
+"note_fr":"Autorise la lecture audio pendant l'enregistrement vidéo. Le son lu peut être capté dans la vidéo.",
 "group":"Music and media",
 "invert":false,"confidence":"medium",
 "control":{
@@ -12656,10 +12855,12 @@
 {
 "key":"mute_announcements_default_duration",
 "label":"Default pause length",
+"label_fr":"Durée de pause par défaut",
 "label_it":"Durata predefinita della pausa",
 "label_zh":"默认暂停时长",
 "label_ru":"Длительность паузы по умолчанию",
 "note":"Default length of an announcement pause.",
+"note_fr":"Durée par défaut de la mise en pause des annonces.",
 "note_zh":"公告暂停的默认时长。",
 "group":"Calls and messages",
 "invert":false,"confidence":"high",
@@ -12669,6 +12870,7 @@
 {
 "value":"3600",
 "label":"1 hour",
+"label_fr":"1 heure",
 "label_it":"1 ora",
 "label_zh":"1 小时",
 "label_ru":"1 час"
@@ -12676,6 +12878,7 @@
 {
 "value":"7200",
 "label":"2 hours",
+"label_fr":"2 heures",
 "label_it":"2 ore",
 "label_zh":"2 小时",
 "label_ru":"2 часа"
@@ -12683,6 +12886,7 @@
 {
 "value":"14400",
 "label":"4 hours",
+"label_fr":"4 heures",
 "label_it":"4 ore",
 "label_zh":"4 小时",
 "label_ru":"4 часа"
@@ -12690,6 +12894,7 @@
 {
 "value":"28800",
 "label":"8 hours",
+"label_fr":"8 heures",
 "label_it":"8 ore",
 "label_zh":"8 小时",
 "label_ru":"8 часов"
@@ -12723,10 +12928,12 @@
 {
 "key":"natural_invocation_enabled",
 "label":"Talk without the wake phrase",
+"label_fr":"Parler sans phrase d'activation",
 "label_it":"Parla senza la frase di attivazione",
 "label_zh":"无需唤醒词即可说话",
 "label_ru":"Говорить без фразы активации",
 "note":"Lets you talk to the assistant without saying the wake phrase first.",
+"note_fr":"Permet de parler à l'assistant sans prononcer la phrase d'activation au préalable.",
 "note_zh":"无需先说出唤醒词，即可直接与助手对话。",
 "group":"Meta AI",
 "invert":false,"confidence":"medium",
@@ -12747,8 +12954,10 @@
 {
 "key":"notification_led_brightness",
 "label":"Notification LED brightness",
+"label_fr":"Luminosité du voyant de notification",
 "label_ru":"Яркость индикатора уведомлений",
 "note":"Brightness of the alert light. The Java LED code uses one fixed level whatever this is set to.",
+"note_fr":"Luminosité du voyant d'alerte. Le firmware utilise un niveau fixe quelle que soit cette valeur.",
 "note_zh":"提示灯的亮度。无论此项如何设置，Java LED 代码都使用同一个固定亮度。",
 "group":"Glasses",
 "invert":false,"confidence":"medium",
@@ -12758,6 +12967,7 @@
 {
 "value":"1",
 "label":"Automatic",
+"label_fr":"Automatique",
 "label_it":"Automatica",
 "label_zh":"自动",
 "label_ru":"Автоматически"
@@ -12765,6 +12975,7 @@
 {
 "value":"2",
 "label":"Low",
+"label_fr":"Faible",
 "label_it":"Bassa",
 "label_zh":"低",
 "label_ru":"Низкая"
@@ -12772,6 +12983,7 @@
 {
 "value":"3",
 "label":"Medium",
+"label_fr":"Moyenne",
 "label_it":"Media",
 "label_zh":"中",
 "label_ru":"Средняя"
@@ -12779,6 +12991,7 @@
 {
 "value":"4",
 "label":"High",
+"label_fr":"Élevée",
 "label_it":"Alta",
 "label_zh":"高",
 "label_ru":"Высокая"
@@ -12791,10 +13004,12 @@
 {
 "key":"notification_volume",
 "label":"Notification volume",
+"label_fr":"Volume des notifications",
 "label_it":"Volume delle notifiche",
 "label_zh":"通知音量",
 "label_ru":"Громкость уведомлений",
 "note":"Level of notification sounds on the audio system's absolute scale.",
+"note_fr":"Niveau sonore des notifications sur l'échelle absolue du système audio.",
 "note_zh":"通知提示音在音频系统绝对音量刻度上的级别。",
 "group":"Sound",
 "invert":false,"confidence":"high",
@@ -12809,10 +13024,12 @@
 {
 "key":"occlusion_detection_enabled",
 "label":"Occlusion detection",
+"label_fr":"Détection d'obstruction",
 "label_it":"Rilevamento delle ostruzioni",
 "label_zh":"遮挡检测",
 "label_ru":"Обнаружение перекрытия камеры",
 "note":"Detects when something blocks the camera view.",
+"note_fr":"Détecte lorsqu'un objet obstrue le champ de la caméra.",
 "note_zh":"检测是否有物体遮挡相机视野。",
 "group":"Camera",
 "invert":false,"confidence":"medium",
@@ -12866,7 +13083,9 @@
 {
 "key":"palm_auth_enabled",
 "label":"Palm unlock",
+"label_fr":"Déverrouillage par la paume",
 "note":"Securely unlock your glasses without using your phone.",
+"note_fr":"Déverrouillez vos lunettes en toute sécurité sans utiliser votre téléphone.",
 "group":"Privacy and data",
 "invert":false,"confidence":"medium",
 "control":{
@@ -13082,10 +13301,12 @@
 {
 "key":"passive_phone_unlock_enabled",
 "label":"Passive phone unlock",
+"label_fr":"Déverrouillage passif du téléphone",
 "label_it":"Sblocco passivo del telefono",
 "label_zh":"被动解锁手机",
 "label_ru":"Пассивная разблокировка телефона",
 "note":"Turns passive phone unlock on or off.",
+"note_fr":"Active ou désactive le déverrouillage passif du téléphone.",
 "note_zh":"开启或关闭被动解锁手机。",
 "group":"Privacy and data",
 "invert":false,"confidence":"low",
@@ -13096,10 +13317,12 @@
 {
 "key":"passive_visual_capture_enabled",
 "label":"Passive visual capture",
+"label_fr":"Capture visuelle passive",
 "label_it":"Acquisizione visiva passiva",
 "label_zh":"被动视觉捕捉",
 "label_ru":"Пассивная визуальная съёмка",
 "note":"Turns passive camera capture on or off. The phone app settings page writes it.",
+"note_fr":"Active ou désactive la capture visuelle passive par la caméra.",
 "note_zh":"开启或关闭被动相机拍摄。该项由手机应用的设置页面写入。",
 "group":"Privacy and data",
 "invert":false,"confidence":"high",
@@ -13121,10 +13344,12 @@
 {
 "key":"posture_detection_enabled",
 "label":"Posture detection",
+"label_fr":"Détection de posture",
 "label_it":"Rilevamento della postura",
 "label_zh":"佩戴姿态检测",
 "label_ru":"Отслеживание осанки",
 "note":"Turns posture detection on or off. The phone app lists it; the glasses do not read it.",
+"note_fr":"Active ou désactive la détection de posture. Les lunettes ne lisent pas ce réglage.",
 "note_zh":"开启或关闭佩戴姿态检测。手机应用会列出该选项，但眼镜不会读取它。",
 "group":"Health and fitness",
 "invert":false,"confidence":"medium",
@@ -13185,10 +13410,12 @@
 {
 "key":"quick_actions",
 "label":"Quick action",
+"label_fr":"Action rapide",
 "label_it":"Azione rapida",
 "label_zh":"快捷操作",
 "label_ru":"Быстрое действие",
 "note":"Chooses what the quick action does: send a message, a voice message, or a call.",
+"note_fr":"Choisit l'action rapide : envoyer un message, un message vocal ou passer un appel.",
 "note_zh":"选择快捷操作执行的内容：发送消息、语音消息或拨打电话。",
 "group":"Touch and gestures",
 "invert":false,"confidence":"low",
@@ -13198,6 +13425,7 @@
 {
 "value":"text",
 "label":"Messaging",
+"label_fr":"Message",
 "label_it":"Messaggio",
 "label_zh":"发送消息",
 "label_ru":"Сообщение"
@@ -13205,10 +13433,12 @@
 {
 "value":"voice",
 "label":"Voice messaging",
+"label_fr":"Message vocal",
 "label_it":"Messaggio vocale",
 "label_zh":"语音消息",
 "label_ru":"Голосовое сообщение",
 "detail":"Only available for WhatsApp, Messenger, and Instagram",
+"detail_fr":"Disponible uniquement pour WhatsApp, Messenger et Instagram",
 "detail_it":"Disponibile solo per WhatsApp, Messenger e Instagram",
 "detail_zh":"仅适用于 WhatsApp、Messenger 和 Instagram",
 "detail_ru":"Только для WhatsApp, Messenger и Instagram"
@@ -13216,6 +13446,7 @@
 {
 "value":"call",
 "label":"Calling",
+"label_fr":"Appel",
 "label_it":"Chiamata",
 "label_zh":"拨打电话",
 "label_ru":"Звонок"
@@ -13223,6 +13454,7 @@
 {
 "value":"",
 "label":"Not set",
+"label_fr":"Non défini",
 "label_zh":"未设置",
 "hidden":true
 }
@@ -13232,8 +13464,10 @@
 {
 "key":"quick_clips_photo_capture_enabled",
 "label":"Dynamic photo",
+"label_fr":"Photo dynamique",
 "label_ru":"Динамичное фото",
 "note":"Capture more frames with each photo, so you can choose your favorite.",
+"note_fr":"Capture plusieurs images à chaque photo pour vous permettre de choisir la meilleure.",
 "group":"Camera",
 "invert":false,"confidence":"medium",
 "control":{
@@ -13277,8 +13511,10 @@
 {
 "key":"resolution_and_framerate",
 "label":"Resolution and frame rate",
+"label_fr":"Résolution et fréquence d'images",
 "label_ru":"Разрешение и частота кадров",
 "note":"Changing resolution or frame rate affects battery life, storage, recording duration, and orientation.",
+"note_fr":"Modifier la résolution ou la fréquence d'images affecte l'autonomie, le stockage, la durée d'enregistrement et l'orientation.",
 "group":"Camera",
 "invert":false,"confidence":"high",
 "control":{
@@ -13287,10 +13523,12 @@
 {
 "value":"0",
 "label":"Default",
+"label_fr":"Par défaut",
 "label_it":"Predefinito",
 "label_zh":"默认",
 "label_ru":"По умолчанию",
 "detail":"1080p at 30fps",
+"detail_fr":"1080p à 30 ips",
 "detail_it":"1080p a 30 fps",
 "detail_zh":"1080p，30fps",
 "detail_ru":"1080p, 30 кадр/с"
@@ -13298,10 +13536,12 @@
 {
 "value":"2",
 "label":"High frame rate",
+"label_fr":"Fréquence d'images élevée",
 "label_it":"Frequenza dei fotogrammi alta",
 "label_zh":"高帧率",
 "label_ru":"Высокая частота кадров",
 "detail":"1080p at 60fps",
+"detail_fr":"1080p à 60 ips",
 "detail_it":"1080p a 60 fps",
 "detail_zh":"1080p，60fps",
 "detail_ru":"1080p, 60 кадр/с",
@@ -13317,10 +13557,12 @@
 {
 "value":"1",
 "label":"High resolution",
+"label_fr":"Haute résolution",
 "label_it":"Alta risoluzione",
 "label_zh":"高分辨率",
 "label_ru":"Высокое разрешение",
 "detail":"3K at 30fps",
+"detail_fr":"3K à 30 ips",
 "detail_it":"3K a 30 fps",
 "detail_zh":"3K，30fps",
 "detail_ru":"3K, 30 кадр/с",
@@ -13335,9 +13577,11 @@
 {
 "value":"3",
 "label":"Reduced resolution",
+"label_fr":"Résolution réduite",
 "label_it":"Risoluzione ridotta",
 "label_zh":"较低分辨率",
 "detail":"1920x1440 at 30fps",
+"detail_fr":"1920×1440 à 30 ips",
 "detail_it":"1920x1440 a 30 fps",
 "detail_zh":"1920x1440，30fps",
 "hidden":true
@@ -13345,9 +13589,11 @@
 {
 "value":"4",
 "label":"Landscape",
+"label_fr":"Paysage",
 "label_it":"Orizzontale",
 "label_zh":"横版",
 "detail":"2K at 30fps",
+"detail_fr":"2K à 30 ips",
 "detail_it":"2K a 30 fps",
 "detail_zh":"2K，30fps",
 "hidden":true
@@ -13355,9 +13601,11 @@
 {
 "value":"5",
 "label":"Ultra high resolution",
+"label_fr":"Ultra haute résolution",
 "label_it":"Risoluzione ultra elevata",
 "label_zh":"超高清分辨率",
 "detail":"4K at 30fps",
+"detail_fr":"4K à 30 ips",
 "detail_it":"4K a 30 fps",
 "detail_zh":"4K，30fps",
 "hidden":true
@@ -13396,7 +13644,9 @@
 {
 "key":"screen_brightness_mode",
 "label":"Auto brightness",
+"label_fr":"Luminosité automatique",
 "note":"Adjusts glasses display brightness based on your environment",
+"note_fr":"Ajuste la luminosité de l'écran des lunettes selon votre environnement.",
 "group":"Display",
 "invert":false,"confidence":"high",
 "control":{
@@ -13484,8 +13734,10 @@
 {
 "key":"sg_captouch_invert_swipe_direction_horizontal",
 "label":"Invert swipe horizontal",
+"label_fr":"Inverser le balayage horizontal",
 "label_ru":"Инвертировать горизонтальные свайпы",
 "note":"Reverses horizontal swipes on the touchpad.",
+"note_fr":"Inverse le sens du balayage horizontal sur le pavé tactile.",
 "note_zh":"反转触控板上的水平滑动方向。",
 "group":"Touch and gestures",
 "invert":false,"confidence":"high",
@@ -13498,8 +13750,10 @@
 {
 "key":"sg_captouch_invert_swipe_direction_vertical",
 "label":"Invert swipe vertical",
+"label_fr":"Inverser le balayage vertical",
 "label_ru":"Инвертировать вертикальные свайпы",
 "note":"Reverses vertical swipes on the touchpad.",
+"note_fr":"Inverse le sens du balayage vertical sur le pavé tactile.",
 "note_zh":"反转触控板上的垂直滑动方向。",
 "group":"Touch and gestures",
 "invert":false,"confidence":"high",
@@ -13512,7 +13766,9 @@
 {
 "key":"sg_caterpillar_invert_swipe_direction_horizontal",
 "label":"Invert swipe horizontal",
+"label_fr":"Inverser le balayage horizontal",
 "note":"Stored and synced only. Nothing on the glasses reads it.",
+"note_fr":"Uniquement enregistré et synchronisé. Les lunettes ne le lisent pas.",
 "group":"Touch and gestures",
 "invert":false,"confidence":"medium",
 "control":{
@@ -13524,7 +13780,9 @@
 {
 "key":"sg_caterpillar_invert_swipe_direction_vertical",
 "label":"Invert swipe vertical",
+"label_fr":"Inverser le balayage vertical",
 "note":"Stored on the glasses only. Nothing on the glasses uses it.",
+"note_fr":"Uniquement enregistré sur les lunettes. Aucune fonction ne l'utilise.",
 "group":"Touch and gestures",
 "invert":false,"confidence":"low",
 "control":{
@@ -13566,10 +13824,12 @@
 {
 "key":"sg_do_not_disturb",
 "label":"Do not disturb",
+"label_fr":"Ne pas déranger",
 "label_it":"Non disturbare",
 "label_zh":"免打扰",
 "label_ru":"Не беспокоить",
 "note":"Silences call ringing on the glasses while on.",
+"note_fr":"Coupe la sonnerie des appels sur les lunettes lorsqu'il est activé.",
 "note_zh":"佩戴眼镜期间，眼镜上的来电铃声将被静音。",
 "group":"Notifications",
 "invert":false,"confidence":"high",
@@ -13580,10 +13840,12 @@
 {
 "key":"sg_emg_display_off",
 "label":"Display off from neural band",
+"label_fr":"Éteindre l'écran depuis le Neural Band",
 "label_it":"Spegni il display dal Neural Band",
 "label_zh":"用 Neural Band 关闭显示屏",
 "label_ru":"Выключение дисплея с Neural Band",
 "note":"Lets the neural band turn the display off.",
+"note_fr":"Permet au Neural Band d'éteindre l'écran.",
 "group":"Neural band gestures",
 "invert":false,"confidence":"medium",
 "control":{
@@ -13593,10 +13855,12 @@
 {
 "key":"sg_emg_instant_action",
 "label":"Neural band instant action",
+"label_fr":"Action instantanée du Neural Band",
 "label_it":"Azione istantanea del Neural Band",
 "label_zh":"Neural Band 快捷操作",
 "label_ru":"Мгновенное действие Neural Band",
 "note":"Action number for the neural band instant gesture. Values are not listed in the code.",
+"note_fr":"Numéro d'action du geste instantané du Neural Band. Les valeurs ne sont pas documentées dans le code.",
 "group":"Neural band gestures",
 "invert":false,"confidence":"low",
 "control":{
@@ -13618,10 +13882,12 @@
 {
 "key":"sg_headphone_mode_enabled",
 "label":"Headphone mode",
+"label_fr":"Mode écouteurs",
 "label_it":"Modalità cuffie",
 "label_zh":"耳机模式",
 "label_ru":"Режим наушников",
 "note":"Switches the glasses audio to headphone mode.",
+"note_fr":"Bascule l'audio des lunettes en mode écouteurs.",
 "note_zh":"将眼镜音频切换为耳机模式。",
 "group":"Sound",
 "invert":false,"confidence":"medium",
@@ -13643,10 +13909,12 @@
 {
 "key":"sg_invert_wrist_roll_direction",
 "label":"Invert wrist roll",
+"label_fr":"Inverser la rotation du poignet",
 "label_it":"Inverti la rotazione del polso",
 "label_zh":"反转翻腕方向",
 "label_ru":"Инвертировать поворот запястья",
 "note":"Would reverse wrist roll direction. Nothing on the glasses reads it.",
+"note_fr":"Inverserait le sens de rotation du poignet. Les lunettes ne lisent pas ce réglage.",
 "group":"Neural band gestures",
 "invert":false,"confidence":"low",
 "control":{
@@ -13656,7 +13924,9 @@
 {
 "key":"sg_meta_ai_live_transcription_enabled",
 "label":"Live transcription in Meta AI",
+"label_fr":"Transcription en direct dans Meta AI",
 "note":"Nothing on the glasses acts on this switch; it is stored and synced only.",
+"note_fr":"Les lunettes n'utilisent pas ce réglage ; il est uniquement enregistré et synchronisé.",
 "note_zh":"此开关仅用于存储和同步，眼镜上不会有任何功能随之改变。",
 "group":"Live AI and translation",
 "invert":false,"confidence":"medium",
@@ -13709,7 +13979,9 @@
 {
 "key":"sg_screen_reader_speech_pitch",
 "label":"Speaking pitch",
+"label_fr":"Hauteur de la voix",
 "note":"Pitch of the screen reader voice. The glasses code does not read this key.",
+"note_fr":"Hauteur de la voix du lecteur d'écran. Les lunettes ne lisent pas cette clé.",
 "group":"Accessibility",
 "invert":false,"confidence":"low",
 "control":{
@@ -13725,7 +13997,9 @@
 {
 "key":"sg_screen_reader_speech_rate",
 "label":"Speaking rate",
+"label_fr":"Vitesse de lecture",
 "note":"How fast the screen reader speaks. The phone slider runs from 0 to 100.",
+"note_fr":"Vitesse à laquelle parle le lecteur d'écran (de 0 à 100).",
 "group":"Accessibility",
 "invert":false,"confidence":"medium",
 "control":{
@@ -13751,7 +14025,9 @@
 {
 "key":"sg_simplified_captouch_calling",
 "label":"Simplified touchpad calling",
+"label_fr":"Appels simplifiés sur le pavé tactile",
 "note":"Nothing on the glasses acts on this switch; it is stored and synced only.",
+"note_fr":"Les lunettes n'utilisent pas ce réglage ; il est uniquement enregistré et synchronisé.",
 "note_zh":"此开关仅用于存储和同步，眼镜上不会有任何功能随之改变。",
 "group":"Calls and messages",
 "invert":false,"confidence":"medium",
@@ -13762,7 +14038,9 @@
 {
 "key":"sg_sync_accessibility_display_magnification_scale",
 "label":"Zoom level",
+"label_fr":"Niveau de zoom",
 "note":"Display magnification mirrored from the phone. The stored int is an index into seven scales.",
+"note_fr":"Agrandissement de l'écran synchronisé depuis le téléphone (indice sur sept niveaux).",
 "group":"Accessibility",
 "invert":false,"confidence":"high",
 "control":{
@@ -13771,12 +14049,14 @@
 {
 "value":"0",
 "label":"1.5x",
+"label_fr":"1,5x",
 "label_it":"1,5x",
 "label_zh":"1.5 倍"
 },
 {
 "value":"1",
 "label":"1.7x",
+"label_fr":"1,7x",
 "label_it":"1,7x",
 "label_zh":"1.7x"
 },
@@ -13787,18 +14067,21 @@
 {
 "value":"3",
 "label":"2.2x",
+"label_fr":"2,2x",
 "label_it":"2,2x",
 "label_zh":"2.2x"
 },
 {
 "value":"4",
 "label":"2.5x",
+"label_fr":"2,5x",
 "label_it":"2,5x",
 "label_zh":"2.5x"
 },
 {
 "value":"5",
 "label":"2.7x",
+"label_fr":"2,7x",
 "label_it":"2,7x",
 "label_zh":"2.7x"
 },
@@ -13814,7 +14097,9 @@
 {
 "key":"sg_sync_enabled_accessibility_services",
 "label":"Enable screen reader",
+"label_fr":"Activer le lecteur d'écran",
 "note":"Copies the phone's TalkBack setting to the glasses.",
+"note_fr":"Copie le réglage TalkBack du téléphone vers les lunettes.",
 "group":"Accessibility",
 "invert":false,"confidence":"medium",
 "control":{
@@ -13826,7 +14111,9 @@
 {
 "key":"sg_sync_font_scale",
 "label":"Text size",
+"label_fr":"Taille du texte",
 "note":"Text size mirrored from the phone. The stored int is an index; the glasses map it to a font scale.",
+"note_fr":"Taille du texte synchronisée depuis le téléphone.",
 "group":"Accessibility",
 "invert":false,"confidence":"high",
 "control":{
@@ -13840,30 +14127,35 @@
 {
 "value":"1",
 "label":"1.15x",
+"label_fr":"1,15x",
 "label_it":"1,15x",
 "label_zh":"1.15x"
 },
 {
 "value":"2",
 "label":"1.3x",
+"label_fr":"1,3x",
 "label_it":"1,3x",
 "label_zh":"1.3x"
 },
 {
 "value":"3",
 "label":"1.4x",
+"label_fr":"1,4x",
 "label_it":"1,4x",
 "label_zh":"1.4x"
 },
 {
 "value":"4",
 "label":"1.5x",
+"label_fr":"1,5x",
 "label_it":"1,5x",
 "label_zh":"1.5 倍"
 },
 {
 "value":"5",
 "label":"1.6x",
+"label_fr":"1,6x",
 "label_it":"1,6x",
 "label_zh":"1.6x"
 }
@@ -14010,8 +14302,10 @@
 {
 "key":"smart_reply_enabled",
 "label":"Suggested replies",
+"label_fr":"Réponses suggérées",
 "label_ru":"Предлагаемые ответы",
 "note":"Show quick, suggested responses based on conversation context.",
+"note_fr":"Affiche des réponses rapides suggérées selon le contexte de la conversation.",
 "group":"Notifications",
 "invert":false,"confidence":"high",
 "control":{
@@ -14025,7 +14319,9 @@
 {
 "key":"spatial_media_enabled",
 "label":"Spatial audio",
+"label_fr":"Audio spatial",
 "note":"Plays media as plain stereo or as spatial audio.",
+"note_fr":"Lit les médias en stéréo classique ou en audio spatial.",
 "group":"Sound",
 "invert":false,"confidence":"high",
 "control":{
@@ -14034,7 +14330,9 @@
 {
 "value":"0",
 "label":"Stereo",
+"label_fr":"Stéréo",
 "detail":"Good for most listening",
+"detail_fr":"Idéal pour la plupart des écoutes",
 "detail_it":"Ideale per la maggior parte delle esperienze di ascolto"
 },
 {
@@ -14043,6 +14341,7 @@
 "label_it":"Spaziale",
 "label_zh":"空间",
 "detail":"Simulates an immersive sound for your media",
+"detail_fr":"Simule un son immersif pour vos médias",
 "detail_it":"Simula un audio immersivo per il tuo contenuto multimediale"
 }
 ]
@@ -14055,6 +14354,7 @@
 "label":"Spotify Tap",
 "label_zh":"Spotify Tap",
 "note":"Tap and hold the glasses to play Spotify.",
+"note_fr":"Maintenez le pavé tactile des lunettes pour lancer Spotify.",
 "note_zh":"点按并长按眼镜即可播放 Spotify。",
 "group":"Music and media",
 "invert":false,"confidence":"medium",
@@ -14497,10 +14797,12 @@
 {
 "key":"tap_and_hold_mapping",
 "label":"Tap and hold action",
+"label_fr":"Action d'appui long",
 "label_it":"Azione di tocco prolungato",
 "label_zh":"点按并长按操作",
 "label_ru":"Действие при касании с удержанием",
 "note":"Chooses what a touchpad tap and hold does, such as opening Meta AI or playing music.",
+"note_fr":"Choisit l'action d'un appui long sur le pavé tactile, comme ouvrir Meta AI ou lancer la musique.",
 "note_zh":"设置触控板点按并长按后执行的操作，例如打开 Meta AI 或播放音乐。",
 "group":"Touch and gestures",
 "invert":false,"confidence":"high",
@@ -14510,12 +14812,14 @@
 {
 "value":"0",
 "label":"Unknown",
+"label_fr":"Inconnu",
 "label_zh":"未知",
 "hidden":true
 },
 {
 "value":"1",
 "label":"Off",
+"label_fr":"Désactivé",
 "label_it":"Disattivato",
 "label_zh":"关闭",
 "label_ru":"Выкл."
@@ -14548,6 +14852,7 @@
 {
 "value":"7",
 "label":"Conversation focus",
+"label_fr":"Focus conversation",
 "label_it":"Focus conversazione",
 "label_zh":"对话焦点",
 "label_ru":"Фокус на разговоре"
@@ -14555,6 +14860,7 @@
 {
 "value":"8",
 "label":"Quick actions",
+"label_fr":"Actions rapides",
 "label_it":"Azioni rapide",
 "label_zh":"快捷操作",
 "label_ru":"Быстрые действия"
@@ -14562,6 +14868,7 @@
 {
 "value":"9",
 "label":"Sensing",
+"label_fr":"Détection",
 "label_it":"Rilevamento",
 "label_zh":"感知",
 "label_ru":"Распознавание"
@@ -14569,6 +14876,7 @@
 {
 "value":"10",
 "label":"Custom Meta AI prompt",
+"label_fr":"Requête Meta AI personnalisée",
 "label_it":"Prompt personalizzato per Meta AI",
 "label_zh":"自定义 Meta AI 提示语",
 "label_ru":"Свой запрос к Meta AI"
@@ -14586,6 +14894,7 @@
 {
 "value":"13",
 "label":"Live translation",
+"label_fr":"Traduction en direct",
 "label_it":"Traduzione in tempo reale",
 "label_zh":"实时翻译",
 "label_ru":"Перевод в реальном времени"
@@ -14593,6 +14902,7 @@
 {
 "value":"14",
 "label":"Heart rate",
+"label_fr":"Fréquence cardiaque",
 "label_it":"Frequenza cardiaca",
 "label_zh":"心率",
 "label_ru":"Пульс"
@@ -14600,6 +14910,7 @@
 {
 "value":"15",
 "label":"Workout duration",
+"label_fr":"Durée de l'entraînement",
 "label_it":"Durata dell'allenamento",
 "label_zh":"运动时长",
 "label_ru":"Длительность тренировки"
@@ -14607,6 +14918,7 @@
 {
 "value":"16",
 "label":"Workout distance",
+"label_fr":"Distance de l'entraînement",
 "label_it":"Distanza dell'allenamento",
 "label_zh":"运动距离",
 "label_ru":"Дистанция тренировки"
@@ -14614,6 +14926,7 @@
 {
 "value":"17",
 "label":"Workout pace",
+"label_fr":"Allure de l'entraînement",
 "label_it":"Ritmo dell'allenamento",
 "label_zh":"运动配速",
 "label_ru":"Темп тренировки"
@@ -14621,6 +14934,7 @@
 {
 "value":"18",
 "label":"Hearing",
+"label_fr":"Audition",
 "label_it":"Udito",
 "label_zh":"助听",
 "label_ru":"Слух"
@@ -14628,6 +14942,7 @@
 {
 "value":"19",
 "label":"Music",
+"label_fr":"Musique",
 "label_it":"Musica",
 "label_zh":"音乐",
 "label_ru":"Музыка"
@@ -14635,6 +14950,7 @@
 {
 "value":"20",
 "label":"Instagram Instants share",
+"label_fr":"Partage Instagram Instants",
 "label_it":"Condividi su Instagram Instants",
 "label_zh":"分享 Instagram 即时照片",
 "label_ru":"Поделиться в Instagram Instants"
@@ -14800,10 +15116,12 @@
 {
 "key":"tts_speak_speed",
 "label":"Speech speed",
+"label_fr":"Vitesse de la voix",
 "label_it":"Velocità della voce",
 "label_zh":"语速",
 "label_ru":"Скорость речи",
 "note":"How fast the glasses speak.",
+"note_fr":"Vitesse à laquelle parlent les lunettes.",
 "note_zh":"眼镜朗读的语速。",
 "group":"Sound",
 "invert":false,"confidence":"medium",
@@ -14813,6 +15131,7 @@
 {
 "value":"75",
 "label":"0.75x",
+"label_fr":"0,75x",
 "label_it":"0,75x",
 "label_zh":"0.75 倍",
 "label_ru":"0,75x"
@@ -14825,6 +15144,7 @@
 {
 "value":"125",
 "label":"1.25x",
+"label_fr":"1,25x",
 "label_it":"1,25x",
 "label_zh":"1.25 倍",
 "label_ru":"1,25x"
@@ -14832,6 +15152,7 @@
 {
 "value":"150",
 "label":"1.5x",
+"label_fr":"1,5x",
 "label_it":"1,5x",
 "label_zh":"1.5 倍",
 "label_ru":"1,5x"
@@ -14839,6 +15160,7 @@
 {
 "value":"175",
 "label":"1.75x",
+"label_fr":"1,75x",
 "label_it":"1,75x",
 "label_zh":"1.75 倍",
 "label_ru":"1,75x"
@@ -14943,8 +15265,10 @@
 {
 "key":"user_setup_ica_toggle_enabled",
 "label":"Announce calls",
+"label_fr":"Annoncer les appels",
 "label_ru":"Объявлять звонки",
 "note":"Hear who's calling you.",
+"note_fr":"Entendez qui vous appelle.",
 "group":"Calls and messages",
 "invert":false,"confidence":"high",
 "control":{
@@ -14958,8 +15282,10 @@
 {
 "key":"verified_session_enabled",
 "label":"Verified sessions",
+"label_fr":"Sessions vérifiées",
 "label_ru":"Подтверждённые сеансы",
 "note":"After a phone unlock, the session stays verified until you take the glasses off.",
+"note_fr":"Après le déverrouillage du téléphone, la session reste vérifiée jusqu'à ce que vous retiriez les lunettes.",
 "note_zh":"解锁手机后，会话将保持已验证状态，直到你摘下眼镜。",
 "group":"Privacy and data",
 "invert":false,"confidence":"high",
@@ -14972,8 +15298,10 @@
 {
 "key":"video_duration_ms",
 "label":"Video length",
+"label_fr":"Durée de la vidéo",
 "label_ru":"Длительность видео",
 "note":"Choose a maximum video length. These limits help optimize for sharing and space.",
+"note_fr":"Choisissez une durée maximale de vidéo pour optimiser le partage et l'espace de stockage.",
 "group":"Video and live",
 "invert":false,"confidence":"high",
 "control":{
@@ -14982,6 +15310,7 @@
 {
 "value":"30000",
 "label":"30 seconds",
+"label_fr":"30 secondes",
 "label_it":"30 secondi",
 "label_zh":"30 秒",
 "label_ru":"30 секунд"
@@ -15007,6 +15336,7 @@
 "label_zh":"5 分钟",
 "label_ru":"5 минут",
 "detail":"At the default resolution only",
+"detail_fr":"À la résolution par défaut uniquement",
 "detail_it":"Solo alla risoluzione predefinita",
 "detail_zh":"仅限默认分辨率",
 "detail_ru":"Только при стандартном разрешении",
@@ -15028,6 +15358,7 @@
 {
 "value":"5000",
 "label":"5 seconds",
+"label_fr":"5 secondes",
 "label_it":"5 secondi",
 "label_zh":"5 秒",
 "hidden":true
@@ -15035,6 +15366,7 @@
 {
 "value":"15000",
 "label":"15 seconds",
+"label_fr":"15 secondes",
 "label_it":"15 secondi",
 "label_zh":"15 秒",
 "hidden":true
@@ -15115,7 +15447,9 @@
 {
 "key":"voice_notification_enabled",
 "label":"Audible alerts",
+"label_fr":"Alertes sonores",
 "note":"Assistant will announce device status and errors.",
+"note_fr":"L'assistant annoncera l'état de l'appareil et les erreurs.",
 "group":"Notifications",
 "invert":false,"confidence":"low",
 "control":{
@@ -15138,8 +15472,10 @@
 {
 "key":"wake_handedness",
 "label":"Choose hand",
+"label_fr":"Choisir la main",
 "label_ru":"Выбор руки",
 "note":"Which hand the always-on camera tracks for wake gestures.",
+"note_fr":"Main suivie par la caméra pour les gestes de réveil.",
 "note_zh":"常亮相机在识别唤醒手势时所追踪的手。",
 "group":"Touch and gestures",
 "invert":false,"confidence":"medium",
@@ -15149,6 +15485,7 @@
 {
 "value":"0",
 "label":"Left hand",
+"label_fr":"Main gauche",
 "label_it":"Mano sinistra",
 "label_zh":"左手",
 "label_ru":"Левая рука"
@@ -15156,6 +15493,7 @@
 {
 "value":"1",
 "label":"Right hand",
+"label_fr":"Main droite",
 "label_it":"Mano destra",
 "label_zh":"右手",
 "label_ru":"Правая рука"
@@ -15163,6 +15501,7 @@
 {
 "value":"2",
 "label":"Both hands",
+"label_fr":"Les deux mains",
 "label_it":"Entrambe le mani",
 "label_zh":"双手",
 "label_ru":"Обе руки"
@@ -15196,8 +15535,10 @@
 {
 "key":"wakeword_enabled",
 "label":"\"Hey Meta\"",
+"label_fr":"« Hey Meta »",
 "label_ru":"«Hey Meta»",
 "note":"Say \"Hey Meta\" or \"OK Meta\" to start a voice command.",
+"note_fr":"Dites « Hey Meta » ou « OK Meta » pour lancer une commande vocale.",
 "group":"Meta AI",
 "invert":false,"confidence":"high",
 "control":{
@@ -15211,8 +15552,10 @@
 {
 "key":"wakeword_sound_enabled",
 "label":"Wake sound",
+"label_fr":"Son d'activation",
 "label_ru":"Звук активации",
 "note":"Your glasses will make a sound after you say \"Hey Meta\" or \"OK Meta.\"",
+"note_fr":"Vos lunettes émettent un son après avoir dit « Hey Meta » ou « OK Meta ».",
 "group":"Meta AI",
 "invert":false,"confidence":"medium",
 "control":{
@@ -15226,10 +15569,12 @@
 {
 "key":"water_eject_enabled",
 "label":"Water eject",
+"label_fr":"Éjection d'eau",
 "label_it":"Espulsione dell'acqua",
 "label_zh":"排水",
 "label_ru":"Выталкивание воды",
 "note":"Clears water from the speaker with an ejection sound.",
+"note_fr":"Évacue l'eau du haut-parleur à l'aide d'un son d'éjection.",
 "note_zh":"通过播放排水音效清除扬声器中的积水。",
 "group":"Glasses",
 "invert":false,"confidence":"high",
@@ -15240,8 +15585,10 @@
 {
 "key":"wear_detection_enabled",
 "label":"Wear detection",
+"label_fr":"Détection du port",
 "label_ru":"Определение ношения",
 "note":"Features will pause when you take off your glasses and resume when you put them back on.",
+"note_fr":"Les fonctions se mettent en pause lorsque vous retirez vos lunettes et reprennent lorsque vous les remettez.",
 "group":"Glasses",
 "invert":false,"confidence":"medium",
 "control":{
@@ -15332,7 +15679,9 @@
 {
 "key":"wellness_partner_1_enabled",
 "label":"Wellness partner 1",
+"label_fr":"Partenaire bien-être 1",
 "note":"Nothing on the glasses acts on this switch; it is stored and synced only.",
+"note_fr":"Les lunettes n'utilisent pas ce réglage ; il est uniquement enregistré et synchronisé.",
 "note_zh":"此开关仅用于存储和同步，眼镜上不会有任何功能随之改变。",
 "group":"Health and fitness",
 "invert":false,"confidence":"low",

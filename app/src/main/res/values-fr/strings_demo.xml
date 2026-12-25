@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_try">Essayer sans lunettes</string>
+    <string name="demo_mark">Démo</string>
+    <string name="demo_text">Ces lunettes sont fictives, pour vous permettre d\'explorer l\'application sans en posséder. Rien ici ne se connecte à de vraies lunettes, et rien n\'est conservé.</string>
+    <string name="demo_leave">Quitter la démo</string>
+    <string name="demo_unavailable">Non disponible en mode démo.</string>
+    <string name="demo_answer">Ceci est une réponse fictive. Avec vos lunettes et votre propre modèle, la vraie réponse apparaîtra ici.</string>
+</resources>

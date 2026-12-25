@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accounts_title">Comptes</string>
+    <string name="accounts_meta">Meta</string>
+    <string name="accounts_instagram">Instagram</string>
+    <string name="accounts_link">Associer</string>
+    <string name="accounts_linked">Associé</string>
+    <string name="accounts_not_linked">Non associé</string>
+    <string name="accounts_logged_out">Connectez-vous d\'abord à Meta</string>
+    <string name="accounts_unreachable">Impossible de joindre Meta</string>
+    <string name="accounts_no_answer">Les lunettes n\'ont pas répondu</string>
+    <string name="accounts_refused">Les lunettes ont refusé</string>
+    <string name="accounts_meta_refused">Meta a refusé</string>
+    <string name="accounts_failed">Association impossible</string>
+    <string name="accounts_off_for_glasses">%1$s, désactivé pour les lunettes</string>
+    <string name="accounts_facebook_messenger">Facebook et Messenger</string>
+    <string name="accounts_threads">Threads</string>
+    <string name="accounts_needs_internet">Les lunettes ont besoin d\'Internet</string>
+    <string name="link_channel">Association de comptes</string>
+    <string name="link_title">Associer %1$s à vos lunettes</string>
+    <string name="link_reconnect_title">Reconnecter %1$s sur vos lunettes</string>
+</resources>

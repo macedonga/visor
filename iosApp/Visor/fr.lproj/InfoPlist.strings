@@ -1,0 +1,10 @@
+"NSBluetoothAlwaysUsageDescription" = "Visor communique avec vos lunettes par Bluetooth.";
+"NSLocalNetworkUsageDescription" = "Visor récupère les photos et vidéos de vos lunettes en Wi-Fi, et permet aux ordinateurs associés de s'y connecter.";
+"NSPhotoLibraryAddUsageDescription" = "Visor enregistre les photos et vidéos de vos lunettes dans Photos.";
+"NSMicrophoneUsageDescription" = "Pour les questions de suivi et Live AI.";
+"NSSpeechRecognitionUsageDescription" = "Pour comprendre les questions de suivi, Live AI et ce que vous dites à Meta AI.";
+"NSContactsUsageDescription" = "Pour que les lunettes indiquent l'expéditeur d'un message, et que Meta AI puisse appeler ou écrire aux personnes que vous nommez.";
+"NSCalendarsFullAccessUsageDescription" = "Pour que Meta AI puisse vous indiquer ce qui figure dans votre calendrier.";
+"NSLocationWhenInUseUsageDescription" = "Pour noter où les lunettes prennent chaque photo, et permettre à Meta AI de répondre aux questions sur votre position.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Pour noter le lieu même lorsque Visor est fermé.";
+"NSCameraUsageDescription" = "Pour lire le code affiché par votre ordinateur lors de son association.";

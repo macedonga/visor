@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_title">Applications</string>
+    <string name="apps_sum_none">Aucune pour l\'instant</string>
+    <plurals name="apps_count">
+        <item quantity="one">%d application</item>
+        <item quantity="other">%d applications</item>
+    </plurals>
+    <plurals name="apps_webapps_count">
+        <item quantity="one">%d application web</item>
+        <item quantity="other">%d applications web</item>
+    </plurals>
+    <plurals name="apps_programs_count">
+        <item quantity="one">%d programme</item>
+        <item quantity="other">%d programmes</item>
+    </plurals>
+    <string name="apps_on_phone">Sur ce téléphone</string>
+    <string name="apps_empty_title">Aucune application n\'utilise encore vos lunettes</string>
+    <string name="apps_webapp_add">Ajouter une application web</string>
+    <string name="apps_webapp_browse">Parcourir les applications web de Meta</string>
+    <string name="apps_display">Sur le Display</string>
+    <string name="apps_developers">Développeurs</string>
+    <string name="apps_build">Développer pour vos lunettes</string>
+    <string name="apps_sheet_none">Elle ne peut rien faire pour l\'instant.</string>
+    <string name="apps_done">Terminé</string>
+    <string name="search_words_apps">vdk,développeurs,mode développeur,kit,réseau,mcp,agents,programmes,autorisations,permissions,accès,jeton,token</string>
+</resources>

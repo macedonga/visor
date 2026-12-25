@@ -92,13 +92,13 @@ val GROUPS = listOf(
 )
 
 /** How each setting is shown, from settings_ui.json. */
-fun loadSpecs(): Map<String, SettingSpec> {
-    val text = tableText("settings_ui.json") ?: return emptyMap()
-    return Json.parseToJsonElement(text).jsonArray.map { parseSpec(it.jsonObject) }.associateBy { it.key }
-}
+fun loadSpecs(): Map<String, SettingSpec> = loadSpecs(phoneLanguage())
 
 // The Meta app's own translation where the catalogue has one ("label_it"), else the English.
-private val language = phoneLanguage()
+internal fun loadSpecs(language: String): Map<String, SettingSpec> {
+    val text = tableText("settings_ui.json") ?: return emptyMap()
+    return Json.parseToJsonElement(text).jsonArray.map { parseSpec(it.jsonObject, language) }.associateBy { it.key }
+}
 
 /** The text under [name], empty when there is none. */
 internal fun JsonObject.str(name: String): String = (get(name) as? JsonPrimitive)?.contentOrNull.orEmpty()
@@ -111,42 +111,43 @@ private fun JsonObject.number(name: String): Double? = (get(name) as? JsonPrimit
 
 private fun JsonObject.objects(name: String): List<JsonObject>? = (get(name) as? JsonArray)?.map { it.jsonObject }
 
-private fun JsonObject.text(name: String): String? = str("${name}_$language").ifEmpty { null } ?: str(name).ifEmpty { null }
+private fun JsonObject.text(name: String, language: String): String? =
+    str("${name}_$language").ifEmpty { null } ?: str(name).ifEmpty { null }
 
 private fun JsonObject.ids(name: String): Set<Int>? = (get(name) as? JsonArray)?.mapNotNull { it.jsonPrimitive.intOrNull }?.toSet()
 
-private fun parseOption(o: JsonObject) = Control.Option(
-    o.str("value"), o.text("label")!!, o.flag("hidden"), o.text("detail"), o.ids("products"), o.ids("not_products").orEmpty(),
+private fun parseOption(o: JsonObject, language: String) = Control.Option(
+    o.str("value"), o.text("label", language)!!, o.flag("hidden"), o.text("detail", language), o.ids("products"), o.ids("not_products").orEmpty(),
 )
 
-private fun parseSpec(o: JsonObject): SettingSpec = SettingSpec(
+private fun parseSpec(o: JsonObject, language: String): SettingSpec = SettingSpec(
     key = o.str("key"),
-    label = o.text("label")!!,
-    note = o.text("note"),
+    label = o.text("label", language)!!,
+    note = o.text("note", language),
     group = o.str("group"),
-    control = parseControl(o.getValue("control").jsonObject),
+    control = parseControl(o.getValue("control").jsonObject, language),
     invert = o.flag("invert"),
     confidence = o.str("confidence").ifEmpty { "low" },
     products = o.ids("products"),
     notProducts = o.ids("not_products").orEmpty(),
 )
 
-private fun parseControl(c: JsonObject): Control = when (c.str("type")) {
+private fun parseControl(c: JsonObject, language: String): Control = when (c.str("type")) {
     "toggle" -> Control.Toggle
-    "choice" -> Control.Choice(c.objects("options")!!.map(::parseOption))
+    "choice" -> Control.Choice(c.objects("options")!!.map { parseOption(it, language) })
     "range" -> Control.Range(c.number("min")!!, c.number("max")!!, c.number("step") ?: 1.0, c.str("unit"))
     "number" -> Control.Number(unit = c.str("unit"), min = c.number("min")?.toLong(), max = c.number("max")?.toLong())
     "text" -> Control.Text(c.int("max") ?: 100, c.str("what"))
     "locale" -> Control.Locale
-    "app" -> Control.App(role = c.str("role"), extra = c.objects("extra")?.map(::parseOption).orEmpty())
+    "app" -> Control.App(role = c.str("role"), extra = c.objects("extra")?.map { parseOption(it, language) }.orEmpty())
     "phone_list" -> Control.PhoneList(c.str("separator").ifEmpty { "," })
     "bits" -> Control.Bits(
         c.objects("fields")!!.map { f ->
             Control.BitField(
-                label = f.text("label")!!,
+                label = f.text("label", language)!!,
                 shift = f.int("shift")!!,
                 width = f.int("width") ?: 1,
-                options = f.objects("options")?.map(::parseOption).orEmpty(),
+                options = f.objects("options")?.map { parseOption(it, language) }.orEmpty(),
             )
         },
     )

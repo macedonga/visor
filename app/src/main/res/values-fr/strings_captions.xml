@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="captions_title">Sous-titres</string>
+    <string name="captions_share">Partager</string>
+    <string name="captions_mode">Mode</string>
+    <string name="captions_mode_captions">Sous-titres</string>
+    <string name="captions_mode_translation">Traduction</string>
+    <string name="captions_language">Langue</string>
+    <string name="captions_self">Vous parlez</string>
+    <string name="captions_other">Votre interlocuteur</string>
+    <string name="captions_pair">%1$s vers %2$s</string>
+    <string name="captions_heard">Entendu</string>
+    <string name="captions_listening">Écoute…</string>
+    <string name="captions_start">Démarrer sur les lunettes</string>
+    <string name="captions_stop">Arrêter</string>
+    <string name="captions_live">Sur les lunettes</string>
+    <string name="captions_start_anyway">Démarrer</string>
+    <string name="captions_get_size">Télécharger · %1$s</string>
+    <string name="captions_installing">Installation sur les lunettes…</string>
+    <string name="captions_no_pack">Meta n\'a pas de pack pour cette langue</string>
+    <string name="captions_no_space">Le téléphone a besoin de %1$s d\'espace libre</string>
+    <string name="captions_download_stopped">Le téléchargement s\'est arrêté</string>
+    <string name="captions_not_installed">Les lunettes ne l\'ont pas installé</string>
+</resources>

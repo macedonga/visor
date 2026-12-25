@@ -41,7 +41,7 @@ targetTemplates:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # The languages of the shared string files, named as their .lproj folders.
-        CFBundleLocalizations: [en, es, it, ko, ru, vi, zh-Hans]
+        CFBundleLocalizations: [en, es, fr, it, ko, ru, vi, zh-Hans]
         # The questions iOS asks; each language has them in Visor/<language>.lproj/InfoPlist.strings.
         NSBluetoothAlwaysUsageDescription: Visor talks to your glasses over Bluetooth.
         # The Phone access page's questions, in the Android app's words. The location ones are also svc51's (PhoneLocation.kt).

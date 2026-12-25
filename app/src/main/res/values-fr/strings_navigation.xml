@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_start">Démarrer</string>
+    <string name="nav_start_on">Partir sur %1$s</string>
+    <string name="nav_left">Tourner à gauche</string>
+    <string name="nav_left_onto">Tourner à gauche sur %1$s</string>
+    <string name="nav_right">Tourner à droite</string>
+    <string name="nav_right_onto">Tourner à droite sur %1$s</string>
+    <string name="nav_slight_left">Tourner légèrement à gauche</string>
+    <string name="nav_slight_left_onto">Tourner légèrement à gauche sur %1$s</string>
+    <string name="nav_slight_right">Tourner légèrement à droite</string>
+    <string name="nav_slight_right_onto">Tourner légèrement à droite sur %1$s</string>
+    <string name="nav_sharp_left">Tourner fortement à gauche</string>
+    <string name="nav_sharp_left_onto">Tourner fortement à gauche sur %1$s</string>
+    <string name="nav_sharp_right">Tourner fortement à droite</string>
+    <string name="nav_sharp_right_onto">Tourner fortement à droite sur %1$s</string>
+    <string name="nav_keep_left">Rester à gauche</string>
+    <string name="nav_keep_left_onto">Rester à gauche sur %1$s</string>
+    <string name="nav_keep_right">Rester à droite</string>
+    <string name="nav_keep_right_onto">Rester à droite sur %1$s</string>
+    <string name="nav_u_turn">Faire demi-tour</string>
+    <string name="nav_junction">Traverser le carrefour</string>
+    <string name="nav_junction_onto">Traverser le carrefour vers %1$s</string>
+    <string name="nav_continue">Continuer tout droit</string>
+    <string name="nav_continue_on">Continuer sur %1$s</string>
+    <string name="nav_arrived">Vous êtes arrivé</string>
+    <string name="nav_arrived_left">Vous êtes arrivé, à gauche</string>
+    <string name="nav_arrived_right">Vous êtes arrivé, à droite</string>
+    <string name="nav_err_no_position">Position du téléphone ou destination manquante</string>
+    <string name="nav_err_no_route">Aucun itinéraire trouvé</string>
+</resources>

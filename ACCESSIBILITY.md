@@ -24,7 +24,7 @@ Visor should work for everyone who wears Meta glasses, including people who use 
 - With "Remove animations" on, the 3D glasses, their light, the Live view's glow and the stage on the hearing and wake word screens hold still, and the glasses no longer follow the phone's tilt. Compose stops its own animations.
 - At large font sizes, labels wrap instead of being cut off, the numbers on Home shrink to fit, and the quick tiles in Settings grow.
 - All text is sized in `sp` and follows the phone's font size.
-- The app is in English, Chinese, Italian, Korean, Russian, Spanish and Vietnamese, and follows the language picked in Settings or the phone's.
+- The app is in English, Chinese, French, Italian, Korean, Russian, Spanish and Vietnamese, and follows the language picked in Settings or the phone's.
 
 ## Known limitations
 
