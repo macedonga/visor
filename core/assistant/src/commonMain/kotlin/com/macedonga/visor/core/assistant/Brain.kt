@@ -112,15 +112,14 @@ class Deeds {
     }
 }
 
-internal class LiveToolOutcome(
-    val result: ToolResult, val photo: ByteArray?, val remembered: List<String>, val actions: List<ToolAction>,
-)
+internal class LiveToolOutcome(val result: ToolResult, val photo: ByteArray?)
 
 internal class LiveToolset(
     val instructions: String,
     val openAiTools: JSONArray,
     val geminiDeclarations: JSONArray,
-    val call: suspend (name: String, input: JSONObject, latestFrame: ByteArray?) -> LiveToolOutcome,
+    /** Runs a tool; what it did goes in the [Deeds], also when it is cut off. */
+    val call: suspend (name: String, input: JSONObject, latestFrame: ByteArray?, did: Deeds) -> LiveToolOutcome,
 )
 
 /** What the model is told: [lasting] is the same from one question to the next, for a provider to keep; [now] is this question's. */
@@ -477,13 +476,13 @@ class Brain(
             )
             gemini.put(JSONObject().put("name", name).put("description", help).apply { geminiSchema(schema)?.let { put("parameters", it) } })
         }
-        LiveToolset(system, openAi, gemini) { rawName, input, latestFrame ->
+        LiveToolset(system, openAi, gemini) { rawName, input, latestFrame, did ->
             withContext(Dispatchers.IO) {
                 val name = rawName.removePrefix("$NAMESPACE.").removePrefix("${NAMESPACE}__")
-                val turn = Turn(box, photo = latestFrame, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps, locale = locale, live = true)
+                val turn = Turn(box, photo = latestFrame, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps, did = did, locale = locale, live = true)
                 turn.appNames.putAll(seed.appNames)
                 val out = runTool(name, input, turn)
-                LiveToolOutcome(out, if (name == PHOTO_TOOL && !out.isError) turn.photo else null, turn.did.remembered, turn.did.actions)
+                LiveToolOutcome(out, if (name == PHOTO_TOOL && !out.isError) turn.photo else null)
             }
         }
     }

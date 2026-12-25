@@ -809,17 +809,22 @@ internal class LiveModelSession(
 
     private suspend fun runToolAndRecord(name: String, args: JSONObject): LiveToolOutcome {
         val latest = if (vision) runCatching { frameProvider() }.getOrNull()?.also { latestFrame = it } ?: latestFrame else null
-        val outcome = toolset.call(name, args, latest)
-        synchronized(stateLock) {
-            val turn = ensureTurnLocked()
-            if (outcome.photo != null) turn.photo = outcome.photo
-            turn.remembered += outcome.remembered
-            // The same call asked again while it runs has its line already.
-            turn.actions.removeAll { old -> old.errand.isNotEmpty() && outcome.actions.any { it.errand == old.errand } }
-            turn.actions += outcome.actions
-            syncTurnLocked(turn)
+        // The question it is for: the wearer may ask another, or end the session, before the tool has ended.
+        val turn = synchronized(stateLock) { ensureTurnLocked() }
+        val did = Deeds()
+        try {
+            val outcome = toolset.call(name, args, latest, did)
+            if (outcome.photo != null) synchronized(stateLock) { turn.photo = outcome.photo }
+            return outcome
+        } finally {
+            synchronized(stateLock) {
+                turn.remembered += did.remembered
+                // The same call asked again while it runs has its line already.
+                turn.actions.removeAll { old -> old.errand.isNotEmpty() && did.actions.any { it.errand == old.errand } }
+                turn.actions += did.actions
+                syncTurnLocked(turn)
+            }
         }
-        return outcome
     }
 
     private fun sendVisionFrame(socket: WebSocket, itemCreateType: String) {

@@ -1952,6 +1952,8 @@ class Assistant(
         // The newest burst's end: the next one opens its stream only after it, even when that one was interrupted.
         private var lastDone: CompletableDeferred<Unit>? = null
         private val openedTurns: MutableSet<String> = concurrentSet()
+        // Known no longer when the end of the session cuts off a tool.
+        private val session = liveAi.sessionId.ifEmpty { liveAi.interaction }
 
         override val isSpeaking: Boolean
             get() = synchronized(lock) { bursts.isNotEmpty() }
@@ -1969,7 +1971,6 @@ class Assistant(
         ) {
             val existing = diary.turn(turnId)
             if (existing == null) {
-                val session = liveAi.sessionId.ifEmpty { liveAi.interaction }
                 record(
                     TurnRecord(
                         interactionId = turnId,
