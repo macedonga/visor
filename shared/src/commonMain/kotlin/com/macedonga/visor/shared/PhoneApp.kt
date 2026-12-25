@@ -160,7 +160,7 @@ class PhoneHost(
     val keysWarning: StringResource,
     val homeHost: @Composable (shelf: (@Composable (Modifier) -> Unit)?) -> HomeHost = { HomeHost(shelf = it) },
     val computers: @Composable (ComputerDoor) -> Unit = {},
-    val phoneAccess: (@Composable () -> Unit)? = null,
+    val phoneAccess: (@Composable (Phone) -> Unit)? = null,
     val livePicture: @Composable (PhoneLive) -> LivePicture? = { null },
     /** Keeps the screen on while [on]. */
     val keepAwake: @Composable (on: Boolean) -> Unit = {},
@@ -458,7 +458,7 @@ private fun Place(
         place == RequestLogKey -> RequestLogPage(phone.requests, host.copy)
         place == AccountsKey -> AccountsPage(phone.accounts)
         place == WifiNetworksKey -> WifiNetworksPage(phone.wifiNetworks)
-        place == PhoneAccessKey -> host.phoneAccess?.invoke()
+        place == PhoneAccessKey -> host.phoneAccess?.invoke(phone)
         place == FlagsKey -> phone.flags?.let { FlagsPage(it, host.dateTimeWords) }
         place is BackupKey -> phone.backup?.let { BackupPage(it, host.today, host.dateWords, onboarding = place.onboarding, keys = host.keysWarning, pairHint = false) }
         place == MediaKey -> {

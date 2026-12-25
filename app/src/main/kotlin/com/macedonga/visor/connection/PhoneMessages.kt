@@ -15,6 +15,9 @@ import android.telephony.SmsManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.macedonga.visor.R
+import com.macedonga.visor.core.assistant.ChatLine
+import com.macedonga.visor.core.assistant.Conversation as ChatName
+import com.macedonga.visor.core.assistant.PhoneChat
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.isDisplayBuild
 import com.macedonga.visor.core.protocol.Wire
@@ -124,26 +127,18 @@ class PhoneMessages @Inject constructor(
                 return requests.finish(id, "SMS not allowed", failed = true)
             }
             val count = request.varint(3).toInt().takeIf { it > 0 } ?: DEFAULT_THREADS
-            val stored = conversations(count, null)
-            // The remembered chats the store does not hold, by thread id or by a number it has.
-            val listed = stored.map { t ->
-                Listed(t.id.toString(), t.addresses, t.date, t.snippet.ifBlank { messagesOf(t.id, 1).firstOrNull()?.text.orEmpty() }, "", t.addresses.size > 1)
-            } + recent.chats().filter { c ->
-                stored.none { s -> s.id.toString() == c.id || s.addresses.any { a -> c.numbers.any { RecentChats.sameNumber(a, it) } } }
-            }.map { c ->
-                Listed(c.id, c.numbers, c.messages.firstOrNull()?.time ?: 0L, c.messages.firstOrNull()?.text.orEmpty(), c.title, c.group)
-            }
-            val threads = listed.sortedByDescending { it.date }.take(count)
+            val threads = listed(count)
             val names = HashMap<String, String>()
             var body = Wire.fieldBytes(1, requestId)
             for (t in threads) {
-                val name = if (t.group && t.title.isNotBlank()) t.title else (t.numbers.joinToString(", ") { a -> names.getOrPut(a) { nameOf(a) } }.ifEmpty { t.title })
+                val name = t.name { a -> names.getOrPut(a) { nameOf(a) } }
+                val snippet = t.snippet.ifBlank { t.id.toLongOrNull()?.let { messagesOf(it, 1).firstOrNull()?.text }.orEmpty() }
                 // SgThread: 1 id, 2 name, 3 type (1 group), 4 latest message, 5 its time, 6 Participant {1 id}.
                 body += Wire.fieldBytes(
                     2,
                     Wire.fieldString(1, t.id) + Wire.fieldString(2, name) +
                         (if (t.group) Wire.fieldVarint(3, THREAD_GROUP) else ByteArray(0)) +
-                        Wire.fieldString(4, t.snippet) + Wire.fieldVarint(5, t.date) +
+                        Wire.fieldString(4, snippet) + Wire.fieldVarint(5, t.date) +
                         t.numbers.fold(ByteArray(0)) { acc, a -> acc + Wire.fieldBytes(6, Wire.fieldString(1, a)) },
                 )
             }
@@ -153,6 +148,34 @@ class PhoneMessages @Inject constructor(
         } catch (e: Exception) {
             requests.finish(id, "failed: ${e.message}", failed = true)
         }
+    }
+
+    /** The newest conversations: the SMS store's, and the remembered chats it does not hold, by thread id or by a number it has. */
+    private fun listed(count: Int): List<Listed> {
+        val stored = conversations(count, null)
+        val listed = stored.map { t -> Listed(t.id.toString(), t.addresses, t.date, t.snippet, "", t.addresses.size > 1) } +
+            recent.chats().filter { c ->
+                stored.none { s -> s.id.toString() == c.id || s.addresses.any { a -> c.numbers.any { RecentChats.sameNumber(a, it) } } }
+            }.map { c ->
+                Listed(c.id, c.numbers, c.messages.firstOrNull()?.time ?: 0L, c.messages.firstOrNull()?.text.orEmpty(), c.title, c.group)
+            }
+        return listed.sortedByDescending { it.date }.take(count)
+    }
+
+    /**
+     * For the assistant: the newest conversations [wanted] takes by their name, each with its last messages, oldest
+     * first, as [app]'s. People go by their number without [names]. Needs READ_SMS.
+     */
+    fun lately(app: String, names: Boolean, wanted: (name: String, app: String) -> Boolean): List<PhoneChat> {
+        val known = HashMap<String, String>()
+        fun called(number: String) = known.getOrPut(number) { if (names) nameOf(number) else written(number) }
+        return listed(MAX_SEARCHED).asSequence().map { it to it.name(::called) }.filter { (_, name) -> wanted(name, app) }.mapNotNull { (t, name) ->
+            val thread = t.id.toLongOrNull()
+            val lines = thread?.let { messagesOf(it, MAX_LINES) }.orEmpty().ifEmpty { recentMessages(t.id, thread, t.numbers, MAX_LINES) }
+                .filter { it.text.isNotBlank() && it.box != Telephony.Sms.MESSAGE_TYPE_DRAFT && it.box != Telephony.Sms.MESSAGE_TYPE_FAILED }
+                .map { m -> ChatLine(if (m.box != Telephony.Sms.MESSAGE_TYPE_INBOX) "" else m.address.ifBlank { null }?.let(::called) ?: name, m.text.take(MAX_LINE), m.date) }
+            lines.takeIf { it.isNotEmpty() }?.let { PhoneChat(ChatName(t.id, name, app), t.group, it.asReversed(), canReply = false) }
+        }.take(MAX_CHATS).toList()
     }
 
     /** LoadMessagesRequest {2 request id, 3 count, 4 thread id, 8 chunked, 9 phone numbers}: oldest first. */
@@ -335,7 +358,10 @@ class PhoneMessages @Inject constructor(
     private class Conversation(val id: Long, val date: Long, val addresses: List<String>, val snippet: String)
 
     /** A thread for the list: from the store, or a remembered chat (its id is the notification's thread). */
-    private class Listed(val id: String, val numbers: List<String>, val date: Long, val snippet: String, val title: String, val group: Boolean)
+    private class Listed(val id: String, val numbers: List<String>, val date: Long, val snippet: String, val title: String, val group: Boolean) {
+        /** The group's own name, else its people's, each as [called] gives a number. */
+        fun name(called: (String) -> String): String = if (group && title.isNotBlank()) title else numbers.joinToString(", ") { called(it) }.ifEmpty { title }
+    }
 
     /** Recipient ids to addresses, from Android's canonical-addresses table. */
     private fun canonical(): Map<Long, String> {
@@ -453,6 +479,10 @@ class PhoneMessages @Inject constructor(
                 context.contentResolver.query(uri, arrayOf(PhoneLookup.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
             }.getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
         }
+        return written(number)
+    }
+
+    private fun written(number: String): String {
         val country = context.getSystemService(TelephonyManager::class.java)?.simCountryIso?.uppercase(Locale.ROOT)?.ifEmpty { null } ?: Locale.getDefault().country
         return PhoneNumberUtils.formatNumber(number, country) ?: number
     }
@@ -481,6 +511,11 @@ class PhoneMessages @Inject constructor(
         private const val CAPABILITIES = 15L
         private val CHAT = setOf(GlassesNotification.PROVIDER_MESSENGER, GlassesNotification.PROVIDER_WHATSAPP, GlassesNotification.PROVIDER_INSTAGRAM)
         private const val DEFAULT_THREADS = 10
+        // For the assistant: the conversations looked through, the ones it gets, and how much of each.
+        private const val MAX_SEARCHED = 100
+        private const val MAX_CHATS = 5
+        private const val MAX_LINES = 5
+        private const val MAX_LINE = 500
         private const val DEFAULT_MESSAGES = 25
         private const val MAX_MESSAGES = 100
         private const val SERVICE_SMS = 1L

@@ -749,7 +749,9 @@
     <string name="access_wifi">Wi-Fi ở gần</string>
     <string name="access_wifi_why">Cho việc nhập và xem trực tiếp qua Wi-Fi Direct.</string>
     <string name="access_companion">Thiết bị đồng hành</string>
-    <string name="access_companion_why">Để trợ lý mở chỉ đường và nhạc trên điện thoại khi Visor chạy nền.</string>
+    <string name="access_companion_why">Để trợ lý mở ứng dụng, chỉ đường và nhạc trên điện thoại khi Visor chạy nền.</string>
+    <string name="access_assistant">Trợ lý được dùng</string>
+    <string name="access_messages">Tin nhắn và thông báo</string>
     <string name="texts_photo">Ảnh</string>
     <string name="texts_video">Video</string>
     <string name="texts_attachment">Tệp đính kèm</string>

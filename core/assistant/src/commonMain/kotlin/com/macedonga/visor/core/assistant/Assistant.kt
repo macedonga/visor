@@ -1436,7 +1436,7 @@ class Assistant(
         if (conversation == null) return speakTurn(l, interaction, transcript, "Tell the wearer there is no message to reply to.")
         awaitingReply = AwaitingReply(conversation, currentTimeMillis() + REPLY_WAIT_MS)
         say("Asking what to reply to ${conversation.sender} on ${conversation.app}")
-        speakTurn(l, interaction, transcript, "Ask the wearer what they want to reply to ${conversation.sender}.")
+        speakTurn(l, interaction, transcript, "Ask the wearer what they want to reply to ${conversation.toldAs()}.")
     }
 
     private suspend fun sendReply(l: Link, interaction: String, transcript: String, conversation: Conversation, text: String) {
@@ -1447,9 +1447,12 @@ class Assistant(
         say(if (why == null) "Replied to ${conversation.sender} on ${conversation.app}: \"$text\"" else "Could not reply to ${conversation.sender}: $why")
         speakTurn(
             l, interaction, transcript,
-            if (why == null) "Tell the wearer the reply to ${conversation.sender} was sent." else "Tell the wearer the reply to ${conversation.sender} could not be sent.",
+            if (why == null) "Tell the wearer the reply to ${conversation.toldAs()} was sent." else "Tell the wearer the reply to ${conversation.toldAs()} could not be sent.",
         )
     }
+
+    // The model words the sentence, so it reads the sender only while it may read messages.
+    private fun Conversation.toldAs() = if (PhoneData.MESSAGES in store.config.value.withheld) "the last message" else sender
 
     private suspend fun mediaControl(phone: Phone, l: Link, interaction: String, transcript: String, control: MediaControl) {
         val done = phone.control(control)

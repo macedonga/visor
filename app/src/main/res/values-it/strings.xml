@@ -773,7 +773,9 @@
     <string name="access_wifi">Wi-Fi nelle vicinanze</string>
     <string name="access_wifi_why">Per le importazioni e la visione live via Wi-Fi Direct.</string>
     <string name="access_companion">Dispositivo associato</string>
-    <string name="access_companion_why">Così l\'assistente può aprire indicazioni e musica sul telefono anche con Visor in background.</string>
+    <string name="access_companion_why">Così l\'assistente può aprire app, indicazioni e musica sul telefono anche con Visor in background.</string>
+    <string name="access_assistant">L\'assistente può usare</string>
+    <string name="access_messages">Messaggi e notifiche</string>
     <string name="texts_photo">Foto</string>
     <string name="texts_video">Video</string>
     <string name="texts_attachment">Allegato</string>

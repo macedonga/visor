@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -12,14 +13,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.macedonga.visor.core.assistant.AssistantConfigStore
+import com.macedonga.visor.core.assistant.PhoneData
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.ui.VisorIcons
 import com.macedonga.visor.ui.stringResource
+import org.jetbrains.compose.resources.StringResource
 
 /** One thing Visor asks of the phone, as the phone reads it now: [steps] says how to unblock it where the phone blocks it. */
 class AccessRow(val id: String, val title: String, val why: String, val granted: Boolean, val steps: String? = null)
+
+private val PhoneData.title: StringResource
+    get() = when (this) {
+        PhoneData.CONTACTS -> Res.string.access_contacts
+        PhoneData.CALLS -> Res.string.access_calls
+        PhoneData.MESSAGES -> Res.string.access_messages
+        PhoneData.CALENDAR -> Res.string.access_calendar
+        PhoneData.LOCATION -> Res.string.access_location
+    }
 
 /** The keys of the person's own Spotify app, kept by the phone. */
 interface SpotifyKeys {
@@ -27,9 +40,12 @@ interface SpotifyKeys {
     var clientSecret: String
 }
 
-/** Everything Visor asks of the phone, in one place: what is given, why each is wanted, one tap for the rest. */
+/**
+ * Everything Visor asks of the phone, in one place: what is given, why each is wanted, one tap for the rest; then which of
+ * [uses], what the assistant can read on this phone, the person leaves to it.
+ */
 @Composable
-fun PhoneAccessPage(needs: List<AccessRow>, onAllow: (AccessRow) -> Unit, spotify: SpotifyKeys) {
+fun PhoneAccessPage(needs: List<AccessRow>, onAllow: (AccessRow) -> Unit, spotify: SpotifyKeys, assistant: AssistantConfigStore?, uses: List<PhoneData>) {
     var sheet by remember { mutableStateOf<String?>(null) }
 
     SettingsPage(stringResource(Res.string.topic_phone), light = 0.35f) {
@@ -47,6 +63,21 @@ fun PhoneAccessPage(needs: List<AccessRow>, onAllow: (AccessRow) -> Unit, spotif
                     }
                 }.toTypedArray(),
             )
+        }
+        if (assistant != null) item(key = "assistant") {
+            val config by assistant.config.collectAsState()
+            Column {
+                SectionLabel(stringResource(Res.string.access_assistant))
+                Rows(
+                    *uses.map { data ->
+                        @Composable {
+                            ToggleRow(stringResource(data.title), data !in config.withheld, onChange = { on ->
+                                assistant.update { it.copy(withheld = if (on) it.withheld - data else it.withheld + data) }
+                            })
+                        }
+                    }.toTypedArray(),
+                )
+            }
         }
         item(key = "spotify") {
             val id = remember(sheet) { spotify.clientId }

@@ -126,7 +126,7 @@ class Brain(
 ) {
     // Only the tools of what the phone gives.
     private val phoneTools = phone?.let(::PhoneTools)
-    private val handsetTools = handset?.let { HandsetTools(it) { messaging } }
+    private val handsetTools = handset?.let { HandsetTools(it, { store.config.value.withheld }) { messaging } }
 
     /** The phone's notifications, for the message tools; the assistant sets it. */
     @Volatile

@@ -25,6 +25,7 @@ import com.macedonga.visor.core.assistant.Conversation
 import com.macedonga.visor.core.assistant.LiveAiPhase
 import com.macedonga.visor.core.assistant.Messaging
 import com.macedonga.visor.core.assistant.PhoneChat
+import com.macedonga.visor.core.assistant.PhoneNotice
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.isDisplayBuild
 import com.macedonga.visor.core.session.LinkState
@@ -156,7 +157,7 @@ class MirrorListener : NotificationListenerService(), Messaging {
         val extras = n.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-        val appName = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault(sbn.packageName)
+        val appName = appName(sbn.packageName)
         // The phone's texts, SMS or RCS, go as native messages, which the glasses' Messages app files by thread.
         (if (sms) GlassesNotification.PROVIDER_NATIVE else chatProvider)?.let { provider ->
             message(sbn, provider, appName)?.let { m ->
@@ -364,13 +365,43 @@ class MirrorListener : NotificationListenerService(), Messaging {
 
     override fun chats(): List<PhoneChat> {
         val sms = Telephony.Sms.getDefaultSmsPackage(this)
-        return active()
-            .filter { it.packageName != packageName && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+        return forAssistant()
             .filter { chat(it.notification) || it.packageName == sms }
-            .sortedByDescending { it.postTime }
             .mapNotNull(::chatOf)
             .take(MAX_CHATS)
     }
+
+    override fun notices(): List<PhoneNotice> {
+        val ranking = runCatching { currentRanking }.getOrNull()
+        val names = HashMap<String, String>()
+        return forAssistant().filter { it.packageName !in SYSTEM && !background(it, ranking) }.mapNotNull { sbn ->
+            val extras = sbn.notification.extras
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+            val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                ?: extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.takeIf { it.isNotEmpty() }?.joinToString(" / ")
+                ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
+            if (title.isEmpty() && text.isEmpty()) null
+            else PhoneNotice(names.getOrPut(sbn.packageName) { appName(sbn.packageName) }, title, text, sbn.postTime)
+        }
+    }
+
+    /** What the assistant may read, newest first: nothing of Visor's own, nor of an app the wearer muted for the glasses. */
+    private fun forAssistant(): List<StatusBarNotification> = active()
+        .filter { it.packageName != packageName && it.packageName !in apps.muted.value && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+        .sortedByDescending { it.postTime }
+
+    /** A player's controls, or a line an app keeps up only while it works in the background. A delivery or a ride is neither. */
+    private fun background(sbn: StatusBarNotification, ranking: RankingMap?): Boolean {
+        val n = sbn.notification
+        if (n.category == Notification.CATEGORY_TRANSPORT || n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) return true
+        val r = Ranking()
+        val importance = if (ranking?.getRanking(sbn.key, r) == true) r.importance else NotificationManager.IMPORTANCE_DEFAULT
+        return importance <= NotificationManager.IMPORTANCE_MIN ||
+            importance < NotificationManager.IMPORTANCE_DEFAULT && n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0
+    }
+
+    private fun appName(pkg: String): String =
+        runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
 
     private fun active(): List<StatusBarNotification> = runCatching { activeNotifications }.getOrNull().orEmpty().toList()
 
@@ -398,9 +429,7 @@ class MirrorListener : NotificationListenerService(), Messaging {
         val name = (if (group) extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) else null)?.toString()
             ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
             ?: lines.last().sender
-        val app = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }
-            .getOrDefault(sbn.packageName)
-        return PhoneChat(Conversation(sbn.key, name, app), group, lines, replyAction(n) != null)
+        return PhoneChat(Conversation(sbn.key, name, appName(sbn.packageName)), group, lines, replyAction(n) != null)
     }
 
     private fun ready() = connection.state.value.link == LinkState.READY

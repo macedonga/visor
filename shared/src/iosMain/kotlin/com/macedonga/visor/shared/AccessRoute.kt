@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.macedonga.visor.core.assistant.AssistantConfigStore
+import com.macedonga.visor.core.assistant.PhoneData
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.settings.AccessRow
@@ -112,7 +114,7 @@ private object DefaultsSpotify : SpotifyKeys {
 
 /** The shared Phone access page over what iOS says of each permission: a question while it has none, Settings after. */
 @Composable
-internal fun PhoneAccessRoute() {
+internal fun PhoneAccessRoute(assistant: AssistantConfigStore?) {
     var tick by remember { mutableIntStateOf(0) }
     var notifications by remember { mutableStateOf(UNAuthorizationStatusNotDetermined.toInt()) }
     LifecycleResumeEffect(Unit) {
@@ -133,5 +135,7 @@ internal fun PhoneAccessRoute() {
             if (read(need, notifications).asked) openPhoneSettings() else ask(need) { tick++ }
         },
         spotify = DefaultsSpotify,
+        assistant = assistant,
+        uses = listOf(PhoneData.CONTACTS, PhoneData.CALENDAR, PhoneData.LOCATION),
     )
 }

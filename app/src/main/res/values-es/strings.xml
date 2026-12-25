@@ -760,7 +760,9 @@
     <string name="access_wifi">Wi-Fi cercano</string>
     <string name="access_wifi_why">Para las importaciones y la vista en directo por Wi-Fi Direct.</string>
     <string name="access_companion">Dispositivo complementario</string>
-    <string name="access_companion_why">Para que el asistente pueda abrir indicaciones y música en el móvil mientras Visor está en segundo plano.</string>
+    <string name="access_companion_why">Para que el asistente pueda abrir apps, indicaciones y música en el móvil mientras Visor está en segundo plano.</string>
+    <string name="access_assistant">El asistente puede usar</string>
+    <string name="access_messages">Mensajes y notificaciones</string>
     <string name="texts_photo">Foto</string>
     <string name="texts_video">Vídeo</string>
     <string name="texts_attachment">Archivo adjunto</string>

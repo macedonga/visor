@@ -48,7 +48,7 @@ private fun rememberIphoneHost(): PhoneHost = remember {
         keysWarning = Res.string.backup_keys_warn_iphone,
         homeHost = { rememberHomeHost(it) },
         computers = { ComputersRoute(it) },
-        phoneAccess = { PhoneAccessRoute() },
+        phoneAccess = { PhoneAccessRoute(it.assistant?.store) },
         livePicture = { (it as? IosLive)?.let { live -> rememberLivePicture(live) } },
         keepAwake = { on ->
             DisposableEffect(on) {

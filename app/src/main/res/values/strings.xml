@@ -777,7 +777,9 @@
     <string name="access_wifi">Nearby Wi-Fi</string>
     <string name="access_wifi_why">For imports and the live view over Wi-Fi Direct.</string>
     <string name="access_companion">Companion device</string>
-    <string name="access_companion_why">So the assistant can open directions and music on the phone while Visor is in the background.</string>
+    <string name="access_companion_why">So the assistant can open apps, directions and music on the phone while Visor is in the background.</string>
+    <string name="access_assistant">The assistant can use</string>
+    <string name="access_messages">Messages and notifications</string>
     <string name="texts_photo">Photo</string>
     <string name="texts_video">Video</string>
     <string name="texts_attachment">Attachment</string>

@@ -131,7 +131,7 @@ internal class IosHandset(private val log: (String) -> Unit) : Handset {
         ringer.close()
     }
 
-    override fun offers(tool: String): Boolean = tool !in setOf("recent_calls", "messages", "reply_message")
+    override fun offers(tool: String): Boolean = tool !in setOf("recent_calls", "messages", "notifications", "reply_message")
 
     override suspend fun call(who: String, kind: String, whatsApp: Boolean): HandsetDone {
         if (calls.calls.any { (it as? CXCall)?.hasEnded == false }) return HandsetDone("A call is already under way on the phone.", failed = true)
@@ -198,7 +198,7 @@ internal class IosHandset(private val log: (String) -> Unit) : Handset {
     }
 
     // Recent calls are in the Phone app's own list.
-    override suspend fun recentCalls(count: Int, missed: Boolean): HandsetDone = HandsetDone("The call history is in the Phone app.", failed = true)
+    override suspend fun recentCalls(count: Int, missed: Boolean, names: Boolean): HandsetDone = HandsetDone("The call history is in the Phone app.", failed = true)
 
     override suspend fun findPhone(stop: Boolean): HandsetDone {
         if (stop) return HandsetDone(if (withContext(Dispatchers.Main) { ringer.stop() }) "The phone stopped ringing." else "The phone was not ringing.")
