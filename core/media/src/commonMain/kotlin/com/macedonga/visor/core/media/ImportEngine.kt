@@ -287,7 +287,10 @@ open class ImportEngine(
      * catches up.
      */
     private fun deleteFromGlasses(handle: String) {
-        if (keepOnGlasses() || !deleteAsked.add(handle)) return
+        if (keepOnGlasses()) return
+        // What came may not be the full photo: only the person's own delete takes such a capture off the glasses.
+        if (handle !in shelf.dismissed.value && captures.value.any { it.handle == handle && it.unsized }) return
+        if (!deleteAsked.add(handle)) return
         connection.submit { deleteCapture(it, handle) }
     }
 

@@ -16,9 +16,11 @@ import com.macedonga.visor.core.protocol.LinkUuid
 import com.macedonga.visor.core.protocol.RequestEncryption
 import com.macedonga.visor.core.protocol.ServiceId
 import com.macedonga.visor.core.protocol.secureRandomBytes
+import com.macedonga.visor.core.transport.SduFraming
 import com.macedonga.visor.core.transport.Transport
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -33,7 +35,11 @@ class HandshakeException(message: String) : Exception(message)
  * SecureLink: the AirShield handshake plus the per-direction frame cipher. The cipher belongs to the session, not to
  * the transport: after a link switch both sides go on with the first link's cipher on the other link.
  */
-class SecureLink(private val transport: Transport) {
+class SecureLink(
+    private val transport: Transport,
+    /** Announces and speaks AirShield as firmware from before [Kdf.MODERN] does. */
+    private val legacy: Boolean = false,
+) {
 
     private val txMutex = Mutex()
 
@@ -60,6 +66,16 @@ class SecureLink(private val transport: Transport) {
         private set
 
     /**
+     * The glasses offer none of [Kdf.MODERN]. They answer nothing on a link that announced it, so such a link has to
+     * be opened again with [legacy] set. False until [open] succeeds.
+     */
+    var peerIsLegacy: Boolean = false
+        private set
+
+    /** This link speaks the peer's AirShield. */
+    val matched: Boolean get() = peerIsLegacy == legacy
+
+    /**
      * Takes the frames of relay sub-streams (ids 1 to 63) whole, header byte included: they belong to a session the
      * peer runs with another device through this phone, which this link neither seals nor reads. Null drops them.
      */
@@ -74,6 +90,8 @@ class SecureLink(private val transport: Transport) {
 
     /** Run the AirShield handshake and install the per-direction frame ciphers. */
     suspend fun open() {
+        val ours = if (legacy) LEGACY_PARAMETERS else OUR_PARAMETERS
+        val version = if (legacy) 0 else OUR_VERSION
         val keyPair = Ecdh.generateEphemeral()
         val myPublic = keyPair.publicKey64
         val myChallenge = bytes(16)
@@ -85,20 +103,20 @@ class SecureLink(private val transport: Transport) {
         sendLinkSetup(
             LINK_SETUP_CHANNEL,
             LinkSetupMsgType.REQUEST_ENCRYPTION,
-            RequestEncryption(publicKey = myPublic, challenge = myChallenge, supportedParameters = OUR_PARAMETERS).encode(),
+            RequestEncryption(publicKey = myPublic, challenge = myChallenge, supportedParameters = ours, airshieldVersion = version).encode(),
         )
         // Send our EnableEncryption IMMEDIATELY.
         sendLinkSetup(
             ENABLE_CHANNEL,
             LinkSetupMsgType.ENABLE_ENCRYPTION,
-            EnableEncryption(publicKey = myPublic, seed = mySeed, iv = myIv, base = mySeq, parameters = OUR_PARAMETERS).encode(),
+            EnableEncryption(publicKey = myPublic, seed = mySeed, iv = myIv, base = mySeq, parameters = ours).encode(),
         )
 
         var peerRequest: RequestEncryption? = null
         var peerEnable: EnableEncryption? = null
         for (attempt in 0 until HANDSHAKE_READS) {
             val sdu = transport.receive()
-            if (sdu.isNotEmpty() &&
+            if (!legacy && sdu.isNotEmpty() &&
                 (sdu[0].toInt() and Framing.TYPE_MASK) == FrameType.DATA.value
             ) {
                 // An early encrypted frame. Handle it after open() returns.
@@ -125,8 +143,9 @@ class SecureLink(private val transport: Transport) {
                 "handshake: missing RequestEncryption / EnableEncryption from peer",
             )
         }
+        peerIsLegacy = request.hasSupportedParameters && request.airshieldVersion == 0 && request.supportedParameters and Kdf.MODERN == 0
         // Only DATA and COMMAND frames follow, and a COMMAND shares DataX's bit 7: a relay's commands would unframe the link.
-        transport.handshakeDone()
+        transport.handshakeDone(if (legacy) SduFraming.UNTYPED else SduFraming.FRAMED)
 
         val secret = Ecdh.computeSharedSecret(keyPair.privateKey, enable.publicKey)
 
@@ -138,14 +157,14 @@ class SecureLink(private val transport: Transport) {
         )
 
         // What both ends support is what the link uses: the band offers 27, no Multikey.
-        val multikey = (OUR_PARAMETERS and request.supportedParameters and enable.parameters and Kdf.MULTIKEY) != 0
+        val multikey = (ours and request.supportedParameters and enable.parameters and Kdf.MULTIKEY) != 0
         // Keep exactly as measured: TX takes the peer's RequestEncryption challenge as nonce and
         // our seed.
         // The quirks of each peer message pick its direction's HKDF info and MAC word, as libairshield does (#80).
-        val rxKeys = Kdf.deriveDirectionKeys(secret, myChallenge, enable.seed, enable.iv, multikey = multikey, quirks = enable.quirks)
-        val txKeys = Kdf.deriveDirectionKeys(secret, request.challenge, mySeed, myIv, multikey = multikey, quirks = request.quirks)
-        rxCrypto = FrameCrypto(rxKeys, enable.base.toInt(), quirks = enable.quirks)
-        txCrypto = FrameCrypto(txKeys, mySeq.toInt(), quirks = request.quirks)
+        val rxKeys = Kdf.deriveDirectionKeys(secret, myChallenge, enable.seed, enable.iv, multikey = multikey, quirks = enable.quirks, legacy = legacy)
+        val txKeys = Kdf.deriveDirectionKeys(secret, request.challenge, mySeed, myIv, multikey = multikey, quirks = request.quirks, legacy = legacy)
+        rxCrypto = FrameCrypto(rxKeys, enable.base.toInt(), quirks = enable.quirks, legacy = legacy)
+        txCrypto = FrameCrypto(txKeys, mySeq.toInt(), quirks = request.quirks, legacy = legacy)
         handshake = describe(request, enable, multikey)
         peerAirshieldVersion = request.airshieldVersion
 
@@ -161,7 +180,7 @@ class SecureLink(private val transport: Transport) {
             "phasedLinkSetupSupported=${enable.phasedLinkSetupSupported} " +
             "supportedLinkSetupServices=${enable.supportedLinkSetupServices} " +
             "linkSwitchVersionSupported=${enable.linkSwitchVersionSupported}; " +
-            "publicKeysEqual=${request.publicKey.contentEquals(enable.publicKey)} multikey=$multikey " +
+            "publicKeysEqual=${request.publicKey.contentEquals(enable.publicKey)} multikey=$multikey legacy=$legacy " +
             "queuedDuringHandshake=$handshakeQueued"
     }
 
@@ -203,6 +222,7 @@ class SecureLink(private val transport: Transport) {
     /** The plaintext of [sdu] under this link's cipher, from whichever transport carried it; null for a COMMAND frame. */
     fun open(sdu: ByteArray): ByteArray? {
         val crypto = checkNotNull(rxCrypto) { "link not open" }
+        if (legacy) return unseal(crypto, 0, sdu)
         val frame = Framing.unpack(sdu)
         if (frame.streamId != 0) {
             substreams?.invoke(sdu)
@@ -263,8 +283,9 @@ class SecureLink(private val transport: Transport) {
                     var end = minOf(plaintext.size, at + FRAME_PLAINTEXT)
                     // As the glasses do: a last byte that would be taken for a pad goes in a frame of its own.
                     if (AirShieldCipher.endsLikePad(plaintext.copyOfRange(at, end))) end--
+                    val sealed = crypto.seal(plaintext.copyOfRange(at, end))
                     // Framing.pack adds the 0x40 type byte: [0x40][8B tag][1B blockCount][ct].
-                    txTransport.send(Framing.pack(FrameType.DATA, 0, crypto.seal(plaintext.copyOfRange(at, end))))
+                    txTransport.send(if (legacy) sealed else Framing.pack(FrameType.DATA, 0, sealed))
                     at = end
                 } while (at < plaintext.size)
             }
@@ -281,8 +302,40 @@ class SecureLink(private val transport: Transport) {
 
         /** The parameters this side's RequestEncryption and EnableEncryption announce. */
         const val OUR_PARAMETERS = 31
+        const val OUR_VERSION = 16
+
+        /** What the firmware from before [Kdf.MODERN] announces, HKDF and Multikey, with no version (#152). */
+        const val LEGACY_PARAMETERS = 5
 
         /** The most one frame holds: 256 blocks, less the pad's one byte at least. */
         const val FRAME_PLAINTEXT = 256 * 16 - 1
     }
 }
+
+/**
+ * [transport] connected and its AirShield handshake done within [millis]. Glasses that turn out to speak the other
+ * AirShield than [legacy] are connected to once more, in theirs.
+ */
+suspend fun openSecureLink(
+    transport: Transport,
+    legacy: Boolean,
+    millis: Long,
+    what: String,
+    onConnected: () -> Unit = {},
+): SecureLink {
+    var old = legacy
+    repeat(2) { round ->
+        transport.connect()
+        onConnected()
+        val link = SecureLink(transport, old)
+        withLinkDeadline(transport, millis, what) { link.open() }
+        if (link.matched || round == 1) return link
+        old = link.peerIsLegacy
+        transport.close()
+        delay(REOPEN_MILLIS)
+    }
+    error("unreachable")
+}
+
+/** The glasses get this long to let go of a closed link before the next. */
+private const val REOPEN_MILLIS = 1_000L

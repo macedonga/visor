@@ -21,17 +21,17 @@ class SduStream(
         }
     }
 
-    /** Set once the handshake is done: from then on bit 7 starts a COMMAND frame. See [Sdu.length]. */
+    /** Changed once the handshake is done. See [Sdu.length]. */
     @Volatile
-    var encrypted: Boolean = false
+    var framing: SduFraming = SduFraming.SETUP
 
     /** Exactly one SDU. */
     fun receive(): ByteArray {
         var head = readExactly(Sdu.MIN_HEAD)
-        val mode = encrypted
+        val mode = framing
         var total = Sdu.length(head, mode)
         if (total == null) {
-            head += readExactly(Sdu.headSize(head) - head.size)
+            head += readExactly(Sdu.headSize(head, mode) - head.size)
             total = checkNotNull(Sdu.length(head, mode)) {
                 "a ${head.size} byte head still could not be measured"
             }

@@ -15,8 +15,8 @@ interface Transport {
     /** Close the link, and end any read waiting on it. Safe to call twice. */
     fun close()
 
-    /** The handshake is done: a leading bit 7 now starts a COMMAND frame, not a bare DataX message. */
-    fun handshakeDone() {}
+    /** The handshake is done: what follows is framed as [framing] says, no longer bare DataX messages. */
+    fun handshakeDone(framing: SduFraming) {}
 }
 
 /** The peer closed the link, or this end did. */

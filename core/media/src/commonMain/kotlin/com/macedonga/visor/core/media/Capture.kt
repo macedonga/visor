@@ -70,6 +70,9 @@ data class Capture(
     /** Everything an import keeps: the photo or video, a live photo's clip, and the two sensor logs. */
     val wanted: List<Asset> get() = if (isMedia) listOfNotNull(main, motion, imu, frames) else emptyList()
 
+    /** Old firmware lists every asset at 0 bytes, so nothing here tells a photo's still from its thumbnail for sure (#152). */
+    val unsized: Boolean get() = assets.isNotEmpty() && assets.all { it.size == 0L }
+
     /** The small JPEG the glasses make of every capture: a photo's thumbnail, a video's poster. */
     val preview: Asset? get() = stills.firstOrNull()
 

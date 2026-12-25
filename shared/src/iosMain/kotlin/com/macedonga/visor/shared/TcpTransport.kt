@@ -8,6 +8,7 @@ import com.macedonga.visor.core.media.OpenSocket
 import com.macedonga.visor.core.media.tcpConnect
 import com.macedonga.visor.core.transport.ConnectFailure
 import com.macedonga.visor.core.transport.Sdu
+import com.macedonga.visor.core.transport.SduFraming
 import com.macedonga.visor.core.transport.Transport
 import com.macedonga.visor.core.transport.TransportClosedException
 import com.macedonga.visor.core.transport.TransportConnectException
@@ -34,7 +35,7 @@ import platform.posix.send as sendBytes
 class TcpTransport(private val host: String, private val port: Int, private val opened: OpenSocket? = null, private val meter: WireLog? = null) : Transport {
 
     @Volatile private var descriptor = -1
-    @Volatile private var encrypted = false
+    @Volatile private var framing = SduFraming.SETUP
 
     // What came from the socket and is not a whole frame yet: the bytes from [from] to [to].
     private val buffer = ByteArray(BUFFER)
@@ -46,7 +47,7 @@ class TcpTransport(private val host: String, private val port: Int, private val 
 
     override suspend fun connect() = withContext(Dispatchers.IO) {
         val before = closes.value
-        encrypted = false
+        framing = SduFraming.SETUP
         from = 0
         to = 0
         val taken = opened?.take() ?: -1
@@ -81,7 +82,7 @@ class TcpTransport(private val host: String, private val port: Int, private val 
         while (true) {
             val have = to - from
             if (have >= Sdu.MIN_HEAD) {
-                val total = Sdu.length(buffer.copyOfRange(from, from + minOf(have, Sdu.AIRSHIELD_HEADER)), encrypted)
+                val total = Sdu.length(buffer.copyOfRange(from, from + minOf(have, Sdu.AIRSHIELD_HEADER)), framing)
                 if (total != null && have >= total) {
                     val frame = buffer.copyOfRange(from, from + total)
                     from += total
@@ -101,8 +102,8 @@ class TcpTransport(private val host: String, private val port: Int, private val 
         }
     }
 
-    override fun handshakeDone() {
-        encrypted = true
+    override fun handshakeDone(framing: SduFraming) {
+        this.framing = framing
     }
 
     override fun close() {

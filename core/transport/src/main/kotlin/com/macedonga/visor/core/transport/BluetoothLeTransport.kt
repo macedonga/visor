@@ -132,8 +132,8 @@ class BluetoothLeTransport(
 
     override suspend fun receive(): ByteArray = withContext(Dispatchers.IO) { open().receive() }
 
-    override fun handshakeDone() {
-        stream?.encrypted = true
+    override fun handshakeDone(framing: SduFraming) {
+        stream?.framing = framing
     }
 
     @SuppressLint("MissingPermission")
@@ -227,8 +227,8 @@ class LeFirstTransport(
 
     override suspend fun receive(): ByteArray = (active ?: throw TransportClosedException("not connected")).receive()
 
-    override fun handshakeDone() {
-        active?.handshakeDone()
+    override fun handshakeDone(framing: SduFraming) {
+        active?.handshakeDone(framing)
     }
 
     override fun close() {

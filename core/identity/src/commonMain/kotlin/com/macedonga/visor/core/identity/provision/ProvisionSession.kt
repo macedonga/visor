@@ -7,8 +7,7 @@ import com.macedonga.visor.core.identity.token.WebLoginSource
 import com.macedonga.visor.core.session.ChannelRegistry
 import com.macedonga.visor.core.session.DataXConnection
 import com.macedonga.visor.core.session.GlassesSession
-import com.macedonga.visor.core.session.SecureLink
-import com.macedonga.visor.core.session.withLinkDeadline
+import com.macedonga.visor.core.session.openSecureLink
 import com.macedonga.visor.core.transport.Transport
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.Dispatchers
@@ -44,15 +43,13 @@ suspend fun provision(
     try {
         onStep(ProvisionStep.CONNECT)
         val changed = try {
-            transport.connect()
             coroutineScope {
-                onStep(ProvisionStep.SECURE_LINK)
-                val link = SecureLink(transport)
-                withLinkDeadline(
+                val link = openSecureLink(
                     transport,
+                    legacy = false,
                     GlassesSession.LINK_SETUP_READ_TIMEOUT_MILLIS,
                     "the glasses stopped answering during link setup",
-                ) { link.open() }
+                ) { onStep(ProvisionStep.SECURE_LINK) }
                 onLink(link.handshake)
                 val connection = DataXConnection(link, ChannelRegistry())
                 val reader = connection.startReader(this)

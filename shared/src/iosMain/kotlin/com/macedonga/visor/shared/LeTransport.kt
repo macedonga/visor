@@ -3,6 +3,7 @@
 package com.macedonga.visor.shared
 
 import com.macedonga.visor.core.transport.Sdu
+import com.macedonga.visor.core.transport.SduFraming
 import com.macedonga.visor.core.transport.Transport
 import com.macedonga.visor.core.transport.TransportClosedException
 import kotlin.concurrent.Volatile
@@ -51,11 +52,11 @@ class LeTransport(
 
     @Volatile private var peripheral: CBPeripheral? = null
     @Volatile private var pump: StreamPump? = null
-    @Volatile private var encrypted = false
+    @Volatile private var framing = SduFraming.SETUP
 
     override suspend fun connect() {
         close()
-        encrypted = false
+        framing = SduFraming.SETUP
         val target = Bluetooth.peripheral(identifier)
         peripheral = target
         Bluetooth.connect(target, CONNECT_MS, ancs) { why -> pump?.fail(why) }
@@ -67,10 +68,10 @@ class LeTransport(
 
     override suspend fun send(frame: ByteArray) = open().write(frame)
 
-    override suspend fun receive(): ByteArray = open().readSdu(encrypted)
+    override suspend fun receive(): ByteArray = open().readSdu(framing)
 
-    override fun handshakeDone() {
-        encrypted = true
+    override fun handshakeDone(framing: SduFraming) {
+        this.framing = framing
     }
 
     override fun close() {
@@ -137,10 +138,10 @@ internal class StreamPump(private val channel: CBL2CAPChannel) : NSObject(), NSS
     }
 
     /** Exactly one frame, measured as [Sdu.length] measures it. */
-    suspend fun readSdu(encrypted: Boolean): ByteArray {
+    suspend fun readSdu(framing: SduFraming): ByteArray {
         while (true) {
             if (buffer.size >= Sdu.MIN_HEAD) {
-                val total = Sdu.length(buffer, encrypted)
+                val total = Sdu.length(buffer, framing)
                 if (total != null && buffer.size >= total) {
                     val frame = buffer.copyOfRange(0, total)
                     buffer = buffer.copyOfRange(total, buffer.size)

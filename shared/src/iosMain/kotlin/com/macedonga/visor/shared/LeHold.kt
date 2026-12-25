@@ -3,6 +3,7 @@
 package com.macedonga.visor.shared
 
 import com.macedonga.visor.core.transport.ConnectFailure
+import com.macedonga.visor.core.transport.SduFraming
 import com.macedonga.visor.core.transport.Transport
 import com.macedonga.visor.core.transport.TransportClosedException
 import com.macedonga.visor.core.transport.TransportConnectException
@@ -276,14 +277,14 @@ internal object LeHold {
 internal class HeldLeTransport(private val identifier: String) : Transport {
 
     @Volatile private var pump: StreamPump? = null
-    @Volatile private var encrypted = false
+    @Volatile private var framing = SduFraming.SETUP
 
     // Counts closes, so a close during the wait for the link ends the wait.
     private val closes = MutableStateFlow(0)
 
     override suspend fun connect() {
         close()
-        encrypted = false
+        framing = SduFraming.SETUP
         val before = closes.value
         val target = Bluetooth.peripheral(identifier)
         withContext(Dispatchers.Main) { LeHold.hold(target) }
@@ -311,10 +312,10 @@ internal class HeldLeTransport(private val identifier: String) : Transport {
 
     override suspend fun send(frame: ByteArray) = open().write(frame)
 
-    override suspend fun receive(): ByteArray = open().readSdu(encrypted)
+    override suspend fun receive(): ByteArray = open().readSdu(framing)
 
-    override fun handshakeDone() {
-        encrypted = true
+    override fun handshakeDone(framing: SduFraming) {
+        this.framing = framing
     }
 
     override fun close() {

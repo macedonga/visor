@@ -342,7 +342,15 @@ class GlassesConnection(
 
             is ProtocolError -> _warnings.tryEmit(event.detail)
 
-            is DataXError -> _errors.tryEmit(event)
+            is DataXError -> {
+                // Old firmware has no svc100 and says so (#152); after trust that is an answer as good as any.
+                if (event.serviceId == SVC_PEER_BUILD_INFO && event.errorId == SERVICE_NOT_FOUND && host.trustComplete) {
+                    canaryAnswered = true
+                    releaseHeld(stop = true)
+                    judge(host, bundle)
+                }
+                _errors.tryEmit(event)
+            }
 
             else -> Unit
         }
@@ -438,5 +446,8 @@ class GlassesConnection(
         private const val STATUS_HOLD_MILLIS: Long = 5_000
 
         private const val HELD_STATUS = 64
+
+        /** DataX status of a service the glasses do not host. */
+        private const val SERVICE_NOT_FOUND = 0xC001
     }
 }

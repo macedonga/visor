@@ -1,5 +1,17 @@
 package com.macedonga.visor.core.transport
 
+/** What crosses a link, which decides how its messages are measured. */
+enum class SduFraming {
+    /** The handshake: bare DataX messages. */
+    SETUP,
+
+    /** After it: DATA and COMMAND frames, each with a frame byte. */
+    FRAMED,
+
+    /** After it, on firmware from before the frame byte: DATA frames only, starting at the tag (#152). */
+    UNTYPED,
+}
+
 /** How long the message starting at these bytes is. */
 object Sdu {
 
@@ -8,6 +20,9 @@ object Sdu {
 
     /** The AirShield DATA header: the frame byte, an 8 byte tag, and the block count. */
     const val AIRSHIELD_HEADER: Int = 10
+
+    /** The same header without the frame byte. */
+    const val UNTYPED_HEADER: Int = 9
 
     /** A long COMMAND's head: the frame byte, the code with bit 7 set, a two byte length and a zero byte. */
     const val LONG_COMMAND_HEADER: Int = 5
@@ -36,11 +51,15 @@ object Sdu {
      * the Display and the band send them; the length's byte order past 255 is not measured. Type 00 is a sub-stream's
      * PLAINTEXT frame, as libairshield's Substreams::frameSize measures it.
      */
-    fun length(head: ByteArray, encrypted: Boolean = false): Int? {
+    fun length(head: ByteArray, framing: SduFraming = SduFraming.SETUP): Int? {
         if (head.size < MIN_HEAD) return null
+        if (framing == SduFraming.UNTYPED) {
+            if (head.size < UNTYPED_HEADER) return null
+            return UNTYPED_HEADER + AES_BLOCK * ((head[UNTYPED_HEADER - 1].toInt() and 0xFF) + 1)
+        }
         val first = head[0].toInt() and 0xFF
         if (first and DATAX_BIT != 0) {
-            if (!encrypted) return DATAX_HEADER + (((first and LENGTH_HIGH_MASK) shl 8) or (head[1].toInt() and 0xFF))
+            if (framing == SduFraming.SETUP) return DATAX_HEADER + (((first and LENGTH_HIGH_MASK) shl 8) or (head[1].toInt() and 0xFF))
             if (head[1].toInt() and LONG_COMMAND == 0) return MIN_HEAD
             if (head.size < LONG_COMMAND_HEADER) return null
             return LONG_COMMAND_HEADER + (((head[2].toInt() and 0xFF) shl 8) or (head[3].toInt() and 0xFF))
@@ -51,6 +70,6 @@ object Sdu {
     }
 
     /** How many bytes [length] needs to measure the message starting at [head]. */
-    fun headSize(head: ByteArray): Int =
-        if ((head[0].toInt() and DATAX_BIT) != 0) LONG_COMMAND_HEADER else AIRSHIELD_HEADER
+    fun headSize(head: ByteArray, framing: SduFraming): Int =
+        if (framing == SduFraming.UNTYPED) UNTYPED_HEADER else if ((head[0].toInt() and DATAX_BIT) != 0) LONG_COMMAND_HEADER else AIRSHIELD_HEADER
 }

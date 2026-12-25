@@ -95,6 +95,10 @@ class GlassesSession(
     @Volatile
     private var stopped = false
 
+    // The AirShield the glasses spoke last, so a reconnect opens in it at once.
+    @Volatile
+    private var legacy = false
+
     private var supervisor: Job? = null
     private var secureLink: SecureLink? = null
     private var registry = ChannelRegistry()
@@ -197,15 +201,12 @@ class GlassesSession(
         trustResult = null
         publish(LinkStateChanged(LinkState.CONNECTING))
         try {
-            transport.connect()
-            publish(LinkStateChanged(LinkState.LINK_SETUP))
-
             // Each phase has its own deadline.
-            val link = SecureLink(transport)
-            secureLink = link
-            withLinkDeadline(transport, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering during link setup") {
-                link.open()
+            val link = openSecureLink(transport, legacy, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering during link setup") {
+                publish(LinkStateChanged(LinkState.LINK_SETUP))
             }
+            legacy = link.peerIsLegacy
+            secureLink = link
 
             registry = ChannelRegistry()
             // When the session runs on Wi-Fi, Wi-Fi is the glasses' main link: if it goes, they close the Bluetooth link
@@ -312,9 +313,7 @@ class GlassesSession(
         if (extra != null) return LinkMove(false, "a second link is already up")
         var pump: Job? = null
         try {
-            next.connect()
-            val link = SecureLink(next)
-            withLinkDeadline(next, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering on the new link") { link.open() }
+            val link = openSecureLink(next, legacy, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering on the new link")
             val frames = LinkFrames(link)
             pump = frames.start(scope)
             // The new link's own trust and EndLinkSetup run on a mux of its own, before it joins the session.

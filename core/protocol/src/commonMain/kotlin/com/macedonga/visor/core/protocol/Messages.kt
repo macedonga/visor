@@ -23,7 +23,7 @@ class RequestEncryption(
             parts += Wire.fieldBytes(5, hint)
         }
         parts += Wire.fieldVarintNonZero(6, quirks.toLong())
-        parts += Wire.fieldVarint(7, airshieldVersion.toLong())
+        if (airshieldVersion != 0) parts += Wire.fieldVarint(7, airshieldVersion.toLong())
         return parts
     }
 

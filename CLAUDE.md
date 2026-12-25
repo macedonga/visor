@@ -58,6 +58,8 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
 - The channel registry keys on the originator bit (high bit of the channel id).
 - A key hint's salt says its own length: the high nibble of its first byte is the length minus one (3 for four
   bytes). With a random first byte the Display matches no key, and svc151 answers error 2.
+- Firmware from 2024 offers AirShield parameters 5 and no version, and says nothing on a link that announced 31. `openSecureLink`
+  opens it again in the old format: other keys, no MAC word, no frame byte.
 - Framing is `4 + length`, not `header_len + length`.
 - A block-aligned frame gets no pad. A whole block of `0xD0` after it makes a Gen 1 on firmware 109 drop the link.
 - Trust is signed with `NONEwithECDSA` over a prehashed digest, coordinates fixed at 32 bytes,
