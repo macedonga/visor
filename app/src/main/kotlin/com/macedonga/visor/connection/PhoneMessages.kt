@@ -141,23 +141,24 @@ class PhoneMessages @Inject constructor(
                 Listed(c.id, c.numbers, c.messages.firstOrNull()?.time ?: 0L, c.messages.firstOrNull()?.text.orEmpty(), c.title, c.group)
             }
             val threads = listed.sortedByDescending { it.date }.take(count)
-            val names = HashMap<String, String>()
+            val people = HashMap<String, Person>()
+            fun person(number: String) = people.getOrPut(number) { personOf(number) }
             var body = Wire.fieldBytes(1, requestId)
             for (t in threads) {
-                val name = if (t.group && t.title.isNotBlank()) t.title else (t.numbers.joinToString(", ") { a -> names.getOrPut(a) { nameOf(a) } }.ifEmpty { t.title })
+                val name = if (t.group && t.title.isNotBlank()) t.title else (t.numbers.joinToString(", ") { a -> person(a).name }.ifEmpty { t.title })
                 // SgThread: 1 id, 2 name, 3 type (1 group), 4 latest message, 5 its time, 6 Participant {1 id}.
                 body += Wire.fieldBytes(
                     2,
                     Wire.fieldString(1, t.id) + Wire.fieldString(2, name) +
                         (if (t.group) Wire.fieldVarint(3, THREAD_GROUP) else ByteArray(0)) +
                         Wire.fieldString(4, t.snippet) + Wire.fieldVarint(5, t.date) +
-                        t.numbers.fold(ByteArray(0)) { acc, a -> acc + Wire.fieldBytes(6, Wire.fieldString(1, a)) },
+                        t.numbers.fold(ByteArray(0)) { acc, a -> acc + Wire.fieldBytes(6, Wire.fieldString(1, person(a).number)) },
                 )
             }
             body += Wire.fieldVarint(3, threads.maxOfOrNull { it.date } ?: 0)
             answer(mux, reply, MT_LOAD_THREADS, body, request.varint(5) != 0L)
             requests.finish(id, "${threads.size} threads", failed = false, bytes = body.size.toLong())
-            log.add("Messages: sent ${threads.size} of $count chats asked for; ${stored.size} in the phone's texts, ${remembered.size} remembered from notifications, ${held.size} of them the same; encrypted RCS ${restrictedAccess()}")
+            log.add("Messages: sent ${threads.size} of $count chats asked for; ${stored.size} in the phone's texts, ${remembered.size} remembered from notifications, ${held.size} of them the same; encrypted RCS ${restrictedAccess()}; ${people.values.count { it.contact }} of ${people.size} people in the contacts, ${people.values.count { it.picture }} with a picture, ${people.count { it.key != it.value.number }} numbers rewritten")
         } catch (e: Exception) {
             requests.finish(id, "failed: ${e.message}", failed = true)
             log.add("Messages: could not answer the Display: $e")
@@ -183,13 +184,19 @@ class PhoneMessages @Inject constructor(
             val stored = thread?.let { messagesOf(it, count) }.orEmpty()
             val shown = recentMessages(key, thread, numbers, count).filter { r -> stored.none { it.isSame(r) } }
             val rows = (stored + shown).sortedByDescending { it.date }.take(count)
+            // An RCS row can lack its sender, or write the number another way than the thread does.
+            val others = addressesOf(thread?.toString() ?: key).ifEmpty { numbers }
+            val senders = HashMap<String, String>()
+            fun sender(address: String) = senders.getOrPut(address) {
+                (others.singleOrNull() ?: others.firstOrNull { RecentChats.sameNumber(it, address) } ?: address).let { if (it.isBlank()) it else personOf(it).number }
+            }
             var body = Wire.fieldBytes(1, requestId)
             for (m in rows.asReversed()) {
                 // SgMessage: 1 id, 2 text, 3 time, 4 the address (the other side's, in or out), 7 attachment, 19 box, 20 service.
                 body += Wire.fieldBytes(
                     2,
                     Wire.fieldString(1, m.id) + Wire.fieldString(2, m.text) +
-                        Wire.fieldVarint(3, m.date) + Wire.fieldString(4, m.address) +
+                        Wire.fieldVarint(3, m.date) + Wire.fieldString(4, sender(m.address)) +
                         (if (m.attachment) Wire.fieldVarint(7, 1) else ByteArray(0)) +
                         Wire.fieldString(19, folder(m.box)) + Wire.fieldVarint(20, m.service),
                 )
@@ -487,16 +494,31 @@ class PhoneMessages @Inject constructor(
         }
     }
 
+    private class Person(val name: String, val number: String, val contact: Boolean, val picture: Boolean)
+
     /** The contact's name for a number, else the number as the phone writes it. */
-    private fun nameOf(number: String): String {
+    private fun nameOf(number: String): String = personOf(number).name
+
+    /**
+     * Who a number is. The number comes back as PhoneContacts gives it to the glasses (+ and the calling code), since the
+     * SMS store often keeps it as it was dialled and the Display finds a chat's picture by it.
+     */
+    private fun personOf(number: String): Person {
+        val country = context.getSystemService(TelephonyManager::class.java)?.simCountryIso?.uppercase(Locale.ROOT)?.ifEmpty { null } ?: Locale.getDefault().country
+        // An email address, or a short code, stays as it is.
+        val full = if (number.any(Char::isLetter)) null else PhoneNumberUtils.formatNumberToE164(number, country)
         if (context.allows(Manifest.permission.READ_CONTACTS)) {
             val uri = Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+            val columns = arrayOf(PhoneLookup.DISPLAY_NAME, PhoneLookup.NORMALIZED_NUMBER, PhoneLookup.PHOTO_THUMBNAIL_URI)
             runCatching {
-                context.contentResolver.query(uri, arrayOf(PhoneLookup.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-            }.getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
+                context.contentResolver.query(uri, columns, null, null, null)?.use { c ->
+                    if (!c.moveToFirst() || c.getString(0).isNullOrBlank()) return@use null
+                    val held = c.getString(1)?.takeIf { it.isNotBlank() && RecentChats.sameNumber(it, number) }
+                    Person(c.getString(0), held ?: full ?: number, true, !c.getString(2).isNullOrBlank())
+                }
+            }.getOrNull()?.let { return it }
         }
-        val country = context.getSystemService(TelephonyManager::class.java)?.simCountryIso?.uppercase(Locale.ROOT)?.ifEmpty { null } ?: Locale.getDefault().country
-        return PhoneNumberUtils.formatNumber(number, country) ?: number
+        return Person(PhoneNumberUtils.formatNumber(number, country) ?: number, full ?: number, false, false)
     }
 
     /** SgError {1 title, 2 message} in a reply's field 6. */

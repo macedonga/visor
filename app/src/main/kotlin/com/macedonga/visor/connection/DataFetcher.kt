@@ -172,11 +172,13 @@ class DataFetcher @Inject constructor(
             }
             mux.sendStatus(reply, OK)
             requests.finish(id, if (mime.startsWith("video/")) "first frame" else "read", failed = false, bytes = sent)
+            if (isContactPicture(uri)) log.add("Fetch: a contact's picture went to the Display, $sent bytes")
         } catch (error: CancellationException) {
             requests.finish(id, "cancelled", failed = false)
             throw error
         } catch (error: Exception) {
             requests.finish(id, "failed: ${error.message}", failed = true)
+            if (isContactPicture(uri)) log.add("Fetch: a contact's picture did not go: ${error.javaClass.simpleName}")
             runCatching { mux.sendStatus(reply, INTERNAL_ERROR) }
         }
     }

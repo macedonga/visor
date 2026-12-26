@@ -7,7 +7,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
-import android.util.Log
 import com.macedonga.visor.connection.DataFetcher
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.isDisplayBuild
@@ -18,6 +17,7 @@ import com.macedonga.visor.core.settings.PushObject
 import com.macedonga.visor.core.settings.TYPE_CONTACT
 import com.macedonga.visor.core.settings.contactObject
 import com.macedonga.visor.core.settings.contactsNamespace
+import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.ui.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -44,6 +44,7 @@ class PhoneContacts @Inject constructor(
     @ApplicationContext private val context: Context,
     private val connection: GlassesConnection,
     private val settings: GlassesSettings,
+    private val log: EventLog,
 ) {
     private val running = Mutex()
     private var pending: Job? = null
@@ -66,7 +67,7 @@ class PhoneContacts @Inject constructor(
         pending?.cancel()
         pending = scope.launch {
             delay(ms)
-            Log.i("Visor", "Contacts: " + sync())
+            log.add("Contacts: " + sync())
         }
     }
 
