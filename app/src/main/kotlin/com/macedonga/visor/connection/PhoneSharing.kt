@@ -136,9 +136,8 @@ class PhoneSharing @Inject constructor(
             when {
                 !context.allows(Manifest.permission.SEND_SMS) -> SHARE_ERROR_NATIVE_DISABLED to "SMS not allowed in Visor"
                 to.isEmpty() -> SHARE_ERROR_APP to "No recipient"
-                to.size > 1 -> SHARE_ERROR_APP to "Group messages are not supported"
                 file == null -> SHARE_ERROR_MEDIA_PROCESSING to "The picture did not arrive"
-                else -> Mms.send(context, to.single(), file.readBytes(), share.bytes(5).decodeToString())?.let { SHARE_ERROR_APP to it } ?: (SHARE_SUCCESS to null)
+                else -> Mms.send(context, to, file.readBytes(), share.bytes(5).decodeToString())?.let { SHARE_ERROR_APP to it } ?: (SHARE_SUCCESS to null)
             }
         }
         requests.finish(id, outcome.second ?: "sent as MMS", failed = outcome.second != null)

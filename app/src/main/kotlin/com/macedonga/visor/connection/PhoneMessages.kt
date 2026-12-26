@@ -43,7 +43,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * svc70, smartglasses_messaging, for the phone's own texts (provider 3, native), as the Meta app serves them from
  * Android's SMS store: the glasses load the threads (type 1) and one thread's messages (2), SMS and MMS together, and
  * send a text (8). A conversation whose notification is up answers through the Messages app's reply, as RCS when it
- * is one; any other goes as SMS, answered once the radio has sent it. Each request comes on a channel of its own and
+ * is one; any other goes as SMS, or to a group as one MMS, answered once the radio has sent it. Each request comes on a channel of its own and
  * is answered with its own type; a reply over 1000 bytes goes as type-32 chunks when the request allows them. Texts
  * that arrive reach the glasses as native notifications, from the SMS app's own notifications (see MirrorListener).
  * The Phone app's recent calls (type 11) come on this service too; [PhoneCalls] answers them, and the call control
@@ -215,7 +215,7 @@ class PhoneMessages @Inject constructor(
             text.isBlank() -> "Empty message"
             !context.allows(Manifest.permission.SEND_SMS) -> "SMS not allowed in Visor"
             to.isEmpty() -> "No recipient"
-            to.size > 1 -> "Group texts are not supported"
+            to.size > 1 -> Mms.send(context, to, null, text)
             else -> deliver(to.single(), text)
         }
         val body = Wire.fieldBytes(1, requestId) + Wire.fieldVarint(2, if (error == null) OUT_SUCCESS else OUT_FAILURE) +
