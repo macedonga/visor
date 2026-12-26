@@ -25,6 +25,7 @@ import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.log.responderScope
 import com.macedonga.visor.notify.GlassesNotification
 import com.macedonga.visor.notify.RecentChats
+import com.macedonga.visor.notify.RecentChats.Companion.isWith
 import com.macedonga.visor.notify.TextReplies
 import com.macedonga.visor.ui.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,6 +35,7 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlin.math.abs
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -50,7 +52,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * (placing, answering) is [PhoneCallControl]'s.
  *
  * Google Messages files RCS chats as MMS marked restricted, which Android shows only to the default SMS app. Those chats
- * come from what the SMS app's notifications showed ([RecentChats], this process only), listed and answered alongside.
+ * come from what the SMS app's notifications showed ([RecentChats]), listed and answered alongside.
  * The Display's WhatsApp sends its own requests as an RPC envelope; they get the answers of a phone without WhatsApp.
  */
 @Singleton
@@ -125,12 +127,15 @@ class PhoneMessages @Inject constructor(
             }
             val count = request.varint(3).toInt().takeIf { it > 0 } ?: DEFAULT_THREADS
             val stored = conversations(count, null)
-            // The remembered chats the store does not hold, by thread id or by a number it has.
+            val remembered = recent.chats()
+            fun same(s: Conversation, c: RecentChats.Chat) = s.id.toString() == c.id || c.isWith(s.addresses)
+            // The remembered chats the store does not hold, by thread id or by who is in them. One it holds shows its newest
+            // message, which may be an RCS one the store hides.
             val listed = stored.map { t ->
-                Listed(t.id.toString(), t.addresses, t.date, t.snippet.ifBlank { messagesOf(t.id, 1).firstOrNull()?.text.orEmpty() }, "", t.addresses.size > 1)
-            } + recent.chats().filter { c ->
-                stored.none { s -> s.id.toString() == c.id || s.addresses.any { a -> c.numbers.any { RecentChats.sameNumber(a, it) } } }
-            }.map { c ->
+                val newest = remembered.firstOrNull { same(t, it) }?.messages?.firstOrNull()?.takeIf { it.time > t.date }
+                val snippet = newest?.text ?: t.snippet.ifBlank { messagesOf(t.id, 1).firstOrNull()?.text.orEmpty() }
+                Listed(t.id.toString(), t.addresses, newest?.time ?: t.date, snippet, "", t.addresses.size > 1)
+            } + remembered.filter { c -> stored.none { same(it, c) } }.map { c ->
                 Listed(c.id, c.numbers, c.messages.firstOrNull()?.time ?: 0L, c.messages.firstOrNull()?.text.orEmpty(), c.title, c.group)
             }
             val threads = listed.sortedByDescending { it.date }.take(count)
@@ -170,8 +175,10 @@ class PhoneMessages @Inject constructor(
             val thread = key.toLongOrNull()
                 ?: numbers.takeIf { it.isNotEmpty() }?.let { runCatching { Telephony.Threads.getOrCreateThreadId(context, it.toSet()) }.getOrNull() }
             val count = request.varint(3).toInt().takeIf { it > 0 }?.coerceAtMost(MAX_MESSAGES) ?: DEFAULT_MESSAGES
-            // A store thread that came back empty, or a chat the store does not hold, is answered from what its notifications showed.
-            val rows = (thread?.let { messagesOf(it, count) }.orEmpty()).ifEmpty { recentMessages(key, thread, numbers, count) }
+            // The store hides RCS messages, so what the notifications showed goes in between its own.
+            val stored = thread?.let { messagesOf(it, count) }.orEmpty()
+            val shown = recentMessages(key, thread, numbers, count).filter { r -> stored.none { it.isSame(r) } }
+            val rows = (stored + shown).sortedByDescending { it.date }.take(count)
             var body = Wire.fieldBytes(1, requestId)
             for (m in rows.asReversed()) {
                 // SgMessage: 1 id, 2 text, 3 time, 4 the address (the other side's, in or out), 7 attachment, 19 box, 20 service.
@@ -185,7 +192,7 @@ class PhoneMessages @Inject constructor(
             }
             body += Wire.fieldVarint(5, RESPONSE_FILE_BUS) + Wire.fieldString(7, thread?.toString() ?: key.ifEmpty { "0" })
             answer(mux, reply, MT_LOAD_MESSAGES, body, chunked)
-            requests.finish(id, "${rows.size} messages", failed = false, bytes = body.size.toLong())
+            requests.finish(id, "${rows.size} messages, ${shown.size} from notifications", failed = false, bytes = body.size.toLong())
         } catch (e: Exception) {
             requests.finish(id, "failed: ${e.message}", failed = true)
         }
@@ -193,7 +200,7 @@ class PhoneMessages @Inject constructor(
 
     /** A chat from the notifications, newest first, in the same shape as the store's messages. */
     private fun recentMessages(key: String, thread: Long?, numbers: List<String>, count: Int): List<Message> {
-        val chat = recent.find(key) ?: thread?.let { recent.find(it.toString()) } ?: recent.withNumber(numbers) ?: return emptyList()
+        val chat = recent.find(key) ?: thread?.let { recent.find(it.toString()) } ?: recent.withNumbers(numbers.ifEmpty { addressesOf(key) }) ?: return emptyList()
         return chat.messages.take(count).map { m ->
             val other = if (m.outgoing) chat.numbers.firstOrNull().orEmpty() else m.number
             val box = if (m.outgoing) Telephony.Sms.MESSAGE_TYPE_SENT else Telephony.Sms.MESSAGE_TYPE_INBOX
@@ -380,7 +387,11 @@ class PhoneMessages @Inject constructor(
         return out
     }
 
-    private class Message(val id: String, val text: String, val date: Long, val address: String, val box: Int, val service: Long, val attachment: Boolean)
+    private class Message(val id: String, val text: String, val date: Long, val address: String, val box: Int, val service: Long, val attachment: Boolean) {
+        /** One text seen twice: the store and the notification give it slightly different times. */
+        fun isSame(other: Message): Boolean = text == other.text && (box == Telephony.Sms.MESSAGE_TYPE_INBOX) == (other.box == Telephony.Sms.MESSAGE_TYPE_INBOX) &&
+            abs(date - other.date) < SAME_TEXT_MS
+    }
 
     /** A thread's newest messages, SMS and MMS together, newest first. */
     private fun messagesOf(thread: Long, count: Int): List<Message> {
@@ -483,6 +494,7 @@ class PhoneMessages @Inject constructor(
         private const val DEFAULT_THREADS = 10
         private const val DEFAULT_MESSAGES = 25
         private const val MAX_MESSAGES = 100
+        private const val SAME_TEXT_MS = 2 * 60_000L
         private const val SERVICE_SMS = 1L
         private const val SERVICE_MMS = 2L
         private const val THREAD_GROUP = 1L
