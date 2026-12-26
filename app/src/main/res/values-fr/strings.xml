@@ -854,7 +854,7 @@
     <string name="backup_include_keys">Inclure les clés et comptes</string>
     <string name="backup_keys_warn_title">Inclure les clés et comptes ?</string>
     <string name="backup_keys_warn_intro">Cette sauvegarde sera chiffrée avec une phrase secrète de votre choix et contiendra :</string>
-    <string name="backup_keys_warn_items">Clés privées des lunettes, du Neural Band et du toolkit\nSession de connexion Meta\nClés API IA &amp; Live AI, clé vocale cloud et connexion ChatGPT\nIdentifiants d\'intégration MCP et jetons OAuth\nClé de flux RTMP, mot de passe Wi-Fi Live, identifiants Spotify et jetons Développeur / VDK</string>
+    <string name="backup_keys_warn_items">Clés privées des lunettes, du Neural Band et du toolkit\nSession de connexion Meta\nClés API IA &amp; Live AI, clé vocale cloud et connexion ChatGPT\nIdentifiants d\'intégration MCP et jetons OAuth\nClé de flux RTMP, mot de passe Wi-Fi Live, identifiants Spotify et YouTube Music et jetons Développeur / VDK</string>
     <string name="backup_keys_warn_iphone">Clés privées des lunettes, du Neural Band et du toolkit\nSession de connexion Meta\nClés API IA &amp; Live AI, clé vocale cloud et connexion ChatGPT\nIdentifiants d\'intégration MCP et jetons OAuth\nClé de flux RTMP</string>
     <string name="backup_keys_warn_risk">Toute personne disposant du fichier et de la phrase secrète peut contrôler vos lunettes et utiliser ces comptes. Gardez le fichier en lieu sûr et supprimez-le après le transfert vers un autre téléphone.</string>
     <string name="backup_keys_warn_confirm">Inclure les clés</string>
@@ -1266,6 +1266,7 @@
     <string name="onboard_band_failed">Le bracelet n\'est pas jumelé</string>
     <string name="spotify_client_id">ID client</string>
     <string name="spotify_client_secret">Secret client</string>
+    <string name="youtube_music_api_key">Clé API</string>
     <string name="phone_steady">Stabilisation sur téléphone</string>
     <string name="keep_on_glasses">Conserver photos et vidéos sur les lunettes</string>
     <string name="confirm_on_display">Confirmer les appels et SMS sur le Display</string>

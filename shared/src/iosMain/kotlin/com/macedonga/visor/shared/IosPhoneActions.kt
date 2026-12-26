@@ -96,6 +96,16 @@ internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
             }
             return done(opened, pick)
         }
+        // YouTube Music plays a track by its watch link, found through YouTube's Data API v3 when a key is set.
+        if (pick == MusicApp.YOUTUBE_MUSIC && query.isNotEmpty() && youtubeMusic.ready) youtubeMusic.trackFor(query, log)?.let { track ->
+            val opened = openOrNotice(track.uri, getString(Res.string.phone_play, query), pick.label, PLAY_ID)
+            if (opened == Opened.APP) {
+                prefs.setObject(pick.label, LAST)
+                log("Phone: playing ${track.name} in YouTube Music")
+                return PhoneDone(pick.label, playing = track.name)
+            }
+            return done(opened, pick)
+        }
         val opened = openOrNotice(pick.search(query), getString(Res.string.phone_play, query.ifEmpty { pick.label }), pick.label, PLAY_ID)
         if (opened == Opened.APP || opened == Opened.NOTICE) prefs.setObject(pick.label, LAST)
         return done(opened, pick)
@@ -114,6 +124,7 @@ internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
     override fun nowPlaying(): NowPlaying = NowPlaying(unknown = "the music app on the phone shows it")
 
     private val spotify = IosSpotify()
+    private val youtubeMusic = IosYouTubeMusic()
 
     private companion object {
         const val MAPS = "Maps"
@@ -275,5 +286,80 @@ private class IosSpotify {
         val json = runCatching { Json.parseToJsonElement(body.decodeToString()).jsonObject }.getOrNull()
         if (code !in 200..299) error(json?.get("error")?.let { runCatching { it.jsonObject["message"]?.jsonPrimitive?.content }.getOrNull() ?: it.jsonPrimitive.content } ?: "HTTP $code")
         return json ?: error("not JSON")
+    }
+}
+
+/** A YouTube Music track: the watch link that opens it, and its title. */
+private class YouTubeTrack(val uri: String, val name: String)
+
+/** Finds a track through YouTube's Data API v3 with the wearer's own API key, as Android's YouTubeMusicSearch; no user login. */
+private class IosYouTubeMusic {
+    private val defaults = NSUserDefaults.standardUserDefaults
+    private val apiKey get() = defaults.stringForKey("youtube_music.api_key").orEmpty().trim()
+    val ready: Boolean get() = apiKey.isNotEmpty()
+
+    suspend fun trackFor(query: String, note: (String) -> Unit): YouTubeTrack? = runCatching {
+        val key = apiKey
+        if (key.isEmpty()) return@runCatching null
+        val q = encoded(query)
+        val track = search("$SEARCH?part=snippet&type=video&videoCategoryId=10&maxResults=1&q=$q", key, query)
+            ?: search("$SEARCH?part=snippet&type=video&maxResults=1&q=$q", key, query)
+        if (track == null) note("Phone: YouTube Music has no track for \"$query\"")
+        track
+    }.onFailure { note("Phone: YouTube Music search failed: ${it.message}") }.getOrNull()
+
+    private suspend fun search(url: String, key: String, fallbackName: String): YouTubeTrack? {
+        val item = request(url, key)["items"]?.jsonArray?.firstOrNull()?.jsonObject ?: return null
+        val videoId = item["id"]?.jsonObject?.get("videoId")?.jsonPrimitive?.content.orEmpty()
+        if (videoId.isEmpty()) return null
+        val title = unescapeHtml(item["snippet"]?.jsonObject?.get("title")?.jsonPrimitive?.content.orEmpty()).ifEmpty { fallbackName }
+        return YouTubeTrack("https://music.youtube.com/watch?v=$videoId", title)
+    }
+
+    private suspend fun request(url: String, key: String): JsonObject {
+        val address = NSURL.URLWithString(url) ?: error("bad address")
+        val request = NSMutableURLRequest(uRL = address).apply {
+            setHTTPMethod("GET")
+            setTimeoutInterval(10.0)
+            setValue(key, forHTTPHeaderField = "X-Goog-Api-Key")
+            setValue("application/json", forHTTPHeaderField = "Accept")
+        }
+        val (code, body) = suspendCancellableCoroutine<Pair<Int, ByteArray>> { done ->
+            val task = NSURLSession.sharedSession.dataTaskWithRequest(request) { data, response, error ->
+                done.resume(if (error != null) -1 to ByteArray(0) else ((response as? NSHTTPURLResponse)?.statusCode?.toInt() ?: 0) to (data?.toByteArray() ?: ByteArray(0)))
+            }
+            done.invokeOnCancellation { task.cancel() }
+            task.resume()
+        }
+        if (code == -1) error("no answer")
+        val json = runCatching { Json.parseToJsonElement(body.decodeToString()).jsonObject }.getOrNull()
+        if (code !in 200..299) error(json?.get("error")?.let { runCatching { it.jsonObject["message"]?.jsonPrimitive?.content }.getOrNull() ?: it.jsonPrimitive.content } ?: "HTTP $code")
+        return json ?: error("not JSON")
+    }
+
+    private companion object {
+        const val SEARCH = "https://youtube.googleapis.com/youtube/v3/search"
+        val ENTITY = Regex("&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);")
+
+        fun unescapeHtml(text: String): String = ENTITY.replace(text) { m ->
+            when (val code = m.groupValues[1]) {
+                "amp" -> "&"
+                "lt" -> "<"
+                "gt" -> ">"
+                "quot" -> "\""
+                "apos" -> "'"
+                else -> {
+                    val cp = if (code.startsWith("#x", ignoreCase = true)) code.drop(2).toIntOrNull(16) else code.drop(1).toIntOrNull()
+                    when {
+                        cp == null || cp !in 0x20..0x10FFFF || cp in 0xD800..0xDFFF -> m.value
+                        cp <= 0xFFFF -> cp.toChar().toString()
+                        else -> {
+                            val u = cp - 0x10000
+                            charArrayOf((0xD800 + (u ushr 10)).toChar(), (0xDC00 + (u and 0x3FF)).toChar()).concatToString()
+                        }
+                    }
+                }
+            }
+        }
     }
 }

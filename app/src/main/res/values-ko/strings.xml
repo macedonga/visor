@@ -838,7 +838,7 @@
     <string name="backup_include_keys">키 및 계정 포함</string>
     <string name="backup_keys_warn_title">키 및 계정을 포함할까요?</string>
     <string name="backup_keys_warn_intro">이 백업은 설정한 암호로 암호화되며 다음 내용이 포함됩니다:</string>
-    <string name="backup_keys_warn_items">안경, Neural Band 및 툴킷 개인 키\nMeta 로그인 세션\nAI 및 라이브 AI API 키, 클라우드 음성 키 및 ChatGPT 로그인\nMCP 연동 자격 증명 및 OAuth 토큰\nRTMP 스트림 키, 라이브 Wi-Fi 비밀번호, Spotify 자격 증명 및 개발자 / VDK 토큰</string>
+    <string name="backup_keys_warn_items">안경, Neural Band 및 툴킷 개인 키\nMeta 로그인 세션\nAI 및 라이브 AI API 키, 클라우드 음성 키 및 ChatGPT 로그인\nMCP 연동 자격 증명 및 OAuth 토큰\nRTMP 스트림 키, 라이브 Wi-Fi 비밀번호, Spotify 및 YouTube Music 자격 증명 및 개발자 / VDK 토큰</string>
     <string name="backup_keys_warn_iphone">안경, Neural Band 및 툴킷 개인 키\nMeta 로그인 세션\nAI 및 라이브 AI API 키, 클라우드 음성 키 및 ChatGPT 로그인\nMCP 연동 자격 증명 및 OAuth 토큰\nRTMP 스트림 키</string>
     <string name="backup_keys_warn_risk">파일과 암호를 가진 사람은 누구나 안경을 제어하고 이 계정들을 사용할 수 있습니다. 파일을 안전하게 보관하고 다른 휴대전화로 옮긴 후 삭제하세요.</string>
     <string name="backup_keys_warn_confirm">키 포함</string>
@@ -1246,6 +1246,7 @@
     <string name="onboard_band_failed">밴드가 페어링되지 않았습니다</string>
     <string name="spotify_client_id">클라이언트 ID</string>
     <string name="spotify_client_secret">클라이언트 시크릿</string>
+    <string name="youtube_music_api_key">API 키</string>
     <string name="phone_steady">휴대전화 흔들림 보정</string>
     <string name="keep_on_glasses">안경에 사진 및 동영상 유지</string>
     <string name="confirm_on_display">디스플레이에서 전화 및 문자 확인</string>

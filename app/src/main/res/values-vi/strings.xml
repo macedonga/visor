@@ -825,7 +825,7 @@
     <string name="backup_include_keys">Bao gồm khóa và tài khoản</string>
     <string name="backup_keys_warn_title">Bao gồm khóa và tài khoản?</string>
     <string name="backup_keys_warn_intro">Bản sao lưu này sẽ được mã hóa bằng cụm mật khẩu bạn chọn và chứa:</string>
-    <string name="backup_keys_warn_items">Khóa riêng của kính, Neural Band và bộ công cụ\nPhiên đăng nhập Meta\nKhóa API của AI và Live AI, khóa giọng nói đám mây và phiên đăng nhập ChatGPT\nThông tin xác thực và token OAuth của các tích hợp MCP\nKhóa phát RTMP, mật khẩu Wi-Fi trực tiếp, thông tin Spotify và token nhà phát triển / VDK</string>
+    <string name="backup_keys_warn_items">Khóa riêng của kính, Neural Band và bộ công cụ\nPhiên đăng nhập Meta\nKhóa API của AI và Live AI, khóa giọng nói đám mây và phiên đăng nhập ChatGPT\nThông tin xác thực và token OAuth của các tích hợp MCP\nKhóa phát RTMP, mật khẩu Wi-Fi trực tiếp, thông tin Spotify và YouTube Music và token nhà phát triển / VDK</string>
     <string name="backup_keys_warn_iphone">Khóa riêng của kính, Neural Band và bộ công cụ\nPhiên đăng nhập Meta\nKhóa API của AI và Live AI, khóa giọng nói đám mây và phiên đăng nhập ChatGPT\nThông tin xác thực và token OAuth của các tích hợp MCP\nKhóa phát RTMP</string>
     <string name="backup_keys_warn_risk">Ai có tệp và cụm mật khẩu đều có thể điều khiển kính và dùng các tài khoản này. Hãy giữ tệp an toàn và xóa nó sau khi chuyển sang điện thoại khác.</string>
     <string name="backup_keys_warn_confirm">Bao gồm khóa</string>
@@ -1227,6 +1227,7 @@
     <string name="onboard_band_failed">Vòng đeo tay chưa được ghép đôi</string>
     <string name="spotify_client_id">Client ID</string>
     <string name="spotify_client_secret">Client secret</string>
+    <string name="youtube_music_api_key">Khóa API</string>
     <string name="phone_steady">Chống rung bằng điện thoại</string>
     <string name="keep_on_glasses">Giữ ảnh và video trên kính</string>
     <string name="confirm_on_display">Xác nhận cuộc gọi và tin nhắn trên Display</string>
