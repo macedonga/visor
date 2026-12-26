@@ -102,19 +102,10 @@ class RecentChats @Inject constructor(@ApplicationContext context: Context) {
     @Synchronized
     fun find(id: String): Chat? = chats[id]
 
-    /** The one-to-one chat with the only one of [numbers], or the group of exactly them, if any. */
-    @Synchronized
-    fun withNumbers(numbers: List<String>): Chat? = chats.values.lastOrNull { it.isWith(numbers) }
-
     companion object {
         private const val MAX_CHATS = 60
         private const val MAX_MESSAGES = 100
         private const val SAVE_DELAY_MS = 2_000L
-
-        /** Whether the chat's other side is [numbers], no more and no fewer: a group is not a chat with one of its members. */
-        fun Chat.isWith(numbers: List<String>): Boolean =
-            numbers.isNotEmpty() && this.numbers.isNotEmpty() && group == (numbers.size > 1) &&
-                numbers.all { n -> this.numbers.any { sameNumber(n, it) } } && this.numbers.all { n -> numbers.any { sameNumber(n, it) } }
 
         /** Two numbers are one line when their last ten digits match. */
         fun sameNumber(a: String, b: String): Boolean {

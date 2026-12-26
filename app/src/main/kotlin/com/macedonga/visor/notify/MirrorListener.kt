@@ -100,6 +100,11 @@ class MirrorListener : NotificationListenerService(), Messaging {
             sessions = manager
             reportMedia(manager.getActiveSessions(me))
         }
+        // What came while Visor was not running, such as during an update.
+        scope.launch {
+            val sms = Telephony.Sms.getDefaultSmsPackage(this@MirrorListener)
+            runCatching { activeNotifications.filter { it.packageName == sms }.forEach(::remember) }
+        }
         // The glasses may connect after the listener does: check again after every settings read,
         // which is also when Visor first knows what they hold.
         watcher?.cancel()
@@ -314,7 +319,8 @@ class MirrorListener : NotificationListenerService(), Messaging {
         val user = extras.getParcelable(Notification.EXTRA_MESSAGING_PERSON) as? Person
         val group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)
         @Suppress("DEPRECATION")
-        val bundles = extras.getParcelableArray(Notification.EXTRA_MESSAGES).orEmpty().filterIsInstance<Bundle>()
+        val bundles = listOf(Notification.EXTRA_HISTORIC_MESSAGES, Notification.EXTRA_MESSAGES)
+            .flatMap { extras.getParcelableArray(it).orEmpty().toList() }.filterIsInstance<Bundle>()
         val numbers = LinkedHashSet<String>()
         // Each sender looked up once; "" for none found.
         val lookups = HashMap<Pair<String?, String>, String>()

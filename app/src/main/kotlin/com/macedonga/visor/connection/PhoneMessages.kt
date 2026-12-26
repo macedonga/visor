@@ -2,12 +2,14 @@ package com.macedonga.visor.connection
 
 import android.Manifest
 import android.app.Activity
+import android.app.AppOpsManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import android.os.Process
 import android.provider.ContactsContract.PhoneLookup
 import android.provider.Telephony
 import android.telephony.PhoneNumberUtils
@@ -25,7 +27,6 @@ import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.log.responderScope
 import com.macedonga.visor.notify.GlassesNotification
 import com.macedonga.visor.notify.RecentChats
-import com.macedonga.visor.notify.RecentChats.Companion.isWith
 import com.macedonga.visor.notify.TextReplies
 import com.macedonga.visor.ui.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -128,14 +129,15 @@ class PhoneMessages @Inject constructor(
             val count = request.varint(3).toInt().takeIf { it > 0 } ?: DEFAULT_THREADS
             val stored = conversations(count, null)
             val remembered = recent.chats()
-            fun same(s: Conversation, c: RecentChats.Chat) = s.id.toString() == c.id || c.isWith(s.addresses)
+            val matches = stored.associate { it.id to rememberedFor(it.id.toString(), it.addresses, remembered) }
+            val held = matches.values.filterNotNull().map { it.id }.toSet()
             // The remembered chats the store does not hold, by thread id or by who is in them. One it holds shows its newest
             // message, which may be an RCS one the store hides.
             val listed = stored.map { t ->
-                val newest = remembered.firstOrNull { same(t, it) }?.messages?.firstOrNull()?.takeIf { it.time > t.date }
+                val newest = matches[t.id]?.messages?.firstOrNull()?.takeIf { it.time > t.date }
                 val snippet = newest?.text ?: t.snippet.ifBlank { messagesOf(t.id, 1).firstOrNull()?.text.orEmpty() }
                 Listed(t.id.toString(), t.addresses, newest?.time ?: t.date, snippet, "", t.addresses.size > 1)
-            } + remembered.filter { c -> stored.none { same(it, c) } }.map { c ->
+            } + remembered.filter { it.id !in held }.map { c ->
                 Listed(c.id, c.numbers, c.messages.firstOrNull()?.time ?: 0L, c.messages.firstOrNull()?.text.orEmpty(), c.title, c.group)
             }
             val threads = listed.sortedByDescending { it.date }.take(count)
@@ -155,8 +157,10 @@ class PhoneMessages @Inject constructor(
             body += Wire.fieldVarint(3, threads.maxOfOrNull { it.date } ?: 0)
             answer(mux, reply, MT_LOAD_THREADS, body, request.varint(5) != 0L)
             requests.finish(id, "${threads.size} threads", failed = false, bytes = body.size.toLong())
+            log.add("Messages: sent ${threads.size} of $count chats asked for; ${stored.size} in the phone's texts, ${remembered.size} remembered from notifications, ${held.size} of them the same; encrypted RCS ${restrictedAccess()}")
         } catch (e: Exception) {
             requests.finish(id, "failed: ${e.message}", failed = true)
+            log.add("Messages: could not answer the Display: $e")
         }
     }
 
@@ -193,14 +197,29 @@ class PhoneMessages @Inject constructor(
             body += Wire.fieldVarint(5, RESPONSE_FILE_BUS) + Wire.fieldString(7, thread?.toString() ?: key.ifEmpty { "0" })
             answer(mux, reply, MT_LOAD_MESSAGES, body, chunked)
             requests.finish(id, "${rows.size} messages, ${shown.size} from notifications", failed = false, bytes = body.size.toLong())
+            log.add("Messages: sent ${rows.size} of $count messages asked for; ${stored.size} in the phone's texts (${stored.count { it.service == SERVICE_MMS }} MMS), ${shown.size} more from notifications" + (if (thread == null) ", no thread in the phone's texts" else ""))
         } catch (e: Exception) {
             requests.finish(id, "failed: ${e.message}", failed = true)
+            log.add("Messages: could not answer the Display: $e")
         }
+    }
+
+    /**
+     * The remembered chat that is thread [id] with [addresses]: by id, by number, or by the contact's name, since a
+     * notification can name a contact with several numbers. Of a group only those who wrote are known.
+     */
+    private fun rememberedFor(id: String, addresses: List<String>, among: List<RecentChats.Chat>): RecentChats.Chat? {
+        among.firstOrNull { it.id == id }?.let { return it }
+        fun inThread(number: String) = addresses.any { RecentChats.sameNumber(it, number) }
+        val only = addresses.singleOrNull()
+            ?: return among.filter { it.group && it.numbers.isNotEmpty() && it.numbers.all(::inThread) }.maxByOrNull { it.numbers.size }
+        val direct = among.filter { !it.group }
+        return direct.firstOrNull { it.numbers.any(::inThread) } ?: nameOf(only).let { name -> direct.firstOrNull { it.title == name } }
     }
 
     /** A chat from the notifications, newest first, in the same shape as the store's messages. */
     private fun recentMessages(key: String, thread: Long?, numbers: List<String>, count: Int): List<Message> {
-        val chat = recent.find(key) ?: thread?.let { recent.find(it.toString()) } ?: recent.withNumbers(numbers.ifEmpty { addressesOf(key) }) ?: return emptyList()
+        val chat = recent.find(key) ?: rememberedFor(thread?.toString().orEmpty(), numbers.ifEmpty { addressesOf(key) }, recent.chats()) ?: return emptyList()
         return chat.messages.take(count).map { m ->
             val other = if (m.outgoing) chat.numbers.firstOrNull().orEmpty() else m.number
             val box = if (m.outgoing) Telephony.Sms.MESSAGE_TYPE_SENT else Telephony.Sms.MESSAGE_TYPE_INBOX
@@ -331,6 +350,18 @@ class PhoneMessages @Inject constructor(
             val head = ByteBuffer.allocate(CHUNK_HEAD).putInt(type).put(ByteArray(36)).putInt(i).putInt(CHUNK).putInt(total).array()
             mux.send(reply, head + body.copyOfRange(i * CHUNK, minOf((i + 1) * CHUNK, body.size)), messageType = MT_CHUNK)
         }
+    }
+
+    /**
+     * Whether Android 17 lets Visor read the texts it marks restricted, the end-to-end encrypted RCS ones, without being the
+     * default SMS app: `adb shell appops set com.macedonga.visor READ_RESTRICTED_MESSAGES allow`. There is no public name for it.
+     */
+    private fun restrictedAccess(): String = try {
+        val mode = context.getSystemService(AppOpsManager::class.java)
+            .unsafeCheckOpNoThrow("android:read_restricted_messages", Process.myUid(), context.packageName)
+        if (mode == AppOpsManager.MODE_ALLOWED) "readable" else "hidden by Android"
+    } catch (_: IllegalArgumentException) {
+        "not restricted on this Android"
     }
 
     /** The numbers of a thread's other side. */
