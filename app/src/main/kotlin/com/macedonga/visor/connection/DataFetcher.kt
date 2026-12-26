@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.provider.ContactsContract
 import android.util.Base64
 import com.macedonga.visor.core.protocol.Wire
 import com.macedonga.visor.core.session.DataXConnection
@@ -40,7 +41,7 @@ import org.json.JSONObject
  * Plain http(s) streams; with an image transformation the whole image is scaled first. An `instagram://` link wraps a
  * web one: `target_url`, with `headers` (base64 JSON) inside it, and `bytes_to_skip`. `sgmessaging://` is message
  * media: `whatsapp` with `encrypted=true` is the encrypted file on a whatsapp.net host, which the Display decrypts;
- * `phone` is a content URI of the phone's own messages. Messenger's, Instagram's and plain WhatsApp media need those
+ * `phone` is a content URI of the phone's own messages, or a contact's picture. Messenger's, Instagram's and plain WhatsApp media need those
  * apps' own logins and are refused, as are other schemes.
  */
 @Singleton
@@ -100,10 +101,10 @@ class DataFetcher @Inject constructor(
                     }
                     "phone" -> {
                         if (inner == null) return refuse("no uri in the link")
-                        val uri = Uri.parse(inner)
-                        // Only the phone's own messages: never another provider or a file:// path into Visor's files.
-                        if (uri.scheme != "content" || uri.authority !in MESSAGE_AUTHORITIES) return refuse("not a message file")
-                        requests.rename(id, inner)
+                        val uri = unwrapped(inner)
+                        // Only the phone's own messages and contact pictures: never another provider or a file:// path into Visor's files.
+                        if (uri.scheme != "content" || (uri.authority !in MESSAGE_AUTHORITIES && !isContactPicture(uri))) return refuse("not a message file")
+                        requests.rename(id, uri.toString())
                         return servePhone(uri, link.getQueryParameter("mimeType").orEmpty(), id, reply, mux)
                     }
                     else -> return refuse("not served: needs ${link.authority}'s own login")
@@ -292,6 +293,26 @@ class DataFetcher @Inject constructor(
     }
 
     companion object {
+        /** The link the Display fetches a contact's picture by, from the phone's own [thumbnail] URI; null for any other URI. */
+        fun contactPicture(thumbnail: String): String? {
+            if (!isContactPicture(Uri.parse(thumbnail))) return null
+            return "sgmessaging://phone?uri=${Uri.encode(thumbnail)}&mimeType=${Uri.encode("image/jpeg")}"
+        }
+
+        // content://com.android.contacts/contacts/<id>/photo, and nothing else of the address book.
+        private fun isContactPicture(uri: Uri): Boolean {
+            val path = uri.pathSegments
+            return uri.scheme == "content" && uri.authority == ContactsContract.AUTHORITY && path.size == 3 &&
+                path[0] == "contacts" && path[1].toLongOrNull() != null && path[2] == "photo"
+        }
+
+        // The Display may wrap a link that is one already.
+        private fun unwrapped(link: String): Uri {
+            val uri = Uri.parse(link)
+            if (uri.scheme != "sgmessaging" || uri.authority != "phone") return uri
+            return Uri.parse(uri.getQueryParameter("uri").orEmpty())
+        }
+
         const val SVC = 9000
         private const val MT_REQUEST = 0
         private const val OK = 0

@@ -8,7 +8,9 @@ import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.util.Log
+import com.macedonga.visor.connection.DataFetcher
 import com.macedonga.visor.core.connection.GlassesConnection
+import com.macedonga.visor.core.connection.isDisplayBuild
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.GlassesContact
 import com.macedonga.visor.core.settings.GlassesSettings
@@ -78,13 +80,15 @@ class PhoneContacts @Inject constructor(
         val gone = held.keys - mine.map { it.id }.toSet()
         val push = changed + gone.map { PushObject(it, TYPE_CONTACT, ByteArray(0), deleted = true) }
         push.chunked(BATCH).forEach { settings.readNamespace(namespace, it) }
-        "${mine.size} on the phone, ${held.size} on the glasses, ${changed.size} sent, ${gone.size} removed"
+        "${mine.size} on the phone, ${held.size} on the glasses, ${changed.size} sent, ${gone.size} removed, ${mine.count { it.picture.isNotEmpty() }} with a picture"
     }
 
     // Phone rows with a contact id, a name and a normalised number.
     private fun read(): List<GlassesContact> {
         val byId = LinkedHashMap<String, GlassesContact>()
-        val columns = arrayOf(Phone.CONTACT_ID, Phone.DISPLAY_NAME, Phone.NORMALIZED_NUMBER, Phone.TYPE, Phone.LABEL, Phone.STARRED)
+        // Only the Display shows pictures.
+        val pictures = isDisplayBuild(connection.state.value.info?.build)
+        val columns = arrayOf(Phone.CONTACT_ID, Phone.DISPLAY_NAME, Phone.NORMALIZED_NUMBER, Phone.TYPE, Phone.LABEL, Phone.STARRED, Phone.PHOTO_THUMBNAIL_URI)
         context.contentResolver.query(Phone.CONTENT_URI, columns, null, null, null)?.use { c ->
             while (c.moveToNext()) {
                 val id = c.getString(0)?.takeIf { it.isNotBlank() } ?: continue
@@ -96,7 +100,7 @@ class PhoneContacts @Inject constructor(
                 val n = GlassesContact.Number(typeCode(type), callingCode(number), label, number)
                 val old = byId[id]
                 byId[id] = old?.copy(numbers = (old.numbers + n).distinctBy { it.number })
-                    ?: GlassesContact(id, name, listOf(n), favorite = c.getInt(5) != 0)
+                    ?: GlassesContact(id, name, listOf(n), favorite = c.getInt(5) != 0, picture = c.getString(6)?.takeIf { pictures }?.let(DataFetcher::contactPicture).orEmpty())
             }
         }
         return byId.values.toList()

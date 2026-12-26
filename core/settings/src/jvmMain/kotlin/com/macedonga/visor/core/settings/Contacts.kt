@@ -16,6 +16,8 @@ data class GlassesContact(
     val numbers: List<Number> = emptyList(),
     val favorite: Boolean = false,
     val nicknames: List<String> = emptyList(),
+    // Where the glasses fetch the picture, over svc9000; empty for none.
+    val picture: String = "",
 ) {
     // type: 0 work, 1 home, 2 mobile, 3 other.
     data class Number(val type: Int, val countryCode: String, val label: String, val number: String)
@@ -33,7 +35,7 @@ fun encodeContact(c: GlassesContact): ByteArray {
     b.putString("phoneNumbers", c.numbers.joinToString(";") { listOf(typeName(it.type), it.countryCode, it.number, "", csv(it.label)).joinToString(",") })
     b.putInt("contactType", 0)
     b.putBoolean("isFavorite", c.favorite)
-    b.putString("profilePictureUri", "")
+    b.putString("profilePictureUri", c.picture)
     b.putString("shareableEncryptedChatID", "")
     b.putInt("scoreSharedAt", 0)
     b.putBoolean("isE2EE", false)
