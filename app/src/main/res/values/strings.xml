@@ -859,7 +859,7 @@
     <string name="backup_include_keys">Include keys and accounts</string>
     <string name="backup_keys_warn_title">Include keys and accounts?</string>
     <string name="backup_keys_warn_intro">This backup will be encrypted with a passphrase you choose and will contain:</string>
-    <string name="backup_keys_warn_items">Glasses, Neural Band and toolkit private keys\nMeta login session\nAI &amp; Live AI API keys, cloud voice key and ChatGPT sign-in\nMCP integration credentials and OAuth tokens\nRTMP stream key, Live Wi-Fi password, Spotify credentials and Developer / VDK tokens</string>
+    <string name="backup_keys_warn_items">Glasses, Neural Band and toolkit private keys\nMeta login session\nAI &amp; Live AI API keys, cloud voice key and ChatGPT sign-in\nMCP integration credentials and OAuth tokens\nRTMP stream key, Live Wi-Fi password, Spotify and YouTube Music credentials and Developer / VDK tokens</string>
     <string name="backup_keys_warn_iphone">Glasses, Neural Band and toolkit private keys\nMeta login session\nAI &amp; Live AI API keys, cloud voice key and ChatGPT sign-in\nMCP integration credentials and OAuth tokens\nRTMP stream key</string>
     <string name="backup_keys_warn_risk">Anyone with the file and passphrase can control your glasses and use these accounts. Keep the file safe and delete it after moving to another phone.</string>
     <string name="backup_keys_warn_confirm">Include keys</string>
@@ -1275,6 +1275,8 @@
     <string name="spotify_title" translatable="false">Spotify</string>
     <string name="spotify_client_id">Client ID</string>
     <string name="spotify_client_secret">Client secret</string>
+    <string name="youtube_music_title" translatable="false">YouTube Music</string>
+    <string name="youtube_music_api_key">API key</string>
     <string name="phone_steady">Phone stabilization</string>
     <string name="keep_on_glasses">Keep photos and videos on the glasses</string>
     <string name="confirm_on_display">Confirm calls and texts on the Display</string>

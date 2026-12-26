@@ -12,6 +12,7 @@ import com.macedonga.visor.res.Res
 import com.macedonga.visor.settings.AccessRow
 import com.macedonga.visor.settings.PhoneAccessPage
 import com.macedonga.visor.settings.SpotifyKeys
+import com.macedonga.visor.settings.YouTubeMusicKeys
 import com.macedonga.visor.ui.stringResource
 import org.jetbrains.compose.resources.StringResource
 import platform.AVFAudio.AVAudioSession
@@ -110,6 +111,14 @@ private object DefaultsSpotify : SpotifyKeys {
         set(value) = defaults.setObject(value, "spotify.secret")
 }
 
+/** The YouTube Data API v3 key in the app's defaults. */
+private object DefaultsYouTubeMusic : YouTubeMusicKeys {
+    private val defaults = NSUserDefaults.standardUserDefaults
+    override var apiKey: String
+        get() = defaults.stringForKey("youtube_music.api_key").orEmpty()
+        set(value) = defaults.setObject(value, "youtube_music.api_key")
+}
+
 /** The shared Phone access page over what iOS says of each permission: a question while it has none, Settings after. */
 @Composable
 internal fun PhoneAccessRoute() {
@@ -133,5 +142,6 @@ internal fun PhoneAccessRoute() {
             if (read(need, notifications).asked) openPhoneSettings() else ask(need) { tick++ }
         },
         spotify = DefaultsSpotify,
+        youtubeMusic = DefaultsYouTubeMusic,
     )
 }

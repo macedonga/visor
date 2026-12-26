@@ -43,6 +43,7 @@ import com.macedonga.visor.outside.NetworkClient
 import com.macedonga.visor.outside.NetworkClients
 import com.macedonga.visor.pairs.Pairs
 import com.macedonga.visor.phone.SpotifySearch
+import com.macedonga.visor.phone.YouTubeMusicSearch
 import com.macedonga.visor.update.Updates
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -89,6 +90,7 @@ class Backups @Inject constructor(
     private val bands: Bands,
     private val toolkit: ToolkitStore,
     private val spotify: SpotifySearch,
+    private val youtubeMusic: YouTubeMusicSearch,
     private val developer: DeveloperMode,
     private val networkClients: NetworkClients,
     private val pairs: Pairs,
@@ -197,6 +199,9 @@ class Backups @Inject constructor(
 
         if (spotify.clientId.isNotEmpty() || spotify.clientSecret.isNotEmpty()) {
             creds.put("spotify", JSONObject().put("clientId", spotify.clientId).put("clientSecret", spotify.clientSecret))
+        }
+        if (youtubeMusic.apiKey.isNotEmpty()) {
+            creds.put("youtubeMusic", JSONObject().put("apiKey", youtubeMusic.apiKey))
         }
 
         creds.put(
@@ -441,6 +446,9 @@ class Backups @Inject constructor(
         creds.optJSONObject("spotify")?.let { s ->
             if (s.has("clientId")) spotify.clientId = s.optString("clientId")
             if (s.has("clientSecret")) spotify.clientSecret = s.optString("clientSecret")
+        }
+        creds.optJSONObject("youtubeMusic")?.let { y ->
+            if (y.has("apiKey")) youtubeMusic.apiKey = y.optString("apiKey")
         }
 
         creds.optJSONObject("developer")?.let { d ->

@@ -1224,6 +1224,7 @@
     <string name="onboard_band_failed">La pulsera no está emparejada</string>
     <string name="spotify_client_id">ID de cliente</string>
     <string name="spotify_client_secret">Secreto de cliente</string>
+    <string name="youtube_music_api_key">Clave API</string>
     <string name="phone_steady">Estabilización en el móvil</string>
     <string name="toolkit_channel">Configuración de las gafas para apps</string>
     <string name="toolkit_notification">Configurando tus gafas para apps</string>
@@ -1264,7 +1265,7 @@
     <string name="backup_include_keys">Incluir claves y cuentas</string>
     <string name="backup_keys_warn_title">¿Incluir claves y cuentas?</string>
     <string name="backup_keys_warn_intro">Esta copia se cifrará con una frase de contraseña que elijas y contendrá:</string>
-    <string name="backup_keys_warn_items">Claves privadas de las gafas, la Neural Band y el toolkit\nSesión de Meta\nClaves API de la IA y de Live AI, clave de voz en la nube e inicio de sesión de ChatGPT\nCredenciales y tokens OAuth de las integraciones MCP\nClave de emisión RTMP, contraseña Wi-Fi de Live, credenciales de Spotify y tokens de desarrollador / VDK</string>
+    <string name="backup_keys_warn_items">Claves privadas de las gafas, la Neural Band y el toolkit\nSesión de Meta\nClaves API de la IA y de Live AI, clave de voz en la nube e inicio de sesión de ChatGPT\nCredenciales y tokens OAuth de las integraciones MCP\nClave de emisión RTMP, contraseña Wi-Fi de Live, credenciales de Spotify y YouTube Music y tokens de desarrollador / VDK</string>
     <string name="backup_keys_warn_iphone">Claves privadas de las gafas, la Neural Band y el toolkit\nSesión de Meta\nClaves API de la IA y de Live AI, clave de voz en la nube e inicio de sesión de ChatGPT\nCredenciales y tokens OAuth de las integraciones MCP\nClave de emisión RTMP</string>
     <string name="backup_keys_warn_risk">Cualquiera con el archivo y la frase de contraseña puede controlar tus gafas y usar estas cuentas. Guarda bien el archivo y bórralo después de pasar a otro móvil.</string>
     <string name="backup_keys_warn_confirm">Incluir claves</string>

@@ -52,7 +52,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * notification.
  */
 @Singleton
-class PhoneActions @Inject constructor(@ApplicationContext private val context: Context, private val spotify: SpotifySearch) : Phone {
+class PhoneActions @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val spotify: SpotifySearch,
+    private val youtubeMusic: YouTubeMusicSearch,
+) : Phone {
     private val pm = context.packageManager
     private val listener = ComponentName(context, MirrorListener::class.java)
     private val prefs = context.getSharedPreferences("phone_actions", Context.MODE_PRIVATE)
@@ -85,6 +89,31 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
             val done = open(Intent(Intent.ACTION_VIEW, Uri.parse(track.uri)).setPackage(pkg), PLAY_ID, context.getString(R.string.phone_play, query), label)
             if (!done.opened) return done
             prefs.edit().putString(LAST, pkg).apply()
+            note("Playing ${track.name} in $label")
+            return PhoneDone(label, playing = track.name)
+        }
+        // YouTube Music ignores PLAY_FROM_SEARCH and refuses unknown media browsers, but plays a watch link directly.
+        if (pkg == YOUTUBE_MUSIC && query.isNotEmpty() && youtubeMusic.ready) youtubeMusic.trackFor(query, ::note)?.let { track ->
+            val watch = Intent(Intent.ACTION_VIEW, Uri.parse(track.uri)).setPackage(pkg)
+            val beforeSession = sessions?.firstOrNull { it.packageName == pkg }
+            val beforeItem = beforeSession?.item()
+            val wasPlaying = beforeSession?.playing() == true
+            val title = context.getString(R.string.phone_play, query)
+            // As a companion app, launching the watch link while locked still starts YouTube Music's background player;
+            // wait to confirm playback before falling back to a tap-to-open notification.
+            if (context.getSystemService(KeyguardManager::class.java).isKeyguardLocked && sessions != null && mayOpenApps(context)) {
+                val explicit = Intent(watch).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (runCatching { context.startActivity(explicit) }.isSuccess && waitForPlayback(pkg, beforeItem, wasPlaying)) {
+                    prefs.edit().putString(LAST, pkg).apply()
+                    note("Playing ${track.name} in $label")
+                    return PhoneDone(label, playing = track.name)
+                }
+                return notifyToOpen(explicit, PLAY_ID, title, label)
+            }
+            val done = open(watch, PLAY_ID, title, label)
+            if (!done.opened) return done
+            prefs.edit().putString(LAST, pkg).apply()
+            if (sessions != null) waitForPlayback(pkg, beforeItem, wasPlaying)
             note("Playing ${track.name} in $label")
             return PhoneDone(label, playing = track.name)
         }
@@ -246,11 +275,48 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
             .filter { it.packageName != context.packageName && pm.getLaunchIntentForPackage(it.packageName) != null }
     }.getOrNull()
 
+    /**
+     * Waits for [pkg] to start playing the newly opened watch link, nudging play once if a new item settles paused.
+     * True once playback is confirmed running.
+     */
+    private suspend fun waitForPlayback(pkg: String, beforeItem: String?, wasPlaying: Boolean): Boolean {
+        var nudged = false
+        return withTimeoutOrNull(PLAY_WAIT_MS) {
+            while (true) {
+                val c = sessions()?.firstOrNull { it.packageName == pkg }
+                val state = c?.playbackState?.state
+                val item = c?.item()
+                if (state == PlaybackState.STATE_PLAYING && (!wasPlaying || item != beforeItem)) {
+                    // Let playback settle and catch any immediate drop back to paused before returning to the assistant.
+                    delay(500L)
+                    val now = sessions()?.firstOrNull { it.packageName == pkg }
+                    if (now?.playing() == true) return@withTimeoutOrNull true
+                    if (!nudged && now?.playbackState?.state == PlaybackState.STATE_PAUSED) {
+                        nudged = true
+                        now.transportControls.play()
+                    }
+                } else if (!nudged && state == PlaybackState.STATE_PAUSED && item != null && item != beforeItem) {
+                    delay(500L)
+                    val now = sessions()?.firstOrNull { it.packageName == pkg }
+                    if (now?.playing() == true) return@withTimeoutOrNull true
+                    if (now?.playbackState?.state == PlaybackState.STATE_PAUSED) {
+                        nudged = true
+                        now.transportControls.play()
+                    }
+                }
+                delay(POLL_MS)
+            }
+            @Suppress("UNREACHABLE_CODE")
+            false
+        } == true
+    }
+
     /** The installed app called [name], among the ones that play media. */
     private fun named(name: String, sessions: List<MediaController>?): String? {
         val want = simple(name)
         val apps = mediaApps(sessions).associateWith { simple(label(it)) }
         return apps.entries.firstOrNull { it.value == want }?.key
+            ?: APP_ALIASES.entries.firstOrNull { (pkg, names) -> pkg in apps && want in names }?.key
             ?: apps.entries.filter { it.value.isNotEmpty() && (want.contains(it.value) || it.value.contains(want)) }.maxByOrNull { it.value.length }?.key
     }
 
@@ -280,6 +346,10 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
         val app = named.ifEmpty { label(pkg) }
         val started = mayOpenApps(context) && runCatching { context.startActivity(intent) }.isSuccess
         if (started && !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return PhoneDone(app, opened = true)
+        return notifyToOpen(intent, id, title, app)
+    }
+
+    private fun notifyToOpen(intent: Intent, id: Int, title: String, app: String): PhoneDone {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return PhoneDone(app, "Visor may not post notifications, and it cannot open $app from the background")
         manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.meta_ai_title), NotificationManager.IMPORTANCE_HIGH))
@@ -327,6 +397,11 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
             MediaControl.STOP to KeyEvent.KEYCODE_MEDIA_STOP,
         )
         const val SPOTIFY = "com.spotify.music"
+        const val YOUTUBE_MUSIC = "com.google.android.apps.youtube.music"
+        // Android labels YouTube Music as "YT Music", so "YouTube Music" would otherwise match regular YouTube.
+        val APP_ALIASES = mapOf(
+            YOUTUBE_MUSIC to setOf("youtubemusic", "ytmusic"),
+        )
         const val CHANNEL = "assistant_actions"
         const val DIRECTIONS_ID = 11
         const val PLAY_ID = 12

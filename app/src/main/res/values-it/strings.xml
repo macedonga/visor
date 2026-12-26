@@ -855,7 +855,7 @@
     <string name="backup_include_keys">Includi chiavi e account</string>
     <string name="backup_keys_warn_title">Includere chiavi e account?</string>
     <string name="backup_keys_warn_intro">Questo backup sarà crittografato con una passphrase scelta da te e conterrà:</string>
-    <string name="backup_keys_warn_items">Chiavi private degli occhiali, della Neural Band e del toolkit\nSessione di accesso a Meta\nChiavi API dell\'assistente e di Live AI, della voce cloud e accesso a ChatGPT\nCredenziali e token OAuth delle integrazioni MCP\nChiave stream RTMP, password Wi-Fi Live, credenziali Spotify e token sviluppatore / VDK</string>
+    <string name="backup_keys_warn_items">Chiavi private degli occhiali, della Neural Band e del toolkit\nSessione di accesso a Meta\nChiavi API dell\'assistente e di Live AI, della voce cloud e accesso a ChatGPT\nCredenziali e token OAuth delle integrazioni MCP\nChiave stream RTMP, password Wi-Fi Live, credenziali Spotify e YouTube Music e token sviluppatore / VDK</string>
     <string name="backup_keys_warn_iphone">Chiavi private degli occhiali, della Neural Band e del toolkit\nSessione di accesso a Meta\nChiavi API dell\'assistente e di Live AI, della voce cloud e accesso a ChatGPT\nCredenziali e token OAuth delle integrazioni MCP\nChiave stream RTMP</string>
     <string name="backup_keys_warn_risk">Chiunque abbia il file e la passphrase può controllare gli occhiali e usare questi account. Custodiscilo con cura ed eliminalo dopo il trasferimento sul nuovo telefono.</string>
     <string name="backup_keys_warn_confirm">Includi chiavi</string>
@@ -1267,6 +1267,7 @@
     <string name="onboard_band_failed">Il bracciale non è accoppiato</string>
     <string name="spotify_client_id">Client ID</string>
     <string name="spotify_client_secret">Client secret</string>
+    <string name="youtube_music_api_key">Chiave API</string>
     <string name="phone_steady">Stabilizzazione sul telefono</string>
     <string name="keep_on_glasses">Lascia foto e video sugli occhiali</string>
     <string name="confirm_on_display">Conferma chiamate e messaggi sul Display</string>

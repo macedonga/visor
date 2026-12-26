@@ -27,9 +27,14 @@ interface SpotifyKeys {
     var clientSecret: String
 }
 
+/** The person's own YouTube Data API v3 key, kept by the phone. */
+interface YouTubeMusicKeys {
+    var apiKey: String
+}
+
 /** Everything Visor asks of the phone, in one place: what is given, why each is wanted, one tap for the rest. */
 @Composable
-fun PhoneAccessPage(needs: List<AccessRow>, onAllow: (AccessRow) -> Unit, spotify: SpotifyKeys) {
+fun PhoneAccessPage(needs: List<AccessRow>, onAllow: (AccessRow) -> Unit, spotify: SpotifyKeys, youtubeMusic: YouTubeMusicKeys) {
     var sheet by remember { mutableStateOf<String?>(null) }
 
     SettingsPage(stringResource(Res.string.topic_phone), light = 0.35f) {
@@ -59,6 +64,15 @@ fun PhoneAccessPage(needs: List<AccessRow>, onAllow: (AccessRow) -> Unit, spotif
                 )
             }
         }
+        item(key = "youtube_music") {
+            val key = remember(sheet) { youtubeMusic.apiKey }
+            Column {
+                SectionLabel(stringResource(Res.string.youtube_music_title))
+                Rows(
+                    { ValueRow(stringResource(Res.string.youtube_music_api_key), if (key.isEmpty()) null else "••••••", onClick = { sheet = "yt_key" }) },
+                )
+            }
+        }
     }
 
     when (sheet) {
@@ -69,6 +83,11 @@ fun PhoneAccessPage(needs: List<AccessRow>, onAllow: (AccessRow) -> Unit, spotif
         "secret" -> TextSheet(
             stringResource(Res.string.spotify_client_secret), spotify.clientSecret,
             onSave = { spotify.clientSecret = it }, onDismiss = { sheet = null },
+            secret = true, keyboard = KeyboardType.Password,
+        )
+        "yt_key" -> TextSheet(
+            stringResource(Res.string.youtube_music_api_key), youtubeMusic.apiKey,
+            onSave = { youtubeMusic.apiKey = it }, onDismiss = { sheet = null },
             secret = true, keyboard = KeyboardType.Password,
         )
     }

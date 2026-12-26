@@ -826,7 +826,7 @@
     <string name="backup_include_keys">包含密钥与账号</string>
     <string name="backup_keys_warn_title">包含密钥与账号？</string>
     <string name="backup_keys_warn_intro">此备份将使用您设置的密码短语加密，并包含以下内容：</string>
-    <string name="backup_keys_warn_items">眼镜、Neural Band 和工具包私钥\nMeta 登录会话\nAI 与 Live AI API 密钥、云端语音密钥与 ChatGPT 登录\nMCP 集成凭据与 OAuth 令牌\nRTMP 推流密钥、实时视图 Wi-Fi 密码、Spotify 凭据与开发者 / VDK 令牌</string>
+    <string name="backup_keys_warn_items">眼镜、Neural Band 和工具包私钥\nMeta 登录会话\nAI 与 Live AI API 密钥、云端语音密钥与 ChatGPT 登录\nMCP 集成凭据与 OAuth 令牌\nRTMP 推流密钥、实时视图 Wi-Fi 密码、Spotify 与 YouTube Music 凭据与开发者 / VDK 令牌</string>
     <string name="backup_keys_warn_iphone">眼镜、Neural Band 和工具包私钥\nMeta 登录会话\nAI 与 Live AI API 密钥、云端语音密钥与 ChatGPT 登录\nMCP 集成凭据与 OAuth 令牌\nRTMP 推流密钥</string>
     <string name="backup_keys_warn_risk">任何同时持有文件和密码短语的人都可以控制您的眼镜并使用这些账号。请妥善保管文件，迁移到新手机后将其删除。</string>
     <string name="backup_keys_warn_confirm">包含密钥</string>
@@ -1224,6 +1224,7 @@
     <string name="onboard_band_failed">手环未配对</string>
     <string name="spotify_client_id">客户端 ID</string>
     <string name="spotify_client_secret">客户端密钥</string>
+    <string name="youtube_music_api_key">API 密钥</string>
     <string name="phone_steady">手机防抖</string>
     <string name="keep_on_glasses">在眼镜上保留照片和视频</string>
     <string name="confirm_on_display">在 Display 上确认通话和短信</string>

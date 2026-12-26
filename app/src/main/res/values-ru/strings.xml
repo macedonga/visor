@@ -893,7 +893,7 @@
     <string name="backup_include_keys">Включить ключи и аккаунты</string>
     <string name="backup_keys_warn_title">Включить ключи и аккаунты?</string>
     <string name="backup_keys_warn_intro">Копия будет зашифрована выбранной вами парольной фразой и будет содержать:</string>
-    <string name="backup_keys_warn_items">Приватные ключи очков, Neural Band и toolkit\nСессию входа в Meta\nAPI-ключи ИИ и Live AI, облачного голоса и вход ChatGPT\nУчётные данные и OAuth-токены MCP-интеграций\nКлюч RTMP-потока, пароль Wi-Fi для Live, учётные данные Spotify и токены разработчика / VDK</string>
+    <string name="backup_keys_warn_items">Приватные ключи очков, Neural Band и toolkit\nСессию входа в Meta\nAPI-ключи ИИ и Live AI, облачного голоса и вход ChatGPT\nУчётные данные и OAuth-токены MCP-интеграций\nКлюч RTMP-потока, пароль Wi-Fi для Live, учётные данные Spotify и YouTube Music и токены разработчика / VDK</string>
     <string name="backup_keys_warn_iphone">Приватные ключи очков, Neural Band и toolkit\nСессию входа в Meta\nAPI-ключи ИИ и Live AI, облачного голоса и вход ChatGPT\nУчётные данные и OAuth-токены MCP-интеграций\nКлюч RTMP-потока</string>
     <string name="backup_keys_warn_risk">Любой, у кого есть файл и парольная фраза, сможет управлять очками и использовать эти аккаунты. Храните файл бережно и удалите его после переноса на другой телефон.</string>
     <string name="backup_keys_warn_confirm">Включить ключи</string>
@@ -1313,6 +1313,7 @@
     <string name="onboard_band_failed">Браслет не сопряжён</string>
     <string name="spotify_client_id">ID клиента</string>
     <string name="spotify_client_secret">Секрет клиента</string>
+    <string name="youtube_music_api_key">Ключ API</string>
     <string name="phone_steady">Стабилизация на телефоне</string>
     <string name="keep_on_glasses">Оставлять фото и видео на очках</string>
     <string name="confirm_on_display">Подтверждать звонки и сообщения на Display</string>
