@@ -20,6 +20,8 @@ class GlassesPhotos : Responder {
     private val parts = ByteArrayOutputStream()
     private var id = ""
     private val recent = LinkedHashMap<String, ByteArray>()
+    private var newest = ""
+    private var newestAt = 0L
 
     private val _arrived = MutableSharedFlow<Pair<String, ByteArray>>(extraBufferCapacity = 4)
     val arrived: SharedFlow<Pair<String, ByteArray>> = _arrived.asSharedFlow()
@@ -38,6 +40,8 @@ class GlassesPhotos : Responder {
                 // One without an id is never taken by a later question.
                 if (id.isNotEmpty()) synchronized(recent) {
                     recent[id] = bytes
+                    newest = id
+                    newestAt = monoNanos()
                     while (recent.size > KEPT) recent.remove(recent.keys.first())
                 }
                 _arrived.tryEmit(id to bytes)
@@ -47,6 +51,14 @@ class GlassesPhotos : Responder {
 
     /** The photo with [id], if it already came; it is handed over once. */
     fun take(id: String): ByteArray? = synchronized(recent) { recent.remove(id) }
+
+    /**
+     * The photo that closed in the last [withinMs], for a question whose request names none: the Display on firmware 73073220053600080
+     * sends it before the question, with an id there and none in the request. Handed over once.
+     */
+    fun takeNewest(withinMs: Long): ByteArray? = synchronized(recent) {
+        if (monoNanos() - newestAt > withinMs * 1_000_000) null else recent.remove(newest)
+    }
 
     private companion object {
         const val KEPT = 4

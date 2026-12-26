@@ -2000,6 +2000,13 @@ class Assistant(
                 return it
             }
         }
+        if (!visual.glassesCaptured) glassesPhotos.takeNewest(UNNAMED_PHOTO_MS)?.let { bytes ->
+            modelJpeg(bytes)?.let {
+                say("The photo had come just before the question on svc53, ${bytes.size / 1000} KB")
+                return it
+            }
+            say("The photo from just before the question, ${bytes.size / 1000} KB on svc53, is not an image I can read: ${hex(bytes)}")
+        }
         visual.inline?.let { bytes ->
             modelJpeg(bytes)?.let {
                 say("The photo came inside the request, ${bytes.size / 1000} KB")
@@ -2496,6 +2503,7 @@ class Assistant(
         const val TYPED_WAIT_MS = 5_000L
         // Some pairs send the question's photo on "Sharing" just before it; a low-res one is about 13 KB.
         const val EARLY_IMAGE_MS = 10_000L
+        const val UNNAMED_PHOTO_MS = 10_000L
         const val EARLY_MAX_BYTES = 2_000_000L
         // The glasses' OCR (ev65) follows the question within about 1.2 s.
         const val OCR_WAIT_MS = 2_500L
