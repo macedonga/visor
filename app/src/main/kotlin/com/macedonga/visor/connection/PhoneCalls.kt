@@ -50,7 +50,8 @@ class PhoneCalls @Inject constructor(
             try {
                 val calls = if (context.allows(Manifest.permission.READ_CALL_LOG)) recent(MAX_CALLS) else null
                 val json = JSONArray()
-                calls?.forEach { c ->
+                var size = 0
+                for (c in calls.orEmpty()) {
                     val entry = JSONObject()
                         .put("id", c.id)
                         .put("cachedName", c.name ?: JSONObject.NULL)
@@ -58,14 +59,18 @@ class PhoneCalls @Inject constructor(
                         .put("type", typeName(c.type))
                         .put("dateEpochMilliseconds", c.date)
                         .put("durationSeconds", c.duration)
-                    json.put(JSONObject().put("cType", "CDEntryAdd").put("id", c.date.toString()).put("entry", entry))
+                    val add = JSONObject().put("cType", "CDEntryAdd").put("id", c.date.toString()).put("entry", entry)
+                    // The whole answer has to fit one DataX message, so the oldest calls stay out.
+                    size += add.toString().encodeToByteArray().size + 1
+                    if (size > MAX_SYNC_BYTES) break
+                    json.put(add)
                 }
                 val body = Wire.fieldBytes(1, requestId) +
                     Wire.fieldString(2, if (calls != null) json.toString() else "") +
                     Wire.fieldVarint(3, if (calls != null) SUCCESS else NO_PERMISSION) +
                     Wire.fieldVarint(4, PhoneOs.ANDROID.phoneBookOs.toLong())
                 connection.send(reply, body, messageType = MT_SYNC_RESPONSE)
-                if (calls != null) requests.finish(id, "${calls.size} calls", failed = false, bytes = body.size.toLong())
+                if (calls != null) requests.finish(id, "${json.length()} of ${calls.size} calls", failed = false, bytes = body.size.toLong())
                 else requests.finish(id, "call history not allowed", failed = true)
             } catch (e: Exception) {
                 requests.finish(id, "failed: ${e.message}", failed = true)
@@ -152,6 +157,9 @@ class PhoneCalls @Inject constructor(
         private const val SUCCESS = 0L
         private const val NO_PERMISSION = 1L
         private const val MAX_CALLS = 100
+
+        // A DataX message holds 16383 bytes, header and the other fields included.
+        private const val MAX_SYNC_BYTES = 15_500
         private const val DEFAULT_RECENT = 15
     }
 }

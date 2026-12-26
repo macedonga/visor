@@ -158,7 +158,7 @@ class PhoneMessages @Inject constructor(
             body += Wire.fieldVarint(3, threads.maxOfOrNull { it.date } ?: 0)
             answer(mux, reply, MT_LOAD_THREADS, body, request.varint(5) != 0L)
             requests.finish(id, "${threads.size} threads", failed = false, bytes = body.size.toLong())
-            log.add("Messages: sent ${threads.size} of $count chats asked for; ${stored.size} in the phone's texts, ${remembered.size} remembered from notifications, ${held.size} of them the same; encrypted RCS ${restrictedAccess()}; ${people.values.count { it.contact }} of ${people.size} people in the contacts, ${people.values.count { it.picture }} with a picture, ${people.count { it.key != it.value.number }} numbers rewritten; not in the contacts: ${kinds(people.filterValues { !it.contact }.keys)}")
+            log.add("Messages: sent ${threads.size} of $count chats asked for; ${stored.size} in the phone's texts, ${remembered.size} remembered from notifications, ${held.size} of them the same; encrypted RCS ${restrictedAccess()}; ${people.values.count { it.contact }} of ${people.size} people in the contacts, ${people.values.count { it.picture != null }} with a picture${pictured(threads.map { t -> t.numbers.map(::person) })}, ${people.count { it.key != it.value.number }} numbers rewritten; not in the contacts: ${kinds(people.filterValues { !it.contact }.keys)}")
         } catch (e: Exception) {
             requests.finish(id, "failed: ${e.message}", failed = true)
             log.add("Messages: could not answer the Display: $e")
@@ -494,6 +494,14 @@ class PhoneMessages @Inject constructor(
         }
     }
 
+    /** Which chats should show a picture, by place in the list, and whether the phone can give it: for the event log. */
+    private fun pictured(chats: List<List<Person>>): String = chats.withIndex().mapNotNull { (i, people) ->
+        val uri = people.singleOrNull()?.picture ?: return@mapNotNull null
+        val bytes = runCatching { context.contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes().size } }.getOrNull()
+        val state = if (DataFetcher.contactPicture(uri) == null) "not a link Visor sends" else bytes?.let { "$it bytes" } ?: "cannot be read"
+        "chat ${i + 1} from the top: $state"
+    }.joinToString(", ").let { if (it.isEmpty()) "" else " ($it)" }
+
     /** What sort of addresses these are, for the event log: never the addresses. */
     private fun kinds(addresses: Collection<String>): String = addresses.groupingBy { a ->
         when {
@@ -504,7 +512,7 @@ class PhoneMessages @Inject constructor(
         }
     }.eachCount().entries.joinToString(", ") { "${it.value} ${it.key}" }.ifEmpty { "none" }
 
-    private class Person(val name: String, val number: String, val contact: Boolean, val picture: Boolean)
+    private class Person(val name: String, val number: String, val contact: Boolean, val picture: String?)
 
     /** The contact's name for a number, else the number as the phone writes it. */
     private fun nameOf(number: String): String = personOf(number).name
@@ -524,11 +532,11 @@ class PhoneMessages @Inject constructor(
                 context.contentResolver.query(uri, columns, null, null, null)?.use { c ->
                     if (!c.moveToFirst() || c.getString(0).isNullOrBlank()) return@use null
                     val held = c.getString(1)?.takeIf { it.isNotBlank() && RecentChats.sameNumber(it, number) }
-                    Person(c.getString(0), held ?: full ?: number, true, !c.getString(2).isNullOrBlank())
+                    Person(c.getString(0), held ?: full ?: number, true, c.getString(2)?.takeIf { it.isNotBlank() })
                 }
             }.getOrNull()?.let { return it }
         }
-        return Person(PhoneNumberUtils.formatNumber(number, country) ?: number, full ?: number, false, false)
+        return Person(PhoneNumberUtils.formatNumber(number, country) ?: number, full ?: number, false, null)
     }
 
     /** SgError {1 title, 2 message} in a reply's field 6. */
