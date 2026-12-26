@@ -49,7 +49,11 @@ fun keepAssistantConfig(
             if (!(enabled || own)) return@collectLatest
             // Let the link settle first.
             delay(SETTLE_MS)
-            if (!config.readOnce(READ_MS) { log.add("Assistant: reading the glasses' configuration once") }) return@collectLatest
+            if (!config.readOnce(READ_MS) { log.add("Assistant: reading the glasses' configuration once") }) {
+                // AirShield 16 is read only when the wearer asks, so say what an unanswered "Hey Meta" needs.
+                if (own && config.state.value.unserved) log.add("Own voice: if the glasses show or say no answer, read them once in Settings, Advanced, Feature flags")
+                return@collectLatest
+            }
             val state = config.state.first { it.busy == null }
             val changes = buildMap<String, Any> {
                 if (enabled && PROCESSING_TIMEOUT in state.params && (state.values[PROCESSING_TIMEOUT] as? Number)?.toLong() != wait) put(PROCESSING_TIMEOUT, wait)
