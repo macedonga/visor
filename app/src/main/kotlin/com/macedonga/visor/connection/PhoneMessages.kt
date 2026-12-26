@@ -65,7 +65,6 @@ class PhoneMessages @Inject constructor(
     private val calls: PhoneCalls,
     private val control: PhoneCallControl,
     private val recent: RecentChats,
-    private val probe: PictureProbe,
     private val linkPrompt: LinkPrompt,
     private val glasses: Provider<GlassesConnection>,
 ) : Responder {
@@ -145,11 +144,7 @@ class PhoneMessages @Inject constructor(
             val people = HashMap<String, Person>()
             fun person(number: String) = people.getOrPut(number) { personOf(number) }
             var body = Wire.fieldBytes(1, requestId)
-            val fields = probe.fields()
             for (t in threads) {
-                val picture = t.numbers.singleOrNull()?.let { person(it).picture }?.let(DataFetcher::contactPicture)
-                fun marked(kind: Char) = if (picture == null) ByteArray(0) else fields.filter { it[0] == kind }
-                    .fold(ByteArray(0)) { acc, f -> acc + Wire.fieldString(f.drop(1).toInt(), "$picture&probe=$f") }
                 val name = if (t.group && t.title.isNotBlank()) t.title else (t.numbers.joinToString(", ") { a -> person(a).name }.ifEmpty { t.title })
                 // SgThread: 1 id, 2 name, 3 type (1 group), 4 latest message, 5 its time, 6 Participant {1 id}.
                 body += Wire.fieldBytes(
@@ -157,8 +152,7 @@ class PhoneMessages @Inject constructor(
                     Wire.fieldString(1, t.id) + Wire.fieldString(2, name) +
                         (if (t.group) Wire.fieldVarint(3, THREAD_GROUP) else ByteArray(0)) +
                         Wire.fieldString(4, t.snippet) + Wire.fieldVarint(5, t.date) +
-                        t.numbers.fold(ByteArray(0)) { acc, a -> acc + Wire.fieldBytes(6, Wire.fieldString(1, person(a).number) + marked('p')) } +
-                        marked('t'),
+                        t.numbers.fold(ByteArray(0)) { acc, a -> acc + Wire.fieldBytes(6, Wire.fieldString(1, person(a).number)) },
                 )
             }
             body += Wire.fieldVarint(3, threads.maxOfOrNull { it.date } ?: 0)
