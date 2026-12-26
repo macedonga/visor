@@ -13,6 +13,7 @@ import com.macedonga.visor.core.identity.pyUrlencode
 import com.macedonga.visor.core.identity.token.AuthorizeRequest
 import com.macedonga.visor.core.identity.token.SessionEnded
 import com.macedonga.visor.core.identity.token.Token
+import com.macedonga.visor.core.identity.token.TokenError
 import com.macedonga.visor.core.identity.token.withToken
 import com.macedonga.visor.core.identity.token.WebLoginSource
 import com.macedonga.visor.log.EventLog
@@ -65,7 +66,8 @@ class MetaLogin @Inject constructor(
     /** Reads the sealed login off the main thread; a login under way is left as it is. */
     fun refresh() {
         scope.launch {
-            if (_status.value !is Status.Working) _status.value = if (source.hasCachedLogin) Status.LoggedIn else Status.LoggedOut
+            val current = _status.value
+            if (current !is Status.Working) _status.compareAndSet(current, if (source.hasCachedLogin) Status.LoggedIn else Status.LoggedOut)
         }
     }
 
@@ -133,6 +135,20 @@ class MetaLogin @Inject constructor(
         )
     }
 
+    internal fun finishWeb(request: AuthorizeRequest, result: WebResult): Boolean {
+        if (pending !== request) return false
+        pending = null
+        when (result) {
+            WebResult.Cancelled -> refresh()
+            is WebResult.Failure -> {
+                log.add("Web login failed: $result")
+                _status.value = Status.Failed
+            }
+            is WebResult.Authorized -> complete("Login: exchanging the web code") { source.finishCode(result.code) }
+        }
+        return true
+    }
+
     /** How the native login ended: a code is exchanged for the FRLA, a token is the FRLA. */
     fun finishNative(outcome: BloksSession.Outcome) {
         pending = null
@@ -158,8 +174,12 @@ class MetaLogin @Inject constructor(
                 work()
                 log.add("Login: logged in to Meta")
                 Status.LoggedIn
-            } catch (error: Exception) {
-                log.add("Login failed: ${error.message}")
+            } catch (error: TokenError) {
+                // Server messages can include sensitive values.
+                log.add(if (error.unreachable) "Login failed: Meta unreachable" else "Login failed: code exchange failed")
+                Status.Failed
+            } catch (_: Exception) {
+                log.add("Login failed: could not save the session")
                 Status.Failed
             }
         }

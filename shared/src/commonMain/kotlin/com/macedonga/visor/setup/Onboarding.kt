@@ -232,7 +232,7 @@ fun OnboardingScreen(
             when (shown) {
                 Page.WELCOME -> WelcomePage(welcome, frame, before = { if (withMark) stage.intro.awaitLetGo() }, onBegin = { model.next() }, onRestore = host.onRestore, onDemo = host.onDemo)
                 Page.ACCESS -> AccessPage(model, host, frame)
-                Page.LOGIN -> LoginPage(model, host.onLogin, host.onEventLog, frame)
+                Page.LOGIN -> LoginPage(model, host, frame)
                 Page.PAIRING -> PairingPage(model, host, story.clock, frame)
                 Page.LINKING -> LinkingPage(model, host, status, onDone, frame)
                 Page.BAND -> host.bandPage?.invoke(frame, onDone)
@@ -434,7 +434,8 @@ private fun AccessRow(ask: Ask, current: Boolean, onClick: () -> Unit) {
 
 /** The Meta login, on Meta's own page; back here it goes on by itself. */
 @Composable
-private fun LoginPage(model: SetupModel, onLogin: () -> Unit, onEventLog: (() -> Unit)?, modifier: Modifier) {
+private fun LoginPage(model: SetupModel, host: SetupHost, modifier: Modifier) {
+    val onEventLog = host.onEventLog
     val status by model.login.collectAsStateWithLifecycle()
     LaunchedEffect(status, model.loginOpened) {
         if (model.loginOpened && status == LoginState.LOGGED_IN) {
@@ -446,7 +447,7 @@ private fun LoginPage(model: SetupModel, onLogin: () -> Unit, onEventLog: (() ->
     val open = {
         model.loginOpened = true
         model.beginLogin()
-        onLogin()
+        host.onLogin()
     }
     Column(modifier) {
         Text(stringResource(Res.string.onboard_login_title), style = Visor.type.title, color = Visor.colors.textPrimary, modifier = Modifier.asHeading())
@@ -474,6 +475,12 @@ private fun LoginPage(model: SetupModel, onLogin: () -> Unit, onEventLog: (() ->
                     Spacer(Modifier.width(12.dp))
                 }
                 WidePill(stringResource(Res.string.onboard_login_button), open, Modifier.weight(1f), busy = status == LoginState.WORKING)
+            }
+            host.onWebLogin?.let { signIn ->
+                WidePill(stringResource(Res.string.web_login), {
+                    model.loginOpened = true
+                    signIn()
+                }, Modifier.fillMaxWidth().padding(top = 12.dp), quiet = true, enabled = status != LoginState.WORKING)
             }
         }
     }

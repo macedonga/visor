@@ -56,6 +56,8 @@ android {
 }
 
 dependencies {
+    testImplementation(libs.junit)
+
     implementation(project(":core:design"))
     implementation(project(":core:protocol"))
     implementation(project(":core:transport"))

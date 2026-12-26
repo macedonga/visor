@@ -1,0 +1,8 @@
+<resources>
+    <string name="web_login">Войти через страницу Meta в Visor</string>
+    <string name="web_preparing">Подготовка ко входу…</string>
+    <string name="web_loading">Загрузка…</string>
+    <string name="web_loaded">Страница загружена</string>
+    <string name="web_failed">Не удалось войти. Повторите попытку.\n\n%1$s</string>
+    <string name="web_retry">Повторить</string>
+</resources>

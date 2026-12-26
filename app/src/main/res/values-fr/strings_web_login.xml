@@ -1,0 +1,8 @@
+<resources>
+    <string name="web_login">Se connecter sur la page Meta dans Visor</string>
+    <string name="web_preparing">Préparation de la connexion…</string>
+    <string name="web_loading">Chargement…</string>
+    <string name="web_loaded">Page chargée</string>
+    <string name="web_failed">Impossible de terminer la connexion. Réessaie.\n\n%1$s</string>
+    <string name="web_retry">Réessayer</string>
+</resources>

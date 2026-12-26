@@ -124,6 +124,7 @@ class SetupHost(
     val onAsk: (Ask) -> Unit = {},
     /** Opens Meta's login page. */
     val onLogin: () -> Unit,
+    val onWebLogin: (() -> Unit)? = null,
     /** Brings a backup in, where the phone can. */
     val onRestore: (() -> Unit)? = null,
     val onEventLog: (() -> Unit)? = null,
