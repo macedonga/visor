@@ -3,6 +3,7 @@ package com.macedonga.visor.core.settings
 import kotlin.concurrent.Volatile
 import kotlin.uuid.Uuid
 import com.macedonga.visor.core.protocol.Wire
+import com.macedonga.visor.core.protocol.currentTimeMillis
 import com.macedonga.visor.core.session.DataXConnection
 import com.macedonga.visor.core.session.DataXMessage
 import com.macedonga.visor.core.session.Responder
@@ -144,10 +145,16 @@ class RlDriveResponder : Responder {
     @Volatile
     var handler: (suspend (SyncReply, DataXConnection) -> Unit)? = null
 
+    /** When the glasses last sent anything, a slice of a long reply too. */
+    @Volatile
+    var heardAt = 0L
+        private set
+
     private val parts = HashMap<String, MutableMap<Long, ByteArray>>()
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.messageType != MT_SYNC_MESSAGE) return
+        heardAt = currentTimeMillis()
         val whole = assemble(message.payload) ?: return
         handler?.invoke(decodeSync(whole), connection)
     }

@@ -98,7 +98,7 @@ interface SettingsBook {
 }
 
 /** The glasses' settings: read over RLDrive (in full at connect, a delta after each write), written on svc31 or into RLDrive. */
-class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveResponder) : SettingsBook {
+class GlassesSettings(private val connection: GlassesConnection, private val drive: RlDriveResponder) : SettingsBook {
 
     override val catalogue: Map<String, SettingInfo> by lazy { loadCatalogue() }
 
@@ -280,11 +280,22 @@ class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveR
         val s = Sync(Shelf(mapOf(id to namespace)), push = mapOf(namespace to objects))
         sync = s
         connection.submit { it.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, buildSync(namespace, id, 0, types = listOf(TYPE_KV, TYPE_CONTACT, "contact_ranks", "sync_metadata"))) }
-        val finished = withTimeoutOrNull(READ_TIMEOUT_MILLIS) { s.done.await() } != null && !s.refused
+        val finished = finishes(s) && !s.refused
         sync = null
         // Round 1 holds every object; without it what they hold is not known.
         if (!finished && !s.versions.containsKey(namespace)) return null
         s.objects[namespace].orEmpty()
+    }
+
+    /** Waits for a sync that can hold hundreds of contacts: for as long as slices keep coming, not for a fixed time. */
+    private suspend fun finishes(s: Sync): Boolean {
+        val from = currentTimeMillis()
+        while (true) {
+            if (withTimeoutOrNull(1_000) { s.done.await() } != null) return true
+            val now = currentTimeMillis()
+            if (connection.state.value.link != LinkState.READY) return false
+            if (now - maxOf(from, drive.heardAt) > QUIET_MILLIS || now - from > LONGEST_READ_MILLIS) return false
+        }
     }
 
     private suspend fun readNow(full: Boolean, push: Map<String, List<PushObject>> = emptyMap()) {
@@ -452,6 +463,8 @@ class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveR
 
     companion object {
         private const val READ_TIMEOUT_MILLIS = 8_000L
+        private const val QUIET_MILLIS = 15_000L
+        private const val LONGEST_READ_MILLIS = 120_000L
         private const val SETTLE_MILLIS = 3_000L
         private const val ASSISTANT_ENABLED = "assistant_enabled"
         private const val TWO_STAGE_EIS = "two_stage_eis"

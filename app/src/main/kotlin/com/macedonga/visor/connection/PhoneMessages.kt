@@ -158,7 +158,7 @@ class PhoneMessages @Inject constructor(
             body += Wire.fieldVarint(3, threads.maxOfOrNull { it.date } ?: 0)
             answer(mux, reply, MT_LOAD_THREADS, body, request.varint(5) != 0L)
             requests.finish(id, "${threads.size} threads", failed = false, bytes = body.size.toLong())
-            log.add("Messages: sent ${threads.size} of $count chats asked for; ${stored.size} in the phone's texts, ${remembered.size} remembered from notifications, ${held.size} of them the same; encrypted RCS ${restrictedAccess()}; ${people.values.count { it.contact }} of ${people.size} people in the contacts, ${people.values.count { it.picture }} with a picture, ${people.count { it.key != it.value.number }} numbers rewritten")
+            log.add("Messages: sent ${threads.size} of $count chats asked for; ${stored.size} in the phone's texts, ${remembered.size} remembered from notifications, ${held.size} of them the same; encrypted RCS ${restrictedAccess()}; ${people.values.count { it.contact }} of ${people.size} people in the contacts, ${people.values.count { it.picture }} with a picture, ${people.count { it.key != it.value.number }} numbers rewritten; not in the contacts: ${kinds(people.filterValues { !it.contact }.keys)}")
         } catch (e: Exception) {
             requests.finish(id, "failed: ${e.message}", failed = true)
             log.add("Messages: could not answer the Display: $e")
@@ -493,6 +493,16 @@ class PhoneMessages @Inject constructor(
             }
         }
     }
+
+    /** What sort of addresses these are, for the event log: never the addresses. */
+    private fun kinds(addresses: Collection<String>): String = addresses.groupingBy { a ->
+        when {
+            '@' in a -> "business or group ids"
+            a.any(Char::isLetter) -> "names"
+            a.count(Char::isDigit) <= 6 -> "short codes"
+            else -> "phone numbers"
+        }
+    }.eachCount().entries.joinToString(", ") { "${it.value} ${it.key}" }.ifEmpty { "none" }
 
     private class Person(val name: String, val number: String, val contact: Boolean, val picture: Boolean)
 
