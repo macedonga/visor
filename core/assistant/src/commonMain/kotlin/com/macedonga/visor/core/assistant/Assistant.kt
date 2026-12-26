@@ -2082,10 +2082,12 @@ class Assistant(
         }
         val packets = synthesise(voice, text, answerLocale)
         // A session turn ends on the VARM; there, and in Live AI, ev60 would end the whole session. A typed one ends on its card.
-        val card = if (written && display() && text.isNotEmpty()) answerCard(text) else null
+        val complete = written || (!l.sessionTurn && !live && !partner)
+        // The card rides ev60, so a turn without it has none.
+        val card = if (complete && display() && text.isNotEmpty()) answerCard(text) else null
         stream(
             l, interaction, transcript, text, packets,
-            complete = written || (!l.sessionTurn && !live && !partner), listen = listen, card = card,
+            complete = complete, listen = listen, card = card,
         )
         return packets.sumOf { it.durationUs } / 1000
     }
