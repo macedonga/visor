@@ -49,6 +49,7 @@ class DataFetcher @Inject constructor(
     @ApplicationContext private val context: Context,
     private val log: EventLog,
     private val requests: RequestLog,
+    private val probe: PictureProbe,
 ) : Responder {
     private val scope = responderScope(log, "Fetch")
     private val running = ConcurrentHashMap<Int, Job>()
@@ -104,6 +105,7 @@ class DataFetcher @Inject constructor(
                         val uri = unwrapped(inner)
                         // Only the phone's own messages and contact pictures: never another provider or a file:// path into Visor's files.
                         if (uri.scheme != "content" || (uri.authority !in MESSAGE_AUTHORITIES && !isContactPicture(uri))) return refuse("not a message file")
+                        link.getQueryParameter("probe")?.let(probe::asked)
                         requests.rename(id, uri.toString())
                         return servePhone(uri, link.getQueryParameter("mimeType").orEmpty(), id, reply, mux)
                     }
