@@ -192,19 +192,23 @@ class PhoneMessages @Inject constructor(
             }
             var body = Wire.fieldBytes(1, requestId)
             for (m in rows.asReversed()) {
-                // SgMessage: 1 id, 2 text, 3 time, 4 the address (the other side's, in or out), 7 attachment, 19 box, 20 service.
+                // SgMessage: 1 id, 2 text, 3 time, 4 the address (the other side's, in or out), 7 attachment, 9 SgMsgAttachment, 19 box, 20 service.
                 body += Wire.fieldBytes(
                     2,
-                    Wire.fieldString(1, m.id) + Wire.fieldString(2, m.text) +
+                    Wire.fieldString(1, m.id) + Wire.fieldString(2, if (m.wordOnly && m.media.isNotEmpty()) "" else m.text) +
                         Wire.fieldVarint(3, m.date) + Wire.fieldString(4, sender(m.address)) +
                         (if (m.attachment) Wire.fieldVarint(7, 1) else ByteArray(0)) +
+                        // SgMsgAttachment: 1 id, 3 type, 4 url, 6 mime type. The Display asks svc9000 for the url as sgmessaging://phone.
+                        m.media.fold(ByteArray(0)) { acc, a ->
+                            acc + Wire.fieldBytes(9, Wire.fieldString(1, a.uri) + Wire.fieldVarint(3, a.type) + Wire.fieldString(4, a.uri) + Wire.fieldString(6, a.mime))
+                        } +
                         Wire.fieldString(19, folder(m.box)) + Wire.fieldVarint(20, m.service),
                 )
             }
             body += Wire.fieldVarint(5, RESPONSE_FILE_BUS) + Wire.fieldString(7, thread?.toString() ?: key.ifEmpty { "0" })
             answer(mux, reply, MT_LOAD_MESSAGES, body, chunked)
             requests.finish(id, "${rows.size} messages, ${shown.size} from notifications", failed = false, bytes = body.size.toLong())
-            log.add("Messages: sent ${rows.size} of $count messages asked for; ${stored.size} in the phone's texts (${stored.count { it.service == SERVICE_MMS }} MMS), ${shown.size} more from notifications" + (if (thread == null) ", no thread in the phone's texts" else ""))
+            log.add("Messages: sent ${rows.size} of $count messages asked for; ${stored.size} in the phone's texts (${stored.count { it.service == SERVICE_MMS }} MMS), ${rows.sumOf { it.media.size }} photos and videos, ${shown.size} more from notifications" + (if (thread == null) ", no thread in the phone's texts" else ""))
         } catch (e: Exception) {
             requests.finish(id, "failed: ${e.message}", failed = true)
             log.add("Messages: could not answer the Display: $e")
@@ -425,7 +429,15 @@ class PhoneMessages @Inject constructor(
         return out
     }
 
-    private class Message(val id: String, val text: String, val date: Long, val address: String, val box: Int, val service: Long, val attachment: Boolean) {
+    /** A photo or video of an MMS: where the phone keeps it, and SgMsgAttachment's type for it. */
+    private class Media(val uri: String, val type: Long, val mime: String)
+
+    private class Message(
+        val id: String, val text: String, val date: Long, val address: String, val box: Int, val service: Long, val attachment: Boolean,
+        val media: List<Media> = emptyList(),
+        // [text] only says what is attached.
+        val wordOnly: Boolean = false,
+    ) {
         /** One text seen twice: the store and the notification give it slightly different times. */
         fun isSame(other: Message): Boolean = text == other.text && (box == Telephony.Sms.MESSAGE_TYPE_INBOX) == (other.box == Telephony.Sms.MESSAGE_TYPE_INBOX) &&
             abs(date - other.date) < SAME_TEXT_MS
@@ -444,21 +456,24 @@ class PhoneMessages @Inject constructor(
             while (c.moveToNext() && mms.size < count) {
                 val id = c.getLong(0)
                 val box = c.getInt(2)
-                val (text, kind) = mmsText(id)
+                val (text, kind, media) = mmsText(id)
                 // An MMS keeps its date in seconds.
-                mms += Message("content://mms/$id", text.ifBlank { kind.orEmpty() }, c.getLong(1) * 1000, mmsAddress(id, box), box, SERVICE_MMS, kind != null)
+                mms += Message("content://mms/$id", text.ifBlank { kind.orEmpty() }, c.getLong(1) * 1000, mmsAddress(id, box), box, SERVICE_MMS, kind != null, media, text.isBlank())
             }
         }
         return (out + mms).sortedByDescending { it.date }.take(count)
     }
 
-    /** An MMS's text parts, and a word for its picture or video when it has one. */
-    private fun mmsText(id: Long): Pair<String, String?> {
+    /** An MMS's text parts, a word for its picture or video when it has one, and its pictures and videos. */
+    private fun mmsText(id: Long): Triple<String, String?, List<Media>> {
+        val media = mutableListOf<Media>()
         val text = StringBuilder()
         var kind: String? = null
-        context.contentResolver.query(MMS_PARTS, arrayOf(Telephony.Mms.Part.CONTENT_TYPE, Telephony.Mms.Part.TEXT), "${Telephony.Mms.Part.MSG_ID} = ?", arrayOf(id.toString()), null)?.use { c ->
+        context.contentResolver.query(MMS_PARTS, arrayOf(Telephony.Mms.Part.CONTENT_TYPE, Telephony.Mms.Part.TEXT, Telephony.Mms.Part._ID), "${Telephony.Mms.Part.MSG_ID} = ?", arrayOf(id.toString()), null)?.use { c ->
             while (c.moveToNext()) {
                 val type = c.getString(0).orEmpty()
+                val sort = if (type == "image/gif") ATTACHED_GIF else if (type.startsWith("image/")) ATTACHED_PHOTO else if (type.startsWith("video/")) ATTACHED_VIDEO else 0
+                if (sort != 0L) media += Media("$MMS_PARTS/${c.getLong(2)}", sort, type)
                 when {
                     type == "text/plain" -> c.getString(1)?.let { if (text.isNotEmpty()) text.append('\n'); text.append(it) }
                     type.startsWith("image/") -> kind = kind ?: context.getString(R.string.texts_photo)
@@ -467,7 +482,7 @@ class PhoneMessages @Inject constructor(
                 }
             }
         }
-        return text.toString() to kind
+        return Triple(text.toString(), kind, media)
     }
 
     /** The other side of an MMS: who sent one that came in, who one sent went to. */
@@ -498,7 +513,7 @@ class PhoneMessages @Inject constructor(
     private fun pictured(chats: List<List<Person>>): String = chats.withIndex().mapNotNull { (i, people) ->
         val uri = people.singleOrNull()?.picture ?: return@mapNotNull null
         val bytes = runCatching { context.contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes().size } }.getOrNull()
-        val state = if (DataFetcher.contactPicture(uri) == null) "not a link Visor sends" else bytes?.let { "$it bytes" } ?: "cannot be read"
+        val state = bytes?.let { "$it bytes" } ?: "cannot be read"
         "chat ${i + 1} from the top: $state"
     }.joinToString(", ").let { if (it.isEmpty()) "" else " ($it)" }
 
@@ -566,6 +581,9 @@ class PhoneMessages @Inject constructor(
         private const val DEFAULT_MESSAGES = 25
         private const val MAX_MESSAGES = 100
         private const val SAME_TEXT_MS = 2 * 60_000L
+        private const val ATTACHED_PHOTO = 2L
+        private const val ATTACHED_VIDEO = 3L
+        private const val ATTACHED_GIF = 5L
         private const val SERVICE_SMS = 1L
         private const val SERVICE_MMS = 2L
         private const val THREAD_GROUP = 1L

@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.provider.ContactsContract
 import android.util.Base64
 import com.macedonga.visor.core.protocol.Wire
 import com.macedonga.visor.core.session.DataXConnection
@@ -41,7 +40,7 @@ import org.json.JSONObject
  * Plain http(s) streams; with an image transformation the whole image is scaled first. An `instagram://` link wraps a
  * web one: `target_url`, with `headers` (base64 JSON) inside it, and `bytes_to_skip`. `sgmessaging://` is message
  * media: `whatsapp` with `encrypted=true` is the encrypted file on a whatsapp.net host, which the Display decrypts;
- * `phone` is a content URI of the phone's own messages, or a contact's picture. Messenger's, Instagram's and plain WhatsApp media need those
+ * `phone` is a content URI of the phone's own messages. Messenger's, Instagram's and plain WhatsApp media need those
  * apps' own logins and are refused, as are other schemes.
  */
 @Singleton
@@ -101,11 +100,11 @@ class DataFetcher @Inject constructor(
                     }
                     "phone" -> {
                         if (inner == null) return refuse("no uri in the link")
-                        val uri = unwrapped(inner)
-                        // Only the phone's own messages and contact pictures: never another provider or a file:// path into Visor's files.
-                        if (uri.scheme != "content" || (uri.authority !in MESSAGE_AUTHORITIES && !isContactPicture(uri))) return refuse("not a message file")
-                        requests.rename(id, uri.toString())
-                        return servePhone(uri, link.getQueryParameter("mimeType").orEmpty(), id, reply, mux)
+                        val uri = Uri.parse(inner)
+                        // Only the phone's own messages: never another provider or a file:// path into Visor's files.
+                        if (uri.scheme != "content" || uri.authority !in MESSAGE_AUTHORITIES) return refuse("not a message file")
+                        requests.rename(id, inner)
+                        return servePhone(uri, link.getQueryParameter("mimeType").orEmpty(), q.scale, id, reply, mux)
                     }
                     else -> return refuse("not served: needs ${link.authority}'s own login")
                 }
@@ -151,8 +150,8 @@ class DataFetcher @Inject constructor(
         }
     }
 
-    /** A file of the phone's own messages: a video as its first frame, anything else as it is. */
-    private suspend fun servePhone(uri: Uri, mime: String, id: Long, reply: Int, mux: DataXConnection) {
+    /** A file of the phone's own messages: a video as its first frame, a photo at the size the lens can use, anything else as it is. */
+    private suspend fun servePhone(uri: Uri, mime: String, scale: Scale?, id: Long, reply: Int, mux: DataXConnection) {
         try {
             val sent = if (mime.startsWith("video/")) {
                 val frame = MediaMetadataRetriever().run {
@@ -166,19 +165,25 @@ class DataFetcher @Inject constructor(
                 val jpeg = ByteArrayOutputStream().also { frame.compress(Bitmap.CompressFormat.JPEG, DEFAULT_QUALITY, it) }.toByteArray()
                 sendAll(mux, reply, jpeg, DEFAULT_CHUNK, false)
                 jpeg.size.toLong()
+            } else if (mime.startsWith("image/")) {
+                val photo = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("it could not be opened")
+                // A full photo takes minutes over Bluetooth LE. One small already goes as it is, a moving GIF too.
+                val fitted = if (photo.size <= SMALL_PHOTO) photo else scaled(photo, scale ?: LENS_PHOTO) ?: photo
+                sendAll(mux, reply, fitted, DEFAULT_CHUNK, false)
+                log.add("Fetch: a chat's photo went to the Display, ${fitted.size} of ${photo.size} bytes")
+                fitted.size.toLong()
             } else {
                 val input = context.contentResolver.openInputStream(uri) ?: error("it could not be opened")
                 stream(input, -1, DEFAULT_CHUNK, reply, mux)
             }
             mux.sendStatus(reply, OK)
             requests.finish(id, if (mime.startsWith("video/")) "first frame" else "read", failed = false, bytes = sent)
-            if (isContactPicture(uri)) log.add("Fetch: a contact's picture went to the Display, $sent bytes")
         } catch (error: CancellationException) {
             requests.finish(id, "cancelled", failed = false)
             throw error
         } catch (error: Exception) {
             requests.finish(id, "failed: ${error.message}", failed = true)
-            if (isContactPicture(uri)) log.add("Fetch: a contact's picture did not go: ${error.javaClass.simpleName}")
+            log.add("Fetch: a chat's photo or video did not go: ${error.javaClass.simpleName}")
             runCatching { mux.sendStatus(reply, INTERNAL_ERROR) }
         }
     }
@@ -295,26 +300,6 @@ class DataFetcher @Inject constructor(
     }
 
     companion object {
-        /** The link the Display fetches a contact's picture by, from the phone's own [thumbnail] URI; null for any other URI. */
-        fun contactPicture(thumbnail: String): String? {
-            if (!isContactPicture(Uri.parse(thumbnail))) return null
-            return "sgmessaging://phone?uri=${Uri.encode(thumbnail)}&mimeType=${Uri.encode("image/jpeg")}"
-        }
-
-        // content://com.android.contacts/contacts/<id>/photo, and nothing else of the address book.
-        private fun isContactPicture(uri: Uri): Boolean {
-            val path = uri.pathSegments
-            return uri.scheme == "content" && uri.authority == ContactsContract.AUTHORITY && path.size == 3 &&
-                path[0] == "contacts" && path[1].toLongOrNull() != null && path[2] == "photo"
-        }
-
-        // The Display may wrap a link that is one already.
-        private fun unwrapped(link: String): Uri {
-            val uri = Uri.parse(link)
-            if (uri.scheme != "sgmessaging" || uri.authority != "phone") return uri
-            return Uri.parse(uri.getQueryParameter("uri").orEmpty())
-        }
-
         const val SVC = 9000
         private const val MT_REQUEST = 0
         private const val OK = 0
@@ -326,6 +311,8 @@ class DataFetcher @Inject constructor(
         private const val FORMAT_PNG = 1
         private const val FORMAT_WEBP = 2
         private const val DEFAULT_QUALITY = 85
+        private const val SMALL_PHOTO = 60_000
+        private val LENS_PHOTO = Scale(width = 600, height = 600, quality = 80, keepAspect = true, format = 0)
         private const val PARALLEL = 4
         private const val TIMEOUT_MS = 20_000
         private val MESSAGE_AUTHORITIES = setOf("sms", "mms")

@@ -3,11 +3,13 @@ package com.macedonga.visor.notify
 import android.Manifest
 import android.content.Context
 import android.database.ContentObserver
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
-import com.macedonga.visor.connection.DataFetcher
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.isDisplayBuild
 import com.macedonga.visor.core.session.LinkState
@@ -20,6 +22,7 @@ import com.macedonga.visor.core.settings.contactsNamespace
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.ui.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -86,8 +89,29 @@ class PhoneContacts @Inject constructor(
         val changed = mine.map(::contactObject).filter { !held[it.uri].contentEquals(it.data) }
         val gone = held.keys - mine.map { it.id }.toSet()
         val push = changed + gone.map { PushObject(it, TYPE_CONTACT, ByteArray(0), deleted = true) }
-        push.chunked(BATCH).forEach { if (settings.readNamespace(namespace, it) == null) return NO_ANSWER }
-        "${mine.size} on the phone, ${held.size} on the glasses, ${changed.size} sent, ${gone.size} removed, ${mine.count { it.picture.isNotEmpty() }} with a picture"
+        batches(push).forEach { if (settings.readNamespace(namespace, it) == null) return NO_ANSWER }
+        "${mine.size} on the phone, ${held.size} on the glasses, ${changed.size} sent, ${gone.size} removed, ${mine.count { it.picture != null }} with a picture"
+    }
+
+    /** The address book's own thumbnail as the WebP the Meta app sends, or null when it cannot be read. */
+    private fun thumbnail(uri: String): ByteArray? = runCatching {
+        val bitmap = context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) } ?: return null
+        ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, WEBP_QUALITY, it) }.toByteArray()
+    }.getOrNull()
+
+    /** [objects] in pushes of at most [BATCH] and about [BATCH_BYTES]. */
+    private fun batches(objects: List<PushObject>): List<List<PushObject>> {
+        val out = mutableListOf<MutableList<PushObject>>()
+        var bytes = 0
+        for (o in objects) {
+            if (out.isEmpty() || out.last().size >= BATCH || bytes + o.data.size > BATCH_BYTES) {
+                out += mutableListOf<PushObject>()
+                bytes = 0
+            }
+            out.last() += o
+            bytes += o.data.size
+        }
+        return out
     }
 
     // Phone rows with a contact id, a name and a normalised number.
@@ -107,7 +131,7 @@ class PhoneContacts @Inject constructor(
                 val n = GlassesContact.Number(typeCode(type), callingCode(number), label, number)
                 val old = byId[id]
                 byId[id] = old?.copy(numbers = (old.numbers + n).distinctBy { it.number })
-                    ?: GlassesContact(id, name, listOf(n), favorite = c.getInt(5) != 0, picture = c.getString(6)?.takeIf { pictures }?.let(DataFetcher::contactPicture).orEmpty())
+                    ?: GlassesContact(id, name, listOf(n), favorite = c.getInt(5) != 0, picture = c.getString(6)?.takeIf { pictures }?.let(::thumbnail))
             }
         }
         return byId.values.toList()
@@ -120,6 +144,8 @@ class PhoneContacts @Inject constructor(
         const val FIRST_DELAY_MS = 10_000L
         const val CHANGE_DELAY_MS = 5_000L
         const val BATCH = 100
+        const val BATCH_BYTES = 40_000
+        const val WEBP_QUALITY = 80
 
         // Android's phone type to the glasses': home 1, mobile 2, work 0, anything else 3.
         fun typeCode(type: Int) = when (type) {
