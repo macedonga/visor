@@ -93,7 +93,7 @@ internal class LiveModelSession(
     private val vision = config.vision && takesPictures
     private val webSearch = config.webSearch && (provider == Provider.GEMINI || provider == Provider.OPENAI || provider == Provider.GROK)
 
-    private val scope = CoroutineScope(SupervisorJob(parentScope.coroutineContext[Job]) + parentScope.coroutineContext)
+    private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
     private val inputRate = if (protocol == LiveProtocol.GEMINI) 16_000 else 24_000
     private val micResampler = PcmResampler(16_000, inputRate)
 
