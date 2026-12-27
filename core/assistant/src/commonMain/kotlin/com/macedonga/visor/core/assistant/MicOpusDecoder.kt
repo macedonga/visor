@@ -110,9 +110,9 @@ internal class MicPacket(val opus: ByteArray, val ms: Long?)
  * `[u32 LE len][u32 LE ms][u32 BE opus len][u32 BE range][opus]` (a follow-up or Live AI) or `[u32 BE len][opus]`
  * (a plain question, with no time: each packet's own length is counted). A bare record can also be
  * `[u32 BE len][u32 range][opus]`, len counting both. Audio-only glasses group their packets:
- * `[u32 LE len][u32 LE ms][5 bytes]`, then `[u32 LE opus len][opus]` up to len (#80), or have one packet whose length
- * is the last four of the five bytes, big-endian (#201). A record cut at a chunk's end goes on in the next one, and
- * after bytes that are no record the next record is looked for.
+ * `[u32 LE len][u32 LE ms][5 bytes]`, then `[u32 LE opus len][opus]` up to len (#80), or
+ * `[u32 LE len][u32 LE ms][1 byte][u32 BE rest]`, then `[u32 BE opus len][u32 BE range][opus]` up to len (#201). A record
+ * cut at a chunk's end goes on in the next one, and after bytes that are no record the next record is looked for.
  */
 internal class MicRecords {
     // A record cut at the last chunk's end, waiting for the rest of it.
@@ -193,11 +193,25 @@ internal class MicRecords {
     private fun group(b: ByteArray, at: Int): List<ByteArray>? {
         val end = at + 4 + b.le32At(at)
         var next = at + 4 + GROUP_HEAD
-        if (next < end && b.be32At(next - 4) == end - next) return listOf(b.copyOfRange(next, end))
+        if (next < end && b.be32At(next - 4) == end - next) return ranged(b, next, end)
         val packets = ArrayList<ByteArray>()
         while (next + 4 <= end) {
             val n = b.le32At(next)
             next += 4
+            if (n <= 0 || n > end - next) return null
+            packets += b.copyOfRange(next, next + n)
+            next += n
+        }
+        return packets.takeIf { next == end }
+    }
+
+    /** The packets of `[u32 BE opus len][u32 BE range][opus]` from [from] to [end]; null when they do not fill it. */
+    private fun ranged(b: ByteArray, from: Int, end: Int): List<ByteArray>? {
+        var next = from
+        val packets = ArrayList<ByteArray>()
+        while (next + 4 + RANGE <= end) {
+            val n = b.be32At(next)
+            next += 4 + RANGE
             if (n <= 0 || n > end - next) return null
             packets += b.copyOfRange(next, next + n)
             next += n
@@ -260,7 +274,7 @@ internal class MicRecords {
         const val TIMED_HEAD = 16
         // A grouped record's head after its length: the time and five bytes.
         const val GROUP_HEAD = 9
-        // A bare record's range word, before its Opus.
+        // The encoder's range word, before the Opus.
         const val RANGE = 4
         const val PROBES = 4
         const val NO_CONFIG = -1
