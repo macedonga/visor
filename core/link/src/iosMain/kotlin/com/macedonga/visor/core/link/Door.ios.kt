@@ -19,7 +19,6 @@ import kotlinx.coroutines.withTimeout
 import platform.CoreFoundation.CFRelease
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.NSError
-import platform.Network._nw_content_context_default_message
 import platform.Network.nw_advertise_descriptor_create_bonjour_service
 import platform.Network.nw_advertise_descriptor_set_txt_record_object
 import platform.Network.nw_connection_cancel
@@ -33,6 +32,7 @@ import platform.Network.nw_connection_state_cancelled
 import platform.Network.nw_connection_state_failed
 import platform.Network.nw_connection_state_ready
 import platform.Network.nw_connection_t
+import platform.Network.nw_content_context_create
 import platform.Network.nw_error_copy_cf_error
 import platform.Network.nw_error_domain_dns
 import platform.Network.nw_error_domain_posix
@@ -315,8 +315,10 @@ private class NwLine(private val connection: nw_connection_t) : DoorLine {
         if (closed) throw DoorClosed("the connection closed")
         val content = out.usePinned { dispatch_data_create(it.addressOf(0), buffered.convert(), null, null) }
         buffered = 0
+        // Not _nw_content_context_default_message: Kotlin takes that constant for a block and throws, which ends the app.
+        val context = nw_content_context_create("visor")
         suspendCancellableCoroutine { sent ->
-            nw_connection_send(connection, content, _nw_content_context_default_message, false) { error ->
+            nw_connection_send(connection, content, context, true) { error ->
                 if (error != null) sent.resumeWithException(DoorClosed(words(error))) else sent.resume(Unit)
             }
         }

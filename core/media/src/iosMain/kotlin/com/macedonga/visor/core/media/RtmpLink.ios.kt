@@ -16,9 +16,7 @@ import platform.Foundation.NSError
 import platform.Foundation.NSRecursiveLock
 import platform.Foundation.NSURLComponents
 import platform.Foundation.dateWithTimeIntervalSinceNow
-import platform.Network._nw_content_context_default_message
 import platform.Network._nw_parameters_configure_protocol_default_configuration
-import platform.Network._nw_parameters_configure_protocol_disable
 import platform.Network.nw_connection_cancel
 import platform.Network.nw_connection_create
 import platform.Network.nw_connection_force_cancel
@@ -32,10 +30,15 @@ import platform.Network.nw_connection_state_failed
 import platform.Network.nw_connection_state_ready
 import platform.Network.nw_connection_state_waiting
 import platform.Network.nw_connection_t
+import platform.Network.nw_content_context_create
 import platform.Network.nw_endpoint_create_host
 import platform.Network.nw_error_copy_cf_error
 import platform.Network.nw_error_t
+import platform.Network.nw_parameters_copy_default_protocol_stack
+import platform.Network.nw_parameters_create
 import platform.Network.nw_parameters_create_secure_tcp
+import platform.Network.nw_protocol_stack_set_transport_protocol
+import platform.Network.nw_tcp_create_options
 import platform.Network.nw_tcp_options_set_connection_timeout
 import platform.Network.nw_tcp_options_set_no_delay
 import platform.darwin.DISPATCH_TIME_FOREVER
@@ -75,8 +78,17 @@ internal actual class RtmpLink actual constructor(private val server: RtmpServer
             nw_tcp_options_set_no_delay(options, true)
             nw_tcp_options_set_connection_timeout(options, CONNECT_S)
         }
-        val tls = if (server.secure) _nw_parameters_configure_protocol_default_configuration else _nw_parameters_configure_protocol_disable
-        val made = nw_connection_create(nw_endpoint_create_host(host, server.port.toString()), nw_parameters_create_secure_tcp(tls, tcp))
+        val parameters = if (server.secure) {
+            nw_parameters_create_secure_tcp(_nw_parameters_configure_protocol_default_configuration, tcp)
+        } else {
+            // Kotlin would hand iOS a wrapper of its "no TLS" constant, not the constant.
+            nw_parameters_create().also { plain ->
+                val options = nw_tcp_create_options()
+                tcp(options)
+                nw_protocol_stack_set_transport_protocol(nw_parameters_copy_default_protocol_stack(plain), options)
+            }
+        }
+        val made = nw_connection_create(nw_endpoint_create_host(host, server.port.toString()), parameters)
         connection = made
         val settled = dispatch_semaphore_create(0)
         var up = false
@@ -167,9 +179,11 @@ internal actual class RtmpLink actual constructor(private val server: RtmpServer
         val c = connection ?: throw RtmpException("the connection closed")
         // A null destructor copies the bytes.
         val content = bytes.usePinned { dispatch_data_create(it.addressOf(0), bytes.size.convert(), null, null) }
+        // Not _nw_content_context_default_message: Kotlin takes that constant for a block and throws, which ends the app.
+        val context = nw_content_context_create("visor")
         val done = dispatch_semaphore_create(0)
         var why: String? = null
-        nw_connection_send(c, content, _nw_content_context_default_message, true) { error ->
+        nw_connection_send(c, content, context, true) { error ->
             if (error != null) why = words(error)
             dispatch_semaphore_signal(done)
         }
