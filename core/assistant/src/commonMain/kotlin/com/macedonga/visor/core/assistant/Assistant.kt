@@ -2298,6 +2298,7 @@ class Assistant(
                 return it
             }
         }
+        val asked = currentTimeMillis()
         val waiting = PendingImage(interaction)
         pending = waiting
         try {
@@ -2315,8 +2316,18 @@ class Assistant(
             } else {
                 say("The glasses took a photo (${visual.imageUuid.ifEmpty { visual.captureHandle }}); waiting for it")
             }
-            val image = withTimeoutOrNull(PHOTO_WAIT_MS) { waiting.image.await() }
-            if (image == null) {
+            var image = withTimeoutOrNull(PHOTO_WAIT_MS) { waiting.image.await() }
+            // A photo taken but not sent comes with the glasses' own request for the same question, about 9 s after the
+            // phone heard it (#234). That request takes this one's place, so "no photo" is not said before it.
+            if (image == null && !visual.glassesCaptured && waiting.count("ev74") > 0 && l.voiced == interaction) {
+                say("The glasses took the photo and have not sent it: waiting for it or for their own request")
+                image = withTimeoutOrNull(PHOTO_TAKEN_WAIT_MS) {
+                    while (!waiting.image.isCompleted && l.voiced == interaction) delay(QUIET_POLL_MS)
+                    if (waiting.image.isCompleted) waiting.image.await() else null
+                }
+            }
+            if (image == null && l.voiced != interaction) say("A newer request took over the wait for the photo")
+            else if (image == null) {
                 // The flag may block the photo, but it is no proof: say so on the line that reports the miss, not only
                 // in the code.
                 val mayBlock = if (killswitch == "true") {
@@ -2324,7 +2335,7 @@ class Assistant(
                 } else {
                     ""
                 }
-                say("No photo arrived in ${PHOTO_WAIT_MS / 1000} s; during the wait svc53 ${waiting.count("svc53")}, " +
+                say("No photo arrived in ${(currentTimeMillis() - asked) / 1000} s; during the wait svc53 ${waiting.count("svc53")}, " +
                     "airship ${waiting.count("airship")}, ev74 ${waiting.count("ev74")}, ev65 ${waiting.count("ev65")}$mayBlock")
             }
             return image
@@ -3132,6 +3143,7 @@ class Assistant(
         )
         const val MIN_MODEL_MS = 6_000L
         const val PHOTO_WAIT_MS = 8_000L
+        const val PHOTO_TAKEN_WAIT_MS = 5_000L
         // Then the phone's engine speaks instead.
         const val CLOUD_SPEECH_WAIT_MS = 20_000L
         // For a later sentence, with the answer already playing.
