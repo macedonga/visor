@@ -46,7 +46,7 @@ Visor works with Ray-Ban Meta, Oakley Meta and the other Meta glasses. It speaks
 | **Home** | A 3D model of your pair, lit by a light that shows their state: connected, charging, asleep, recording, out of reach. Under it: both batteries, free space, volume, temperature and your latest photos. |
 | **Gallery** | Imports photos and videos over Wi-Fi Direct, on its own while the glasses charge or when you ask. Live photos become Motion Photos. Files go to `Pictures/Visor` and `Movies/Visor`. |
 | **Live view** | The glasses' camera on your phone, with recording, an instant replay of the last minutes, snapshots, RTMP broadcast and Live AI. |
-| **Assistant** | "Hey Meta" goes to your own model: Claude, ChatGPT, Gemini, Grok, your Muse, or any OpenAI-compatible endpoint. The glasses read the answer in their own voice. It calls, texts, opens apps, sets reminders and adds events to your calendar, on Android it also reads your notifications, and you choose what it may use. A diary on the phone keeps every conversation, and you can continue one from the app. |
+| **Assistant** | "Hey Meta" goes to your own model: Claude, ChatGPT, Gemini, Grok, your Muse, or any OpenAI-compatible endpoint. Your own agents answer too, by name or every question: OpenClaw, Hermes, Manus or a ChatGPT dot. Without internet, a model on the phone can answer. The glasses read the answer in their own voice. It calls, texts, opens apps, sets reminders and adds events to your calendar, on Android it also reads your notifications, and you choose what it may use. A diary on the phone keeps every conversation, and you can continue one from the app. |
 | **Notifications** | Message notifications go to the glasses, which announce the sender by the name in your contacts. |
 | **Settings** | Every setting the glasses have, the way the Meta app shows them. Advanced holds the rest, assistant language packs and the firmware's feature flags. |
 | **Outside the app** | A home screen widget, a Quick Settings tile, launcher shortcuts, and a Live Update notification while the Live view runs. |
@@ -110,7 +110,7 @@ tools and the glasses' settings. No Meta account, no Meta AI app, no developer r
 - **Glasses:** a pair of Meta glasses, such as Ray-Ban Meta, Oakley Meta or the Meta Ray-Ban Display. Support for the Display and its Neural Band is newer and does not yet cover everything the Meta AI app does.
 - **Phone:** Android 12 or later, or an iPhone with iOS 17 or later.
 - **Meta account**, for setup. Log in with a password or an email code. Passkeys do not work.
-- **For the assistant:** an API key from your model's provider, your ChatGPT plan, or your Muse.
+- **For the assistant:** an API key from your model's provider, your ChatGPT plan, or your Muse. A model on the phone needs none of them: on Android, Gemma 4 is a 2.5 GB download for 64-bit phones with 8 GB of memory, and on an iPhone it is Apple Intelligence.
 - **For Visor for your computer:** Windows, macOS or Linux, on the same Wi-Fi as the phone.
 
 ## Install
@@ -160,6 +160,8 @@ Visor has no server of its own, no analytics and no crash reporting. It connects
 | Your model provider | When you ask the assistant | Your question, with your own API key, ChatGPT plan or Muse |
 | OpenAI (`auth.openai.com`) | When you sign in with ChatGPT | The sign-in, and the tokens that let your plan pay for answers |
 | Muse (`hatch.metaaivm.com`, `api.meta.ai`, `hatch-api.meta.ai`) | When Muse is your provider | The questions, their photos and audio, what the tools answered, and your Meta login, which opens your Muse |
+| Your agents (the servers you name, `api.manus.ai` for Manus, `chatgpt.com` for a ChatGPT dot) | When a question goes to one, and while Visor listens for its messages | Your questions, their photos, and the sign-in you gave it |
+| Hugging Face (`huggingface.co`) | When you download the model for answers without internet | The download. Your questions to that model stay on the phone |
 | Your RTMP server | When you broadcast from the Live view | The broadcast |
 | OpenStreetMap (`nominatim.openstreetmap.org`, `routing.openstreetmap.de`) | When Maps on the Display searches or plans a route | The search with your position, and the route's start and end |
 | Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`) | When you ask the assistant about the weather | Your position rounded to about a kilometre, or the town you named |
@@ -186,6 +188,7 @@ Everything else stays between the phone, the glasses and your computer.
 - **Messages come without who sent them while Verified sessions is on.** The glasses then wait for the phone to confirm it is unlocked before they name the sender, and Visor does not answer that check yet. Turning it off (Settings, Privacy, Phone) brings the names back, and anyone wearing the glasses hears them.
 - **The first "Hey Meta" can go unheard.** For English answers in the glasses' own voice, Visor sometimes turns off a Meta setting and restarts the glasses' assistant when it connects.
 - **The assistant is as good as your model.** Visor sends it the question, the recent conversation and, when you ask about what you see, the photo the glasses take. In a partner language, questions about what you see need a model with tool calls and images.
+- **The model on the phone is a small one.** It answers general questions, reads what you look at, calls, texts and sets reminders. It cannot search the web, and it does not use your connected services. On an iPhone it only talks.
 - **Partner-language camera commands** take a photo, record a video or hyperlapse, and stop recording. Photos need "Voice photos" on.
 - **A computer goes through the phone.** It reaches the glasses only while the phone does, on the same Wi-Fi. To take its access back, unlink it on the phone under Settings, Computers.
 
