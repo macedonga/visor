@@ -1,5 +1,13 @@
 package com.macedonga.visor.shared
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import com.macedonga.visor.settings.NoticePill
+import com.macedonga.visor.settings.PageNotice
+import com.macedonga.visor.res.onboard_login_failed
+import kotlinx.coroutines.flow.drop
+import com.macedonga.visor.setup.LoginState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -357,6 +365,13 @@ fun PhoneApp(phone: Phone, host: PhoneHost, mark: Boolean = true, onDemo: (() ->
                         if (code != null) phone.finishLogin(code)
                     }
                 }
+                // Outside a setup no page of its own says that the login failed.
+                val loginFailed = stringResource(Res.string.onboard_login_failed)
+                val notice = remember { PageNotice() }
+                LaunchedEffect(loginFailed) {
+                    phone.loginEnd.drop(1).collect { if (it == LoginState.FAILED && setup == null) notice.show(loginFailed) }
+                }
+                NoticePill(notice, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp))
                 // What an import asks of the person, over whatever is open.
                 phone.media?.let { media -> ImportSteps(media, onCopy = host.copy) }
                 fake?.takeIf { it.scene == "login-steps" }?.let { MetaLoginPage(it.loginSteps) }
@@ -518,11 +533,12 @@ private fun Setup(phone: Phone, host: PhoneHost, ask: SetupAsk, onDemo: (() -> U
     val model = remember { PhoneSetup(phone, scope) }
     model.onLinked = onClose
     var restoring by remember { mutableStateOf(false) }
+    var reading by remember { mutableStateOf(false) }
     OnboardingScreen(
         model,
         // Meta's page opens when the model has its address; the phone asks for Bluetooth by itself.
         SetupHost(
-            onLogin = {}, onRestore = phone.backup?.let { { restoring = true } }, onPhoneSettings = host.openSettings,
+            onLogin = {}, onRestore = phone.backup?.let { { restoring = true } }, onEventLog = { reading = true }, onPhoneSettings = host.openSettings,
             bandPage = { modifier, done ->
                 val status by model.status.collectAsState()
                 val target = (status as? ProvisionStatus.Done)?.target
@@ -551,6 +567,16 @@ private fun Setup(phone: Phone, host: PhoneHost, ask: SetupAsk, onDemo: (() -> U
         host.loginSheet(page, phone.loginRedirect) { code ->
             model.loginPage = null
             if (code != null) phone.finishLogin(code)
+        }
+    }
+    // The log of a login that failed, before there are Settings to open it from.
+    if (reading) {
+        val close = { reading = false }
+        BackHandler(true, close)
+        CompositionLocalProvider(LocalBack provides close) {
+            Box(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
+                EventLogPage(phone.log, onSave = null, onShare = { host.share(phone.log.text()) })
+            }
         }
     }
     // A backup restores on its own page over the welcome. Keys from another phone then ask which glasses they are

@@ -1,5 +1,6 @@
 package com.macedonga.visor.shared
 
+import kotlinx.coroutines.flow.combine
 import com.macedonga.visor.core.connection.isDisplayProduct
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.res.onboard_confirm_iphone
@@ -42,7 +43,8 @@ class PhoneSetup(private val phone: Phone, scope: CoroutineScope) : SetupModel {
     override var asked = emptySet<String>()
 
     override val login: StateFlow<LoginState> =
-        phone.loggedIn.map(::loginState).stateIn(scope, SharingStarted.Eagerly, loginState(phone.loggedIn.value))
+        combine(phone.loggedIn, phone.loginEnd, ::loginState)
+            .stateIn(scope, SharingStarted.Eagerly, loginState(phone.loggedIn.value, phone.loginEnd.value))
     override var loginOpened by mutableStateOf(false)
 
     /** Meta's login page, once [beginLogin] has asked for it. */
@@ -190,4 +192,4 @@ private fun bandPhase(status: BandPair.Status): BandPhase = when (status) {
     BandPair.Status.Done -> BandPhase.DONE
 }
 
-private fun loginState(loggedIn: Boolean) = if (loggedIn) LoginState.LOGGED_IN else LoginState.LOGGED_OUT
+private fun loginState(loggedIn: Boolean, end: LoginState?) = if (loggedIn) LoginState.LOGGED_IN else end ?: LoginState.LOGGED_OUT

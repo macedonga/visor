@@ -1,5 +1,7 @@
 package com.macedonga.visor.shared
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.macedonga.visor.setup.LoginState
 import com.macedonga.visor.settings.Accounts
 import com.macedonga.visor.settings.WifiNetworks
 import com.macedonga.visor.settings.FlagsModel
@@ -113,6 +115,9 @@ interface Phone {
     fun beginLogin(): String
     val loginRedirect: String
     fun finishLogin(code: String)
+
+    /** The login being finished: [LoginState.WORKING], [LoginState.FAILED] once Meta refused it, else null. */
+    val loginEnd: StateFlow<LoginState?> get() = MutableStateFlow(null)
     fun logOut()
 
     /** Make this phone the owner of [found] for the Meta account logged in. */

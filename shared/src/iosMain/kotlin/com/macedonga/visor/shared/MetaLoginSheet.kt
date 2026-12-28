@@ -1,5 +1,12 @@
 package com.macedonga.visor.shared
 
+import platform.WebKit.WKWebsiteDataStore
+import platform.Foundation.dateWithTimeIntervalSince1970
+import platform.Foundation.NSDate
+import kotlin.coroutines.resume
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -49,6 +56,13 @@ fun MetaLoginSheet(page: String, redirect: String, onCode: (String?) -> Unit) {
             },
             modifier = Modifier.fillMaxSize(),
         )
+    }
+}
+
+/** Empties the cookies and storage of Meta's page, the only page Visor shows: the next login asks for the account. */
+internal suspend fun forgetMetaPage() = withContext(Dispatchers.Main) {
+    suspendCancellableCoroutine { emptied ->
+        WKWebsiteDataStore.defaultDataStore().removeDataOfTypes(WKWebsiteDataStore.allWebsiteDataTypes(), NSDate.dateWithTimeIntervalSince1970(0.0)) { emptied.resume(Unit) }
     }
 }
 

@@ -2,6 +2,8 @@
 
 package com.macedonga.visor.shared
 
+import com.macedonga.visor.core.identity.token.TokenError
+import com.macedonga.visor.setup.LoginState
 import kotlin.uuid.Uuid
 import com.macedonga.visor.band.BandLink
 import com.macedonga.visor.display.GesturesModel
@@ -419,20 +421,29 @@ class IosPhone(appVersion: String) : Phone {
         scope.launch { connection.restart(scope, null) }
     }
 
-    override fun beginLogin(): String = login.begin().url
+    override val loginEnd = MutableStateFlow<LoginState?>(null)
+
+    override fun beginLogin(): String {
+        loginEnd.value = null
+        return login.begin().url
+    }
 
     override fun finishLogin(code: String) {
+        loginEnd.value = LoginState.WORKING
         scope.launch {
             // As Android's login says it in the event log.
             log.add("Login: Meta handed a code; exchanging it")
-            runCatching { withContext(Dispatchers.IO) { login.finishCode(code) } }
-                .onSuccess { log.add("Login: logged in to Meta") }
-                .onFailure { log.add("Login failed: ${it.message}") }
+            val refusal = runCatching { withContext(Dispatchers.IO) { login.finishCode(code) } }.exceptionOrNull()
+            log.add(if (refusal == null) "Login: logged in to Meta" else "Login failed: ${refusal.message}")
+            // Meta's page still knows the account it refused, and would send it back without asking who logs in.
+            if (refusal is TokenError && !refusal.unreachable) forgetMetaPage()
             loggedIn.value = login.hasCachedLogin
+            loginEnd.value = if (refusal == null) null else LoginState.FAILED
         }
     }
 
     override fun logOut() {
+        loginEnd.value = null
         login.logOut()
         loggedIn.value = false
     }
