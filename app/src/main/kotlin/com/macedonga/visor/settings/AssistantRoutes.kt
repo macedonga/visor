@@ -17,6 +17,7 @@ import com.macedonga.visor.core.assistant.ChatGptPlan
 import com.macedonga.visor.core.assistant.agents.AgentHub
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.muse.MuseAccount
+import com.macedonga.visor.core.assistant.previewCloudSpeech as speakCloudPreview
 import com.macedonga.visor.core.assistant.previewSpeech as speakPreview
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.settings.GlassesSettings
@@ -62,6 +63,8 @@ private class AppAssistantSettings(private val model: AssistantViewModel, overri
 
     // Under its own name the call would be this property again, without end.
     override val previewSpeech: suspend (AssistantConfig, String) -> Unit = { config, line -> speakPreview(config, line) }
+
+    override val previewCloudSpeech: suspend (AssistantConfig, String) -> Unit = { config, line -> speakCloudPreview(config, line) }
 
     @Composable
     override fun Toggle(id: String, sub: String?, problem: String?) = VisorToggleRow(model.toggles.byId(id)!!, sub = sub, problem = problem)

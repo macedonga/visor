@@ -12,6 +12,8 @@ import kotlinx.serialization.json.JsonPrimitive
 // text after the value, a comment or a trailing comma is refused here.
 
 /** JSON's null as a value: org.json's JSONObject.NULL. */
+internal actual val jsonNull: Any get() = JsonNothing
+
 internal object JsonNothing {
     override fun equals(other: Any?): Boolean = other == null || other === this
     override fun hashCode(): Int = 0

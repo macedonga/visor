@@ -275,6 +275,38 @@ internal fun Exchange(
     }
 }
 
+@Composable
+private fun speechNoteText(note: String): String? {
+    val split = note.split(':')
+    if (split.size == 2) {
+        val why = when (split[0]) {
+            "mismatch" -> stringResource(Res.string.meta_ai_speech_why_mismatch)
+            "config" -> stringResource(Res.string.meta_ai_speech_why_config)
+            "timeout" -> stringResource(Res.string.meta_ai_speech_why_timeout)
+            else -> stringResource(Res.string.meta_ai_speech_why_other)
+        }
+        val outcome = when (split[1]) {
+            "reserve" -> stringResource(Res.string.meta_ai_speech_reserve)
+            "phone" -> stringResource(Res.string.meta_ai_speech_phone)
+            "unknown" -> stringResource(Res.string.meta_ai_speech_unknown)
+            "delivery" -> stringResource(Res.string.meta_ai_speech_delivery)
+            "no_phone" -> stringResource(Res.string.meta_ai_speech_no_phone)
+            "no_reserve" -> stringResource(Res.string.meta_ai_speech_no_reserve)
+            else -> stringResource(Res.string.meta_ai_speech_failed)
+        }
+        return "$why $outcome"
+    }
+    return when (note) {
+        "speech_phone" -> stringResource(Res.string.meta_ai_speech_phone)
+        "speech_reserve" -> stringResource(Res.string.meta_ai_speech_reserve)
+        "speech_failed" -> stringResource(Res.string.meta_ai_speech_failed)
+        "speech_delivery" -> stringResource(Res.string.meta_ai_speech_delivery)
+        "speech_no_phone" -> stringResource(Res.string.meta_ai_speech_no_phone)
+        "speech_no_reserve" -> stringResource(Res.string.meta_ai_speech_no_reserve)
+        else -> null
+    }
+}
+
 /** Fades in and out while something is under way. */
 @Composable
 private fun Modifier.breathing(): Modifier {
@@ -302,6 +334,9 @@ private fun Answer(turn: TurnRecord, shown: Int, waiting: Boolean) {
             Text(annotated, style = Visor.type.body, color = colors.textPrimary)
             if (turn.problem.isNotEmpty()) {
                 Text(stringResource(if (turn.problem == ANSWER_TOO_LATE) Res.string.meta_ai_too_late else Res.string.meta_ai_cut_short), style = Visor.type.label, color = colors.textTertiary, modifier = Modifier.padding(top = 6.dp))
+            }
+            speechNoteText(turn.speechNote)?.let { note ->
+                Text(note, style = Visor.type.label, color = colors.textTertiary, modifier = Modifier.padding(top = 6.dp))
             }
         }
     }

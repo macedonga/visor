@@ -25,4 +25,9 @@ internal interface WebSocketListener {
 }
 
 /** Opens a WebSocket to [url]: ten seconds to connect, no limit on a quiet read, a ping every 20 s. */
-internal expect fun openWebSocket(url: String, headers: Map<String, String>, listener: WebSocketListener): WebSocket
+internal expect fun openWebSocket(
+    url: String,
+    headers: Map<String, String>,
+    listener: WebSocketListener,
+    followRedirects: Boolean = true,
+): WebSocket

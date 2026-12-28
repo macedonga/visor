@@ -7,19 +7,28 @@ import okhttp3.Response
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 
-private val sockets: OkHttpClient by lazy {
-    OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(20, TimeUnit.SECONDS)
-        .build()
-}
+private fun socketClient(followRedirects: Boolean): OkHttpClient = OkHttpClient.Builder()
+    .connectTimeout(10, TimeUnit.SECONDS)
+    .readTimeout(0, TimeUnit.MILLISECONDS)
+    .pingInterval(20, TimeUnit.SECONDS)
+    .followRedirects(followRedirects)
+    .followSslRedirects(followRedirects)
+    .build()
 
-internal actual fun openWebSocket(url: String, headers: Map<String, String>, listener: WebSocketListener): WebSocket {
+private val sockets: OkHttpClient by lazy { socketClient(true) }
+private val stayingSockets: OkHttpClient by lazy { socketClient(false) }
+
+internal actual fun openWebSocket(
+    url: String,
+    headers: Map<String, String>,
+    listener: WebSocketListener,
+    followRedirects: Boolean,
+): WebSocket {
     checkOnline()
     val socket = OkSocket()
     val request = Request.Builder().url(url).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
-    socket.inner = sockets.newWebSocket(request, object : okhttp3.WebSocketListener() {
+    val client = if (followRedirects) sockets else stayingSockets
+    socket.inner = client.newWebSocket(request, object : okhttp3.WebSocketListener() {
         // A callback can come before newWebSocket returns, so each one names the socket.
         private fun on(webSocket: okhttp3.WebSocket): WebSocket = socket.also { it.inner = webSocket }
 

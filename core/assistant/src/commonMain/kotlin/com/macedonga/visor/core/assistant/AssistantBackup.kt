@@ -21,13 +21,17 @@ fun AssistantConfigStore.toBackup(includeKeys: Boolean): JSONObject {
         .put("answerWaitSeconds", a.answerWaitSeconds)
         // The speech service's and Live AI's keys stay out unless explicitly encrypted, like the model's.
         .put("tts", a.tts.name).put("ttsBaseUrl", a.ttsBaseUrl).put("ttsModel", a.ttsModel).put("ttsVoice", a.ttsVoice)
+        .put("answerSpeech", a.answerSpeech).put("answerSpeechMode", a.answerSpeechMode.name)
+        .put("answerSpeechModel", a.answerSpeechModel).put("answerSpeechVoice", a.answerSpeechVoice)
+        .put("answerSpeechReserveModel", a.answerSpeechReserveModel).put("answerSpeechReserveVoice", a.answerSpeechReserveVoice)
+        .put("answerSpeechPhone", a.answerSpeechPhone).put("answerSpeechGptLive", a.answerSpeechGptLive)
         .put("liveProvider", a.liveProvider?.name.orEmpty()).put("liveBaseUrl", a.liveBaseUrl)
         .put("liveModel", a.liveModel).put("liveVoice", a.liveVoice).put("liveWebSearch", a.liveWebSearch)
         .put("phraseBaseUrl", a.phraseBaseUrl).put("phraseModel", a.phraseModel)
     if (includeKeys) {
         assistantJson
             .put("apiKey", a.apiKey)
-            .put("ttsApiKey", a.ttsApiKey)
+            .also { json -> speechBackupKey(a)?.let { key -> json.put("ttsApiKey", key).put("ttsKeyUrl", a.ttsKeyUrl.ifBlank { normalizeSpeechUrl(a.ttsBaseUrl) }) } }
             .put("phraseApiKey", a.phraseApiKey)
             .put("chatGpt", a.chatGpt)
             .put("slots", exportSlots())
@@ -59,8 +63,19 @@ fun AssistantConfigStore.restoreBackup(o: JSONObject, encrypted: Boolean) {
                 ?: if (!o.has("glassesVoice")) it.tts else if (o.getBoolean("glassesVoice")) TtsPath.GLASSES else TtsPath.PHONE,
             ttsBaseUrl = o.optString("ttsBaseUrl", it.ttsBaseUrl),
             ttsApiKey = if (encrypted && o.has("ttsApiKey")) o.optString("ttsApiKey", it.ttsApiKey) else it.ttsApiKey,
+            ttsKeyUrl = if (encrypted && o.has("ttsApiKey")) restoredSpeechKeyUrl(o.optString("ttsBaseUrl", it.ttsBaseUrl), o.optString("ttsKeyUrl"), true) else it.ttsKeyUrl,
             ttsModel = o.optString("ttsModel", it.ttsModel),
             ttsVoice = o.optString("ttsVoice", it.ttsVoice),
+            answerSpeech = if (o.has("answerSpeech")) o.optBoolean("answerSpeech", it.answerSpeech) else it.answerSpeech,
+            answerSpeechMode = if (o.has("answerSpeechMode")) {
+                runCatching { AnswerSpeechMode.valueOf(o.optString("answerSpeechMode")) }.getOrDefault(it.answerSpeechMode)
+            } else it.answerSpeechMode,
+            answerSpeechModel = if (o.has("answerSpeechModel")) o.optString("answerSpeechModel", it.answerSpeechModel) else it.answerSpeechModel,
+            answerSpeechVoice = if (o.has("answerSpeechVoice")) o.optString("answerSpeechVoice", it.answerSpeechVoice) else it.answerSpeechVoice,
+            answerSpeechReserveModel = if (o.has("answerSpeechReserveModel")) o.optString("answerSpeechReserveModel", it.answerSpeechReserveModel) else it.answerSpeechReserveModel,
+            answerSpeechReserveVoice = if (o.has("answerSpeechReserveVoice")) o.optString("answerSpeechReserveVoice", it.answerSpeechReserveVoice) else it.answerSpeechReserveVoice,
+            answerSpeechPhone = if (o.has("answerSpeechPhone")) o.optBoolean("answerSpeechPhone", it.answerSpeechPhone) else it.answerSpeechPhone,
+            answerSpeechGptLive = if (o.has("answerSpeechGptLive")) o.optBoolean("answerSpeechGptLive", it.answerSpeechGptLive) else it.answerSpeechGptLive,
             phraseBaseUrl = o.optString("phraseBaseUrl", it.phraseBaseUrl),
             phraseApiKey = if (encrypted && o.has("phraseApiKey")) o.optString("phraseApiKey", it.phraseApiKey) else it.phraseApiKey,
             phraseModel = o.optString("phraseModel", it.phraseModel),

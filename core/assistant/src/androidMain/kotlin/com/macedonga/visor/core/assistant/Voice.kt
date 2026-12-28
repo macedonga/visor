@@ -227,11 +227,30 @@ class Voice(private val context: Context) : SpeechOut {
     }
 }
 
-/** Says [line] in the cloud voice on this phone's speaker: no model and no glasses. */
-suspend fun previewSpeech(config: AssistantConfig, line: String) = playAloud(cloudSpeech(config, line))
+/** Says [line] in the chosen answer voice on this phone's speaker: no model and no glasses. */
+suspend fun previewSpeech(config: AssistantConfig, line: String) {
+    val token = SpeechPreviewGate.bindPreview(kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job])
+    try {
+        val pcm = previewAnswerSpeech(config, line, token)
+        playAloud(pcm, token)
+    } finally {
+        clearSpeechPreview(token)
+    }
+}
+
+/** Previous cloud voice on this phone's speaker, separate from answer-speech preview. */
+suspend fun previewCloudSpeech(config: AssistantConfig, line: String) {
+    if (SpeechPreviewGate.answerActive) throw kotlinx.coroutines.CancellationException("answer speaking")
+    val token = SpeechPreviewGate.bindPreview(kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job])
+    try {
+        playAloud(cloudSpeech(config, line), token)
+    } finally {
+        clearSpeechPreview(token)
+    }
+}
 
 /** [pcm] on this phone's own speaker, until it has played. */
-suspend fun playAloud(pcm: SpeechPcm) {
+suspend fun playAloud(pcm: SpeechPcm, previewToken: Int = 0) {
     check(pcm.samples.isNotEmpty()) { "the speech is empty" }
     val track = AudioTrack.Builder()
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -242,9 +261,14 @@ suspend fun playAloud(pcm: SpeechPcm) {
         .setTransferMode(AudioTrack.MODE_STATIC)
         .setBufferSizeInBytes(pcm.samples.size * 2)
         .build()
+    if (previewToken != 0) bindSpeechPreviewStop(previewToken) { runCatching { track.pause(); track.flush(); track.stop() } }
     try {
         track.write(pcm.samples, 0, pcm.samples.size)
-        track.play()
+        if (previewToken != 0 && !startSpeechPreviewPlayback(previewToken) { track.play() }) {
+            throw kotlinx.coroutines.CancellationException("preview cancelled")
+        } else if (previewToken == 0) {
+            track.play()
+        }
         delay(pcm.samples.size * 1000L / pcm.rate + 300)
     } finally {
         runCatching { track.stop() }

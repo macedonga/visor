@@ -364,6 +364,7 @@ class Brain(
         conversation: String? = null,
         budgetMs: Long? = null,
         say: ((piece: String, heardAudio: Boolean) -> Boolean)? = null,
+        strictSay: Boolean = false,
     ): Reply = withContext(Dispatchers.IO) {
         val until = budgetMs?.let { Turn.clock() + it }
         // With the camera off only a stop goes without the model; the model answers the rest, its camera tools withheld.
@@ -384,7 +385,7 @@ class Brain(
         }
         val c = (if (byPhrase) config().phraseConfig?.also(::cleared) else null) ?: ready()
         suspend fun by(c: AssistantConfig, wav: ByteArray?, say: ((String, Boolean) -> Boolean)?) = answerBy(
-            c, question, locale, past, image, note, audience, glasses, canEnd, capturePhoto, cameraAction, wav, fallbackQuestion, did, quiet, conversation, until, say,
+            c, question, locale, past, image, note, audience, glasses, canEnd, capturePhoto, cameraAction, wav, fallbackQuestion, did, quiet, conversation, until, say, strictSay,
         )
         val spare = spare(c) ?: return@withContext by(c, audio, say)
         // The phone's model takes no sound: it needs the words.
@@ -418,7 +419,7 @@ class Brain(
     private suspend fun answerBy(
         c: AssistantConfig, question: String, locale: Locale, past: List<Exchange>, image: ByteArray?, note: String, audience: Audience, glasses: GlassesToolbox?,
         canEnd: Boolean, capturePhoto: (suspend () -> ByteArray?)?, cameraAction: (suspend (CameraAction) -> Boolean)?, audio: ByteArray?, fallbackQuestion: String,
-        did: Deeds, quiet: Boolean, conversation: String?, until: Long?, say: ((piece: String, heardAudio: Boolean) -> Boolean)?,
+        did: Deeds, quiet: Boolean, conversation: String?, until: Long?, say: ((piece: String, heardAudio: Boolean) -> Boolean)?, strictSay: Boolean,
     ): Reply {
         if (c.provider == Provider.AGENT) return askAgent(c, question.ifBlank { fallbackQuestion }, past, image, audience, locale, did, until)
         // The tools never stand in the way of an answer: without them the model still answers.
@@ -431,7 +432,8 @@ class Brain(
             Toolbox(emptyList(), "")
         }
         var usedAudio = false
-        val draft = say?.let { Draft { piece -> it(piece, usedAudio) } }
+        val speak = say
+        val draft = if (speak == null) null else Draft({ piece -> speak(piece, usedAudio) }, strictSay)
         val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, if (own) emptyList() else appTools.tools(), audience, did, quiet && c.provider != Provider.MUSE && !own, conversation.takeIf { !own },
             question.ifBlank { fallbackQuestion }, locale, until, draft = draft)
         val lasting = (if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else if (own) phoneModelPrompt(c, audience, locale) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +

@@ -29,13 +29,18 @@ import platform.Foundation.setValue
 import platform.darwin.NSObject
 
 // URLSession's WebSocket task. It pings by hand: URLSession keeps no interval of its own.
-internal actual fun openWebSocket(url: String, headers: Map<String, String>, listener: WebSocketListener): WebSocket {
+internal actual fun openWebSocket(
+    url: String,
+    headers: Map<String, String>,
+    listener: WebSocketListener,
+    followRedirects: Boolean,
+): WebSocket {
     checkOnline()
     val request = NSMutableURLRequest.requestWithURL(NSURL.URLWithString(url) ?: throw IllegalArgumentException("no URL: $url")).apply {
         headers.forEach { (name, value) -> setValue(value, forHTTPHeaderField = name) }
     }
     val socket = UrlSocket(listener)
-    val session = NSURLSession.sessionWithConfiguration(NSURLSessionConfiguration.defaultSessionConfiguration, delegate = SocketDelegate(socket), delegateQueue = null)
+    val session = NSURLSession.sessionWithConfiguration(NSURLSessionConfiguration.defaultSessionConfiguration, delegate = SocketDelegate(socket, followRedirects), delegateQueue = null)
     socket.start(session, session.webSocketTaskWithRequest(request))
     return socket
 }
@@ -118,7 +123,17 @@ private class UrlSocket(private val listener: WebSocketListener) : WebSocket {
 }
 
 // The session's delegate: an Objective-C object, so apart from the Kotlin socket it speaks for.
-private class SocketDelegate(private val socket: UrlSocket) : NSObject(), NSURLSessionWebSocketDelegateProtocol {
+private class SocketDelegate(private val socket: UrlSocket, private val followRedirects: Boolean) : NSObject(), NSURLSessionWebSocketDelegateProtocol {
+    override fun URLSession(
+        session: NSURLSession,
+        task: NSURLSessionTask,
+        willPerformHTTPRedirection: NSHTTPURLResponse,
+        newRequest: platform.Foundation.NSURLRequest,
+        completionHandler: (platform.Foundation.NSURLRequest?) -> Unit,
+    ) {
+        completionHandler(if (followRedirects) newRequest else null)
+    }
+
     override fun URLSession(session: NSURLSession, webSocketTask: NSURLSessionWebSocketTask, didOpenWithProtocol: String?) = socket.opened(webSocketTask)
 
     override fun URLSession(session: NSURLSession, webSocketTask: NSURLSessionWebSocketTask, didCloseWithCode: NSURLSessionWebSocketCloseCode, reason: NSData?) {

@@ -25,6 +25,8 @@ data class TurnRecord(
     val question: String,
     val answer: String = "",
     val problem: String = "",
+    // Local speech fallback or failure code. Not an answer error: the text can still be shown.
+    val speechNote: String = "",
     val modelMs: Long = 0,
     val sentMs: Long = 0,
     // What the glasses report having played, from their 5005; -1 until it arrives.
@@ -352,7 +354,7 @@ val TurnRecord.date: LocalDate get() = dayOf(at)
 
 private fun TurnRecord.toJson(): JSONObject = JSONObject()
     .put("id", interactionId).put("at", at).put("question", question).put("answer", answer)
-    .put("problem", problem).put("modelMs", modelMs).put("sentMs", sentMs).put("playedMs", playedMs)
+    .put("problem", problem).put("speechNote", speechNote).put("modelMs", modelMs).put("sentMs", sentMs).put("playedMs", playedMs)
     .put("image", image).put("audio", audio).put("conversation", conversation).put("source", source.name).put("session", session)
     .put("remembered", JSONArray(remembered))
     .put("actions", JSONArray(actions.map {
@@ -368,7 +370,7 @@ private fun TurnRecord.toJson(): JSONObject = JSONObject()
 private fun turnFrom(o: JSONObject): TurnRecord? = runCatching {
     TurnRecord(
         interactionId = o.getString("id"), at = o.getLong("at"), question = o.optString("question"), answer = o.optString("answer"),
-        problem = o.optString("problem"), modelMs = o.optLong("modelMs"), sentMs = o.optLong("sentMs"),
+        problem = o.optString("problem"), speechNote = o.optString("speechNote"), modelMs = o.optLong("modelMs"), sentMs = o.optLong("sentMs"),
         playedMs = o.optLong("playedMs", -1), image = o.optString("image"), audio = o.optString("audio"),
         conversation = o.optString("conversation"),
         source = runCatching { TurnSource.valueOf(o.optString("source")) }.getOrDefault(TurnSource.GLASSES),

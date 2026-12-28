@@ -36,6 +36,9 @@ interface AssistantSettings {
     /** A sample of the cloud voice on the phone's speaker, until it has played; null where the page offers none. */
     val previewSpeech: (suspend (AssistantConfig, String) -> Unit)?
 
+    /** Previous cloud voice sample. Null where the page offers none. */
+    val previewCloudSpeech: (suspend (AssistantConfig, String) -> Unit)? get() = null
+
     /** The row of one of Visor's own switches, by its id ("assistant", "vision", "web" and the like). */
     @Composable
     fun Toggle(id: String, sub: String? = null, problem: String? = null)
