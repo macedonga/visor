@@ -1333,7 +1333,7 @@ class Assistant(
         val waited = l.early.remove(interaction) != null
         if (!held && !waited && !l.claimed.add(interaction)) return
         val stream = micEnded
-        val midPress = partner == null && !l.foreign && m[11] !in FOLLOW_UP_INVOCATIONS
+        val midPress = partner == null && !l.foreign && !l.sessionTurn && m[11] !in FOLLOW_UP_INVOCATIONS
         if (!held && midPress && stream != null && !stream.isCompleted && l.listening != null) {
             l.early[interaction] = body
             l.listening?.takeIf { it != interaction }?.let {
@@ -1413,9 +1413,17 @@ class Assistant(
         if (store.config.value.speechLanguage.isNotEmpty() && chosenLocale() == null) {
             val mic = (if (held) l.sessionOf[interaction] else l.listening) ?: interaction
             scope.launch {
-                // The whole stream as heard; if the recogniser is still at it, what it has heard so far.
-                val own = (withTimeoutOrNull(OWN_WORDS_MS) { l.heard.getOrPut(mic) { CompletableDeferred() }.await() }
-                    ?: l.words[mic]?.joinToString(" "))?.trim()
+                // The whole stream as heard; when the glasses keep the microphone open, onDone does not fire,
+                // so take the phone's recognised utterance once available instead of waiting out OWN_WORDS_MS.
+                val done = l.heard.getOrPut(mic) { CompletableDeferred() }
+                val own = if (l.sessionTurn || micEnded?.isCompleted != true) {
+                    withTimeoutOrNull(OWN_WORDS_MS) {
+                        while (!done.isCompleted && l.words[mic].isNullOrEmpty()) delay(QUIET_POLL_MS)
+                    }
+                    (if (done.isCompleted) done.await() else l.words[mic]?.joinToString(" "))?.trim()
+                } else {
+                    (withTimeoutOrNull(OWN_WORDS_MS) { done.await() } ?: l.words[mic]?.joinToString(" "))?.trim()
+                }
                 l.heard.remove(mic)
                 l.words.remove(mic)
                 if (own.isNullOrEmpty()) say("The phone heard nothing; answering the glasses' words") else say("Heard ${own.length} characters myself")
