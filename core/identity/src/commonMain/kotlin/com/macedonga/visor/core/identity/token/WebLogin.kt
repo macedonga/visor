@@ -32,7 +32,7 @@ private fun tokenUrlsafe(bytes: Int): String = urlBase64.encode(secureRandomByte
 
 /** The auth code for an FRLA. Returns the token; throws [TokenError] otherwise. */
 private fun exchangeCode(code: String): String {
-    val payload = authPost(EXCHANGE_URL, linkedMapOf("mt_app_id" to APP_ID, "oidc_auth_code" to code, "redirect_uri" to META_REDIRECT_URI))
+    val (status, payload) = authPost(EXCHANGE_URL, linkedMapOf("mt_app_id" to APP_ID, "oidc_auth_code" to code, "redirect_uri" to META_REDIRECT_URI))
     val token = payload.text("access_token").orEmpty()
     val userId = payload.text("user_id").orEmpty()
     // The Meta app's own guard: it refuses the response unless both are present.
@@ -42,6 +42,7 @@ private fun exchangeCode(code: String): String {
         throw TokenError(
             if (problem.isNotEmpty()) "token-exchange refused the code: ${problem.joinToString(", ")}"
             else "token-exchange returned no access_token/user_id pair; keys: ${payload.sortedKeys()}",
+            httpStatus = status,
         )
     }
     return token

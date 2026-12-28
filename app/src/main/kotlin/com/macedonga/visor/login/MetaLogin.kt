@@ -135,13 +135,13 @@ class MetaLogin @Inject constructor(
         )
     }
 
-    internal fun finishWeb(request: AuthorizeRequest, result: WebResult): Boolean {
+    internal fun finishWeb(request: AuthorizeRequest, result: WebResult, httpStatus: Int? = null): Boolean {
         if (pending !== request) return false
         pending = null
         when (result) {
             WebResult.Cancelled -> refresh()
             is WebResult.Failure -> {
-                log.add("Web login failed: $result")
+                log.add("Web login failed: $result" + (httpStatus?.let { " $it" } ?: ""))
                 _status.value = Status.Failed
             }
             is WebResult.Authorized -> complete("Login: exchanging the web code") { source.finishCode(result.code) }
@@ -176,10 +176,15 @@ class MetaLogin @Inject constructor(
                 Status.LoggedIn
             } catch (error: TokenError) {
                 // Server messages can include sensitive values.
-                log.add(if (error.unreachable) "Login failed: Meta unreachable" else "Login failed: code exchange failed")
+                val reason = when {
+                    error.unreachable -> "Meta unreachable"
+                    error.httpStatus != null -> "code exchange failed (HTTP ${error.httpStatus})"
+                    else -> "code exchange failed"
+                }
+                log.add("Login failed: $reason")
                 Status.Failed
-            } catch (_: Exception) {
-                log.add("Login failed: could not save the session")
+            } catch (error: Exception) {
+                log.add("Login failed: could not save the session (${error.javaClass.simpleName})")
                 Status.Failed
             }
         }

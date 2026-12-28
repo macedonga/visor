@@ -139,13 +139,13 @@ class WebLoginActivity : ComponentActivity() {
         finish()
     }
 
-    private fun showError(failure: WebResult.Failure, reason: String = failure.name) {
+    private fun showError(failure: WebResult.Failure, httpStatus: Int? = null) {
         releaseBrowser(rendererGone = failure == WebResult.Failure.RENDERER_GONE)
-        if (!login.finishWeb(attempt.request, failure)) return finish()
+        if (!login.finishWeb(attempt.request, failure, httpStatus)) return finish()
         host.text = "Meta"
         status.text = ""
         root.addView(TextView(this).apply {
-            text = getString(R.string.web_failed, reason)
+            text = getString(R.string.web_failed, httpStatus?.let { "HTTP $it" } ?: failure.name)
             gravity = Gravity.CENTER
             setTextColor(Color.DKGRAY)
             textSize = 17f
@@ -234,7 +234,7 @@ class WebLoginActivity : ComponentActivity() {
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
             if (request.isForMainFrame) {
                 val statusCode = errorResponse.statusCode
-                main.post { if (current.close()) showError(WebResult.Failure.HTTP, "HTTP $statusCode") }
+                main.post { if (current.close()) showError(WebResult.Failure.HTTP, statusCode) }
             }
         }
 

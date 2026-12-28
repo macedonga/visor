@@ -25,8 +25,8 @@ private const val META_USER_AGENT =
     "Dalvik/2.1.0 (Linux; U; Android 15) " +
         "[FBAN/Stella;FBAV/289.0.0.25.162;FBSN/Android;FBSV/15;FBLC/en_US]"
 
-/** A form POST to one of Meta's auth endpoints, the answer as JSON. */
-internal fun authPost(url: String, fields: Map<String, String>, authorization: String? = null): JsonObject {
+/** A form POST to one of Meta's auth endpoints, the HTTP status and the answer as JSON. */
+internal fun authPost(url: String, fields: Map<String, String>, authorization: String? = null): Pair<Int, JsonObject> {
     val headers = buildMap<String, String> {
         authorization?.let { put("Authorization", it) }
         put("Content-Type", "application/x-www-form-urlencoded")
@@ -39,15 +39,15 @@ internal fun authPost(url: String, fields: Map<String, String>, authorization: S
         throw TokenError("Meta could not be reached: ${error.message}", unreachable = true)
     }
     return try {
-        Json.parseToJsonElement(reply.body.decodeToString()).jsonObject
+        reply.status to Json.parseToJsonElement(reply.body.decodeToString()).jsonObject
     } catch (error: Exception) {
-        throw TokenError("$url: HTTP ${reply.status}, not JSON")
+        throw TokenError("$url: HTTP ${reply.status}, not JSON", httpStatus = reply.status)
     }
 }
 
 /** Trade an FRLA for an AR access token. */
 fun exchangeFrla(frla: String): Token {
-    val payload = authPost(
+    val (_, payload) = authPost(
         "https://$AR_HOST/login",
         linkedMapOf(
             "access_token" to arAppToken(),
