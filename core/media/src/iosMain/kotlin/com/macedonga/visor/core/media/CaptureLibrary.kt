@@ -133,7 +133,7 @@ class LibraryShelf(private val library: CaptureLibrary, private val gallery: Cap
         val main = DiskFile(folder, if (video) CaptureLibrary.VIDEO else CaptureLibrary.PHOTO)
         DiskFile(dir, Staging.MAIN).moveOver(main)
         val clip = DiskFile(dir, Staging.MOTION).takeIf { !video && it.exists() }
-        clip?.moveOver(DiskFile(folder, CaptureLibrary.CLIP))
+        val savedClip = clip?.let { DiskFile(folder, CaptureLibrary.CLIP).also(it::moveOver) }
         for (log in listOf(Staging.IMU, Staging.FRAMES)) DiskFile(dir, log).takeIf { it.exists() }?.moveOver(DiskFile(folder, log))
         // A live photo whose clip never came is a photo.
         val type = if (meta.type == CaptureType.LIVE && clip == null) CaptureType.PHOTO else meta.type
@@ -144,22 +144,29 @@ class LibraryShelf(private val library: CaptureLibrary, private val gallery: Cap
             CaptureType.LIVE -> "live photo"
             else -> "photo"
         }
-        val shown = gallery?.let { runCatching { toGallery(it, handle, folder, type, meta) }.getOrElse { e -> listener.say("The gallery did not take ${handle.take(8)}: ${e.message}"); null } }
+        var keyFrameUs = -1L
+        val shown = gallery?.let {
+            runCatching {
+                val (name, keyUs) = toGallery(it, handle, folder, type, meta)
+                keyFrameUs = keyUs
+                name
+            }.getOrElse { e -> listener.say("The gallery did not take ${handle.take(8)}: ${e.message}"); null }
+        }
         listener.say("Saved a $what: " + (shown ?: "captures/$handle"))
         listener.saved(handle)
-        inPhotos(main, video, meta.takenAt)
+        inPhotos(main, video, meta.takenAt, clip = savedClip.takeIf { type == CaptureType.LIVE }, keyFrameUs = keyFrameUs)
     }
 
     /**
      * The gallery's copy, as Android's Assembly makes it: a Motion Photo for a live photo, a JPEG for a photo, the MP4
      * for a video; and its record, with where in the clip the photo was taken. Gives the copy's name.
      */
-    private fun toGallery(gallery: CaptureFolder, handle: String, folder: DiskFile, type: CaptureType, meta: StagedMeta): String {
+    private fun toGallery(gallery: CaptureFolder, handle: String, folder: DiskFile, type: CaptureType, meta: StagedMeta): Pair<String, Long> {
         fun add(name: String, write: (DiskFile) -> Unit): String = add(gallery, name, meta.takenAt, write)
         if (type == CaptureType.VIDEO) {
             val name = add("$handle.mp4") { DiskFile(folder, CaptureLibrary.VIDEO).copyOver(it) }
             gallery.record(Kept(handle, name, type, meta.takenAt))
-            return name
+            return name to -1L
         }
         val still = DiskFile(folder, CaptureLibrary.PHOTO)
         val clip = DiskFile(folder, CaptureLibrary.CLIP).takeIf { type == CaptureType.LIVE && it.exists() }
@@ -169,9 +176,9 @@ class LibraryShelf(private val library: CaptureLibrary, private val gallery: Cap
             listener.say("Could not develop ${handle.take(8)} (${error.message}): saving the HEIC as it came")
             val name = add("$handle.heic") { still.copyOver(it) }
             gallery.record(Kept(handle, name, CaptureType.PHOTO, meta.takenAt))
-            return name
+            return name to -1L
         }
-        val keyUs = developed.key?.second ?: -1
+        val keyUs = developed.key?.second ?: -1L
         // The frame log has one record per clip frame, or a still's one record.
         val shutterNs = when {
             developed.key != null -> frames.getOrNull(developed.key.first)?.timeNs ?: 0
@@ -193,7 +200,7 @@ class LibraryShelf(private val library: CaptureLibrary, private val gallery: Cap
                 clipBytes = clipBytes?.size?.toLong() ?: 0, keyFrameUs = keyUs, shutterNs = shutterNs,
             ),
         )
-        return name
+        return name to keyUs
     }
 
     /** A file [write] makes, moved into [gallery] as taken at [takenAt]; its name there. */
@@ -208,8 +215,10 @@ class LibraryShelf(private val library: CaptureLibrary, private val gallery: Cap
     }
 
     /** The phone's own gallery gets a copy, as on Android. */
-    private fun inPhotos(file: DiskFile, video: Boolean, takenAt: Long) =
-        copyToPhotos(file, video, takenAt) { why -> if (why != null) listener.say("Photos did not take ${file.getPath().substringAfter("captures/")}: $why") }
+    private fun inPhotos(file: DiskFile, video: Boolean, takenAt: Long, clip: DiskFile? = null, keyFrameUs: Long = -1L) =
+        copyToPhotos(file, video, takenAt, clip, keyFrameUs, onNote = { listener.say("Photos: $it") }) { why ->
+            if (why != null) listener.say("Photos did not take ${file.getPath().substringAfter("captures/")}: $why")
+        }
 
     override fun saveLoose(file: DiskFile, video: Boolean): String {
         val now = currentTimeMillis()
