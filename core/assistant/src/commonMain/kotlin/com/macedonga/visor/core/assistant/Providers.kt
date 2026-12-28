@@ -80,6 +80,9 @@ enum class Provider(
         /** Providers that can run a live audio-to-audio Live AI session. */
         val liveProviders: List<Provider> get() = entries.filter { it.live }
 
+        /** Those whose live models can search the web. */
+        val liveSearchers: Set<Provider> get() = setOf(GEMINI, OPENAI, GROK)
+
         /** The service that serves [url], for an address typed in before there were presets. */
         fun at(url: String): Provider? =
             entries.firstOrNull { it.chat && it != OPENAI_COMPATIBLE && url.trim().trimEnd('/').equals(it.api, ignoreCase = true) }

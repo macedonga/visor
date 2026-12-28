@@ -394,6 +394,9 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                             onClick = { sheet = "live_voice" },
                         )
                     } else null,
+                    if (liveProvider in Provider.liveSearchers) row {
+                        ToggleRow(stringResource(Res.string.ai_web), config.liveWebSearch, { on -> model.store.update { it.copy(liveWebSearch = on) } })
+                    } else null,
                     config.liveService?.takeIf { !config.liveSameProvider && config.hasLiveModel }?.let { live -> row { ConsentRow(model.store, live) } },
                 )
             }

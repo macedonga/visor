@@ -54,6 +54,8 @@ data class AssistantConfig(
     val liveBaseUrl: String = "https://api.openai.com/v1",
     val liveModel: String = "",
     val liveVoice: String = "",
+    // Apart from [webSearch]: a live model can refuse the search its service sells apart, and the session with it (#242).
+    val liveWebSearch: Boolean = false,
     // Questions the wearer's own wake phrase starts go to this OpenAI-compatible server instead (#100); off while empty.
     val phraseBaseUrl: String = "",
     val phraseApiKey: String = "",
@@ -368,6 +370,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putString("live_base_url", next.liveBaseUrl)
             .putString("live_model", next.liveModel)
             .putString("live_voice", next.liveVoice)
+            .putBoolean("live_web_search", next.liveWebSearch)
             .apply()
         _config.value = next
     }
@@ -419,6 +422,8 @@ class AssistantConfigStore(private val prefs: Prefs) {
             liveBaseUrl = liveBaseUrl,
             liveModel = prefs.getString("live_model", d.liveModel).orEmpty(),
             liveVoice = prefs.getString("live_voice", d.liveVoice).orEmpty(),
+            // One switch was for both before.
+            liveWebSearch = prefs.getBoolean("live_web_search", prefs.getBoolean("web_search", d.liveWebSearch)),
         )
     }
 

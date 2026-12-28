@@ -22,7 +22,7 @@ fun AssistantConfigStore.toBackup(includeKeys: Boolean): JSONObject {
         // The speech service's and Live AI's keys stay out unless explicitly encrypted, like the model's.
         .put("tts", a.tts.name).put("ttsBaseUrl", a.ttsBaseUrl).put("ttsModel", a.ttsModel).put("ttsVoice", a.ttsVoice)
         .put("liveProvider", a.liveProvider?.name.orEmpty()).put("liveBaseUrl", a.liveBaseUrl)
-        .put("liveModel", a.liveModel).put("liveVoice", a.liveVoice)
+        .put("liveModel", a.liveModel).put("liveVoice", a.liveVoice).put("liveWebSearch", a.liveWebSearch)
         .put("phraseBaseUrl", a.phraseBaseUrl).put("phraseModel", a.phraseModel)
     if (includeKeys) {
         assistantJson
@@ -48,6 +48,7 @@ fun AssistantConfigStore.restoreBackup(o: JSONObject, encrypted: Boolean) {
             linesModel = o.optString("linesModel", it.linesModel),
             baseUrl = o.optString("baseUrl", it.baseUrl),
             webSearch = o.optBoolean("webSearch", it.webSearch),
+            liveWebSearch = o.optBoolean("liveWebSearch", o.optBoolean("webSearch", it.liveWebSearch)),
             audioInput = o.optBoolean("audioInput", it.audioInput),
             vision = o.optBoolean("vision", it.vision),
             alwaysPhoto = o.optBoolean("alwaysPhoto", it.alwaysPhoto),

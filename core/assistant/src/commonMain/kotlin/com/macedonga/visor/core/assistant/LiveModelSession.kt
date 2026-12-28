@@ -91,7 +91,7 @@ internal class LiveModelSession(
     private val protocol = liveProtocolFor(provider, model)
     private val takesPictures = provider != Provider.GROK
     private val vision = config.vision && takesPictures
-    private val webSearch = config.webSearch && (provider == Provider.GEMINI || provider == Provider.OPENAI || provider == Provider.GROK)
+    private val webSearch = config.liveWebSearch && provider in Provider.liveSearchers
 
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
     private val inputRate = if (protocol == LiveProtocol.GEMINI) 16_000 else 24_000
