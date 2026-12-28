@@ -18,6 +18,10 @@ import com.macedonga.visor.core.assistant.date
 import com.macedonga.visor.core.assistant.dayOf
 import com.macedonga.visor.core.assistant.service
 import com.macedonga.visor.core.assistant.mcp.AuthKind
+import com.macedonga.visor.core.assistant.agents.Agent
+import com.macedonga.visor.core.assistant.agents.AgentHub
+import com.macedonga.visor.core.assistant.agents.AgentKind
+import com.macedonga.visor.core.assistant.agents.AgentStore
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.mcp.McpServer
 import com.macedonga.visor.core.assistant.mcp.McpStore
@@ -74,15 +78,24 @@ internal class FakeAssistant(glasses: StateFlow<GlassesState>, prefs: (String) -
         "fake",
     )
 
-    override val metaAi: MetaAi = FakeMetaAi(glasses, store)
+    // Off as well, but for the one that never connects by itself.
+    override val agents = AgentHub(
+        AgentStore(prefs("agents")).apply {
+            add(Agent(id = "claw", kind = AgentKind.OPENCLAW, name = "OpenClaw", enabled = false, url = "ws://192.168.1.20:18789"))
+            add(Agent(id = "hermes", kind = AgentKind.HERMES, name = "Hermes", url = "http://192.168.1.20:8642", secret = "made-up"))
+        },
+        "fake", "android",
+    )
+
+    override val metaAi: MetaAi = FakeMetaAi(glasses, store, agents)
     override val phone: AssistantPhone = FakeAssistantPhone
 
-    override fun settings(wakeWord: WakeWordModel?): AssistantSettings = ConfigAssistantSettings(store, phase, chatGpt, muse, hub, wakeWord) { "" }
+    override fun settings(wakeWord: WakeWordModel?): AssistantSettings = ConfigAssistantSettings(store, phase, chatGpt, muse, hub, agents, wakeWord) { "" }
 
     override fun wakeWord(scope: CoroutineScope): WakeWordModel = FakeWakeWord(phase)
 }
 
-private class FakeMetaAi(override val glasses: StateFlow<GlassesState>, store: AssistantConfigStore) : MetaAi {
+private class FakeMetaAi(override val glasses: StateFlow<GlassesState>, store: AssistantConfigStore, override val agents: AgentHub) : MetaAi {
     private val now = currentTimeMillis()
     private fun ago(minutes: Long) = now - minutes * 60_000
 
@@ -265,6 +278,12 @@ private object FakeAssistantPhone : AssistantPhone {
     override fun exactAlarms() = Access(true) {}
 
     override suspend fun reachesLocalNetwork(url: String): Boolean = false
+
+    @Composable
+    override fun CodeScan(onRead: (String) -> Boolean, onClose: () -> Unit) = Unit
+
+    @Composable
+    override fun ChatGptSignIn(onSignedIn: () -> Unit, onClose: () -> Unit) = Unit
 
     @Composable
     override fun rememberEars(listener: HeldEars.Listener): HeldEars? = null

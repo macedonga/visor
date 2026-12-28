@@ -9,6 +9,7 @@ import com.macedonga.visor.band.Bands
 import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.ChatGptPlan
+import com.macedonga.visor.core.assistant.agents.AgentStore
 import com.macedonga.visor.core.assistant.mcp.McpStore
 import com.macedonga.visor.core.assistant.restoreBackup
 import com.macedonga.visor.core.assistant.toBackup
@@ -83,6 +84,7 @@ class Backups @Inject constructor(
     private val live: LiveSettingsStore,
     private val pins: Pins,
     private val mcp: McpStore,
+    private val agents: AgentStore,
     private val languages: LanguageInstaller,
     private val updates: Updates,
     private val identities: IdentityStore,
@@ -152,6 +154,7 @@ class Backups @Inject constructor(
             .put("live", liveJson)
             .put("pins", JSONArray(pins.ids.value))
             .put("integrations", integrationsJson)
+            .put("agents", agents.toBackup(includeKeys))
 
         if (includeKeys) root.put("credentials", buildCredentials())
         return root
@@ -302,6 +305,7 @@ class Backups @Inject constructor(
     private suspend fun restore(backup: JSONObject, encrypted: Boolean): BackupOutcome {
         backup.optJSONObject("assistant")?.let { assistant.restoreBackup(it, encrypted) }
         backup.optJSONArray("integrations")?.let { mcp.restoreBackup(it, encrypted) }
+        backup.optJSONArray("agents")?.let(agents::restoreBackup)
         backup.optJSONObject("notifications")?.let { o ->
             notify.set(o.optBoolean("enabled", true))
             notify.setOnlyLocked(o.optBoolean("onlyLocked", false))

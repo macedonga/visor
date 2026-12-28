@@ -2,7 +2,9 @@ package com.macedonga.visor.shared
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -13,7 +15,11 @@ import com.macedonga.visor.core.assistant.queryParameter
 import com.macedonga.visor.metaai.Access
 import com.macedonga.visor.metaai.AssistantPhone
 import com.macedonga.visor.metaai.HeldEars
+import com.macedonga.visor.res.Res
+import com.macedonga.visor.res.agent_not_code
+import com.macedonga.visor.res.agent_scan_hint
 import com.macedonga.visor.settings.rememberOnResume
+import com.macedonga.visor.ui.BackHandler
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionRecordPermissionDenied
 import platform.AVFAudio.AVAudioSessionRecordPermissionGranted
@@ -100,6 +106,17 @@ internal class IosAssistantPhone(private val hub: McpHub) : AssistantPhone {
     override fun exactAlarms(): Access = Access(true) {}
 
     override suspend fun reachesLocalNetwork(url: String): Boolean = false
+
+    @Composable
+    override fun CodeScan(onRead: (String) -> Boolean, onClose: () -> Unit) {
+        var camera by remember { mutableStateOf<Boolean?>(null) }
+        LaunchedEffect(Unit) { askCamera { camera = it } }
+        BackHandler(true, onClose)
+        camera?.let { CodeReader(it, onRead, onClose, hint = Res.string.agent_scan_hint, other = Res.string.agent_not_code) }
+    }
+
+    @Composable
+    override fun ChatGptSignIn(onSignedIn: () -> Unit, onClose: () -> Unit) = ChatGptWebSheet(onSignedIn, onClose)
 
     @Composable
     override fun rememberEars(listener: HeldEars.Listener): HeldEars? {

@@ -56,6 +56,8 @@ import com.macedonga.visor.settings.AssistantSettingsScreen
 import com.macedonga.visor.settings.BackupScreen
 import com.macedonga.visor.settings.FlagsScreen
 import com.macedonga.visor.settings.GlassesRoute
+import com.macedonga.visor.settings.AgentScreen
+import com.macedonga.visor.settings.AgentsScreen
 import com.macedonga.visor.settings.IntegrationScreen
 import com.macedonga.visor.settings.IntegrationsScreen
 import com.macedonga.visor.settings.LocalBack
@@ -236,6 +238,10 @@ fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean, onDemo: () -> Unit) {
                     entry<WakeWordKey> { WakeWordScreen() }
                     entry<AssistantSettingsKey> { AssistantSettingsScreen(open) }
                     entry<IntegrationsKey> { IntegrationsScreen(open) }
+                    entry<AgentsKey> { AgentsScreen(open) }
+                    entry<AgentKey> { key ->
+                        AgentScreen(key.id, open, onGone = { if (backStack.lastOrNull() == key) backStack.removeLastOrNull() })
+                    }
                     entry<IntegrationKey> { key ->
                         IntegrationScreen(key.id, onGone = { if (backStack.lastOrNull() == key) backStack.removeLastOrNull() })
                     }

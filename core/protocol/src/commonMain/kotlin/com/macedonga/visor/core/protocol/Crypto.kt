@@ -5,6 +5,9 @@ package com.macedonga.visor.core.protocol
 /** SHA-256 over [parts] in order. */
 expect fun sha256(vararg parts: ByteArray): ByteArray
 
+/** SHA-512 over [parts] in order. */
+expect fun sha512(vararg parts: ByteArray): ByteArray
+
 expect fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray
 
 /** AES-CBC without padding: [data] is whole 16-byte blocks. */

@@ -7,12 +7,14 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,7 +24,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.macedonga.visor.R
 import com.macedonga.visor.core.media.localNetworkAllowed
+import com.macedonga.visor.link.CodeScanner
 import com.macedonga.visor.settings.Need
 import com.macedonga.visor.settings.openAppPage
 import com.macedonga.visor.settings.rememberOnResume
@@ -131,6 +135,27 @@ class AppAssistantPhone(private val context: Context) : AssistantPhone {
     }
 
     override suspend fun reachesLocalNetwork(url: String): Boolean = com.macedonga.visor.settings.reachesLocalNetwork(url)
+
+    @Composable
+    override fun CodeScan(onRead: (String) -> Boolean, onClose: () -> Unit) {
+        val activity = LocalActivity.current
+        val close by rememberUpdatedState(onClose)
+        var allowed by remember { mutableStateOf(context.allows(Manifest.permission.CAMERA)) }
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            allowed = it
+            if (!it) {
+                // Refused for good: only the system's page can turn it back on.
+                if (activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == false) openAppPage(context)
+                close()
+            }
+        }
+        LaunchedEffect(Unit) { if (!allowed) ask.launch(Manifest.permission.CAMERA) }
+        BackHandler(onBack = onClose)
+        if (allowed) CodeScanner(onRead, onClose, hint = R.string.agent_scan_hint, other = R.string.agent_not_code)
+    }
+
+    @Composable
+    override fun ChatGptSignIn(onSignedIn: () -> Unit, onClose: () -> Unit) = ChatGptWebSheet(onSignedIn, onClose)
 
     @Composable
     override fun rememberEars(listener: HeldEars.Listener): HeldEars = remember { PhoneEars(context, listener) }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agents_title">Агенты</string>
+    <string name="agents_other">Другой</string>
+    <string name="agent_answers">Отвечает на всё</string>
+    <string name="agent_working">Работает</string>
+    <string name="agent_needs_approval">Нужно ваше разрешение</string>
+    <string name="agent_answer_all">Отвечать на все вопросы</string>
+    <string name="agent_name_say">Имя для обращения</string>
+    <string name="agent_read_aloud">Читать его сообщения вслух</string>
+    <string name="agent_pair_again">Подключить заново</string>
+    <string name="agent_disconnect">Отключить</string>
+    <string name="agent_disconnect_title">Отключить %1$s?</string>
+    <string name="agent_code">Код настройки</string>
+    <string name="agent_scan">Сканировать QR-код</string>
+    <string name="agent_scan_hint">Наведите камеру на код, который показывает OpenClaw</string>
+    <string name="agent_not_code">Это не код OpenClaw</string>
+    <string name="agent_approve_title">Подтвердите этот телефон в OpenClaw</string>
+    <string name="agent_waiting">Ожидание…</string>
+    <string name="agent_expired">Срок действия кода истёк. Создайте новый.</string>
+    <string name="agent_refused_phone">OpenClaw отклонил этот телефон</string>
+    <string name="agent_not_agent">По этому адресу нет агента</string>
+    <string name="agent_not_secure">Для этого адреса нужен https</string>
+    <string name="agent_no_dot">В этом аккаунте ChatGPT нет dot</string>
+    <string name="agent_pick_dot">Какой dot?</string>
+    <string name="agent_allow_once">Разрешить один раз</string>
+    <string name="agent_deny">Отклонить</string>
+    <string name="agent_wants">%1$s хочет выполнить</string>
+    <string name="agent_notice">%1$s ждёт вашего разрешения. Откройте Visor.</string>
+    <string name="search_words_agents">агент,бот,agent,openclaw,hermes,manus,dot,chatgpt,muse</string>
+</resources>

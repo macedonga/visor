@@ -67,7 +67,7 @@ import zxingcpp.BarcodeReader
  * [onRead] says whether the text was a computer's code; anything else leaves the camera running.
  */
 @Composable
-fun CodeScanner(onRead: (String) -> Boolean, onClose: () -> Unit) {
+fun CodeScanner(onRead: (String) -> Boolean, onClose: () -> Unit, hint: Int = R.string.computers_scan_hint, other: Int = R.string.computers_other_code) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val haptics = rememberHaptics()
@@ -182,8 +182,8 @@ fun CodeScanner(onRead: (String) -> Boolean, onClose: () -> Unit) {
             stringResource(
                 when {
                     missing -> R.string.computers_no_camera
-                    stranger != 0L -> R.string.computers_other_code
-                    else -> R.string.computers_scan_hint
+                    stranger != 0L -> other
+                    else -> hint
                 },
             ),
             style = Visor.type.body, color = Color.White, textAlign = TextAlign.Center,

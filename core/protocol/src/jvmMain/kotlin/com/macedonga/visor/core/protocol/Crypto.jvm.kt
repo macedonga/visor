@@ -6,8 +6,12 @@ import javax.crypto.Mac
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-actual fun sha256(vararg parts: ByteArray): ByteArray {
-    val digest = MessageDigest.getInstance("SHA-256")
+actual fun sha256(vararg parts: ByteArray): ByteArray = digest("SHA-256", parts)
+
+actual fun sha512(vararg parts: ByteArray): ByteArray = digest("SHA-512", parts)
+
+private fun digest(name: String, parts: Array<out ByteArray>): ByteArray {
+    val digest = MessageDigest.getInstance(name)
     parts.forEach(digest::update)
     return digest.digest()
 }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agents_title">Tác nhân</string>
+    <string name="agents_other">Khác</string>
+    <string name="agent_answers">Trả lời mọi thứ</string>
+    <string name="agent_working">Đang làm</string>
+    <string name="agent_needs_approval">Cần bạn phê duyệt</string>
+    <string name="agent_answer_all">Trả lời mọi câu hỏi</string>
+    <string name="agent_name_say">Tên để gọi</string>
+    <string name="agent_read_aloud">Đọc to tin nhắn của nó</string>
+    <string name="agent_pair_again">Ghép nối lại</string>
+    <string name="agent_disconnect">Ngắt kết nối</string>
+    <string name="agent_disconnect_title">Ngắt kết nối %1$s?</string>
+    <string name="agent_code">Mã thiết lập</string>
+    <string name="agent_scan">Quét mã QR</string>
+    <string name="agent_scan_hint">Hướng máy ảnh vào mã OpenClaw hiển thị</string>
+    <string name="agent_not_code">Đây không phải mã OpenClaw</string>
+    <string name="agent_approve_title">Phê duyệt điện thoại này trong OpenClaw</string>
+    <string name="agent_waiting">Đang chờ…</string>
+    <string name="agent_expired">Mã đã hết hạn. Hãy tạo mã mới.</string>
+    <string name="agent_refused_phone">OpenClaw đã từ chối điện thoại này</string>
+    <string name="agent_not_agent">Không có tác nhân nào ở địa chỉ này</string>
+    <string name="agent_not_secure">Địa chỉ này cần https</string>
+    <string name="agent_no_dot">Tài khoản ChatGPT này không có dot</string>
+    <string name="agent_pick_dot">Dot nào?</string>
+    <string name="agent_allow_once">Cho phép một lần</string>
+    <string name="agent_deny">Từ chối</string>
+    <string name="agent_wants">%1$s muốn chạy</string>
+    <string name="agent_notice">%1$s cần bạn phê duyệt. Hãy mở Visor.</string>
+    <string name="search_words_agents">tác nhân,bot,agent,openclaw,hermes,manus,dot,chatgpt,muse</string>
+</resources>

@@ -61,6 +61,7 @@ import com.macedonga.visor.core.assistant.date
 import com.macedonga.visor.core.design.LightFrame
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.home.rememberNow
+import com.macedonga.visor.settings.ApprovalCards
 import com.macedonga.visor.settings.ActionPill
 import com.macedonga.visor.settings.BAR
 import com.macedonga.visor.settings.BarShade
@@ -146,8 +147,10 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
 
     val showEmpty = days.isEmpty() && configured
     // Every item's key in order, with the day it belongs to.
-    val keys = remember(days, configured) {
+    val approvals by model.agents.approvals.collectAsStateWithLifecycle()
+    val keys = remember(days, configured, approvals.isEmpty()) {
         buildList<Pair<String, LocalDate?>> {
+            if (approvals.isNotEmpty()) add(APPROVALS to null)
             if (!configured) add(SET_UP to null)
             if (showEmpty) add(EMPTY to null)
             for (day in days) {
@@ -200,6 +203,9 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = top + BAR + 8.dp, bottom = max(180.dp, with(density) { composerPx.toDp() } + 32.dp)),
         ) {
+            if (approvals.isNotEmpty()) {
+                item(key = APPROVALS) { ApprovalCards(approvals, model.agents::resolve, Modifier.padding(bottom = 24.dp)) }
+            }
             if (!configured) {
                 item(key = SET_UP) {
                     ActionPill(stringResource(Res.string.meta_ai_set_up), onSettings, Modifier.padding(horizontal = SIDE).padding(bottom = 28.dp))
@@ -387,7 +393,7 @@ private fun Actions(
                     val answered = turn.answer.isNotEmpty()
                     if (answered) ActionRow(VisorIcons.Copy, stringResource(Res.string.meta_ai_copy)) { then { onCopy(turn) } }
                     if (answered) ActionRow(VisorIcons.Share, stringResource(Res.string.meta_ai_share)) { then { onShare(turn) } }
-                    if (turn.problem != ON_GLASSES && !turn.awaiting(asking)) ActionRow(VisorIcons.Replay, stringResource(Res.string.meta_ai_again)) { then { onAgain(turn) } }
+                    if (turn.from.isEmpty() && turn.problem != ON_GLASSES && !turn.awaiting(asking)) ActionRow(VisorIcons.Replay, stringResource(Res.string.meta_ai_again)) { then { onAgain(turn) } }
                     ActionRow(VisorIcons.Reply, stringResource(Res.string.meta_ai_continue)) { then { onContinue(pressed.conversation) } }
                     ActionRow(VisorIcons.Trash, stringResource(Res.string.meta_ai_delete)) { then { onDelete(setOf(turn.interactionId)) } }
                     val all = whole(pressed.conversation)
@@ -451,6 +457,7 @@ private fun shareText(turn: TurnRecord, voiceQuestion: String): String {
 
 private val LIGHT_FADE = 420.dp
 private const val SET_UP = "set-up"
+private const val APPROVALS = "approvals"
 private const val EMPTY = "empty"
 private const val TINT_MS = 120_000L
 private const val FOLLOW_MS = 15_000L

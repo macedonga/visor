@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agents_title">Agents</string>
+    <string name="agents_other">Autre</string>
+    <string name="agent_answers">Répond à tout</string>
+    <string name="agent_working">En cours</string>
+    <string name="agent_needs_approval">Attend votre accord</string>
+    <string name="agent_answer_all">Répondre à toutes les questions</string>
+    <string name="agent_name_say">Nom à dire</string>
+    <string name="agent_read_aloud">Lire ses messages à voix haute</string>
+    <string name="agent_pair_again">Associer à nouveau</string>
+    <string name="agent_disconnect">Déconnecter</string>
+    <string name="agent_disconnect_title">Déconnecter %1$s ?</string>
+    <string name="agent_code">Code de configuration</string>
+    <string name="agent_scan">Scanner le code QR</string>
+    <string name="agent_scan_hint">Visez le code affiché par OpenClaw</string>
+    <string name="agent_not_code">Ce n\'est pas un code OpenClaw</string>
+    <string name="agent_approve_title">Approuvez ce téléphone dans OpenClaw</string>
+    <string name="agent_waiting">En attente…</string>
+    <string name="agent_expired">Ce code a expiré. Créez-en un nouveau.</string>
+    <string name="agent_refused_phone">OpenClaw a refusé ce téléphone</string>
+    <string name="agent_not_agent">Aucun agent à cette adresse</string>
+    <string name="agent_not_secure">Cette adresse doit être en https</string>
+    <string name="agent_no_dot">Ce compte ChatGPT n\'a pas de dot</string>
+    <string name="agent_pick_dot">Quel dot ?</string>
+    <string name="agent_allow_once">Autoriser une fois</string>
+    <string name="agent_deny">Refuser</string>
+    <string name="agent_wants">%1$s veut exécuter</string>
+    <string name="agent_notice">%1$s attend votre accord. Ouvrez Visor.</string>
+    <string name="search_words_agents">agent,bot,openclaw,hermes,manus,dot,chatgpt,muse</string>
+</resources>

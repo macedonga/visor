@@ -46,6 +46,8 @@ data class TurnRecord(
     val closes: Boolean = false,
     // A voice note rather than a question: its title is the question, its summary the answer, its recording the audio.
     val note: VoiceNote? = null,
+    // The agent that wrote this by itself; there is no question then.
+    val from: String = "",
 )
 
 /** A voice note's words as they were recognised, and how long its recording is. */
@@ -134,6 +136,12 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
     /** The errands that ended after [since], each with the turn that asked for it first. */
     internal fun ended(since: Long): List<Pair<TurnRecord, ToolAction>> =
         _turns.value.flatMap { t -> t.actions.filter { it.ended > since }.map { t to it } }.distinctBy { it.second.errand }
+
+    /** [answer] came after the turn of [errand] was over, and is what it shows from now on. */
+    internal fun answerLate(errand: String, answer: String) {
+        val turn = _turns.value.firstOrNull { t -> t.actions.any { it.errand == errand } } ?: return
+        update(turn.interactionId) { it.copy(answer = answer) }
+    }
 
     fun turn(id: String): TurnRecord? = _turns.value.firstOrNull { it.interactionId == id }
 
@@ -352,7 +360,7 @@ private fun TurnRecord.toJson(): JSONObject = JSONObject()
                 if (it.errand.isNotEmpty()) put("errand", it.errand).put("ended", it.ended).put("result", it.result).put("said", it.said)
             }
     }))
-    .put("closes", closes)
+    .put("closes", closes).put("from", from)
     .apply { note?.let { put("note", JSONObject().put("words", it.words).put("lengthMs", it.lengthMs).put("state", it.state.name)) } }
 
 private fun turnFrom(o: JSONObject): TurnRecord? = runCatching {
@@ -371,6 +379,7 @@ private fun turnFrom(o: JSONObject): TurnRecord? = runCatching {
             }
         }.orEmpty(),
         closes = o.optBoolean("closes"),
+        from = o.optString("from"),
         note = o.optJSONObject("note")?.let {
             VoiceNote(it.optString("words"), it.optLong("lengthMs"), runCatching { NoteState.valueOf(it.optString("state")) }.getOrDefault(NoteState.DONE))
         },

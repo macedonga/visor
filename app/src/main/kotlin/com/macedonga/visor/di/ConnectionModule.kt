@@ -42,6 +42,8 @@ import com.macedonga.visor.core.assistant.SVC_TAR
 import com.macedonga.visor.core.assistant.SVC_VOICE_NOTES
 import com.macedonga.visor.core.assistant.Timers
 import com.macedonga.visor.core.assistant.Voice
+import com.macedonga.visor.core.assistant.agents.AgentHub
+import com.macedonga.visor.core.assistant.agents.AgentStore
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.mcp.McpStore
 import com.macedonga.visor.core.assistant.muse.MetaAiLogin
@@ -49,6 +51,7 @@ import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.connection.Captions
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.identity.token.metaAiToken
+import com.macedonga.visor.metaai.ChatGptWeb
 import com.macedonga.visor.login.MetaLogin
 import com.macedonga.visor.core.connection.GlassesWifi
 import com.macedonga.visor.core.connection.RealSessionHostFactory
@@ -278,6 +281,14 @@ object ConnectionModule {
 
     @Provides
     @Singleton
+    fun agentStore(@ApplicationContext context: Context): AgentStore = AgentStore(context.getSharedPreferences("agents", Context.MODE_PRIVATE))
+
+    @Provides
+    @Singleton
+    fun agentHub(@ApplicationContext context: Context, store: AgentStore, dots: ChatGptWeb): AgentHub = AgentHub(store, BuildConfig.VERSION_NAME, "android", dots)
+
+    @Provides
+    @Singleton
     fun diary(@ApplicationContext context: Context): Diary =
         Diary(File(context.filesDir, "assistant"), File(context.filesDir, "assistant_turns.json"), File(context.cacheDir, "assistant"))
 
@@ -293,6 +304,7 @@ object ConnectionModule {
         settings: GlassesSettings,
         diary: Diary,
         hub: McpHub,
+        agents: AgentHub,
         hearing: Hearing,
         glassesConfig: GlassesConfig,
         phone: PhoneActions,
@@ -307,7 +319,7 @@ object ConnectionModule {
         tasks: TaskNotices,
     ): Assistant = Assistant(
         context, connection, Voice(context),
-        Brain(config, diary, hub, phone, kitTools, chatGpt, muse, line, { computers.get().note(kitTools.computers()) }, tasks), config, airship, diary,
+        Brain(config, diary, hub, phone, kitTools, chatGpt, muse, line, { computers.get().note(kitTools.computers()) }, tasks, agents), config, airship, diary,
         liveSession = live.wifiSession,
         liveFrame = live::frameNow,
         camera = camera,

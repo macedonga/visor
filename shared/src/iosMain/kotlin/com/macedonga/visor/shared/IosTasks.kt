@@ -1,8 +1,11 @@
 package com.macedonga.visor.shared
 
 import com.macedonga.visor.core.assistant.ErrandNotices
+import com.macedonga.visor.core.assistant.agents.AgentMessage
+import com.macedonga.visor.core.assistant.agents.Approval
 import com.macedonga.visor.core.assistant.mcp.ToolAction
 import com.macedonga.visor.res.Res
+import com.macedonga.visor.res.agent_notice
 import com.macedonga.visor.res.meta_ai_action_done
 import com.macedonga.visor.res.meta_ai_action_failed
 import com.macedonga.visor.res.meta_ai_action_stopped
@@ -54,6 +57,17 @@ internal class IosTaskNotices(scope: CoroutineScope) : ErrandNotices {
             over(ended.errand)
         }
     }
+
+    override fun approve(approval: Approval) {
+        steps.trySend { say(approval.id, approval.agent, getString(Res.string.agent_notice, approval.agent)) }
+    }
+
+    override fun message(message: AgentMessage) {
+        steps.trySend { say(message.id, message.agent, message.text) }
+    }
+
+    private suspend fun say(id: String, title: String, text: String) =
+        notices.post(PREFIX + id, title, text, link = null, sound = true, place = PLACE_META_AI, afterMs = 0)
 
     override fun drop(id: String) {
         steps.trySend {

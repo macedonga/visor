@@ -206,7 +206,7 @@ internal fun Exchange(
                 )
                 .padding(horizontal = SIDE),
         ) {
-            val where = if (turn.source == TurnSource.PHONE) " · " + stringResource(Res.string.meta_ai_phone) else ""
+            val where = if (turn.source == TurnSource.PHONE && turn.from.isEmpty()) " · " + stringResource(Res.string.meta_ai_phone) else ""
             Text(clockTime(turn.at) + where, style = Visor.type.label, color = colors.textTertiary)
             Text(turn.questionWords(), style = Visor.type.body, color = colors.textSecondary, modifier = Modifier.padding(top = 4.dp))
             if (photo != null) {
@@ -422,6 +422,7 @@ internal fun LiveBlock(conversation: DiaryConversation, onOpen: () -> Unit, onAc
 @Composable
 internal fun TurnRecord.questionWords(): String = when {
     question.isNotBlank() -> question
+    from.isNotEmpty() -> from
     note != null -> stringResource(Res.string.meta_ai_note)
     audio.isNotEmpty() -> stringResource(Res.string.meta_ai_voice_question)
     else -> "…"

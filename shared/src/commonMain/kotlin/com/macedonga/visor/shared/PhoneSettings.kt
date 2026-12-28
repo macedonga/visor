@@ -10,6 +10,7 @@ import com.macedonga.visor.DeviceKey
 import com.macedonga.visor.EventLogKey
 import com.macedonga.visor.FlagsKey
 import com.macedonga.visor.GlassesKey
+import com.macedonga.visor.AgentsKey
 import com.macedonga.visor.IntegrationsKey
 import com.macedonga.visor.MemoriesKey
 import com.macedonga.visor.NotifyAppsKey
@@ -156,4 +157,5 @@ private fun pageHits(product: Int?, shown: (Topic) -> Boolean, placed: (Topic) -
         Triple(stringResource(Res.string.meta_ai_memories), Res.string.search_words_memories, MemoriesKey),
         Triple(stringResource(Res.string.reminders_title), Res.string.search_words_reminders, MemoriesKey),
         Triple(stringResource(Res.string.mcp_title), Res.string.search_words_mcp, IntegrationsKey),
+        Triple(stringResource(Res.string.agents_title), Res.string.search_words_agents, AgentsKey),
     ).filter { has(it.third) }

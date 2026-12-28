@@ -48,6 +48,11 @@ data class AssistantConfig(
     val chatGpt: String = "",
     // The Muse this phone is paired with, by its name; empty when none.
     val muse: String = "",
+    // The agent that answers everything for the AGENT provider, by its id, and its name.
+    val agent: String = "",
+    val agentName: String = "",
+    // Who answered before it, for when it stops.
+    val beforeAgent: Provider? = null,
     // Live AI: null answers with speech recognition and the model above; a live provider connects over audio.
     val liveProvider: Provider? = null,
     val liveApiKey: String = "",
@@ -70,6 +75,7 @@ data class AssistantConfig(
         Provider.OPENAI_COMPATIBLE -> true
         Provider.CHATGPT -> chatGpt.isNotEmpty()
         Provider.MUSE -> muse.isNotEmpty()
+        Provider.AGENT -> agent.isNotEmpty()
         else -> apiKey.isNotBlank()
     }
 
@@ -113,7 +119,7 @@ private fun serviceAt(provider: Provider, url: String): AiService =
     else url.substringAfter("://").substringBefore('/').let { AiService("server $it", it) }
 
 /** Where the questions go. */
-val AssistantConfig.service: AiService get() = serviceAt(provider, baseUrl)
+val AssistantConfig.service: AiService get() = if (provider == Provider.AGENT) AiService("agent $agent", agentName) else serviceAt(provider, baseUrl)
 
 /** Where Live AI's audio and camera go, when it has a provider of its own. */
 val AssistantConfig.liveService: AiService? get() = liveProvider?.let { serviceAt(it, effectiveLiveApi) }
@@ -237,6 +243,19 @@ class AssistantConfigStore(private val prefs: Prefs) {
                 liveApiKey = carriedLiveKey,
                 liveBaseUrl = carriedLiveUrl,
             )
+        }
+    }
+
+    /** Has the agent [id] answer every question, or with none the provider from before it. */
+    fun answerWith(id: String?, name: String = "") {
+        val c = _config.value
+        if (id != null) {
+            val before = if (c.provider == Provider.AGENT) c.beforeAgent else c.provider
+            switchProvider(Provider.AGENT)
+            update { it.copy(agent = id, agentName = name, beforeAgent = before) }
+        } else if (c.provider == Provider.AGENT) {
+            switchProvider(c.beforeAgent ?: Provider.CLAUDE)
+            update { it.copy(agent = "", agentName = "", beforeAgent = null) }
         }
     }
 
@@ -365,6 +384,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putInt("answer_wait_s", next.answerWaitSeconds)
             .putString("chatgpt", next.chatGpt)
             .putString("muse", next.muse)
+            .putString("agent", next.agent).putString("agentName", next.agentName).putString("beforeAgent", next.beforeAgent?.name)
             .putString("live_provider", next.liveProvider?.name.orEmpty())
             .putString("live_api_key", next.liveApiKey)
             .putString("live_base_url", next.liveBaseUrl)
@@ -417,6 +437,9 @@ class AssistantConfigStore(private val prefs: Prefs) {
             answerWaitSeconds = prefs.getInt("answer_wait_s", d.answerWaitSeconds),
             chatGpt = prefs.getString("chatgpt", d.chatGpt).orEmpty(),
             muse = prefs.getString("muse", d.muse).orEmpty(),
+            agent = prefs.getString("agent", d.agent).orEmpty(),
+            agentName = prefs.getString("agentName", d.agentName).orEmpty(),
+            beforeAgent = prefs.getString("beforeAgent", null)?.let { name -> Provider.entries.firstOrNull { it.name == name } },
             liveProvider = liveProvider,
             liveApiKey = prefs.getString("live_api_key", d.liveApiKey).orEmpty(),
             liveBaseUrl = liveBaseUrl,

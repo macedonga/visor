@@ -94,6 +94,7 @@ import platform.CoreGraphics.CGPoint
 import platform.CoreGraphics.CGPointMake
 import platform.UIKit.UIApplication
 import platform.darwin.NSObject
+import org.jetbrains.compose.resources.StringResource
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_queue_create
@@ -135,7 +136,7 @@ internal fun ComputersRoute(door: ComputerDoor) {
 }
 
 /** Asks for the camera where iOS has not yet; [then] on the main thread with the answer. */
-private fun askCamera(then: (Boolean) -> Unit) {
+internal fun askCamera(then: (Boolean) -> Unit) {
     when (AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo)) {
         AVAuthorizationStatusAuthorized -> then(true)
         AVAuthorizationStatusNotDetermined -> AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { granted ->
@@ -151,7 +152,10 @@ private fun askCamera(then: (Boolean) -> Unit) {
  * running. Without the camera ([allowed] false, or none) the link can still be pasted.
  */
 @Composable
-private fun CodeReader(allowed: Boolean, onRead: (String) -> Boolean, onClose: () -> Unit) {
+internal fun CodeReader(
+    allowed: Boolean, onRead: (String) -> Boolean, onClose: () -> Unit,
+    hint: StringResource = Res.string.computers_scan_hint, other: StringResource = Res.string.computers_other_code,
+) {
     val haptics = rememberHaptics()
     val read by rememberUpdatedState(onRead)
     val density = LocalDensity.current.density
@@ -215,10 +219,10 @@ private fun CodeReader(allowed: Boolean, onRead: (String) -> Boolean, onClose: (
             Text(
                 stringResource(
                     when {
-                        stranger != 0L -> Res.string.computers_other_code
+                        stranger != 0L -> other
                         !allowed -> Res.string.computers_camera_denied
                         missing -> Res.string.computers_no_camera
-                        else -> Res.string.computers_scan_hint
+                        else -> hint
                     },
                 ),
                 style = Visor.type.body, color = Color.White, textAlign = TextAlign.Center,

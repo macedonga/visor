@@ -293,7 +293,7 @@ class IosPhone(appVersion: String) : Phone {
     @OptIn(ExperimentalNativeApi::class)
     override val updates: UpdateModel = if (appStoreBuild) NoUpdates else IphoneUpdates(appVersion, looks = !Platform.isDebugBinary, scope)
     override val bugReports: BugReports = IosBugReports(importer.engine, importer.shelf)
-    private val backupParts = BackupParts(heyMeta.store, heyMeta.chatGpt, heyMeta.hub.store, live, toolkit, login) { loggedIn.value = login.hasCachedLogin }
+    private val backupParts = BackupParts(heyMeta.store, heyMeta.chatGpt, heyMeta.hub.store, heyMeta.agents.store, live, toolkit, login) { loggedIn.value = login.hasCachedLogin }
     override val backup: PhoneBackup = IosBackups(connection, glassesSettings, store, bands, updates, glassesTools.languages, backupParts, DefaultsKept("backup."), scope, log::add) { changed ->
         pairs.value = stored()
         // A restored pair this iPhone has met reconnects with its key; one from another phone waits to be linked.

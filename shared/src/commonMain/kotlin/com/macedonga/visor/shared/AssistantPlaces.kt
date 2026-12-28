@@ -5,6 +5,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import com.macedonga.visor.AgentKey
+import com.macedonga.visor.AgentsKey
 import com.macedonga.visor.AssistantSettingsKey
 import com.macedonga.visor.IntegrationKey
 import com.macedonga.visor.IntegrationsKey
@@ -17,6 +19,8 @@ import com.macedonga.visor.metaai.LiveSessionPage
 import com.macedonga.visor.metaai.LocalAssistantPhone
 import com.macedonga.visor.metaai.MemoriesPage
 import com.macedonga.visor.metaai.MetaAiPage
+import com.macedonga.visor.settings.AgentPage
+import com.macedonga.visor.settings.AgentsPage
 import com.macedonga.visor.settings.AssistantSettingsPage
 import com.macedonga.visor.settings.IntegrationPage
 import com.macedonga.visor.settings.IntegrationsPage
@@ -26,7 +30,7 @@ import com.macedonga.visor.settings.WakeWordPage
 
 /** The places of the assistant's pages. */
 internal fun isAssistantPlace(key: PlaceKey): Boolean =
-    key is IntegrationKey || key is LiveSessionKey || key in setOf(MetaAiKey, MemoriesKey, AssistantSettingsKey, IntegrationsKey, WakeWordKey)
+    key is IntegrationKey || key is AgentKey || key is LiveSessionKey || key in setOf(MetaAiKey, MemoriesKey, AssistantSettingsKey, IntegrationsKey, AgentsKey, WakeWordKey)
 
 /** One of the assistant's pages, over [assistant] and with its phone's hands. */
 @Composable
@@ -48,6 +52,8 @@ internal fun AssistantPlace(place: PlaceKey, assistant: PhoneAssistant, onLogin:
             }
             IntegrationsKey -> IntegrationsPage(assistant.hub, open)
             is IntegrationKey -> IntegrationPage(assistant.hub, place.id, onGone = back)
+            AgentsKey -> AgentsPage(remember(assistant) { assistant.settings(null) }, open)
+            is AgentKey -> AgentPage(remember(assistant) { assistant.settings(null) }, place.id, onLogin, onGone = back)
             WakeWordKey -> rememberWakeWord(assistant)?.let { WakeWordPage(it) }
         }
     }

@@ -1,5 +1,10 @@
 package com.macedonga.visor.core.assistant
 
+import com.macedonga.visor.core.assistant.agents.Agent
+import com.macedonga.visor.core.assistant.agents.AgentError
+import com.macedonga.visor.core.assistant.agents.AgentHub
+import com.macedonga.visor.core.assistant.agents.AgentTask
+import com.macedonga.visor.core.assistant.agents.LONGEST_TASK_MS
 import com.macedonga.visor.core.assistant.mcp.ExposedTool
 import com.macedonga.visor.core.assistant.mcp.PHOTO_BASE64
 import com.macedonga.visor.core.assistant.mcp.PHOTO_DATA_URL
@@ -18,6 +23,7 @@ import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.coroutineScope
@@ -298,7 +304,9 @@ class Brain(
     private val chatGpt: ChatGptAccount, private val muse: MuseAccount, handset: Handset?,
     /** What the model is told about the wearer's computers while none can be asked; empty while one can. */
     private val computers: () -> String = { "" },
-    errandNotices: ErrandNotices,
+    internal val errandNotices: ErrandNotices,
+    /** The wearer's agents, which a question can name or which answer them all. */
+    internal val agents: AgentHub,
 ) {
     internal val errands = Errands(diary, errandNotices, ::phrase)
 
@@ -371,6 +379,7 @@ class Brain(
             return@withContext Reply(text, actions = did.actions)
         }
         val c = (if (byPhrase) config().phraseConfig?.also(::cleared) else null) ?: ready()
+        if (c.provider == Provider.AGENT) return@withContext askAgent(c, question.ifBlank { fallbackQuestion }, past, image, audience, locale, did, until)
         // The tools never stand in the way of an answer: without them the model still answers.
         val box = try {
             hub.toolbox()
@@ -386,7 +395,7 @@ class Brain(
         val lasting = (if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
             (if (audience == Audience.GLASSES) " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." else "") +
             memoryPrompt() +
-            phoneTools?.prompt.orEmpty() + handsetTools?.prompt.orEmpty() + computers() +
+            phoneTools?.prompt.orEmpty() + handsetTools?.prompt.orEmpty() + computers() + agentsPrompt() +
             (if (canEnd) END_PROMPT else "") +
             (if (turn.quiet) QUIET_PROMPT else "") +
             turn.box.prompt) +
@@ -398,7 +407,7 @@ class Brain(
         val news = errands.news(told)
         val photos = if (c.provider != Provider.MUSE && (image != null || capturePhoto != null) && turn.box.tools.isNotEmpty()) PHOTO_PROMPT else ""
         fun systemFor(withAudio: Boolean) = Prompt(
-            lasting, clock + news + photos + (if (withAudio) audioPrompt() else "") + if (note.isNotBlank()) " $note" else "",
+            lasting, clock + news + approvalsPrompt() + photos + (if (withAudio) audioPrompt() else "") + if (note.isNotBlank()) " $note" else "",
         )
         var recent = past.takeLast(MAX_EXCHANGES)
         // Text read out word for word is long.
@@ -508,7 +517,7 @@ class Brain(
         val system = SYSTEM_PROMPT +
             " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." +
             memoryPrompt() +
-            phoneTools?.prompt.orEmpty() + handsetTools?.prompt.orEmpty() + computers() +
+            phoneTools?.prompt.orEmpty() + handsetTools?.prompt.orEmpty() + computers() + agentsPrompt() +
             box.prompt +
             (if ((hasCamera || capturePhoto != null) && box.tools.isNotEmpty()) PHOTO_PROMPT else "") +
             (if (c.lowVision) LOW_VISION else "") +
@@ -564,6 +573,11 @@ class Brain(
         Provider.CLAUDE -> claude(c, model.ifBlank { DEFAULT_CLAUDE_MODEL }, Prompt(system), emptyList(), text, null, tokens, false, null)
         Provider.CHATGPT -> responses(c, model.ifBlank { c.answerModel }, system, emptyList(), text, null, audio, tokens, false, null)
         Provider.MUSE -> muse.write(system, text)
+        Provider.AGENT -> {
+            // An agent whose every task costs, or lands in the wearer's chat, writes nothing for Visor itself.
+            check(audio == null && agents.store.get(c.agent)?.kind?.writes == true) { "this agent writes only answers" }
+            agents.ask(c.agent, AgentTask(text, system, aside = true))
+        }
         else ->
             if (audio != null && c.provider.search == WebSearch.GEMINI) gemini(c, model.ifBlank { c.answerModel }, system, emptyList(), text, null, audio, tokens, false, null)
             else openAi(c, model, system, emptyList(), text, null, audio, tokens, null)
@@ -620,6 +634,69 @@ class Brain(
         // Its own chat holds what the wearer left: the next question starts one, with what was said where it moved to.
         if (turn.did.movedTo != null) muse.leave(said)
         return said
+    }
+
+    /** The answer of the agent that answers everything. What it cannot say in time it says in a notification. */
+    private suspend fun askAgent(
+        c: AssistantConfig, question: String, past: List<Exchange>, image: ByteArray?, audience: Audience, locale: Locale, did: Deeds, until: Long?,
+    ): Reply {
+        check(question.isNotBlank()) { "no question was heard" }
+        val agent = agents.store.get(c.agent) ?: throw AgentError(AgentError.Why.GONE, c.agentName, "the agent was removed")
+        var failed: Exception? = null
+        val call = agentCall(agent, question, image, how(audience, locale, c), question, locale, true, past) { failed = it }
+        val left = until?.let { it - Turn.clock() - AGENT_WORDS_MS } ?: Long.MAX_VALUE
+        val result = errands.run(call, left.coerceIn(Turn.MIN_WAIT_MS, if (audience == Audience.PHONE) AGENT_PHONE_WAIT_MS else Turn.MAX_WAIT_MS), did)
+        failed?.let { throw it }
+        val language = locale.toLanguageTag().substringBefore('-')
+        if (did.running) return Reply(if (call.held?.isCompleted == true) agentHeld(language, agent.name) else agentAtIt(language, agent.name), actions = did.actions)
+        check(!result.isError) { result.text }
+        if (result.text.isBlank()) throw NothingSaid()
+        return Reply(result.text.trim(), actions = did.actions)
+    }
+
+    /** A task for [agent]. As the [whole] answer its words go to the wearer as they are, and [failed] gets what went wrong. */
+    private fun agentCall(
+        agent: Agent, task: String, image: ByteArray?, how: String, question: String, locale: Locale, whole: Boolean, past: List<Exchange> = emptyList(),
+        failed: (Exception) -> Unit = {},
+    ): ErrandCall {
+        val line = ToolAction(agent.name, task.take(MAX_TASK_LINE), false, kind = AGENT_KIND)
+        val held = CompletableDeferred<Unit>()
+        return ErrandCall("agent ${agent.id} $task", line, whole, question, locale, LONGEST_TASK_MS, whole, held) {
+            try {
+                val said = agents.ask(agent.id, AgentTask(task, how, image, past.map { it.asked() to it.answer }.filter { it.second.isNotEmpty() }, held = { held.complete(Unit) }))
+                ToolResult(said, false) to if (whole) null else line.copy(ok = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failed(e)
+                ToolResult("${agent.name} did not do it: ${e.message}", true) to if (whole) null else line
+            }
+        }
+    }
+
+    /** What an agent is told of how its words reach the wearer. */
+    private fun how(audience: Audience, locale: Locale, c: AssistantConfig): String =
+        "[Sent from Visor. " + (if (audience == Audience.PHONE) "The user typed this on their phone and reads your answer there."
+            else "The user said this to their smart glasses, which read your answer out loud. Answer in ${locale.getDisplayLanguage(ENGLISH)}, in one to three short sentences of plain words, without markdown, lists or links.") +
+            (if (c.lowVision) LOW_VISION else "") + (if (c.instructions.isNotBlank()) " " + c.instructions else "") + "]"
+
+    /** The agents a question can name. One that answers everything is asked without a tool. */
+    private fun named(): List<Pair<String, Agent>> {
+        val taken = HashSet<String>()
+        return agents.store.agents.value.filter { it.enabled }.map { agent ->
+            val slug = agent.name.latin().lowercase().replace(NOT_COMMAND, "_").trim('_').take(40).ifEmpty { "agent" }
+            generateSequence("ask_$slug") { it + "_" }.first(taken::add) to agent
+        }
+    }
+
+    private fun agentsPrompt(): String = named().let { all ->
+        if (all.isEmpty()) "" else " The wearer has agents of their own that you hand a task to: " + all.joinToString(", ") { "${it.second.name} (${it.first})" } +
+            ". Use one only when the wearer names it, or goes on with what it said. Pass their request on whole, then tell them what the agent answered, as its words and not yours. " +
+            "Other assistants and agents, such as the ones in ChatGPT or Claude, you cannot reach unless they are listed here: say so when asked."
+    }
+
+    private fun approvalsPrompt(): String = agents.approvals.value.joinToString("") {
+        " ${it.agent} waits for the wearer's approval of: \"${it.what.take(200)}\". Only the phone can approve it; you can only refuse it, with $DENY_TOOL, when the wearer says no."
     }
 
     /** The tools' instructions as the gadget's guide, which holds 4096 bytes. */
@@ -705,6 +782,18 @@ class Brain(
             turn.did.words(name, true)
             return errands.ask(input.optString("id").trim())
         }
+        if (name == DENY_TOOL && name !in turn.appNames) {
+            turn.did.words(name, true)
+            val waiting = agents.approvals.value
+            waiting.forEach { agents.resolve(it, false) }
+            return if (waiting.isEmpty()) ToolResult("nothing waits for approval now", true) else ToolResult("refused", false)
+        }
+        named().firstOrNull { it.first == name }?.takeIf { name !in turn.appNames }?.let { (_, agent) ->
+            val task = input.optString("task").trim().ifEmpty { turn.question }
+            val photo = if (input.optBoolean("photo")) turn.photo else null
+            val call = agentCall(agent, task, photo, how(turn.audience, turn.locale, config()), turn.question, turn.locale, false)
+            return connected(call, turn).also { turn.did.words(name, true) }
+        }
         val act = PHONE_ACTS[name]?.let { (what, field) ->
             val whom = input.optString(field).trim()
             ToolAction("", if (whom.isEmpty()) what else "$what · $whom", false, kind = name, subject = whom)
@@ -768,7 +857,7 @@ class Brain(
     }
 
     /** A Live AI session keeps the tools it began with, so there it is offered wherever an errand can start. */
-    private fun offersErrands(turn: Turn) = errands.anyRunning || turn.live && (turn.box.tools.isNotEmpty() || turn.apps.isNotEmpty())
+    private fun offersErrands(turn: Turn) = errands.anyRunning || turn.live && (turn.box.tools.isNotEmpty() || turn.apps.isNotEmpty() || named().isNotEmpty())
 
     /** The wearer's recent conversations to choose from, or with an [id] of theirs that one, where the question then goes. */
     private fun goBack(id: String, turn: Turn, now: String): ToolResult {
@@ -818,6 +907,8 @@ class Brain(
         if (turn.cameraAction != null) cameraTools(c).forEach { add(Triple(it.tool, it.help, NO_INPUT)) }
         phoneTools?.tools?.let(::addAll)
         handsetTools?.tools?.let(::addAll)
+        named().forEach { (name, agent) -> add(Triple(name, "Hand a task to ${agent.name}, an agent of the wearer's own, and get its answer.", AGENT_SCHEMA)) }
+        if (agents.approvals.value.isNotEmpty()) add(Triple(DENY_TOOL, "Refuse what an agent waits for the wearer's approval of. Only when the wearer says no to it.", NO_INPUT))
         turn.box.tools.forEach { add(Triple(it.name, it.help(), it.tool.schema)) }
         turn.glasses?.tools?.forEach { add(Triple(it.short, it.help, it.schema)) }
         // Apps' tools come last; one named like a tool above gets a "_" more, as two apps' tools do.
@@ -1576,6 +1667,19 @@ class Brain(
         const val MAX_COMMANDS = 200_000
         const val MAX_MUSE_PICTURE = 200_000
         val NOT_COMMAND = Regex("[^a-z0-9_]")
+
+        const val AGENT_KIND = "agent"
+        const val MAX_TASK_LINE = 80
+
+        // For the glasses to get and start on the words.
+        const val AGENT_WORDS_MS = 1_500L
+
+        // On the phone the answer may take its time before it goes on alone.
+        const val AGENT_PHONE_WAIT_MS = 45_000L
+        const val DENY_TOOL = "refuse_approval"
+        val AGENT_SCHEMA: JSONObject get() = schema("task", "What the wearer wants, whole and in their language, with what the agent needs to know from this conversation.").apply {
+            getJSONObject("properties").put("photo", JSONObject().put("type", "boolean").put("description", "Whether the photo that came with the question goes along."))
+        }
 
         fun museDone(payload: JSONObject): JSONObject = JSONObject().put("ok", true).put("payload", payload)
 

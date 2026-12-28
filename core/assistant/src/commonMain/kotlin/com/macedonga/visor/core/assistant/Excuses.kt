@@ -1,5 +1,6 @@
 package com.macedonga.visor.core.assistant
 
+import com.macedonga.visor.core.assistant.agents.AgentError
 import com.macedonga.visor.core.transport.IOException
 
 /** What the glasses say when the model cannot answer for a reason the wearer can do something about. */
@@ -9,6 +10,7 @@ private class Excuses(val key: String, val credit: String, val limit: String, va
 internal fun excuse(language: String, error: Exception?): String? {
     val words = EXCUSES[language] ?: EXCUSES.getValue("en")
     return when {
+        error is AgentError -> agentExcuse(language, error)
         error is IOException -> words.network
         error !is ModelRefused -> null
         error.why == Refusal.KEY -> words.key
@@ -400,5 +402,223 @@ private val EXCUSES = mapOf(
         "บริการ AI ถึงขีดจำกัดการใช้งานแล้วในตอนนี้ โปรดลองอีกครั้งภายหลัง",
         "ฉันติดต่อบริการ AI ไม่ได้ โปรดตรวจสอบการเชื่อมต่อของโทรศัพท์",
         "บริการ AI ปฏิเสธที่จะตอบ โปรดเปิด Visor แล้วตรวจสอบการตั้งค่า Meta AI",
+    ),
+)
+
+/** What the glasses say of an agent: it goes on after the answer, it needs the wearer's leave, or why it did not answer. */
+private class AgentWords(val atIt: String, val held: String, val unreachable: String, val refused: String, val failed: String)
+
+private fun agentWords(language: String) = AGENT_WORDS[language] ?: AGENT_WORDS.getValue("en")
+
+internal fun agentAtIt(language: String, agent: String): String = agentWords(language).atIt.replace("%s", agent)
+
+internal fun agentHeld(language: String, agent: String): String = agentWords(language).held.replace("%s", agent)
+
+/** Why [error]'s agent left the question without an answer, in [language]. */
+internal fun agentExcuse(language: String, error: AgentError): String {
+    val words = agentWords(language)
+    return when (error.why) {
+        AgentError.Why.UNREACHABLE, AgentError.Why.NOT_AN_AGENT, AgentError.Why.NOT_SECURE -> words.unreachable
+        AgentError.Why.REFUSED, AgentError.Why.SIGN_IN, AgentError.Why.EXPIRED, AgentError.Why.GONE -> words.refused
+        else -> words.failed
+    }.replace("%s", error.agent)
+}
+
+private val AGENT_WORDS = mapOf(
+    "en" to AgentWords(
+        "%s is on it. A notification will tell you when it's done.",
+        "%s needs your approval. Check your phone.",
+        "I can't reach %s right now.",
+        "%s no longer accepts this phone. Open Visor to connect it again.",
+        "%s couldn't do it.",
+    ),
+    "it" to AgentWords(
+        "%s ci sta lavorando. Una notifica ti dirà quando ha finito.",
+        "%s ha bisogno della tua approvazione. Controlla il telefono.",
+        "Al momento non riesco a raggiungere %s.",
+        "%s non accetta più questo telefono. Apri Visor per collegarlo di nuovo.",
+        "%s non ci è riuscito.",
+    ),
+    "es" to AgentWords(
+        "%s está en ello. Una notificación te avisará cuando termine.",
+        "%s necesita tu aprobación. Mira el teléfono.",
+        "Ahora mismo no puedo conectar con %s.",
+        "%s ya no acepta este teléfono. Abre Visor para conectarlo de nuevo.",
+        "%s no ha podido hacerlo.",
+    ),
+    "fr" to AgentWords(
+        "%s s'en occupe. Une notification vous préviendra quand ce sera fini.",
+        "%s a besoin de votre accord. Regardez votre téléphone.",
+        "Je n'arrive pas à joindre %s pour le moment.",
+        "%s n'accepte plus ce téléphone. Ouvrez Visor pour le reconnecter.",
+        "%s n'a pas réussi.",
+    ),
+    "de" to AgentWords(
+        "%s arbeitet daran. Eine Benachrichtigung sagt dir, wenn es fertig ist.",
+        "%s braucht deine Zustimmung. Schau auf dein Handy.",
+        "Ich kann %s gerade nicht erreichen.",
+        "%s akzeptiert dieses Handy nicht mehr. Öffne Visor, um es neu zu verbinden.",
+        "%s hat es nicht geschafft.",
+    ),
+    "pt" to AgentWords(
+        "%s está tratando disso. Uma notificação avisará quando terminar.",
+        "%s precisa da sua aprovação. Veja o celular.",
+        "Não consigo acessar %s agora.",
+        "%s não aceita mais este celular. Abra o Visor para conectar de novo.",
+        "%s não conseguiu fazer isso.",
+    ),
+    "nl" to AgentWords(
+        "%s is ermee bezig. Je krijgt een melding als het klaar is.",
+        "%s heeft je goedkeuring nodig. Kijk op je telefoon.",
+        "Ik kan %s nu niet bereiken.",
+        "%s accepteert deze telefoon niet meer. Open Visor om opnieuw te verbinden.",
+        "Het is %s niet gelukt.",
+    ),
+    "tr" to AgentWords(
+        "%s üzerinde çalışıyor. Bitince bir bildirim gelecek.",
+        "%s onayını bekliyor. Telefonuna bak.",
+        "Şu anda %s ile bağlantı kuramıyorum.",
+        "%s artık bu telefonu kabul etmiyor. Yeniden bağlamak için Visor'ı aç.",
+        "%s bunu yapamadı.",
+    ),
+    "hi" to AgentWords(
+        "%s इस पर काम कर रहा है। पूरा होने पर सूचना मिलेगी।",
+        "%s को आपकी मंज़ूरी चाहिए। अपना फ़ोन देखें।",
+        "अभी %s से संपर्क नहीं हो पा रहा है।",
+        "%s अब इस फ़ोन को स्वीकार नहीं करता। फिर से जोड़ने के लिए Visor खोलें।",
+        "%s यह नहीं कर पाया।",
+    ),
+    "ja" to AgentWords(
+        "%sが作業中です。終わったら通知でお知らせします。",
+        "%sが承認を待っています。スマートフォンを確認してください。",
+        "今は%sに接続できません。",
+        "%sがこのスマートフォンを受け付けなくなりました。Visorを開いて接続し直してください。",
+        "%sは実行できませんでした。",
+    ),
+    "ko" to AgentWords(
+        "%s에서 처리하고 있어요. 끝나면 알림으로 알려 드릴게요.",
+        "%s에서 승인을 기다리고 있어요. 휴대폰을 확인하세요.",
+        "지금은 %s에 연결할 수 없어요.",
+        "%s에서 더 이상 이 휴대폰을 허용하지 않아요. Visor를 열어 다시 연결하세요.",
+        "%s에서 처리하지 못했어요.",
+    ),
+    "zh" to AgentWords(
+        "%s 正在处理。完成后会有通知。",
+        "%s 需要你批准。请查看手机。",
+        "现在无法连接 %s。",
+        "%s 不再接受这部手机。请打开 Visor 重新连接。",
+        "%s 没能完成。",
+    ),
+    "vi" to AgentWords(
+        "%s đang làm. Khi xong sẽ có thông báo.",
+        "%s cần bạn phê duyệt. Hãy xem điện thoại.",
+        "Hiện tôi không kết nối được với %s.",
+        "%s không còn chấp nhận điện thoại này. Hãy mở Visor để kết nối lại.",
+        "%s không làm được.",
+    ),
+    "ru" to AgentWords(
+        "%s уже работает над этим. Когда всё будет готово, придёт уведомление.",
+        "%s ждёт вашего разрешения. Посмотрите на телефон.",
+        "Сейчас не удаётся связаться с %s.",
+        "%s больше не принимает этот телефон. Откройте Visor, чтобы подключить его снова.",
+        "%s: не получилось.",
+    ),
+    "uk" to AgentWords(
+        "%s уже працює над цим. Коли все буде готово, прийде сповіщення.",
+        "%s чекає на ваш дозвіл. Подивіться на телефон.",
+        "Зараз не вдається зв'язатися з %s.",
+        "%s більше не приймає цей телефон. Відкрийте Visor, щоб підключити його знову.",
+        "%s: не вийшло.",
+    ),
+    "pl" to AgentWords(
+        "%s już nad tym pracuje. Gdy skończy, dostaniesz powiadomienie.",
+        "%s czeka na twoją zgodę. Sprawdź telefon.",
+        "Nie mogę teraz połączyć się z %s.",
+        "%s nie akceptuje już tego telefonu. Otwórz Visor, aby połączyć go ponownie.",
+        "%s: nie udało się.",
+    ),
+    "cs" to AgentWords(
+        "%s na tom pracuje. Až to bude hotové, přijde oznámení.",
+        "%s potřebuje váš souhlas. Podívejte se na telefon.",
+        "Teď se nemohu spojit s %s.",
+        "%s už tento telefon nepřijímá. Otevřete Visor a připojte ho znovu.",
+        "%s: nepodařilo se.",
+    ),
+    "ro" to AgentWords(
+        "%s se ocupă de asta. O notificare îți va spune când e gata.",
+        "%s are nevoie de aprobarea ta. Verifică telefonul.",
+        "Nu pot contacta %s acum.",
+        "%s nu mai acceptă acest telefon. Deschide Visor ca să îl conectezi din nou.",
+        "%s nu a reușit.",
+    ),
+    "hu" to AgentWords(
+        "%s dolgozik rajta. Értesítést kapsz, ha kész.",
+        "%s a jóváhagyásodra vár. Nézd meg a telefonod.",
+        "Most nem érem el: %s.",
+        "%s már nem fogadja el ezt a telefont. Nyisd meg a Visort az újracsatlakoztatáshoz.",
+        "%s: nem sikerült.",
+    ),
+    "el" to AgentWords(
+        "%s: η εργασία είναι σε εξέλιξη. Θα έρθει ειδοποίηση όταν τελειώσει.",
+        "%s: χρειάζεται η έγκρισή σας. Δείτε το τηλέφωνο.",
+        "Δεν μπορώ να συνδεθώ τώρα με %s.",
+        "%s: το τηλέφωνο δεν γίνεται πλέον δεκτό. Ανοίξτε το Visor για να το συνδέσετε ξανά.",
+        "%s: δεν τα κατάφερε.",
+    ),
+    "sv" to AgentWords(
+        "%s jobbar på det. Du får en avisering när det är klart.",
+        "%s behöver ditt godkännande. Kolla telefonen.",
+        "Jag kan inte nå %s just nu.",
+        "%s godkänner inte längre den här telefonen. Öppna Visor för att ansluta igen.",
+        "%s klarade det inte.",
+    ),
+    "da" to AgentWords(
+        "%s er i gang. Du får en notifikation, når det er færdigt.",
+        "%s har brug for din godkendelse. Tjek telefonen.",
+        "Jeg kan ikke få fat i %s lige nu.",
+        "%s accepterer ikke længere denne telefon. Åbn Visor for at forbinde igen.",
+        "%s kunne ikke gøre det.",
+    ),
+    "nb" to AgentWords(
+        "%s er i gang. Du får et varsel når det er ferdig.",
+        "%s trenger godkjenning fra deg. Sjekk telefonen.",
+        "Jeg får ikke kontakt med %s nå.",
+        "%s godtar ikke lenger denne telefonen. Åpne Visor for å koble til på nytt.",
+        "%s klarte det ikke.",
+    ),
+    "fi" to AgentWords(
+        "%s tekee sitä. Saat ilmoituksen, kun se on valmis.",
+        "%s tarvitsee hyväksyntäsi. Katso puhelinta.",
+        "En saa nyt yhteyttä: %s.",
+        "%s ei enää hyväksy tätä puhelinta. Avaa Visor ja yhdistä uudelleen.",
+        "%s ei onnistunut.",
+    ),
+    "he" to AgentWords(
+        "%s בעבודה. תגיע התראה כשזה יהיה מוכן.",
+        "%s צריך את האישור שלך. כדאי לבדוק בטלפון.",
+        "אי אפשר להתחבר כרגע אל %s.",
+        "%s כבר לא מקבל את הטלפון הזה. צריך לפתוח את Visor ולחבר מחדש.",
+        "%s לא הצליח.",
+    ),
+    "ar" to AgentWords(
+        "%s يعمل على ذلك. سيصل إشعار عند الانتهاء.",
+        "%s يحتاج إلى موافقتك. تحقق من هاتفك.",
+        "لا يمكنني الوصول إلى %s الآن.",
+        "لم يعد %s يقبل هذا الهاتف. افتح Visor لتوصيله من جديد.",
+        "لم يتمكن %s من ذلك.",
+    ),
+    "id" to AgentWords(
+        "%s sedang mengerjakannya. Notifikasi akan muncul kalau sudah selesai.",
+        "%s butuh persetujuanmu. Periksa ponselmu.",
+        "Saya tidak bisa menghubungi %s sekarang.",
+        "%s tidak lagi menerima ponsel ini. Buka Visor untuk menghubungkannya lagi.",
+        "%s tidak berhasil melakukannya.",
+    ),
+    "th" to AgentWords(
+        "%s กำลังทำอยู่ จะมีการแจ้งเตือนเมื่อเสร็จ",
+        "%s ต้องการการอนุมัติจากคุณ โปรดดูที่โทรศัพท์",
+        "ตอนนี้ฉันติดต่อ %s ไม่ได้",
+        "%s ไม่ยอมรับโทรศัพท์เครื่องนี้แล้ว โปรดเปิด Visor เพื่อเชื่อมต่อใหม่",
+        "%s ทำไม่สำเร็จ",
     ),
 )

@@ -1,6 +1,7 @@
 package com.macedonga.visor.shared
 
 import com.macedonga.visor.core.assistant.AssistantConfigStore
+import com.macedonga.visor.core.assistant.agents.AgentHub
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.metaai.AssistantPhone
 import com.macedonga.visor.metaai.MetaAi
@@ -12,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 interface PhoneAssistant {
     val metaAi: MetaAi
     val hub: McpHub
+    val agents: AgentHub
     val phone: AssistantPhone
 
     /** How the assistant answers, and which services the person lets it send questions to. */

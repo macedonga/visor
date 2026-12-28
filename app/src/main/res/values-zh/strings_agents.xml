@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agents_title">智能体</string>
+    <string name="agents_other">其他</string>
+    <string name="agent_answers">回答所有问题</string>
+    <string name="agent_working">正在处理</string>
+    <string name="agent_needs_approval">需要你批准</string>
+    <string name="agent_answer_all">回答每个问题</string>
+    <string name="agent_name_say">呼叫名称</string>
+    <string name="agent_read_aloud">朗读它的消息</string>
+    <string name="agent_pair_again">重新配对</string>
+    <string name="agent_disconnect">断开连接</string>
+    <string name="agent_disconnect_title">断开 %1$s？</string>
+    <string name="agent_code">设置代码</string>
+    <string name="agent_scan">扫描二维码</string>
+    <string name="agent_scan_hint">将相机对准 OpenClaw 显示的二维码</string>
+    <string name="agent_not_code">这不是 OpenClaw 代码</string>
+    <string name="agent_approve_title">在 OpenClaw 中批准这部手机</string>
+    <string name="agent_waiting">正在等待…</string>
+    <string name="agent_expired">此代码已过期，请重新生成。</string>
+    <string name="agent_refused_phone">OpenClaw 拒绝了这部手机</string>
+    <string name="agent_not_agent">此地址没有智能体</string>
+    <string name="agent_not_secure">此地址需要 https</string>
+    <string name="agent_no_dot">此 ChatGPT 账户没有 dot</string>
+    <string name="agent_pick_dot">哪个 dot？</string>
+    <string name="agent_allow_once">允许一次</string>
+    <string name="agent_deny">拒绝</string>
+    <string name="agent_wants">%1$s 想要运行</string>
+    <string name="agent_notice">%1$s 需要你批准。请打开 Visor。</string>
+    <string name="search_words_agents">智能体,代理,agent,openclaw,hermes,manus,dot,chatgpt,muse</string>
+</resources>

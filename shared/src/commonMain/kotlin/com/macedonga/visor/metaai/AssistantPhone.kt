@@ -62,6 +62,14 @@ interface AssistantPhone {
     /** [url] is on the home network, by its name or by what it resolves to. */
     suspend fun reachesLocalNetwork(url: String): Boolean
 
+    /** The camera over the page, for a QR code: [onRead] says whether a text was the one looked for. */
+    @Composable
+    fun CodeScan(onRead: (String) -> Boolean, onClose: () -> Unit)
+
+    /** ChatGPT's own page over this one, for a sign-in that a dot's messages then use. */
+    @Composable
+    fun ChatGptSignIn(onSignedIn: () -> Unit, onClose: () -> Unit)
+
     /** The speech recogniser for the composer's hold-to-talk; null leaves the composer to typing. */
     @Composable
     fun rememberEars(listener: HeldEars.Listener): HeldEars?

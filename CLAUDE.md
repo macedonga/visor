@@ -27,7 +27,8 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
 - `core/assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model. Multiplatform: the
   assistant, the brain, the diary, the voice notes (svc201) and the MCP servers in common code; Android's speech, voice and Opus in
   `androidMain`. An answer in the phone's or the cloud's voice is said piece by piece (`Sentences.kt`) while it is written (`Writing.kt`).
-  A connected tool slower than the answer goes on by itself (`Errands.kt`).
+  A connected tool slower than the answer goes on by itself (`Errands.kt`). The person's agents (`agents/`) are asked by name or answer everything:
+  OpenClaw over its gateway, Hermes, Manus and Chat Completions servers over HTTP, a ChatGPT dot from ChatGPT's own page.
 - `core/design`: colours, type and the light, and the reader of the glasses' model, shared by both phones and the
   desktop (Kotlin Multiplatform).
 - `core/link`: the link to Visor on a computer: pairing by a code, the phone's door (TLS, port 7334), the
@@ -105,7 +106,7 @@ Xcode's build runs `:shared:embedAndSignAppleFrameworkForXcode` for `VisorCore`.
 there on a made-up phone (`-fake home`, `setup`, `nearby`, `owning`, `away`, `settings`, `topic`, `glasses`, `switches`, `advanced`, `log`, `requests`, `about`, `accounts`,
 `network`, `join`, `live`, `livesettings`, `mirror`, `wifi`, `access`, `flags`, `backup`, `hearing-topic`, `display`, `prompter`, `captions`, `gestures`, `focus`, `correction`, `hearing`, `language`, `login`, `login-steps`, `update`,
 `gallery`, `viewer`, `editor`, `band`, `bandpair`, `bandstep`, `meta-ai`, `memories`,
-`live-session`, `assistant`, `integrations`, `integration`, `wake-word`, `computers`) and keeps pictures as the artifact `iphone-screens-<sha>`.
+`live-session`, `assistant`, `integrations`, `integration`, `agents`, `agent`, `wake-word`, `computers`) and keeps pictures as the artifact `iphone-screens-<sha>`.
 
 Desktop: `./gradlew :desktop:run`, with `--args="--fake"` for a phone made of nothing. `:desktop:packageExe`
 (`packageDmg`, `packageDeb`, `packageRpm`) builds an unsigned installer on the system it is for. After a change to the link that is

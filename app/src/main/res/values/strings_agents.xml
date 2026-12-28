@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agents_title">Agents</string>
+    <string name="agents_other">Other</string>
+    <string name="agent_answers">Answers everything</string>
+    <string name="agent_working">Working</string>
+    <string name="agent_needs_approval">Needs your approval</string>
+    <string name="agent_answer_all">Answer every question</string>
+    <string name="agent_name_say">Name you say</string>
+    <string name="agent_read_aloud">Read its messages aloud</string>
+    <string name="agent_pair_again">Pair again</string>
+    <string name="agent_disconnect">Disconnect</string>
+    <string name="agent_disconnect_title">Disconnect %1$s?</string>
+    <string name="agent_code">Setup code</string>
+    <string name="agent_scan">Scan QR code</string>
+    <string name="agent_scan_hint">Point the camera at the code OpenClaw shows</string>
+    <string name="agent_not_code">This is not an OpenClaw code</string>
+    <string name="agent_approve_title">Approve this phone in OpenClaw</string>
+    <string name="agent_waiting">Waiting…</string>
+    <string name="agent_expired">This code has expired. Make a new one.</string>
+    <string name="agent_refused_phone">OpenClaw refused this phone</string>
+    <string name="agent_not_agent">No agent at this address</string>
+    <string name="agent_not_secure">This address needs https</string>
+    <string name="agent_no_dot">This ChatGPT account has no dot</string>
+    <string name="agent_pick_dot">Which dot?</string>
+    <string name="agent_allow_once">Allow once</string>
+    <string name="agent_deny">Deny</string>
+    <string name="agent_wants">%1$s wants to run</string>
+    <string name="agent_notice">%1$s needs your approval. Open Visor.</string>
+    <string name="search_words_agents">agent,bot,openclaw,hermes,manus,dot,chatgpt,muse</string>
+</resources>

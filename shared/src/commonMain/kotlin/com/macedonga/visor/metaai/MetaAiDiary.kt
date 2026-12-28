@@ -61,6 +61,7 @@ class MetaAiDiary(
     }
 
     private val diary = assistant.diary
+    override val agents = assistant.agents
     override val turns: StateFlow<List<TurnRecord>> = diary.turns
     override val memories: StateFlow<List<Memory>> = diary.memories
     override val reminders: StateFlow<List<Reminder>> = kept.list

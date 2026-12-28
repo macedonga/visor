@@ -1,5 +1,6 @@
 package com.macedonga.visor.metaai
 
+import com.macedonga.visor.core.assistant.agents.AgentHub
 import com.macedonga.visor.core.assistant.AssistantConfig
 import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.LiveAiPhase
@@ -25,6 +26,7 @@ interface MetaAi {
     /** Turns asked again from this page, waiting for their new answer however old they are. */
     val asking: StateFlow<Set<String>>
     val config: StateFlow<AssistantConfig>
+    val agents: AgentHub
     val glasses: StateFlow<GlassesState>
     val phase: StateFlow<AssistantPhase>
     val livePhase: StateFlow<LiveAiPhase>

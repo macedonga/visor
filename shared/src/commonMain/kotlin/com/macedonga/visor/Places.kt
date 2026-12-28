@@ -73,6 +73,15 @@ data object IntegrationsKey : PlaceKey
 data class IntegrationKey(val id: String) : PlaceKey
 
 @Serializable
+data object AgentsKey : PlaceKey
+
+/** One agent by its id; [MUSE_AGENT] is the wearer's Muse. */
+@Serializable
+data class AgentKey(val id: String) : PlaceKey
+
+const val MUSE_AGENT = "muse"
+
+@Serializable
 data class LiveSessionKey(val conversation: String) : PlaceKey
 
 @Serializable

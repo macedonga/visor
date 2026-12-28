@@ -1,5 +1,7 @@
 package com.macedonga.visor.core.assistant
 
+import com.macedonga.visor.core.assistant.agents.AgentMessage
+import com.macedonga.visor.core.assistant.agents.Approval
 import com.macedonga.visor.core.assistant.mcp.LONGEST_CALL_MS
 import com.macedonga.visor.core.assistant.mcp.ToolAction
 import com.macedonga.visor.core.assistant.mcp.ToolResult
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** The phone's notification for a tool call that went on after its answer. The glasses read it out like any other. */
@@ -38,6 +41,12 @@ interface ErrandNotices {
     /** No notification comes for the errand [id]. */
     fun drop(id: String)
 
+    /** [approval] waits on the phone; the notification goes with [drop]. */
+    fun approve(approval: Approval) = Unit
+
+    /** An agent wrote without being asked. */
+    fun message(message: AgentMessage) = Unit
+
     /** How long after its question an errand that Visor's end cut off is still told of, at the next start. */
     val tellsLostMs: Long
 }
@@ -45,11 +54,17 @@ interface ErrandNotices {
 /** One call of a connected tool. [key] is the same for the same call; [line] names it in the diary; [reads]: it changes nothing. */
 internal class ErrandCall(
     val key: String, val line: ToolAction, val reads: Boolean, val question: String, val locale: Locale,
+    /** How long it may go on after its answer. */
+    val longestMs: Long = LONGEST_CALL_MS,
+    /** What it gives back are words for the wearer already. */
+    val ownWords: Boolean = false,
+    /** Completed when it can only go on once the wearer did something: the answer waits no longer. */
+    val held: CompletableDeferred<Unit>? = null,
     val run: suspend () -> Pair<ToolResult, ToolAction?>,
 )
 
 /**
- * The calls of connected tools. One that an answer cannot wait for goes on by itself, for [LONGEST_CALL_MS] at most:
+ * The calls of connected tools. One that an answer cannot wait for goes on by itself, for [ErrandCall.longestMs] at most:
  * its diary line shows it running and then how it went, a notification tells the wearer, and the next question knows.
  * [write] is one sentence by the wearer's model.
  */
@@ -111,7 +126,13 @@ internal class Errands(private val diary: Diary, private val notices: ErrandNoti
         // Listed from its start, in case the answer never gets to say how it went.
         if (!call.reads) did.put(errand.begun)
         val soon = try {
-            withTimeoutOrNull(waitMs) { errand.done.await() }
+            withTimeoutOrNull(waitMs) {
+                val held = errand.call.held
+                if (held == null) errand.done.await() else select<Pair<ToolResult, ToolAction>?> {
+                    errand.done.onAwait { it }
+                    held.onAwait { null }
+                }
+            }
         } catch (cancel: CancellationException) {
             val alone = synchronized(lock) { !errand.kept && --errand.waiting == 0 }
             if (alone) {
@@ -147,7 +168,8 @@ internal class Errands(private val diary: Diary, private val notices: ErrandNoti
         note("A tool goes on after its answer, ${others + 1} now")
         return ToolResult(
             "Not done yet: this takes longer than the answer can wait, so it goes on by itself as task ${errand.id}. It has neither worked nor failed; " +
-                "claim neither, and do not call it again. " + toSay(notices.trouble()),
+                "claim neither, and do not call it again. " +
+                if (errand.call.held?.isCompleted == true) "It waits for the wearer to approve it on the phone: tell them so in a few words." else toSay(notices.trouble()),
             false,
         )
     }
@@ -197,7 +219,7 @@ internal class Errands(private val diary: Diary, private val notices: ErrandNoti
     private fun prepare(errand: Errand) {
         errand.job = scope.launch(start = CoroutineStart.LAZY) {
             errand.outcome = try {
-                withTimeoutOrNull(LONGEST_CALL_MS) { errand.call.run() }
+                withTimeoutOrNull(errand.call.longestMs) { errand.call.run() }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (error: Exception) {
@@ -246,7 +268,9 @@ internal class Errands(private val diary: Diary, private val notices: ErrandNoti
         withTimeoutOrNull(WRITTEN_MS) { diary.turns.first { shows(errand.id) } } ?: return notices.drop(errand.id)
         val said = sentence(errand, ended)
         if (!shows(errand.id)) return notices.drop(errand.id)
-        if (said != null) diary.finish(ended.copy(said = said))
+        // An agent's own words are the answer that was still owed.
+        if (errand.call.ownWords && ended.ok) diary.answerLate(errand.id, ended.result)
+        else if (said != null) diary.finish(ended.copy(said = said))
         notices.tell(ended, said)
     }
 
@@ -264,7 +288,7 @@ internal class Errands(private val diary: Diary, private val notices: ErrandNoti
         while (words == null) {
             talking.first { !it }
             delay(QUIET_MS)
-            if (!talking.value) words = whileQuiet { write(what, errand.call.locale) }
+            if (!talking.value) words = if (errand.call.ownWords && ended.ok) ended.result else whileQuiet { write(what, errand.call.locale) }
         }
         words.lineSequence().joinToString(" ") { it.trim() }.trim().take(MAX_SAID).ifEmpty { null }
     }

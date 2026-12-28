@@ -12,6 +12,8 @@ import platform.CoreCrypto.CCCrypt
 import platform.CoreCrypto.CCHmac
 import platform.CoreCrypto.CC_SHA256
 import platform.CoreCrypto.CC_SHA256_DIGEST_LENGTH
+import platform.CoreCrypto.CC_SHA512
+import platform.CoreCrypto.CC_SHA512_DIGEST_LENGTH
 import platform.CoreCrypto.kCCAlgorithmAES
 import platform.CoreCrypto.kCCDecrypt
 import platform.CoreCrypto.kCCEncrypt
@@ -25,6 +27,13 @@ actual fun sha256(vararg parts: ByteArray): ByteArray {
     val data = parts.fold(ByteArray(0), ByteArray::plus)
     val out = UByteArray(CC_SHA256_DIGEST_LENGTH)
     CC_SHA256(data.ref(), data.size.convert(), out.refTo(0))
+    return out.asByteArray()
+}
+
+actual fun sha512(vararg parts: ByteArray): ByteArray {
+    val data = parts.fold(ByteArray(0), ByteArray::plus)
+    val out = UByteArray(CC_SHA512_DIGEST_LENGTH)
+    CC_SHA512(data.ref(), data.size.convert(), out.refTo(0))
     return out.asByteArray()
 }
 

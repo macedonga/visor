@@ -10,6 +10,8 @@ import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
 import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.core.assistant.ErrandNotices
+import com.macedonga.visor.core.assistant.agents.AgentMessage
+import com.macedonga.visor.core.assistant.agents.Approval
 import com.macedonga.visor.core.assistant.mcp.ToolAction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -36,29 +38,37 @@ class TaskNotices @Inject constructor(@ApplicationContext private val context: C
     override fun expect(lost: ToolAction) = Unit
 
     override fun tell(ended: ToolAction, said: String?) {
+        post(ended.errand, said ?: context.getString(words(ended), ended.server, ended.what), context.getString(R.string.meta_ai_title))
+    }
+
+    override fun approve(approval: Approval) = post(approval.id, context.getString(R.string.agent_notice, approval.agent), approval.agent)
+
+    override fun message(message: AgentMessage) = post(message.id, message.text, message.agent)
+
+    private fun words(ended: ToolAction): Int = when {
+        ended.ok -> R.string.meta_ai_action_done
+        ended.cut -> R.string.meta_ai_action_unsure
+        ended.stopped -> R.string.meta_ai_action_stopped
+        else -> R.string.meta_ai_action_failed
+    }
+
+    private fun post(id: String, text: String, title: String) {
         createChannel()
         val open = PendingIntent.getActivity(
             context, NOTIFICATION_ID,
             Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_META_AI).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val words = when {
-            ended.ok -> R.string.meta_ai_action_done
-            ended.cut -> R.string.meta_ai_action_unsure
-            ended.stopped -> R.string.meta_ai_action_stopped
-            else -> R.string.meta_ai_action_failed
-        }
-        val text = said ?: context.getString(words, ended.server, ended.what)
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_visor)
-            .setContentTitle(context.getString(R.string.meta_ai_title))
+            .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setCategory(Notification.CATEGORY_STATUS)
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        manager.notify(ended.errand, NOTIFICATION_ID, notification)
+        manager.notify(id, NOTIFICATION_ID, notification)
     }
 
     override fun drop(id: String) = manager.cancel(id, NOTIFICATION_ID)

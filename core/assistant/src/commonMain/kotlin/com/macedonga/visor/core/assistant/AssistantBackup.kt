@@ -42,7 +42,8 @@ fun AssistantConfigStore.restoreBackup(o: JSONObject, encrypted: Boolean) {
     update {
         it.copy(
             enabled = o.optBoolean("enabled", it.enabled),
-            provider = runCatching { Provider.valueOf(o.getString("provider")) }.getOrDefault(it.provider),
+            // An agent answers only once it is connected on this phone.
+            provider = runCatching { Provider.valueOf(o.getString("provider")) }.getOrNull()?.takeIf { p -> p != Provider.AGENT } ?: it.provider,
             apiKey = if (encrypted && o.has("apiKey")) o.optString("apiKey", it.apiKey) else it.apiKey,
             model = o.optString("model", it.model),
             linesModel = o.optString("linesModel", it.linesModel),

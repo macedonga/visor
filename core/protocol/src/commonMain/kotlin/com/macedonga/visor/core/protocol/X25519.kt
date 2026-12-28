@@ -58,15 +58,15 @@ object X25519 {
     private val BASE = ByteArray(32).also { it[0] = 9 }
     private val A24 = LongArray(16).also { it[0] = 0xDB41; it[1] = 1 }
 
-    private fun add(o: LongArray, a: LongArray, b: LongArray) {
+    internal fun add(o: LongArray, a: LongArray, b: LongArray) {
         for (i in 0..15) o[i] = a[i] + b[i]
     }
 
-    private fun sub(o: LongArray, a: LongArray, b: LongArray) {
+    internal fun sub(o: LongArray, a: LongArray, b: LongArray) {
         for (i in 0..15) o[i] = a[i] - b[i]
     }
 
-    private fun swap(p: LongArray, q: LongArray, bit: Int) {
+    internal fun swap(p: LongArray, q: LongArray, bit: Int) {
         val mask = (bit - 1).toLong().inv()
         for (i in 0..15) {
             val t = mask and (p[i] xor q[i])
@@ -84,7 +84,7 @@ object X25519 {
         }
     }
 
-    private fun mul(o: LongArray, a: LongArray, b: LongArray) {
+    internal fun mul(o: LongArray, a: LongArray, b: LongArray) {
         val t = LongArray(31)
         for (i in 0..15) for (j in 0..15) t[i + j] += a[i] * b[j]
         for (i in 0..14) t[i] += 38 * t[i + 16]
@@ -93,7 +93,7 @@ object X25519 {
         carry(o)
     }
 
-    private fun inverse(i: LongArray): LongArray {
+    internal fun inverse(i: LongArray): LongArray {
         val c = i.copyOf()
         for (a in 253 downTo 0) {
             mul(c, c, c)
@@ -102,7 +102,7 @@ object X25519 {
         return c
     }
 
-    private fun pack(n: LongArray): ByteArray {
+    internal fun pack(n: LongArray): ByteArray {
         val t = n.copyOf()
         val m = LongArray(16)
         repeat(3) { carry(t) }

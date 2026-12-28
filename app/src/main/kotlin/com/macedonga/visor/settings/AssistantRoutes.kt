@@ -14,6 +14,7 @@ import com.macedonga.visor.core.assistant.Assistant
 import com.macedonga.visor.core.assistant.AssistantConfig
 import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.ChatGptPlan
+import com.macedonga.visor.core.assistant.agents.AgentHub
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.assistant.previewSpeech as speakPreview
@@ -40,18 +41,20 @@ class AssistantViewModel @Inject constructor(
     val toggles: VisorToggles,
     val hub: McpHub,
     val chatGpt: ChatGptPlan,
+    val agents: AgentHub,
     val muse: MuseAccount,
     val login: MetaLogin,
     val datebook: PhoneDatebook,
 ) : ViewModel()
 
 /** The assistant's settings over the app's services, with Visor's own switches and the features of the assistant. */
-private class AppAssistantSettings(private val model: AssistantViewModel, override val wakeWord: WakeWordModel) : AssistantSettings {
+private class AppAssistantSettings(private val model: AssistantViewModel, override val wakeWord: WakeWordModel?) : AssistantSettings {
     override val store get() = model.store
     override val phase get() = model.assistant.phase
     override val chatGpt get() = model.chatGpt
     override val muse get() = model.muse
     override val hub get() = model.hub
+    override val agents get() = model.agents
     override val datebook get() = model.datebook
 
     override suspend fun ask(prompt: String): String = model.assistant.ask(prompt)
@@ -73,6 +76,19 @@ private class AppAssistantSettings(private val model: AssistantViewModel, overri
 fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = hiltViewModel(), wake: WakeWordViewModel = hiltViewModel()) {
     val settings = remember(model, wake) { AppAssistantSettings(model, wake.enrolment) }
     WithAssistantPhone { AssistantSettingsPage(settings, onLogin = { model.login.begin(); open(LoginKey) }, open) }
+}
+
+/** The agents the wearer connected, and the ones they can add. */
+@Composable
+fun AgentsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = hiltViewModel()) {
+    val settings = remember(model) { AppAssistantSettings(model, null) }
+    WithAssistantPhone { AgentsPage(settings, open) }
+}
+
+@Composable
+fun AgentScreen(id: String, open: (NavKey) -> Unit, onGone: () -> Unit, model: AssistantViewModel = hiltViewModel()) {
+    val settings = remember(model) { AppAssistantSettings(model, null) }
+    WithAssistantPhone { AgentPage(settings, id, onLogin = { model.login.begin(); open(LoginKey) }, onGone) }
 }
 
 @HiltViewModel

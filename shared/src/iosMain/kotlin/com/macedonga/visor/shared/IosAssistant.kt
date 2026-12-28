@@ -37,6 +37,8 @@ import com.macedonga.visor.core.assistant.PhoneVoice
 import com.macedonga.visor.core.assistant.UserDefaultsPrefs
 import com.macedonga.visor.core.assistant.localeOf
 import com.macedonga.visor.core.assistant.takeFilesFrom
+import com.macedonga.visor.core.assistant.agents.AgentHub
+import com.macedonga.visor.core.assistant.agents.AgentStore
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.assistant.mcp.McpStore
@@ -107,6 +109,8 @@ internal class IosAssistant(
     internal val chatGpt = ChatGptPlan(UserDefaultsPrefs("chatgpt_plan"), store)
     private val muse = MuseAccount(UserDefaultsPrefs("muse"), store, museLogin)
     override val hub = McpHub(McpStore(UserDefaultsPrefs("mcp")), version)
+    private val chatGptWeb = ChatGptWeb()
+    override val agents = AgentHub(AgentStore(UserDefaultsPrefs("agents")), version, "ios", chatGptWeb)
 
     // Every change of network, as Android watches it: a server out of reach may be reachable on the new one.
     private val network = nw_path_monitor_create().also { monitor ->
@@ -130,7 +134,7 @@ internal class IosAssistant(
 
     val assistant = Assistant(
         connection, speech = PhoneHearing(), voice = PhoneVoice(),
-        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, muse, IosHandset(reminders, datebook, phoneNotes::tryEmit), computers, IosTaskNotices(scope)),
+        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, muse, IosHandset(reminders, datebook, phoneNotes::tryEmit), computers, IosTaskNotices(scope), agents),
         store = store,
         diary = diary,
         liveSession = live.wifiSession,
@@ -261,7 +265,7 @@ internal class IosAssistant(
     }
 
     override fun settings(wakeWord: WakeWordModel?): AssistantSettings =
-        ConfigAssistantSettings(store, assistant.phase, chatGpt, muse, hub, wakeWord, datebook) { assistant.ask(it) }
+        ConfigAssistantSettings(store, assistant.phase, chatGpt, muse, hub, agents, wakeWord, datebook) { assistant.ask(it) }
 
     // Each pair has its own phrase.
     override fun wakeWord(scope: CoroutineScope): WakeWordModel? = WakeWordEnrolment(assistant, settings, wakePrefs(connection.pair.value), scope)

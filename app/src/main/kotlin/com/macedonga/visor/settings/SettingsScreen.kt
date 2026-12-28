@@ -95,6 +95,7 @@ import com.macedonga.visor.EventLogKey
 import com.macedonga.visor.FlagsKey
 import com.macedonga.visor.AccountsKey
 import com.macedonga.visor.GlassesKey
+import com.macedonga.visor.AgentsKey
 import com.macedonga.visor.IntegrationsKey
 import com.macedonga.visor.WifiNetworksKey
 import com.macedonga.visor.LanguageKey
@@ -665,6 +666,7 @@ private fun pageHits(product: Int?): List<Triple<String, Int?, NavKey>> =
             Triple(stringResource(R.string.meta_ai_memories), R.string.search_words_memories, MemoriesKey),
             Triple(stringResource(R.string.reminders_title), R.string.search_words_reminders, MemoriesKey),
             Triple(stringResource(R.string.mcp_title), R.string.search_words_mcp, IntegrationsKey),
+            Triple(stringResource(R.string.agents_title), R.string.search_words_agents, AgentsKey),
         )
 
 private const val COLUMNS = 3

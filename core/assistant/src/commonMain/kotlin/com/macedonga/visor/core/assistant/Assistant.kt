@@ -1,5 +1,6 @@
 package com.macedonga.visor.core.assistant
 
+import com.macedonga.visor.core.assistant.agents.Approval
 import com.macedonga.visor.core.assistant.muse.MetaLoginEnded
 import com.macedonga.visor.core.assistant.mcp.ToolAction
 import com.macedonga.visor.core.assistant.mcp.ToolResult
@@ -659,6 +660,9 @@ class Assistant(
     @Volatile
     private var awaitingReply: AwaitingReply? = null
 
+    /** The wearer's agents. */
+    val agents get() = brain.agents
+
     /** A question typed in the app and sent to the Display: started on its 1023, taken by whoever completes [asked] first. */
     private class Typed(val id: String, val text: String) {
         val started = CompletableDeferred<Unit>()
@@ -675,6 +679,23 @@ class Assistant(
             now == AssistantPhase.THINKING || now == AssistantPhase.SPEAKING || live != LiveAiPhase.OFF
         }.stateIn(scope, SharingStarted.Eagerly, false)
         scope.launch { store.config.map { it.enabled }.distinctUntilChanged().drop(1).collect { if (!it) stopErrands() } }
+        scope.launch {
+            var shown = emptyMap<String, Approval>()
+            brain.agents.approvals.collect { waiting ->
+                val now = waiting.associateBy { it.id }
+                (shown.keys - now.keys).forEach(brain.errandNotices::drop)
+                (now - shown.keys).values.forEach(brain.errandNotices::approve)
+                shown = now
+            }
+        }
+        scope.launch {
+            brain.agents.messages.collect { message ->
+                val at = currentTimeMillis()
+                diary.record(TurnRecord("agent-${message.id}", at, "", answer = message.text, source = TurnSource.PHONE, conversation = diary.conversationAt(at, windowMs()), from = message.agent))
+                brain.errandNotices.message(message)
+            }
+        }
+        scope.launch { brain.agents.notes.collect { say("Agents: $it") } }
         scope.launch {
             combine(
                 connection.state.map { it.link == LinkState.READY }.distinctUntilChanged(),
@@ -2902,6 +2923,7 @@ class Assistant(
     /** [id]'s question again, with the model and settings as they are now; the new answer replaces the old one. */
     fun askAgain(id: String) {
         val turn = diary.turn(id) ?: return
+        if (turn.from.isNotEmpty()) return
         if (turn.note != null) return voiceNotes.again(id)
         diary.update(id) { it.copy(answer = "", problem = "", remembered = emptyList(), actions = emptyList(), modelMs = 0) }
         scope.launch { answerHere(id) }
@@ -2958,7 +2980,7 @@ class Assistant(
                         TurnSource.LIVE_AI -> " (during Live AI, showing the camera)"
                         TurnSource.GLASSES -> if (t.image.isNotEmpty()) " (with a photo of what they were looking at)" else ""
                     }
-                    "Q$how: ${t.question.ifBlank { "(spoken audio)" }}\nA: ${t.answer}"
+                    if (t.from.isNotEmpty()) "${t.from} wrote by itself: ${t.answer}" else "Q$how: ${t.question.ifBlank { "(spoken audio)" }}\nA: ${t.answer}"
                 }
                 diary.setLines(date, brain.dayLines(text, phoneLocale()))
                 linesFailed.remove(date)
@@ -2985,7 +3007,7 @@ class Assistant(
         return past.map {
             val heard = it.problem.isEmpty() || it.problem == ON_GLASSES || it.problem == ANSWER_CUT_SHORT
             // A silent camera turn keeps the actions' names as its diary answer; the model gets only Visor's note of them.
-            Exchange(it.question, if (it.onlyActed || !heard) "" else it.answer, it.actions, heard, if (it === seen) photo else null)
+            Exchange(if (it.from.isEmpty()) it.question else "(No question: ${it.from}, an agent of the wearer's, wrote this by itself.)", if (it.onlyActed || !heard) "" else it.answer, it.actions, heard, if (it === seen) photo else null)
         }
     }
 

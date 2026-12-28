@@ -8,6 +8,7 @@ import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.ChatGptPlan
 import com.macedonga.visor.core.assistant.Datebook
+import com.macedonga.visor.core.assistant.agents.AgentHub
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.muse.MuseAccount
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,7 @@ interface AssistantSettings {
     val chatGpt: ChatGptPlan
     val muse: MuseAccount
     val hub: McpHub
+    val agents: AgentHub
 
     /** The custom wake word's row reads the phrase enrolled from here; null leaves the row out. */
     val wakeWord: WakeWordModel?

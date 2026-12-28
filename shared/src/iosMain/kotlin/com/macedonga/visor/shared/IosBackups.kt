@@ -6,6 +6,7 @@ import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.ChatGptPlan
 import com.macedonga.visor.core.assistant.JSONArray
 import com.macedonga.visor.core.assistant.JSONObject
+import com.macedonga.visor.core.assistant.agents.AgentStore
 import com.macedonga.visor.core.assistant.mcp.McpStore
 import com.macedonga.visor.core.assistant.restoreBackup
 import com.macedonga.visor.core.assistant.toBackup
@@ -61,6 +62,7 @@ internal class BackupParts(
     val assistant: AssistantConfigStore,
     val chatGpt: ChatGptPlan,
     val mcp: McpStore,
+    val agents: AgentStore,
     val live: PhoneLive,
     val toolkit: IosToolkitStore,
     val login: WebLoginSource,
@@ -114,6 +116,7 @@ internal class IosBackups(
             put("assistant", element(parts.assistant.toBackup(includeKeys)))
             put("live", live(parts.live.settings.value, includeKeys))
             put("integrations", element(parts.mcp.toBackup(includeKeys)))
+            put("agents", element(parts.agents.toBackup(includeKeys)))
             if (includeKeys) put("credentials", credentials())
         }
     }
@@ -215,6 +218,7 @@ internal class IosBackups(
     private suspend fun restore(backup: JsonObject, encrypted: Boolean): BackupOutcome {
         (backup["assistant"] as? JsonObject)?.let { parts.assistant.restoreBackup(JSONObject(it.toString()), encrypted) }
         (backup["integrations"] as? JsonArray)?.let { parts.mcp.restoreBackup(JSONArray(it.toString()), encrypted) }
+        (backup["agents"] as? JsonArray)?.let { parts.agents.restoreBackup(JSONArray(it.toString())) }
         (backup["live"] as? JsonObject)?.let { restoreLive(JSONObject(it.toString()), encrypted) }
         (backup["updates"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull()?.let { if (it != updates.enabled.value) updates.setEnabled(it) }
         // Only a sealed backup puts keys back; a plain file never overwrites them.

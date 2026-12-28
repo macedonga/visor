@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.macedonga.visor.AgentsKey
 import com.macedonga.visor.IntegrationsKey
 import com.macedonga.visor.PlaceKey
 import com.macedonga.visor.MemoriesKey
@@ -69,7 +70,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 
 /** What came of asking the provider for its models, which is also the test of the key. */
-private sealed interface KeyCheck {
+internal sealed interface KeyCheck {
     data object None : KeyCheck
     data object Checking : KeyCheck
     data class Works(val models: List<ModelInfo>) : KeyCheck
@@ -230,6 +231,8 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
         if (plan && config.chatGpt.isNotEmpty() && !noteShown) sheet = "plan_note"
     }
     val ownMuse = config.provider == Provider.MUSE
+    val ownAgent = config.provider == Provider.AGENT
+    val agents by model.agents.store.agents.collectAsStateWithLifecycle()
     val museLink by model.muse.link.collectAsStateWithLifecycle()
     var atLogin by rememberSaveable { mutableStateOf(false) }
     // Picked, or back from the login: a Muse needs nothing else of the person.
@@ -271,7 +274,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
             Column {
                 SectionLabel(stringResource(Res.string.ai_section_model))
                 Rows(
-                    { ValueRow(stringResource(Res.string.ai_provider), providerName(config.provider), onClick = { sheet = "provider" }) },
+                    { ValueRow(stringResource(Res.string.ai_provider), if (ownAgent) config.agentName else providerName(config.provider), onClick = { sheet = "provider" }) },
                     if (config.provider == Provider.OPENAI_COMPATIBLE) row {
                         ValueRow(stringResource(Res.string.ai_base_url), config.baseUrl, onClick = { sheet = "url" })
                     } else null,
@@ -282,7 +285,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                             config.muse, museLink, check, needsLogin = loginEnded || !model.muse.canConnect,
                             onConnect = model.muse::connect, onLogin = { atLogin = true; onLogin() },
                         )
-                    } else row {
+                    } else if (ownAgent) null else row {
                         val (sub, problem) = keyWords(check)
                         val why = (check as? KeyCheck.Refused)?.why ?: (check as? KeyCheck.Failed)?.why
                         val fix = why?.let { fixFor(it, config.provider) { sheet = "model" } }
@@ -304,14 +307,14 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                         )
                     } else null,
                     // A Muse has no models to pick from.
-                    if (!ownMuse) row {
+                    if (!ownMuse && !ownAgent) row {
                         ValueRow(
                             stringResource(Res.string.ai_model),
                             modelWords(config.answerModel).ifEmpty { stringResource(Res.string.settings_not_set) },
                             onClick = { sheet = "model" },
                         )
                     } else null,
-                    if (!ownMuse) row {
+                    if (!ownMuse && !ownAgent) row {
                         ValueRow(
                             stringResource(Res.string.ai_lines_model),
                             if (config.linesModel.isBlank()) stringResource(Res.string.ai_same_model) else modelWords(config.linesModel),
@@ -566,6 +569,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
             Column(Modifier.padding(top = 28.dp)) {
                 Rows(
                     { NavRow(VisorIcons.Plug, stringResource(Res.string.mcp_title), integrationsSummary(model.hub), onClick = { open(IntegrationsKey) }, onCard = true) },
+                    { NavRow(VisorIcons.People, stringResource(Res.string.agents_title), agentsSummary(model), onClick = { open(AgentsKey) }, onCard = true) },
                     { NavRow(VisorIcons.Memory, stringResource(Res.string.meta_ai_memories), null, onClick = { open(MemoriesKey) }, onCard = true) },
                     model.wakeWord?.let { wake -> row { WakeWordRow(wake, onClick = { open(WakeWordKey) }) } },
                 )
@@ -583,9 +587,13 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
     when (sheet) {
         "provider" -> ChoiceSheet(
             stringResource(Res.string.ai_provider),
-            Provider.entries.map { Triple(it, providerName(it), providerDetail(it)) },
-            config.provider,
-            onPick = model.store::switchProvider,
+            Provider.entries.filter { it != Provider.AGENT }.map { Triple<Any, String, String?>(it, providerName(it), providerDetail(it)) } +
+                agents.filter { it.enabled }.map { Triple(it.id, it.name, null) },
+            if (ownAgent) config.agent else config.provider,
+            onPick = { picked ->
+                if (picked is Provider) model.store.switchProvider(picked)
+                else agents.firstOrNull { it.id == picked }?.let { model.store.answerWith(it.id, it.name) }
+            },
             onDismiss = { sheet = null },
         )
         "key" -> TextSheet(
@@ -873,7 +881,7 @@ private fun ChatGptRow(
 
 /** The person's Muse: its name once reached, else what is in the way, with the login where that is what it needs. */
 @Composable
-private fun MuseRow(
+internal fun MuseRow(
     name: String, link: MuseAccount.Link, check: KeyCheck, needsLogin: Boolean, onConnect: () -> Unit, onLogin: () -> Unit,
 ) {
     val connecting = link is MuseAccount.Link.Connecting
