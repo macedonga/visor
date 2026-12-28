@@ -8,3 +8,7 @@ updates:
     # The project takes only releases that are at least two weeks old.
     cooldown:
       default-days: 14
+    # CodeQL fails unless its steps are all of one version.
+    groups:
+      codeql:
+        patterns: ["github/codeql-action/*"]
