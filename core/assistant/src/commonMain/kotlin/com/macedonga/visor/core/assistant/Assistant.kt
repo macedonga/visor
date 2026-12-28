@@ -663,6 +663,9 @@ class Assistant(
     /** The wearer's agents. */
     val agents get() = brain.agents
 
+    /** The models on the phone itself. */
+    val onPhone get() = brain.onPhone
+
     /** A question typed in the app and sent to the Display: started on its 1023, taken by whoever completes [asked] first. */
     private class Typed(val id: String, val text: String) {
         val started = CompletableDeferred<Unit>()
@@ -696,6 +699,25 @@ class Assistant(
             }
         }
         scope.launch { brain.agents.notes.collect { say("Agents: $it") } }
+        scope.launch { onPhone.notes.collect { say("On this phone: $it") } }
+        scope.launch {
+            onPhone.state.collect { all ->
+                val here = all.filterValues { it == ModelState.Ready }.keys
+                val c = store.config.value
+                // One just downloaded is for answering without internet.
+                val gone = c.onPhone.isNotEmpty() && all[c.onPhone].let { it == null || it == ModelState.Absent || it == ModelState.Broken }
+                if (c.onPhone !in here && (here.isNotEmpty() || gone)) {
+                    store.update { it.copy(onPhone = here.firstOrNull().orEmpty(), withoutInternet = here.isNotEmpty()) }
+                }
+            }
+        }
+        // Its start takes seconds, so it starts as the internet goes, or as a question does.
+        scope.launch {
+            combine(onPhone.online, _phase, store.config) { online, now, c ->
+                c.onPhone.takeIf { c.enabled && it.isNotEmpty() && (c.provider == Provider.PHONE || c.withoutInternet && !online) && now != AssistantPhase.OFF && now != AssistantPhase.WAITING }
+                    ?.let { it to (now == AssistantPhase.THINKING) }
+            }.distinctUntilChanged().collect { due -> due?.let { onPhone.warm(it.first) } }
+        }
         scope.launch {
             combine(
                 connection.state.map { it.link == LinkState.READY }.distinctUntilChanged(),
@@ -1864,11 +1886,11 @@ class Assistant(
             // A turn whose every action worked and that has nothing to say lost nothing to the close.
             val done = text.isEmpty() && problem.isEmpty() && reply.actions.isNotEmpty() && reply.actions.all { it.ok }
             val why = if (done) "" else if (problem == ANSWER_STOPPED) problem else ANSWER_TOO_LATE
-            update(turn) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = diaryText, problem = why, modelMs = modelMs, remembered = reply.remembered, actions = reply.actions) }
+            update(turn) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = diaryText, problem = why, modelMs = modelMs, remembered = reply.remembered, actions = reply.actions, offline = reply.offline) }
             setDone(l, interaction)
             return
         }
-        update(turn) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = diaryText, problem = problem, modelMs = modelMs, remembered = reply.remembered, actions = reply.actions) }
+        update(turn) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = diaryText, problem = problem, modelMs = modelMs, remembered = reply.remembered, actions = reply.actions, offline = reply.offline) }
         if (reply.ends) say("The model ended the conversation: the glasses stop listening after this answer")
         // Every tool did what was asked and that is the answer, such as music that now plays: the turn ends without a word,
         // as after a goodbye the model had nothing to add to.
@@ -1984,7 +2006,7 @@ class Assistant(
         if (aloud?.cutShort == true) problem = ANSWER_CUT_SHORT
         val text = reply.text
         val shownQuestion = if (audio != null && !reply.heardAudio) question else initialQuestion
-        update(sub) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = text, problem = problem, modelMs = currentTimeMillis() - started, remembered = reply.remembered, actions = reply.actions) }
+        update(sub) { it.copy(question = shownQuestion.ifEmpty { it.question }, answer = text, problem = problem, modelMs = currentTimeMillis() - started, remembered = reply.remembered, actions = reply.actions, offline = reply.offline) }
         try {
             if (aloud?.begun == true) aloud.end(text, listen = true) else {
                 currentCoroutineContext().ensureActive()
@@ -2925,7 +2947,7 @@ class Assistant(
         val turn = diary.turn(id) ?: return
         if (turn.from.isNotEmpty()) return
         if (turn.note != null) return voiceNotes.again(id)
-        diary.update(id) { it.copy(answer = "", problem = "", remembered = emptyList(), actions = emptyList(), modelMs = 0) }
+        diary.update(id) { it.copy(answer = "", problem = "", remembered = emptyList(), actions = emptyList(), offline = false, modelMs = 0) }
         scope.launch { answerHere(id) }
     }
 
@@ -2947,7 +2969,7 @@ class Assistant(
                     audio = audio, did = did, budgetMs = PHONE_BUDGET_MS,
                 )
             }
-            diary.update(id) { it.copy(answer = reply.text, problem = "", remembered = reply.remembered, actions = reply.actions, modelMs = currentTimeMillis() - started) }
+            diary.update(id) { it.copy(answer = reply.text, problem = "", remembered = reply.remembered, actions = reply.actions, offline = reply.offline, modelMs = currentTimeMillis() - started) }
         } catch (error: Exception) {
             val why = if (error is TimeoutCancellationException) "no answer in ${PHONE_BUDGET_MS / 1000} s" else error.why() + lanHint(error)
             say("The model did not answer in the app: $why")

@@ -10,6 +10,7 @@ import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.ChatGptPlan
 import com.macedonga.visor.core.assistant.Datebook
+import com.macedonga.visor.core.assistant.OnPhone
 import com.macedonga.visor.core.assistant.agents.AgentHub
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.muse.MuseAccount
@@ -34,6 +35,7 @@ class ConfigAssistantSettings(
     override val muse: MuseAccount,
     override val hub: McpHub,
     override val agents: AgentHub,
+    override val onPhone: OnPhone,
     override val wakeWord: WakeWordModel?,
     override val datebook: Datebook? = null,
     private val asked: suspend (String) -> String,

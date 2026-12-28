@@ -47,6 +47,7 @@ import com.macedonga.visor.HearingTestKey
 import com.macedonga.visor.HomeKey
 import com.macedonga.visor.AgentKey
 import com.macedonga.visor.AgentsKey
+import com.macedonga.visor.OnPhoneKey
 import com.macedonga.visor.IntegrationKey
 import com.macedonga.visor.IntegrationsKey
 import com.macedonga.visor.LanguageKey
@@ -261,6 +262,7 @@ private fun sceneOf(scene: String?): List<PlaceKey> = when (scene) {
     "integrations" -> listOf(SettingsKey, AssistantSettingsKey, IntegrationsKey)
     "integration" -> listOf(SettingsKey, AssistantSettingsKey, IntegrationsKey, IntegrationKey("home"))
     "agents" -> listOf(SettingsKey, AssistantSettingsKey, AgentsKey)
+    "on-phone" -> listOf(SettingsKey, AssistantSettingsKey, OnPhoneKey)
     "agent" -> listOf(SettingsKey, AssistantSettingsKey, AgentsKey, AgentKey("claw"))
     "wake-word" -> listOf(SettingsKey, AssistantSettingsKey, WakeWordKey)
     "mirror" -> listOf(MirrorKey)

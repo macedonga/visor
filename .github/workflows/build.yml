@@ -179,7 +179,7 @@ jobs:
           for scene in setup nearby owning away settings topic glasses switches advanced log requests about accounts network join live livesettings mirror wifi access flags backup hearing-topic display prompter captions gestures focus correction hearing language login login-steps update; do shot "$scene" -fake "$scene"; done
           for scene in gallery viewer editor; do shot "$scene" -fake "$scene"; done
           for scene in band bandpair bandstep; do shot "$scene" -fake "$scene"; done
-          for scene in meta-ai memories live-session assistant integrations integration agents agent wake-word; do shot "$scene" -fake "$scene"; done
+          for scene in meta-ai memories live-session assistant integrations integration agents agent on-phone wake-word; do shot "$scene" -fake "$scene"; done
           shot computers -fake computers
           shot home-it -fake home -AppleLanguages '(it)'
           # The largest of the accessibility text sizes.

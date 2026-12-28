@@ -45,6 +45,7 @@ flatbuffers = "25.2.10"
 
 # :core:assistant only: the MCP servers' HTTP, cancellable mid-request and readable as an event stream.
 okhttp = "5.5.0"
+litertlm = "0.20.1"
 
 # :app only: the VDK other apps use to reach the glasses through Visor (github.com/macedonga/visor-kit). While
 # ../visor-kit sits next to this repo, settings.gradle.kts builds it from source instead.
@@ -125,6 +126,7 @@ gltfio-android = { module = "com.google.android.filament:gltfio-android", versio
 zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstdJni" }
 
 bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "androidxBrowser" }
 visor-kit = { module = "com.macedonga.visor:kit", version.ref = "visorKit" }

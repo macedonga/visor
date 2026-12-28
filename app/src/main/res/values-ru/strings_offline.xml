@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="on_phone_title">На этом телефоне</string>
+    <string name="on_phone_without">Без интернета</string>
+    <string name="on_phone_answer">Отвечать без интернета</string>
+    <string name="on_phone_no_answer">Не отвечает</string>
+    <string name="on_phone_offline">Офлайн</string>
+    <string name="on_phone_downloading">Загрузка…</string>
+    <string name="on_phone_so_far">%1$s из %2$s</string>
+    <string name="on_phone_wifi">Ожидание Wi-Fi</string>
+    <string name="on_phone_network">Ожидание сети</string>
+    <string name="on_phone_checking">Проверка…</string>
+    <string name="on_phone_failed">Не удалось загрузить</string>
+    <string name="on_phone_broken">Не запускается на этом телефоне</string>
+    <string name="on_phone_again">Повторить</string>
+    <string name="on_phone_get">Загрузить %1$s?</string>
+    <string name="on_phone_mobile_data">%1$s мобильного трафика</string>
+    <string name="on_phone_wait">Ждать Wi-Fi</string>
+    <string name="on_phone_full">Недостаточно места для %1$s</string>
+    <string name="on_phone_needs">Освободите ещё %1$s</string>
+    <string name="on_phone_delete">Удалить %1$s?</string>
+    <string name="on_phone_frees">Освободит %1$s</string>
+    <string name="on_phone_turned_off">Включите Apple Intelligence в Настройках</string>
+    <string name="on_phone_preparing">iPhone ещё готовит её</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="on_phone_title">Trên điện thoại này</string>
+    <string name="on_phone_without">Khi không có internet</string>
+    <string name="on_phone_answer">Trả lời khi không có internet</string>
+    <string name="on_phone_no_answer">Không trả lời</string>
+    <string name="on_phone_offline">Ngoại tuyến</string>
+    <string name="on_phone_downloading">Đang tải xuống…</string>
+    <string name="on_phone_so_far">%1$s / %2$s</string>
+    <string name="on_phone_wifi">Đang chờ Wi-Fi</string>
+    <string name="on_phone_network">Đang chờ mạng</string>
+    <string name="on_phone_checking">Đang kiểm tra…</string>
+    <string name="on_phone_failed">Tải xuống không thành công</string>
+    <string name="on_phone_broken">Không thể khởi động trên điện thoại này</string>
+    <string name="on_phone_again">Thử lại</string>
+    <string name="on_phone_get">Tải xuống %1$s?</string>
+    <string name="on_phone_mobile_data">%1$s dữ liệu di động</string>
+    <string name="on_phone_wait">Chờ Wi-Fi</string>
+    <string name="on_phone_full">Không đủ dung lượng cho %1$s</string>
+    <string name="on_phone_needs">Hãy giải phóng thêm %1$s</string>
+    <string name="on_phone_delete">Xóa %1$s?</string>
+    <string name="on_phone_frees">Giải phóng %1$s</string>
+    <string name="on_phone_turned_off">Bật Apple Intelligence trong Cài đặt</string>
+    <string name="on_phone_preparing">iPhone vẫn đang chuẩn bị</string>
+</resources>

@@ -39,7 +39,7 @@ suspend fun listModels(config: AssistantConfig, plan: ChatGptAccount? = null, mu
         // A Muse has no list: it is only asked whether it still knows this phone.
         Provider.MUSE -> emptyList<ModelInfo>().also { checkNotNull(muse) { "no Muse" }.check() }
         // The agents' own page says how one is.
-        Provider.AGENT -> emptyList()
+        Provider.AGENT, Provider.PHONE -> emptyList()
         Provider.CLAUDE -> {
             val headers = anthropicHeaders(config.apiKey)
             val all = mutableListOf<ModelInfo>()

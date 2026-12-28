@@ -75,6 +75,10 @@ data class IntegrationKey(val id: String) : PlaceKey
 @Serializable
 data object AgentsKey : PlaceKey
 
+/** The models that answer on the phone itself. */
+@Serializable
+data object OnPhoneKey : PlaceKey
+
 /** One agent by its id; [MUSE_AGENT] is the wearer's Muse. */
 @Serializable
 data class AgentKey(val id: String) : PlaceKey

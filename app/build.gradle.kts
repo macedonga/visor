@@ -49,6 +49,10 @@ android {
     }
 
     packaging {
+        // The offline model runs on 64-bit phones only.
+        jniLibs {
+            excludes += listOf("lib/armeabi-v7a/libLiteRt*.so", "lib/armeabi-v7a/liblitert*.so")
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }

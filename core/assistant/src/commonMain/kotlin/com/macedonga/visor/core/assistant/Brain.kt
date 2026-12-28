@@ -5,6 +5,7 @@ import com.macedonga.visor.core.assistant.agents.AgentError
 import com.macedonga.visor.core.assistant.agents.AgentHub
 import com.macedonga.visor.core.assistant.agents.AgentTask
 import com.macedonga.visor.core.assistant.agents.LONGEST_TASK_MS
+import com.macedonga.visor.core.assistant.agents.isNear
 import com.macedonga.visor.core.assistant.mcp.ExposedTool
 import com.macedonga.visor.core.assistant.mcp.PHOTO_BASE64
 import com.macedonga.visor.core.assistant.mcp.PHOTO_DATA_URL
@@ -73,11 +74,12 @@ private fun JSONArray.putPast(past: List<Exchange>, picture: (ByteArray) -> JSON
  * An answer, what the model chose to remember while giving it, and what it did with the person's tools. [ends]: the
  * model ended the conversation, so the glasses should stop listening after the answer. [heardAudio]: the model answered
  * from the recorded question rather than a transcript. [conversation]: the one the question moves to, when the wearer
- * asked for a new or an earlier one; with [closes] the next question starts another.
+ * asked for a new or an earlier one; with [closes] the next question starts another. [offline]: the phone's own model
+ * answered, as the provider could not be reached.
  */
 data class Reply(
     val text: String, val remembered: List<String> = emptyList(), val actions: List<ToolAction> = emptyList(), val ends: Boolean = false,
-    val heardAudio: Boolean = false, val conversation: String? = null, val closes: Boolean = false,
+    val heardAudio: Boolean = false, val conversation: String? = null, val closes: Boolean = false, val offline: Boolean = false,
 )
 
 /** The model ended its answer without a word. */
@@ -307,6 +309,8 @@ class Brain(
     internal val errandNotices: ErrandNotices,
     /** The wearer's agents, which a question can name or which answer them all. */
     internal val agents: AgentHub,
+    /** The models on the phone itself, which one can pick or which stand in without internet. */
+    internal val onPhone: OnPhone,
 ) {
     internal val errands = Errands(diary, errandNotices, ::phrase)
 
@@ -379,9 +383,47 @@ class Brain(
             return@withContext Reply(text, actions = did.actions)
         }
         val c = (if (byPhrase) config().phraseConfig?.also(::cleared) else null) ?: ready()
-        if (c.provider == Provider.AGENT) return@withContext askAgent(c, question.ifBlank { fallbackQuestion }, past, image, audience, locale, did, until)
+        suspend fun by(c: AssistantConfig, wav: ByteArray?, say: ((String, Boolean) -> Boolean)?) = answerBy(
+            c, question, locale, past, image, note, audience, glasses, canEnd, capturePhoto, cameraAction, wav, fallbackQuestion, did, quiet, conversation, until, say,
+        )
+        val spare = spare(c) ?: return@withContext by(c, audio, say)
+        // The phone's model takes no sound: it needs the words.
+        val words = question.isNotBlank() || fallbackQuestion.isNotBlank()
+        var begun = false
+        if (!words || onPhone.online.value || c.provider == Provider.OPENAI_COMPATIBLE && isNear(c.api)) {
+            try {
+                return@withContext by(c, audio, say?.let { { piece, heard -> begun = true; it(piece, heard) } }).also { toldOffline = false }
+            } catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                val away = error is IOException || error is AgentError && error.why == AgentError.Why.UNREACHABLE
+                if (!words || !away || begun || did.over || did.remembered.isNotEmpty() || did.actions.isNotEmpty()) throw error
+            }
+        }
+        // The first answer of a stretch says why it may be a lesser one.
+        val tell = audience == Audience.GLASSES && !toldOffline
+        val reply = by(spare, null, if (tell) null else say)
+        if (tell) toldOffline = true
+        reply.copy(text = if (tell && reply.text.isNotEmpty()) "${youAreOffline(locale.toLanguageTag().substringBefore('-'))} ${reply.text}" else reply.text, offline = true)
+    }
+
+    // The wearer knows that the answers come from the phone for now.
+    @Volatile
+    private var toldOffline = false
+
+    /** [c] with the phone's own model in place of its provider, when that is to answer without internet and is there. */
+    private fun spare(c: AssistantConfig): AssistantConfig? =
+        if (c.provider == Provider.PHONE || !c.withoutInternet || onPhone.state.value[c.onPhone] != ModelState.Ready) null else c.copy(provider = Provider.PHONE)
+
+    /** [answer] by [c]'s provider. */
+    private suspend fun answerBy(
+        c: AssistantConfig, question: String, locale: Locale, past: List<Exchange>, image: ByteArray?, note: String, audience: Audience, glasses: GlassesToolbox?,
+        canEnd: Boolean, capturePhoto: (suspend () -> ByteArray?)?, cameraAction: (suspend (CameraAction) -> Boolean)?, audio: ByteArray?, fallbackQuestion: String,
+        did: Deeds, quiet: Boolean, conversation: String?, until: Long?, say: ((piece: String, heardAudio: Boolean) -> Boolean)?,
+    ): Reply {
+        if (c.provider == Provider.AGENT) return askAgent(c, question.ifBlank { fallbackQuestion }, past, image, audience, locale, did, until)
         // The tools never stand in the way of an answer: without them the model still answers.
-        val box = try {
+        val own = c.provider == Provider.PHONE
+        val box = if (own) Toolbox(emptyList(), "") else try {
             hub.toolbox()
         } catch (e: CancellationException) {
             throw e
@@ -390,9 +432,9 @@ class Brain(
         }
         var usedAudio = false
         val draft = say?.let { Draft { piece -> it(piece, usedAudio) } }
-        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, appTools.tools(), audience, did, quiet && c.provider != Provider.MUSE, conversation,
+        val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, if (own) emptyList() else appTools.tools(), audience, did, quiet && c.provider != Provider.MUSE && !own, conversation.takeIf { !own },
             question.ifBlank { fallbackQuestion }, locale, until, draft = draft)
-        val lasting = (if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
+        val lasting = (if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else if (own) phoneModelPrompt(c, audience, locale) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
             (if (audience == Audience.GLASSES) " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." else "") +
             memoryPrompt() +
             phoneTools?.prompt.orEmpty() + handsetTools?.prompt.orEmpty() + computers() + agentsPrompt() +
@@ -404,12 +446,12 @@ class Brain(
         val clock = if (c.provider == Provider.MUSE) "" else clockPrompt()
         // Muse gets no notes of what the tools did.
         val told = if (c.provider == Provider.MUSE) emptySet() else past.takeLast(MAX_EXCHANGES).flatMap { e -> e.actions.map { it.errand } }.toSet()
-        val news = errands.news(told)
+        val news = if (own) "" else errands.news(told)
         val photos = if (c.provider != Provider.MUSE && (image != null || capturePhoto != null) && turn.box.tools.isNotEmpty()) PHOTO_PROMPT else ""
         fun systemFor(withAudio: Boolean) = Prompt(
-            lasting, clock + news + approvalsPrompt() + photos + (if (withAudio) audioPrompt() else "") + if (note.isNotBlank()) " $note" else "",
+            lasting, clock + news + (if (own) "" else approvalsPrompt()) + photos + (if (withAudio) audioPrompt() else "") + if (note.isNotBlank()) " $note" else "",
         )
-        var recent = past.takeLast(MAX_EXCHANGES)
+        var recent = if (own) past.takeLast(PHONE_MODEL_EXCHANGES).map { it.copy(image = null) } else past.takeLast(MAX_EXCHANGES)
         // Text read out word for word is long.
         val tokens = if (audience == Audience.PHONE || c.lowVision) PHONE_TOKENS else GLASSES_TOKENS
         val search = c.webSearch && c.provider.search != null && !store.cannotSearch(c)
@@ -449,7 +491,7 @@ class Brain(
         // A goodbye may go without a word, like an action that needs none.
         if (text.isEmpty() && draft?.begun != true && !turn.silent && !(turn.ends && did.actions.all { it.ok })) throw NothingSaid()
         draft?.finish(text)
-        Reply(text.ifEmpty { draft?.said.orEmpty() }, did.remembered, did.actions, turn.ends, heardAudio = usedAudio, conversation = did.movedTo, closes = did.closes)
+        return Reply(text.ifEmpty { draft?.said.orEmpty() }, did.remembered, did.actions, turn.ends, heardAudio = usedAudio, conversation = did.movedTo, closes = did.closes)
     }
 
     /** One sentence for the wearer, in [locale]'s language, written from [what]; outside the conversation. */
@@ -582,6 +624,20 @@ class Brain(
             if (audio != null && c.provider.search == WebSearch.GEMINI) gemini(c, model.ifBlank { c.answerModel }, system, emptyList(), text, null, audio, tokens, false, null)
             else openAi(c, model, system, emptyList(), text, null, audio, tokens, null)
     }.trim().also { check(it.isNotEmpty()) { "the model gave an empty answer" } }
+
+    private fun phoneModel(c: AssistantConfig) = onPhone.models.firstOrNull { it.id == c.onPhone }
+
+    /** What the phone's own model is told: it is small, reads slowly and forgets long rules. */
+    private fun phoneModelPrompt(c: AssistantConfig, audience: Audience, locale: Locale): String {
+        val model = phoneModel(c)
+        val known = diary.memories.value
+        return (if (audience == Audience.PHONE) "You are the assistant in Visor, the app of a person who wears smart glasses. Answer in a few short sentences of plain text, without markdown."
+            else "You are the voice assistant in a pair of smart glasses. Your words are spoken aloud: answer in one to three short sentences, without lists or markdown. The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}.") +
+            " Answer in the language of the question. You know a lot about history, places, science, food, people and words, and you can count, translate and write: always answer such questions from what you know. Only news, weather, prices and other things of today are out of your reach, as there is no internet now." +
+            (if (model?.acts == false) " You cannot do anything on the phone or the glasses: say so when asked to." else " When asked to do something, such as a reminder, a call or a photo, call the tool for it. If no tool does it, say that you cannot do it from here: never say that something is done without a tool's result.") +
+            (if (model?.sees == false) " You cannot see." else "") +
+            if (known.isEmpty()) "" else " What you remember about the wearer: " + known.takeLast(PHONE_MODEL_FACTS).joinToString(" ") { it.text }
+    }
 
     /** What Muse is told of how to answer: it has a character, a memory and tools of its own, so only what is Visor's. */
     private fun museGuide(audience: Audience, locale: Locale, canEnd: Boolean): String {
@@ -892,8 +948,21 @@ class Brain(
     /** The camera actions the model may take: with the camera off, only a stop. */
     private fun cameraTools(c: AssistantConfig) = CameraAction.entries.filter { c.vision || it == CameraAction.STOP_RECORDING }
 
-    /** Every tool [turn] offers the model, as name, help and input schema, in the order it sees them. */
-    private fun specs(c: AssistantConfig, turn: Turn): List<Triple<String, String, JSONObject>> = buildList {
+    /** Every tool [turn] offers the model. The phone's own gets the few that need no internet, each in a sentence. */
+    private fun specs(c: AssistantConfig, turn: Turn): List<Triple<String, String, JSONObject>> {
+        val all = allSpecs(c, turn)
+        if (c.provider != Provider.PHONE) return all
+        val model = phoneModel(c)
+        if (model?.acts != true) return emptyList()
+        return all.filter { (name, _, _) -> name in PHONE_MODEL_TOOLS && (model.sees || name != PHOTO_TOOL) }
+            .map { (name, help, schema) ->
+                val full = if (name == "set_reminder") JSONObject(schema.toString()).put("required", JSONArray(listOf("text"))) else schema
+                Triple(name, help.substringBefore(". ").trimEnd('.') + ".", full)
+            }
+    }
+
+    /** As name, help and input schema, in the order the model sees them. */
+    private fun allSpecs(c: AssistantConfig, turn: Turn): List<Triple<String, String, JSONObject>> = buildList {
         add(Triple("remember", REMEMBER_HELP, schema("fact", FACT_HELP)))
         add(Triple("forget", FORGET_HELP, schema("id", "The fact's id.")))
         if (turn.canEnd) add(Triple(END_TOOL, END_HELP, optional("close", "boolean", CLOSE_HELP)))
@@ -1014,7 +1083,8 @@ class Brain(
                 if (image != null) put(openAiImage(image))
             }
         messages.put(JSONObject().put("role", "user").put("content", user))
-        val headers = if (c.apiKey.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer ${c.apiKey}")
+        val own = c.provider == Provider.PHONE
+        val headers = if (own || c.apiKey.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer ${c.apiKey}")
         val url = c.api.trimEnd('/') + "/chat/completions"
         var tools: JSONArray? = JSONArray().apply {
             searchTool?.let(::put)
@@ -1039,7 +1109,10 @@ class Brain(
                 val message = answer.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
                 hear(heard, chatWords(message), message.has("tool_calls"), sure = last || tools == null)
             }
-            val answer = try {
+            val answer = if (own) {
+                live?.draft?.ask()
+                onPhone.respond(c.onPhone, body) { live?.heard?.invoke(it) }
+            } else try {
                 send(url, headers, body, live)
             } catch (error: IllegalStateException) {
                 val unseen = pictured?.takeIf { refusedAsWritten(error) }
@@ -1078,7 +1151,9 @@ class Brain(
                 val fn = call.getJSONObject("function")
                 val input = runCatching { JSONObject(fn.optString("arguments")) }.getOrDefault(JSONObject())
                 val out = runTool(fn.getString("name"), input, turn)
-                messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.getString("id")).put("content", out.text))
+                val missing = own && specs(c, turn).none { it.first == fn.getString("name") }
+                if (own && !missing && (out.isError || out.text.startsWith("Nothing was"))) return undone(c, question, out.text, turn.locale).also { turn.answer(it) }
+                messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.getString("id")).put("content", if (missing) "There is no such tool. Answer by yourself." else out.text))
                 out.pictures.mapTo(pictures) { fn.getString("name") to it }
             }
             if (turn.silent) return ""
@@ -1090,6 +1165,14 @@ class Brain(
                 pictured = JSONObject().put("role", "user").put("content", content).also(messages::put)
             }
         }
+    }
+
+    /** What the wearer hears when a tool did not do it. The phone's model says "done" all the same after its own call, so it is asked apart from it. */
+    private suspend fun undone(c: AssistantConfig, question: String, why: String, locale: Locale): String {
+        val rules = "The wearer of smart glasses asked: \"$question\" It has not been done. You get the reason. Say to them, in the language of those words (${locale.getDisplayLanguage(ENGLISH)} if in doubt), " +
+            "in one short sentence what is missing, as a question if they can answer it. Never say that it is done."
+        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", rules)).put(JSONObject().put("role", "user").put("content", why))
+        return chatWords(onPhone.respond(c.onPhone, JSONObject().put("messages", messages).put("max_tokens", 80)) { }.getJSONArray("choices").getJSONObject(0).getJSONObject("message"))
     }
 
     /**
@@ -1618,6 +1701,13 @@ class Brain(
             return out
         }
         const val MAX_EXCHANGES = 12
+        const val PHONE_MODEL_EXCHANGES = 4
+        const val PHONE_MODEL_FACTS = 20
+        val PHONE_MODEL_TOOLS = setOf(
+            "end_conversation", "look_at_view", "take_photo", "record_video", "stop_recording", "call", "send_text", "messages", "reply_message",
+            "find_phone", "phone_status", "calendar", "directions", "open_app", "media_control", "set_reminder", "reminders", "add_event",
+            "glasses_setVolume", "glasses_getBatteryLevel", "glasses_setDisplayBrightness", "glasses_setDoNotDisturb",
+        )
         // A tool often looks something up, acts, then answers: room for a few of those.
         const val MAX_TOOL_ROUNDS = 6
         const val MAX_PICTURES = 4

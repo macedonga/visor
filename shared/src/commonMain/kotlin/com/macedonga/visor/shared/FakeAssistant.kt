@@ -11,6 +11,10 @@ import com.macedonga.visor.core.assistant.Memory
 import com.macedonga.visor.core.assistant.Prefs
 import com.macedonga.visor.core.assistant.Reminder
 import com.macedonga.visor.core.assistant.Repeat
+import com.macedonga.visor.core.assistant.ModelState
+import com.macedonga.visor.core.assistant.NoPhoneModels
+import com.macedonga.visor.core.assistant.OnPhone
+import com.macedonga.visor.core.assistant.PhoneModel
 import com.macedonga.visor.core.assistant.TurnRecord
 import com.macedonga.visor.core.assistant.TurnSource
 import com.macedonga.visor.core.assistant.VoiceNote
@@ -90,9 +94,15 @@ internal class FakeAssistant(glasses: StateFlow<GlassesState>, prefs: (String) -
     override val metaAi: MetaAi = FakeMetaAi(glasses, store, agents)
     override val phone: AssistantPhone = FakeAssistantPhone
 
-    override fun settings(wakeWord: WakeWordModel?): AssistantSettings = ConfigAssistantSettings(store, phase, chatGpt, muse, hub, agents, wakeWord) { "" }
+    override fun settings(wakeWord: WakeWordModel?): AssistantSettings = ConfigAssistantSettings(store, phase, chatGpt, muse, hub, agents, FakeModels, wakeWord) { "" }
 
     override fun wakeWord(scope: CoroutineScope): WakeWordModel = FakeWakeWord(phase)
+}
+
+/** A made-up model half way here. */
+private object FakeModels : OnPhone by NoPhoneModels {
+    override val models = listOf(PhoneModel("gemma-4-e2b", "Gemma 4", 2_481_831_936))
+    override val state = MutableStateFlow<Map<String, ModelState>>(mapOf("gemma-4-e2b" to ModelState.Coming(930_000_000)))
 }
 
 private class FakeMetaAi(override val glasses: StateFlow<GlassesState>, store: AssistantConfigStore, override val agents: AgentHub) : MetaAi {

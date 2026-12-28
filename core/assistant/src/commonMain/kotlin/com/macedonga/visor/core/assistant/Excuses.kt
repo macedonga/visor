@@ -622,3 +622,37 @@ private val AGENT_WORDS = mapOf(
         "%s ทำไม่สำเร็จ",
     ),
 )
+
+/** Said before the first answer the phone's own model gives in place of the provider. */
+internal fun youAreOffline(language: String): String = OFFLINE[language] ?: OFFLINE.getValue("en")
+
+private val OFFLINE = mapOf(
+    "en" to "You're offline.",
+    "it" to "Sei offline.",
+    "es" to "Estás sin conexión.",
+    "fr" to "Vous êtes hors ligne.",
+    "de" to "Du bist offline.",
+    "pt" to "Você está offline.",
+    "nl" to "Je bent offline.",
+    "tr" to "Çevrimdışısın.",
+    "hi" to "आप ऑफ़लाइन हैं।",
+    "ja" to "オフラインです。",
+    "ko" to "오프라인 상태예요.",
+    "zh" to "你现在处于离线状态。",
+    "ru" to "Вы не в сети.",
+    "uk" to "Ви офлайн.",
+    "pl" to "Jesteś offline.",
+    "cs" to "Jsi offline.",
+    "ro" to "Ești offline.",
+    "hu" to "Offline vagy.",
+    "el" to "Είστε εκτός σύνδεσης.",
+    "sv" to "Du är offline.",
+    "da" to "Du er offline.",
+    "nb" to "Du er frakoblet.",
+    "fi" to "Olet offline-tilassa.",
+    "he" to "אין חיבור לאינטרנט.",
+    "ar" to "أنت غير متصل بالإنترنت.",
+    "vi" to "Bạn đang ngoại tuyến.",
+    "id" to "Anda sedang offline.",
+    "th" to "คุณออฟไลน์อยู่",
+)

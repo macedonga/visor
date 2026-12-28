@@ -20,6 +20,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         if #available(iOS 18.0, *), AccessoryWifiJoin.entitled {
             AccessoryWifiKt.useAccessoryWifi(join: AccessoryWifiJoin())
         }
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) { AppleModelsKt.useAppleModel(model: AppleIntelligence()) }
+        #endif
         AppLifeKt.appLaunched(byBluetooth: launchOptions?[.bluetoothCentrals] != nil)
         return true
     }

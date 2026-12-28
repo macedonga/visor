@@ -82,10 +82,12 @@ import platform.UIKit.UIGraphicsImageRendererFormat
 import platform.UIKit.UIImage
 import platform.UIKit.UIImageJPEGRepresentation
 import platform.UIKit.UIRectFill
+import platform.Network.nw_path_get_status
 import platform.Network.nw_path_monitor_create
 import platform.Network.nw_path_monitor_set_queue
 import platform.Network.nw_path_monitor_set_update_handler
 import platform.Network.nw_path_monitor_start
+import platform.Network.nw_path_status_satisfied
 import platform.darwin.dispatch_get_main_queue
 
 /** "Hey Meta" answered by this iPhone: the assistant over its connection, the diary in the app's files. */
@@ -111,10 +113,15 @@ internal class IosAssistant(
     override val hub = McpHub(McpStore(UserDefaultsPrefs("mcp")), version)
     private val chatGptWeb = ChatGptWeb()
     override val agents = AgentHub(AgentStore(UserDefaultsPrefs("agents")), version, "ios", chatGptWeb)
+    private val onPhone = AppleModels()
 
     // Every change of network, as Android watches it: a server out of reach may be reachable on the new one.
     private val network = nw_path_monitor_create().also { monitor ->
-        nw_path_monitor_set_update_handler(monitor) { _ -> hub.networkChanged() }
+        nw_path_monitor_set_update_handler(monitor) { path ->
+            onPhone.online.value = nw_path_get_status(path) == nw_path_status_satisfied
+            onPhone.look()
+            hub.networkChanged()
+        }
         nw_path_monitor_set_queue(monitor, dispatch_get_main_queue())
         nw_path_monitor_start(monitor)
     }
@@ -134,7 +141,7 @@ internal class IosAssistant(
 
     val assistant = Assistant(
         connection, speech = PhoneHearing(), voice = PhoneVoice(),
-        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, muse, IosHandset(reminders, datebook, phoneNotes::tryEmit), computers, IosTaskNotices(scope), agents),
+        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, muse, IosHandset(reminders, datebook, phoneNotes::tryEmit), computers, IosTaskNotices(scope), agents, onPhone),
         store = store,
         diary = diary,
         liveSession = live.wifiSession,
@@ -265,7 +272,7 @@ internal class IosAssistant(
     }
 
     override fun settings(wakeWord: WakeWordModel?): AssistantSettings =
-        ConfigAssistantSettings(store, assistant.phase, chatGpt, muse, hub, agents, wakeWord, datebook) { assistant.ask(it) }
+        ConfigAssistantSettings(store, assistant.phase, chatGpt, muse, hub, agents, onPhone, wakeWord, datebook) { assistant.ask(it) }
 
     // Each pair has its own phrase.
     override fun wakeWord(scope: CoroutineScope): WakeWordModel? = WakeWordEnrolment(assistant, settings, wakePrefs(connection.pair.value), scope)

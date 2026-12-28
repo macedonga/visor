@@ -48,6 +48,8 @@ data class TurnRecord(
     val note: VoiceNote? = null,
     // The agent that wrote this by itself; there is no question then.
     val from: String = "",
+    // The phone's own model answered, as the provider could not be reached.
+    val offline: Boolean = false,
 )
 
 /** A voice note's words as they were recognised, and how long its recording is. */
@@ -360,7 +362,7 @@ private fun TurnRecord.toJson(): JSONObject = JSONObject()
                 if (it.errand.isNotEmpty()) put("errand", it.errand).put("ended", it.ended).put("result", it.result).put("said", it.said)
             }
     }))
-    .put("closes", closes).put("from", from)
+    .put("closes", closes).put("from", from).put("offline", offline)
     .apply { note?.let { put("note", JSONObject().put("words", it.words).put("lengthMs", it.lengthMs).put("state", it.state.name)) } }
 
 private fun turnFrom(o: JSONObject): TurnRecord? = runCatching {
@@ -380,6 +382,7 @@ private fun turnFrom(o: JSONObject): TurnRecord? = runCatching {
         }.orEmpty(),
         closes = o.optBoolean("closes"),
         from = o.optString("from"),
+        offline = o.optBoolean("offline"),
         note = o.optJSONObject("note")?.let {
             VoiceNote(it.optString("words"), it.optLong("lengthMs"), runCatching { NoteState.valueOf(it.optString("state")) }.getOrDefault(NoteState.DONE))
         },

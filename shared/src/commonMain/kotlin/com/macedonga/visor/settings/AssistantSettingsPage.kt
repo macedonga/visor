@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.AgentsKey
+import com.macedonga.visor.OnPhoneKey
 import com.macedonga.visor.IntegrationsKey
 import com.macedonga.visor.PlaceKey
 import com.macedonga.visor.MemoriesKey
@@ -119,7 +120,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
     val loginEnded by model.muse.loginEnded.collectAsStateWithLifecycle()
     LaunchedEffect(config.provider, config.apiKey, config.baseUrl, config.chatGpt, config.muse, loginEnded, lanAllowed, allowed) {
         // A made-up phone's key is not one, and nothing is asked of a model there. Meta is not asked again with a dead login.
-        if (!config.hasModel || offline || !allowed || config.provider == Provider.MUSE && loginEnded) {
+        if (!config.hasModel || offline || !allowed || config.provider == Provider.PHONE || config.provider == Provider.MUSE && loginEnded) {
             check = KeyCheck.None
             return@LaunchedEffect
         }
@@ -232,6 +233,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
     }
     val ownMuse = config.provider == Provider.MUSE
     val ownAgent = config.provider == Provider.AGENT
+    val ownPhone = config.provider == Provider.PHONE
     val agents by model.agents.store.agents.collectAsStateWithLifecycle()
     val museLink by model.muse.link.collectAsStateWithLifecycle()
     var atLogin by rememberSaveable { mutableStateOf(false) }
@@ -285,7 +287,9 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                             config.muse, museLink, check, needsLogin = loginEnded || !model.muse.canConnect,
                             onConnect = model.muse::connect, onLogin = { atLogin = true; onLogin() },
                         )
-                    } else if (ownAgent) null else row {
+                    } else if (ownAgent) null else if (ownPhone) row {
+                        ValueRow(stringResource(Res.string.ai_model), onPhoneSummary(model), onClick = { open(OnPhoneKey) })
+                    } else row {
                         val (sub, problem) = keyWords(check)
                         val why = (check as? KeyCheck.Refused)?.why ?: (check as? KeyCheck.Failed)?.why
                         val fix = why?.let { fixFor(it, config.provider) { sheet = "model" } }
@@ -307,14 +311,14 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                         )
                     } else null,
                     // A Muse has no models to pick from.
-                    if (!ownMuse && !ownAgent) row {
+                    if (!ownMuse && !ownAgent && !ownPhone) row {
                         ValueRow(
                             stringResource(Res.string.ai_model),
                             modelWords(config.answerModel).ifEmpty { stringResource(Res.string.settings_not_set) },
                             onClick = { sheet = "model" },
                         )
                     } else null,
-                    if (!ownMuse && !ownAgent) row {
+                    if (!ownMuse && !ownAgent && !ownPhone) row {
                         ValueRow(
                             stringResource(Res.string.ai_lines_model),
                             if (config.linesModel.isBlank()) stringResource(Res.string.ai_same_model) else modelWords(config.linesModel),
@@ -346,7 +350,8 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                             busy = trying,
                         )
                     },
-                    if (config.hasModel) row { ConsentRow(model.store, config.service) } else null,
+                    if (config.hasModel && !ownPhone) row { ConsentRow(model.store, config.service) } else null,
+                    if (!ownPhone) onPhoneSummary(model)?.let { row { ValueRow(stringResource(Res.string.on_phone_without), it, onClick = { open(OnPhoneKey) }) } } else null,
                 )
             }
         }
@@ -587,11 +592,14 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
     when (sheet) {
         "provider" -> ChoiceSheet(
             stringResource(Res.string.ai_provider),
-            Provider.entries.filter { it != Provider.AGENT }.map { Triple<Any, String, String?>(it, providerName(it), providerDetail(it)) } +
+            Provider.entries.filter { it != Provider.AGENT && (it != Provider.PHONE || model.onPhone.models.isNotEmpty()) }.map { Triple<Any, String, String?>(it, providerName(it), providerDetail(it)) } +
                 agents.filter { it.enabled }.map { Triple(it.id, it.name, null) },
             if (ownAgent) config.agent else config.provider,
             onPick = { picked ->
-                if (picked is Provider) model.store.switchProvider(picked)
+                if (picked is Provider) {
+                    model.store.switchProvider(picked)
+                    if (picked == Provider.PHONE && !model.store.config.value.hasModel) open(OnPhoneKey)
+                }
                 else agents.firstOrNull { it.id == picked }?.let { model.store.answerWith(it.id, it.name) }
             },
             onDismiss = { sheet = null },
@@ -826,7 +834,11 @@ private fun fixFor(why: Refusal, provider: Provider, pickModel: () -> Unit): Fix
 }
 
 @Composable
-private fun providerName(p: Provider): String = if (p == Provider.OPENAI_COMPATIBLE) stringResource(Res.string.ai_provider_other) else p.title
+private fun providerName(p: Provider): String = when (p) {
+    Provider.OPENAI_COMPATIBLE -> stringResource(Res.string.ai_provider_other)
+    Provider.PHONE -> stringResource(Res.string.on_phone_title)
+    else -> p.title
+}
 
 /** A line under a provider only where its name does not say how it is paid or reached. */
 @Composable

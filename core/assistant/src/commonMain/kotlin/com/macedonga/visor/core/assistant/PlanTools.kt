@@ -145,7 +145,7 @@ internal class PlanTools(private val reminders: Reminders?, private val datebook
         val next = r.next ?: return "it rang ${moment(r.rang)}"
         val time = timeWords(r.clock ?: next)
         return when (r.repeat) {
-            Repeat.ONCE -> moment(next)
+            Repeat.ONCE -> "once, ${moment(next)}"
             Repeat.DAILY -> "every day at $time, next ${moment(next)}"
             Repeat.WEEKDAYS -> "Monday to Friday at $time, next ${moment(next)}"
             Repeat.WEEKLY -> "every week at $time, next ${moment(next)}"

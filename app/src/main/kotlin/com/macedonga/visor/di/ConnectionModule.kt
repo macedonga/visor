@@ -27,6 +27,7 @@ import com.macedonga.visor.connection.PhoneSharing
 import com.macedonga.visor.connection.PlaceSearch
 import com.macedonga.visor.connection.UserLocation
 import com.macedonga.visor.connection.WebApps
+import com.macedonga.visor.core.assistant.PhoneModels
 import com.macedonga.visor.core.assistant.Assistant
 import com.macedonga.visor.core.assistant.AssistantConfigStore
 import com.macedonga.visor.core.assistant.Brain
@@ -319,7 +320,7 @@ object ConnectionModule {
         tasks: TaskNotices,
     ): Assistant = Assistant(
         context, connection, Voice(context),
-        Brain(config, diary, hub, phone, kitTools, chatGpt, muse, line, { computers.get().note(kitTools.computers()) }, tasks, agents), config, airship, diary,
+        Brain(config, diary, hub, phone, kitTools, chatGpt, muse, line, { computers.get().note(kitTools.computers()) }, tasks, agents, PhoneModels(context)), config, airship, diary,
         liveSession = live.wifiSession,
         liveFrame = live::frameNow,
         camera = camera,

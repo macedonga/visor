@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="on_phone_title">이 휴대폰에서</string>
+    <string name="on_phone_without">인터넷이 없을 때</string>
+    <string name="on_phone_answer">인터넷 없이도 답변</string>
+    <string name="on_phone_no_answer">답변 안 함</string>
+    <string name="on_phone_offline">오프라인</string>
+    <string name="on_phone_downloading">다운로드 중…</string>
+    <string name="on_phone_so_far">%2$s 중 %1$s</string>
+    <string name="on_phone_wifi">Wi-Fi 대기 중</string>
+    <string name="on_phone_network">네트워크 대기 중</string>
+    <string name="on_phone_checking">확인 중…</string>
+    <string name="on_phone_failed">다운로드 실패</string>
+    <string name="on_phone_broken">이 휴대폰에서 시작할 수 없음</string>
+    <string name="on_phone_again">다시 시도</string>
+    <string name="on_phone_get">%1$s 다운로드할까요?</string>
+    <string name="on_phone_mobile_data">모바일 데이터 %1$s 사용</string>
+    <string name="on_phone_wait">Wi-Fi 기다리기</string>
+    <string name="on_phone_full">%1$s 저장 공간 부족</string>
+    <string name="on_phone_needs">%1$s 더 비워 주세요</string>
+    <string name="on_phone_delete">%1$s 삭제할까요?</string>
+    <string name="on_phone_frees">%1$s 확보</string>
+    <string name="on_phone_turned_off">설정에서 Apple Intelligence를 켜세요</string>
+    <string name="on_phone_preparing">iPhone에서 아직 준비 중</string>
+</resources>

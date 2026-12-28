@@ -33,5 +33,7 @@ kotlin {
         // The photo for a visual question comes over airship.
         implementation(project(":core:media"))
         implementation(libs.okhttp)
+        // Runs the model that answers without internet.
+        implementation(libs.litertlm.android)
     }
 }

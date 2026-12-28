@@ -58,6 +58,7 @@ import com.macedonga.visor.settings.FlagsScreen
 import com.macedonga.visor.settings.GlassesRoute
 import com.macedonga.visor.settings.AgentScreen
 import com.macedonga.visor.settings.AgentsScreen
+import com.macedonga.visor.settings.OnPhoneScreen
 import com.macedonga.visor.settings.IntegrationScreen
 import com.macedonga.visor.settings.IntegrationsScreen
 import com.macedonga.visor.settings.LocalBack
@@ -239,6 +240,7 @@ fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean, onDemo: () -> Unit) {
                     entry<AssistantSettingsKey> { AssistantSettingsScreen(open) }
                     entry<IntegrationsKey> { IntegrationsScreen(open) }
                     entry<AgentsKey> { AgentsScreen(open) }
+                    entry<OnPhoneKey> { OnPhoneScreen() }
                     entry<AgentKey> { key ->
                         AgentScreen(key.id, open, onGone = { if (backStack.lastOrNull() == key) backStack.removeLastOrNull() })
                     }

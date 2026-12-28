@@ -53,6 +53,9 @@ data class AssistantConfig(
     val agentName: String = "",
     // Who answered before it, for when it stops.
     val beforeAgent: Provider? = null,
+    // The model on the phone, by its id, once one is there; and whether it answers when the provider cannot be reached.
+    val onPhone: String = "",
+    val withoutInternet: Boolean = false,
     // Live AI: null answers with speech recognition and the model above; a live provider connects over audio.
     val liveProvider: Provider? = null,
     val liveApiKey: String = "",
@@ -76,6 +79,7 @@ data class AssistantConfig(
         Provider.CHATGPT -> chatGpt.isNotEmpty()
         Provider.MUSE -> muse.isNotEmpty()
         Provider.AGENT -> agent.isNotEmpty()
+        Provider.PHONE -> onPhone.isNotEmpty()
         else -> apiKey.isNotBlank()
     }
 
@@ -124,9 +128,9 @@ val AssistantConfig.service: AiService get() = if (provider == Provider.AGENT) A
 /** Where Live AI's audio and camera go, when it has a provider of its own. */
 val AssistantConfig.liveService: AiService? get() = liveProvider?.let { serviceAt(it, effectiveLiveApi) }
 
-/** Every service set up to get questions, each once. */
+/** Every service set up to get questions, each once. What stays on the phone is none. */
 val AssistantConfig.services: List<AiService> get() = listOfNotNull(
-    service.takeIf { hasModel },
+    service.takeIf { hasModel && provider != Provider.PHONE },
     liveService.takeIf { hasLiveModel },
     phraseConfig?.service,
 ).distinct()
@@ -183,7 +187,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
     /** The person's answer for each service by its id: true to send it questions, false for not now. */
     val consent: StateFlow<Map<String, Boolean>> = _consent.asStateFlow()
 
-    fun allows(service: AiService): Boolean = _consent.value[service.id] == true
+    fun allows(service: AiService): Boolean = service.id == Provider.PHONE.name || _consent.value[service.id] == true
 
     fun answer(service: AiService, allowed: Boolean) {
         _consent.update { it + (service.id to allowed) }
@@ -385,6 +389,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putString("chatgpt", next.chatGpt)
             .putString("muse", next.muse)
             .putString("agent", next.agent).putString("agentName", next.agentName).putString("beforeAgent", next.beforeAgent?.name)
+            .putString("onPhone", next.onPhone).putBoolean("withoutInternet", next.withoutInternet)
             .putString("live_provider", next.liveProvider?.name.orEmpty())
             .putString("live_api_key", next.liveApiKey)
             .putString("live_base_url", next.liveBaseUrl)
@@ -440,6 +445,8 @@ class AssistantConfigStore(private val prefs: Prefs) {
             agent = prefs.getString("agent", d.agent).orEmpty(),
             agentName = prefs.getString("agentName", d.agentName).orEmpty(),
             beforeAgent = prefs.getString("beforeAgent", null)?.let { name -> Provider.entries.firstOrNull { it.name == name } },
+            onPhone = prefs.getString("onPhone", d.onPhone).orEmpty(),
+            withoutInternet = prefs.getBoolean("withoutInternet", d.withoutInternet),
             liveProvider = liveProvider,
             liveApiKey = prefs.getString("live_api_key", d.liveApiKey).orEmpty(),
             liveBaseUrl = liveBaseUrl,

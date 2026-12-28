@@ -207,7 +207,8 @@ internal fun Exchange(
                 .padding(horizontal = SIDE),
         ) {
             val where = if (turn.source == TurnSource.PHONE && turn.from.isEmpty()) " · " + stringResource(Res.string.meta_ai_phone) else ""
-            Text(clockTime(turn.at) + where, style = Visor.type.label, color = colors.textTertiary)
+            val offline = if (turn.offline) " · " + stringResource(Res.string.on_phone_offline) else ""
+            Text(clockTime(turn.at) + where + offline, style = Visor.type.label, color = colors.textTertiary)
             Text(turn.questionWords(), style = Visor.type.body, color = colors.textSecondary, modifier = Modifier.padding(top = 4.dp))
             if (photo != null) {
                 Box(

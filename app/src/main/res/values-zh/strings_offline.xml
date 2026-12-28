@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="on_phone_title">在此手机上</string>
+    <string name="on_phone_without">无网络时</string>
+    <string name="on_phone_answer">无网络时也回答</string>
+    <string name="on_phone_no_answer">不回答</string>
+    <string name="on_phone_offline">离线</string>
+    <string name="on_phone_downloading">正在下载…</string>
+    <string name="on_phone_so_far">%1$s / %2$s</string>
+    <string name="on_phone_wifi">等待 Wi-Fi</string>
+    <string name="on_phone_network">等待网络</string>
+    <string name="on_phone_checking">正在检查…</string>
+    <string name="on_phone_failed">下载失败</string>
+    <string name="on_phone_broken">无法在此手机上启动</string>
+    <string name="on_phone_again">重试</string>
+    <string name="on_phone_get">下载 %1$s？</string>
+    <string name="on_phone_mobile_data">将使用 %1$s 移动数据</string>
+    <string name="on_phone_wait">等待 Wi-Fi</string>
+    <string name="on_phone_full">空间不足，无法下载 %1$s</string>
+    <string name="on_phone_needs">请再腾出 %1$s</string>
+    <string name="on_phone_delete">删除 %1$s？</string>
+    <string name="on_phone_frees">将释放 %1$s</string>
+    <string name="on_phone_turned_off">请在“设置”中打开 Apple 智能</string>
+    <string name="on_phone_preparing">iPhone 仍在准备</string>
+</resources>

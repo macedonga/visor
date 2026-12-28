@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="on_phone_title">En este teléfono</string>
+    <string name="on_phone_without">Sin internet</string>
+    <string name="on_phone_answer">Responder sin internet</string>
+    <string name="on_phone_no_answer">No responde</string>
+    <string name="on_phone_offline">Sin conexión</string>
+    <string name="on_phone_downloading">Descargando…</string>
+    <string name="on_phone_so_far">%1$s de %2$s</string>
+    <string name="on_phone_wifi">Esperando Wi-Fi</string>
+    <string name="on_phone_network">Esperando la red</string>
+    <string name="on_phone_checking">Comprobando…</string>
+    <string name="on_phone_failed">No se pudo descargar</string>
+    <string name="on_phone_broken">No se pudo iniciar en este teléfono</string>
+    <string name="on_phone_again">Reintentar</string>
+    <string name="on_phone_get">¿Descargar %1$s?</string>
+    <string name="on_phone_mobile_data">%1$s de datos móviles</string>
+    <string name="on_phone_wait">Esperar al Wi-Fi</string>
+    <string name="on_phone_full">No hay espacio para %1$s</string>
+    <string name="on_phone_needs">Libera %1$s más</string>
+    <string name="on_phone_delete">¿Eliminar %1$s?</string>
+    <string name="on_phone_frees">Libera %1$s</string>
+    <string name="on_phone_turned_off">Activa Apple Intelligence en Ajustes</string>
+    <string name="on_phone_preparing">El iPhone aún lo está preparando</string>
+</resources>

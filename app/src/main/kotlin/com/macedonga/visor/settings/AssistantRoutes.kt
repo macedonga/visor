@@ -55,6 +55,7 @@ private class AppAssistantSettings(private val model: AssistantViewModel, overri
     override val muse get() = model.muse
     override val hub get() = model.hub
     override val agents get() = model.agents
+    override val onPhone get() = model.assistant.onPhone
     override val datebook get() = model.datebook
 
     override suspend fun ask(prompt: String): String = model.assistant.ask(prompt)
@@ -84,6 +85,10 @@ fun AgentsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = hiltViewMod
     val settings = remember(model) { AppAssistantSettings(model, null) }
     WithAssistantPhone { AgentsPage(settings, open) }
 }
+
+/** The models that answer on the phone itself. */
+@Composable
+fun OnPhoneScreen(model: AssistantViewModel = hiltViewModel()) = OnPhonePage(remember(model) { AppAssistantSettings(model, null) })
 
 @Composable
 fun AgentScreen(id: String, open: (NavKey) -> Unit, onGone: () -> Unit, model: AssistantViewModel = hiltViewModel()) {
