@@ -80,8 +80,8 @@ internal class ChatGptWeb : DotPage {
 private fun chatGptData(): WKWebsiteDataStore = WKWebsiteDataStore.dataStoreForIdentifier(NSUUID(uUIDString = "6B1F3B3E-6C55-4E0E-9C0B-5D0C6F2B7A41"))
 
 @OptIn(ExperimentalForeignApi::class)
-private fun chatGptView() = WKWebView(frame = CGRectZero.readValue(), configuration = WKWebViewConfiguration().apply { websiteDataStore = chatGptData() }).apply {
-    NSURL.URLWithString(ChatGptPage.HOME)?.let { loadRequest(NSURLRequest.requestWithURL(it)) }
+private fun chatGptView(at: String = ChatGptPage.HOME) = WKWebView(frame = CGRectZero.readValue(), configuration = WKWebViewConfiguration().apply { websiteDataStore = chatGptData() }).apply {
+    NSURL.URLWithString(at)?.let { loadRequest(NSURLRequest.requestWithURL(it)) }
 }
 
 /** Runs [body] as an async function on the page, in a world of its own that the page's scripts cannot see. */
@@ -99,7 +99,7 @@ private suspend fun WKWebView.async(body: String): String {
 @Composable
 internal fun ChatGptWebSheet(onSignedIn: () -> Unit, onClose: () -> Unit) {
     val done by rememberUpdatedState(onSignedIn)
-    val view = remember { chatGptView() }
+    val view = remember { chatGptView(ChatGptPage.LOGIN) }
     LaunchedEffect(view) {
         while (true) {
             delay(1_500)

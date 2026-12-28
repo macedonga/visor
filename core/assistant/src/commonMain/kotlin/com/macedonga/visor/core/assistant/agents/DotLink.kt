@@ -20,8 +20,10 @@ interface DotPage {
 }
 
 object ChatGptPage {
-    /** ChatGPT's page, as a sign-in opens it. */
     const val HOME = "https://chatgpt.com/"
+
+    /** Where a sign-in starts: [HOME] lets anyone chat signed out, and asks nobody to log in. */
+    const val LOGIN = "https://chatgpt.com/auth/login"
 
     /** The body of an async function telling whether somebody is signed in on the page it runs on. */
     const val SIGNED_IN = "if (location.origin !== 'https://chatgpt.com') return { yes: false };" +

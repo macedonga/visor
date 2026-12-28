@@ -128,7 +128,7 @@ fun ChatGptWebSheet(onSignedIn: () -> Unit, onClose: () -> Unit) {
     val view = remember {
         webView(context) {}.apply {
             setBackgroundColor(canvas)
-            loadUrl(ChatGptPage.HOME)
+            loadUrl(ChatGptPage.LOGIN)
         }
     }
     LaunchedEffect(view) {
