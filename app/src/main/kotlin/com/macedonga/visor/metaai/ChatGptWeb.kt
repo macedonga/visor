@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebStorage
@@ -86,6 +87,8 @@ class ChatGptWeb @Inject constructor(@ApplicationContext private val context: Co
 
 @SuppressLint("SetJavaScriptEnabled")
 private fun webView(context: Context, onLoaded: () -> Unit) = WebView(context).apply {
+    // Left to wrap its content, a web view tells the page that 100vh is 0, and ChatGPT's login page draws blank.
+    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
     settings.allowFileAccess = false
