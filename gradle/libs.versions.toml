@@ -81,7 +81,6 @@ targetSdk = "37"
 minSdk = "31"
 
 [libraries]
-junit = { module = "junit:junit", version = "4.13.2" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
 androidx-media3-transformer = { module = "androidx.media3:media3-transformer", version.ref = "media3" }
 androidx-media3-effect = { module = "androidx.media3:media3-effect", version.ref = "media3" }
