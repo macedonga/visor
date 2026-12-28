@@ -22,6 +22,7 @@ import platform.Foundation.NSURLComponents
 import platform.Foundation.NSURLQueryItem
 import platform.Foundation.NSURLRequest
 import platform.UIKit.UIColor
+import platform.WebKit.WKNavigation
 import platform.WebKit.WKNavigationAction
 import platform.WebKit.WKNavigationActionPolicy
 import platform.WebKit.WKNavigationDelegateProtocol
@@ -75,6 +76,14 @@ private class RedirectWatcher(private val redirect: String, private val onCode: 
         finished = true
         decisionHandler(WKNavigationActionPolicy.WKNavigationActionPolicyCancel)
         onCode(code)
+    }
+
+    override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
+        // Its "Invalid Uri" error draws black text and no background of its own (#236).
+        if (webView.URL?.host != "auth.meta.com") return
+        webView.backgroundColor = UIColor.whiteColor
+        webView.scrollView.backgroundColor = UIColor.whiteColor
+        webView.underPageBackgroundColor = UIColor.whiteColor
     }
 
     private fun codeIn(url: NSURL): String? {
