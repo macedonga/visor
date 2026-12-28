@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -317,6 +319,7 @@ fun HomeScreen(
                 list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "stage" }?.let { (it.offset + it.size).toFloat() } ?: Float.NEGATIVE_INFINITY
             }
         }
+        var factsPx by remember { mutableIntStateOf(0) }
         LazyColumn(
             state = list,
             // The sheet: its rounded top rides on the cards up to the stage, then docks under the stage's edge.
@@ -346,21 +349,25 @@ fun HomeScreen(
                 val here = (ready && state.device != null) || importing
                 val lastCapture = if (elsewhere) null else listOfNotNull(lastShotAt, captures.mapNotNull { it.takenAtMillis }.maxOrNull()).maxOrNull()
                 val pages = memories.isNotEmpty() || waitingPage != null
+                // Known once the numbers were shown: the moments keep their height as the numbers go, on the page for adding a pair.
+                val room = maxHeight - stageHeight
+                val momentsHeight = if (factsPx > 0) (room - with(density) { factsPx.toDp() } - FOOT).coerceAtLeast(0.dp) else null
                 // With no moments yet, the first waiting page grows the block to the screen; the last one going shrinks it back.
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .animateContentSize(spring(dampingRatio = 0.9f, stiffness = 220f))
-                        .then(if (pages) Modifier.height(maxHeight - stageHeight) else Modifier),
+                        .then(if (pages && momentsHeight == null) Modifier.height(room) else Modifier),
                 ) {
                     AnimatedVisibility(
                         visible = pages,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = if (momentsHeight == null) Modifier.weight(1f, fill = false) else Modifier,
                         enter = fadeIn(tween(420, delayMillis = 120)) + expandVertically(spring(dampingRatio = 0.9f, stiffness = 220f)),
                         exit = fadeOut(tween(200)) + shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 220f)),
                     ) {
                         Memories(
-                            memories, model.shotPictures, model::dayWords, onMedia, Modifier.fillMaxSize().padding(top = GAP).appear(entrance, 1), waitingPage,
+                            memories, model.shotPictures, model::dayWords, onMedia,
+                            (if (momentsHeight == null) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(momentsHeight)).padding(top = GAP).appear(entrance, 1), waitingPage,
                             waitingCount = if (elsewhere) 0 else fresh.size, leaving = leaving && !elsewhere, onLeft = { leaving = false },
                         )
                     }
@@ -370,7 +377,7 @@ fun HomeScreen(
                         enter = fadeIn(tween(220)) + expandVertically(spring(dampingRatio = 0.9f, stiffness = 220f)),
                         exit = fadeOut(tween(160)) + shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 220f)),
                     ) {
-                        Facts(lastFacts, live = here && !elsewhere, lastCapture = lastCapture, modifier = Modifier.padding(top = GAP).appear(entrance, 2))
+                        Facts(lastFacts, live = here && !elsewhere, lastCapture = lastCapture, modifier = Modifier.onSizeChanged { factsPx = it.height }.padding(top = GAP).appear(entrance, 2))
                     }
                     Spacer(Modifier.height(FOOT))
                 }
