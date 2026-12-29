@@ -194,7 +194,7 @@ Everything else stays between the phone, the glasses and your computer.
 
 ## Build from source
 
-You need JDK 21 (the one bundled with Android Studio works) and the Android SDK with platform 37.
+You need JDK 21 (the one bundled with Android Studio works) and the Android SDK with platform 37. Clone [visor-kit](https://github.com/macedonga/visor-kit) next to this repo: `main` can use more of it than its last release has.
 
 ```
 ./gradlew :app:assembleDebug
