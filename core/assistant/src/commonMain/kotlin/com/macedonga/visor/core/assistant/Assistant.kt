@@ -2101,8 +2101,25 @@ class Assistant(
         }
     }
 
+    /**
+     * The chosen Live model, or the provider's own default when that one is refused: each has a quota of its own (#264).
+     * One that never answers is not followed by a second wait.
+     */
     private suspend fun startLiveModelSession(locale: Locale, onFailed: () -> Unit): LiveSession? {
         val c = store.config.value.let { if (liveAi.voiceOnly) it.copy(vision = false) else it }
+        return try {
+            openLiveModel(c, locale, onFailed)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val other = c.liveProvider?.liveDefaultModel.orEmpty()
+            if (e is LiveModelSilent || other.isBlank() || other == c.effectiveLiveModel) throw e
+            say("Live AI: ${c.effectiveLiveModel} did not start (${e.message}); trying $other")
+            openLiveModel(c.copy(liveModel = other), locale, onFailed)
+        }
+    }
+
+    private suspend fun openLiveModel(c: AssistantConfig, locale: Locale, onFailed: () -> Unit): LiveSession? {
         val provider = c.liveProvider ?: return null
         if (!c.hasLiveModel || c.liveService?.let(store::allows) != true) return null
         val protocol = liveProtocolFor(provider, c.effectiveLiveModel)

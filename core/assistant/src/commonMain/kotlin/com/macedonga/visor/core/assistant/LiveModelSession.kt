@@ -173,7 +173,7 @@ internal class LiveModelSession(
         connect()
         // A plain error, not a cancellation: the caller falls back to speech recognition on it.
         withTimeoutOrNull(HANDSHAKE_TIMEOUT_MS) { readyDeferred.await() }
-            ?: throw IllegalStateException("no handshake in ${HANDSHAKE_TIMEOUT_MS / 1000} s")
+            ?: throw LiveModelSilent("no handshake in ${HANDSHAKE_TIMEOUT_MS / 1000} s")
         if (vision) {
             videoJob = scope.launch { refreshFrames() }
         }
@@ -1009,3 +1009,6 @@ internal class LiveModelSession(
         val DECODE = Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
     }
 }
+
+/** The server took the connection, or not even that, and never answered. */
+internal class LiveModelSilent(message: String) : IllegalStateException(message)
