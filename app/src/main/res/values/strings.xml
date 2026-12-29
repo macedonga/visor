@@ -541,6 +541,8 @@
     <string name="kit_scope_name_settings">Settings</string>
     <string name="kit_scope_conversations">Read what you ask the assistant and what it answers</string>
     <string name="kit_scope_name_conversations">Conversations</string>
+    <string name="kit_scope_name_listening">Listening</string>
+    <string name="kit_scope_listening">Know when you start and stop talking to the assistant, not what you say</string>
     <string name="kit_scope_raw">Send and read the glasses\' own protocol messages, for research. Only with Developer mode on</string>
     <string name="kit_scope_name_raw">Raw protocol</string>
     <string name="settings_diagnostics">Diagnostics</string>
@@ -1381,4 +1383,11 @@
     <string name="app_language_system">Phone\'s language</string>
     <string name="a11y_video_position">Playback position</string>
     <string name="a11y_time_of">%1$s of %2$s</string>
+    <string name="import_alone">With Visor open and the glasses charging</string>
+    <string name="import_alone_by_hand">Import once by hand first</string>
+    <string name="import_alone_same_wifi">Needs the phone and the glasses on the same Wi-Fi</string>
+    <string name="ai_live_sound">Sound when ready to listen</string>
+    <string name="hold_to_app">Send to another app</string>
+    <string name="hold_intent">Android intent</string>
+    <string name="ai_maps">Map app for directions</string>
 </resources>

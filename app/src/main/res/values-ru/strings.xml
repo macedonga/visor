@@ -563,6 +563,8 @@
     <string name="kit_scope_name_settings">Настройки</string>
     <string name="kit_scope_conversations">Читать, что вы спрашиваете у ассистента и что он отвечает</string>
     <string name="kit_scope_name_conversations">Разговоры</string>
+    <string name="kit_scope_name_listening">Прослушивание</string>
+    <string name="kit_scope_listening">Узнавать, когда вы начинаете и заканчиваете говорить с ассистентом, но не что вы говорите</string>
     <string name="kit_scope_raw">Отправлять и читать собственные сообщения протокола очков, для исследований. Только в режиме разработчика</string>
     <string name="kit_scope_name_raw">Сырой протокол</string>
     <string name="settings_diagnostics">Диагностика</string>
@@ -1424,4 +1426,11 @@
     <string name="app_language_system">Язык телефона</string>
     <string name="a11y_video_position">Позиция воспроизведения</string>
     <string name="a11y_time_of">%1$s из %2$s</string>
+    <string name="import_alone">Когда Visor открыт, а очки заряжаются</string>
+    <string name="import_alone_by_hand">Сначала импортируйте один раз вручную</string>
+    <string name="import_alone_same_wifi">Телефон и очки должны быть в одной сети Wi-Fi</string>
+    <string name="ai_live_sound">Звук, когда можно говорить</string>
+    <string name="hold_to_app">Отправить другому приложению</string>
+    <string name="hold_intent">Android intent</string>
+    <string name="ai_maps">Приложение карт для маршрутов</string>
 </resources>

@@ -2,6 +2,7 @@
 
 package com.macedonga.visor.shared
 
+import com.macedonga.visor.core.assistant.LiveAiPhase
 import com.macedonga.visor.core.identity.token.TokenError
 import com.macedonga.visor.setup.LoginState
 import kotlin.uuid.Uuid
@@ -324,6 +325,7 @@ class IosPhone(appVersion: String) : Phone {
         importer.onStop = { if (liveStream.status.value.phase != LivePhase.IDLE && !liveStream.running.value) liveStream.stop() }
         // As on Android, nothing that needs Wi-Fi to the glasses starts while the Live or the mirror holds it.
         importer.ladder.busy = { if (liveStream.usingWifi) "Wi-Fi to the glasses is in use by the Live or the mirror" else null }
+        importer.byItself.busy = { liveStream.usingWifi || heyMeta.assistant.liveAiPhase.value != LiveAiPhase.OFF }
         if (pairs.value.any { it.linked }) connect()
         // iOS can start Visor for the glasses after a restart, before the first unlock: the Keychain reads as empty till then.
         NSNotificationCenter.defaultCenter.addObserverForName(UIApplicationProtectedDataDidBecomeAvailable, null, NSOperationQueue.mainQueue) { _ ->

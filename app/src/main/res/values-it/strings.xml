@@ -539,6 +539,8 @@
     <string name="kit_scope_name_settings">Impostazioni</string>
     <string name="kit_scope_conversations">Leggere ciò che chiedi all\'assistente e ciò che risponde</string>
     <string name="kit_scope_name_conversations">Conversazioni</string>
+    <string name="kit_scope_name_listening">Ascolto</string>
+    <string name="kit_scope_listening">Sapere quando inizi e smetti di parlare con l\'assistente, non cosa dici</string>
     <string name="kit_scope_raw">Inviare e leggere i messaggi del protocollo degli occhiali, per ricerca. Solo con la modalità sviluppatore attiva</string>
     <string name="kit_scope_name_raw">Protocollo grezzo</string>
     <string name="settings_diagnostics">Diagnostica</string>
@@ -1372,4 +1374,11 @@
     <string name="app_language_system">Lingua del telefono</string>
     <string name="a11y_video_position">Posizione di riproduzione</string>
     <string name="a11y_time_of">%1$s di %2$s</string>
+    <string name="import_alone">Con Visor aperto e gli occhiali in carica</string>
+    <string name="import_alone_by_hand">Prima importa una volta a mano</string>
+    <string name="import_alone_same_wifi">Telefono e occhiali devono essere sulla stessa rete Wi-Fi</string>
+    <string name="ai_live_sound">Suono quando è pronta ad ascoltare</string>
+    <string name="hold_to_app">Invia a un\'altra app</string>
+    <string name="hold_intent">Intent Android</string>
+    <string name="ai_maps">App di mappe per i percorsi</string>
 </resources>

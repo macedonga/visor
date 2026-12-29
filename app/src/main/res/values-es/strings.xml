@@ -536,6 +536,8 @@
     <string name="kit_scope_name_settings">Ajustes</string>
     <string name="kit_scope_conversations">Leer lo que preguntas al asistente y lo que responde</string>
     <string name="kit_scope_name_conversations">Conversaciones</string>
+    <string name="kit_scope_name_listening">Escucha</string>
+    <string name="kit_scope_listening">Saber cuándo empiezas y terminas de hablar con el asistente, no lo que dices</string>
     <string name="kit_scope_raw">Enviar y leer los mensajes del protocolo propio de las gafas, para investigación. Solo con el modo desarrollador activado</string>
     <string name="kit_scope_name_raw">Protocolo sin procesar</string>
     <string name="settings_diagnostics">Diagnóstico</string>
@@ -1372,4 +1374,11 @@
     <string name="sky_thunderstorm">Tormentas</string>
     <string name="a11y_video_position">Posición de reproducción</string>
     <string name="a11y_time_of">%1$s de %2$s</string>
+    <string name="import_alone">Con Visor abierto y las gafas cargándose</string>
+    <string name="import_alone_by_hand">Primero importa una vez a mano</string>
+    <string name="import_alone_same_wifi">El móvil y las gafas deben estar en la misma Wi-Fi</string>
+    <string name="ai_live_sound">Sonido cuando está lista para escuchar</string>
+    <string name="hold_to_app">Enviar a otra app</string>
+    <string name="hold_intent">Intent de Android</string>
+    <string name="ai_maps">App de mapas para las rutas</string>
 </resources>

@@ -11,8 +11,8 @@ import platform.Foundation.NSNumber
 
 /** A way to join the glasses' own network as an accessory's, which the Swift shell brings. */
 interface AccessoryWifi {
-    /** Joins [ssid], showing the glasses as [name] where iOS asks; [reply] says how it went, once. */
-    fun join(ssid: String, passphrase: String, name: String, reply: AccessoryReply)
+    /** Joins [ssid], showing the glasses as [name] where iOS asks, which it does only with [ask]; [reply] says how it went, once. */
+    fun join(ssid: String, passphrase: String, name: String, ask: Boolean, reply: AccessoryReply)
 }
 
 /** How an accessory join went. */
@@ -30,9 +30,9 @@ fun useAccessoryWifi(join: AccessoryWifi) {
 
 /** The accessory join for the import, where this build has one. */
 internal fun accessoryJoin(): AccessoryJoin? = accessoryWifi?.let { wifi ->
-    AccessoryJoin { ssid, passphrase ->
+    AccessoryJoin { ssid, passphrase, ask ->
         val name = getString(Res.string.glasses_title)
-        suspendCancellableCoroutine { waiting -> wifi.join(ssid, passphrase, name, AccessoryReply { why -> if (waiting.isActive) waiting.resume(why) }) }
+        suspendCancellableCoroutine { waiting -> wifi.join(ssid, passphrase, name, ask, AccessoryReply { why -> if (waiting.isActive) waiting.resume(why) }) }
     }
 }
 

@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -85,6 +86,7 @@ import com.macedonga.visor.home.HomeScreen
 import com.macedonga.visor.log.EventLogPage
 import com.macedonga.visor.log.RequestLogPage
 import com.macedonga.visor.login.MetaLoginPage
+import com.macedonga.visor.media.ImportAloneRows
 import com.macedonga.visor.media.ImportSteps
 import com.macedonga.visor.media.LiveScreen
 import com.macedonga.visor.media.LiveSettingsScreen
@@ -356,6 +358,7 @@ fun PhoneApp(phone: Phone, host: PhoneHost, mark: Boolean = true, onDemo: (() ->
             Box(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
                 val ask = setup
                 val place = places.last()
+                SideEffect { phone.media?.alone?.welcome = ask == null && (place == HomeKey || place == MediaKey) }
                 // The pair shows under the same screens on both phones.
                 SharedStage(stage, shown = ask != null || place == HomeKey || place == SettingsKey || place == HearingTestKey || place == LiveKey || place == WakeWordKey)
                 if (ask != null) {
@@ -439,7 +442,7 @@ private fun Place(
             open = open, has = has,
             onChangeOwner = { if (real) onSetUp(SetupAsk(login = true)) },
             newer = phone.updates.newer.collectAsState().value?.version,
-            backup = phone.backup, dateWords = host.dateWords,
+            alone = phone.media?.alone, backup = phone.backup, dateWords = host.dateWords,
         )
         place == ComputersKey -> phone.computers?.let { if (real) host.computers(it) else DemoComputers(it) }
         place == GlassesKey -> GlassesPage(
@@ -458,6 +461,7 @@ private fun Place(
             val product = rememberProduct(deck)
             TopicPage(topic) {
                 if (topic == Topic.BAND) item(key = "visor") { BandPart(phone.band) }
+                if (topic == Topic.PHOTOS) phone.media?.alone?.let { alone -> item(key = "visor") { ImportAloneRows(alone) } }
                 // Hearing is its two pages, as Android's features list them.
                 if (topic == Topic.HEARING && !isDisplayProduct(product)) item(key = "hearing") {
                     Rows(

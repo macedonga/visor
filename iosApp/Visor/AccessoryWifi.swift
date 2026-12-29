@@ -24,7 +24,7 @@ final class AccessoryWifiJoin: NSObject, AccessoryWifi {
     private var waiting: [(Bool) -> Void] = []
     private var picking: (ssid: String, passphrase: String, reply: AccessoryReply)?
 
-    func join(ssid: String, passphrase: String, name: String, reply: AccessoryReply) {
+    func join(ssid: String, passphrase: String, name: String, ask: Bool, reply: AccessoryReply) {
         guard #available(iOS 18.0, *) else {
             reply.failed(why: "AccessorySetupKit needs iOS 18")
             return
@@ -37,6 +37,10 @@ final class AccessoryWifiJoin: NSObject, AccessoryWifi {
                 }
                 if let accessory = session.accessories.first(where: { $0.ssid == ssid }) {
                     self.hotspot(accessory, passphrase: passphrase, reply: reply)
+                    return
+                }
+                guard ask else {
+                    reply.failed(why: "iOS does not keep this network yet")
                     return
                 }
                 let descriptor = ASDiscoveryDescriptor()

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.core.design.Visor
+import com.macedonga.visor.media.ImportAlone
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.settings.LocalSettingsDeck
@@ -61,7 +62,7 @@ import org.jetbrains.compose.resources.StringResource
 @Composable
 fun PhoneSettings(
     version: String, language: String, onLanguage: (() -> Unit)?, open: (PlaceKey) -> Unit, has: (PlaceKey) -> Boolean, onChangeOwner: (String?) -> Unit, newer: String? = null,
-    backup: PhoneBackup? = null, dateWords: (Long) -> String = { "" },
+    alone: ImportAlone? = null, backup: PhoneBackup? = null, dateWords: (Long) -> String = { "" },
 ) = SettingsSheet({ open(GlassesKey) }, onChangeOwner) { query, taken ->
     val deck = LocalSettingsDeck.current
     val settings = deck.settings
@@ -73,7 +74,7 @@ fun PhoneSettings(
     }
     // A topic leads where it does on Android, to its own page where this phone has one.
     val placed = { topic: Topic -> placeOf(topic).takeIf(has) }
-    val shown = { topic: Topic -> deck.hasRows(topic, product) || (placed(topic) ?: TopicKey(topic.name)).let { key -> key !is TopicKey && has(key) } || (topic == Topic.HEARING && !isDisplayProduct(product)) }
+    val shown = { topic: Topic -> deck.hasRows(topic, product) || (placed(topic) ?: TopicKey(topic.name)).let { key -> key !is TopicKey && has(key) } || (topic == Topic.HEARING && !isDisplayProduct(product)) || (topic == Topic.PHOTOS && alone != null) }
     // A word may be a stem, which then also catches the whole word typed out.
     val pages = if (needle.isEmpty()) emptyList() else pageHits(product, shown, placed, has).filter { (title, words, _) ->
         needle in title.lowercase() || words?.let { stringResource(it).split(',') }.orEmpty().any { needle in it || (it.length >= 4 && it in needle) }
@@ -99,7 +100,13 @@ fun PhoneSettings(
                 }
                 topicCards(
                     shown,
-                    { topicSummary(it, glassesWords(it, settings, state).orEmpty(), settings, state).ifEmpty { null } },
+                    {
+                        val words = if (it == Topic.PHOTOS && alone != null) {
+                            val on by alone.on.collectAsStateWithLifecycle()
+                            stringResource(Res.string.sum_import, stringResource(if (on) Res.string.import_charging else Res.string.import_off).lowercase())
+                        } else glassesWords(it, settings, state).orEmpty()
+                        topicSummary(it, words, settings, state).ifEmpty { null }
+                    },
                 ) { open(placed(it) ?: TopicKey(it.name)) }
                 item(key = "advanced") {
                     val all = allKeys(settings, state).filter { !deck.unshown(specOf(settings, it)) }
