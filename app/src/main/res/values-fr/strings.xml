@@ -974,6 +974,8 @@
     <string name="onboard_login_button">Se connecter</string>
     <string name="onboard_login_done">Connecté à Meta.</string>
     <string name="onboard_login_failed">La connexion a échoué.</string>
+    <string name="login_accounts_center">Espace Comptes</string>
+    <string name="login_facebook_help">Compte Meta créé avec Facebook ? Ajoutez-lui un mot de passe dans l\'%1$s, puis retirez-en Facebook. Les deux comptes ne seront plus liés.</string>
     <string name="onboard_login_other">Utiliser un autre compte</string>
     <string name="onboard_login_log">Voir ce qui s\'est passé</string>
     <string name="native_login_stuck">Cette étape ne s\'est pas chargée. Revenez en arrière et réessayez.</string>

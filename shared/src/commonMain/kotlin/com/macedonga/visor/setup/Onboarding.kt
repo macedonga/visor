@@ -59,6 +59,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -72,6 +76,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.core.connection.GlassesTarget
@@ -83,6 +88,8 @@ import com.macedonga.visor.core.design.lookOf
 import com.macedonga.visor.core.identity.provision.ProvisionStep
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
+import com.macedonga.visor.res.login_accounts_center
+import com.macedonga.visor.res.login_facebook_help
 import com.macedonga.visor.settings.CARD_RADIUS
 import com.macedonga.visor.settings.ConfirmSheet
 import com.macedonga.visor.settings.Hairline
@@ -456,6 +463,9 @@ private fun LoginPage(model: SetupModel, onLogin: () -> Unit, onEventLog: (() ->
             LoginState.WORKING, LoginState.LOGGED_OUT -> null
         }
         if (line != null) Text(line, style = Visor.type.body, color = Visor.colors.textPrimary, modifier = Modifier.padding(top = 20.dp))
+        // One that Meta's page did not finish comes back logged out, with no reason.
+        val undone = status == LoginState.FAILED || (model.loginOpened && status == LoginState.LOGGED_OUT)
+        AnimatedVisibility(undone) { FacebookAccountHelp(Modifier.padding(top = 12.dp)) }
         Spacer(Modifier.weight(1f))
         if (status == LoginState.LOGGED_IN) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -469,7 +479,7 @@ private fun LoginPage(model: SetupModel, onLogin: () -> Unit, onEventLog: (() ->
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // A login that failed or came back undone can be read in the log.
-                if (onEventLog != null && (status == LoginState.FAILED || (model.loginOpened && status == LoginState.LOGGED_OUT))) {
+                if (onEventLog != null && undone) {
                     WidePill(stringResource(Res.string.onboard_login_log), onEventLog, quiet = true)
                     Spacer(Modifier.width(12.dp))
                 }
@@ -478,6 +488,23 @@ private fun LoginPage(model: SetupModel, onLogin: () -> Unit, onEventLog: (() ->
         }
     }
 }
+
+/** Meta sends an account made with Facebook through a page that refuses Visor (#236). This is the way around it. */
+@Composable
+private fun FacebookAccountHelp(modifier: Modifier) {
+    val place = stringResource(Res.string.login_accounts_center)
+    val words = stringResource(Res.string.login_facebook_help, place)
+    val at = words.indexOf(place)
+    val text = buildAnnotatedString {
+        append(words)
+        if (at >= 0) {
+            addLink(LinkAnnotation.Url(ACCOUNTS_CENTER, TextLinkStyles(SpanStyle(color = Visor.colors.textPrimary, textDecoration = TextDecoration.Underline))), at, at + place.length)
+        }
+    }
+    Text(text, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = modifier)
+}
+
+private const val ACCOUNTS_CENTER = "https://accountscenter.meta.com/"
 
 /** Pairing mode shown on the pair, then the glasses heard nearby. */
 @Composable

@@ -938,6 +938,8 @@
     <string name="onboard_login_button">Đăng nhập</string>
     <string name="onboard_login_done">Đã đăng nhập Meta.</string>
     <string name="onboard_login_failed">Đăng nhập không thành công.</string>
+    <string name="login_accounts_center">Trung tâm tài khoản</string>
+    <string name="login_facebook_help">Tài khoản Meta được tạo bằng Facebook? Hãy thêm mật khẩu trong %1$s, rồi gỡ Facebook khỏi đó. Hai tài khoản sẽ không còn liên kết.</string>
     <string name="onboard_login_other">Dùng tài khoản khác</string>
     <string name="onboard_login_log">Xem chuyện gì đã xảy ra</string>
     <string name="native_login_stuck">Bước này không tải được. Hãy quay lại và thử lại.</string>

@@ -931,6 +931,8 @@
     <string name="onboard_login_button">Iniciar sesión</string>
     <string name="onboard_login_done">Sesión iniciada en Meta.</string>
     <string name="onboard_login_failed">El inicio de sesión no funcionó.</string>
+    <string name="login_accounts_center">Centro de cuentas</string>
+    <string name="login_facebook_help">¿Creaste tu cuenta de Meta con Facebook? Añádele una contraseña en el %1$s y luego quita Facebook de ahí. Esto desvincula las dos cuentas.</string>
     <string name="onboard_login_other">Usar otra cuenta</string>
     <string name="onboard_login_log">Ver qué ha pasado</string>
     <string name="native_login_stuck">Este paso no cargó. Vuelve atrás e inténtalo de nuevo.</string>
