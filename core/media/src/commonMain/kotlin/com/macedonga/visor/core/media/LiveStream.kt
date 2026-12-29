@@ -1190,7 +1190,8 @@ private const val NO_VIDEO_MS = 12_000L
 private const val APP_START_MS = 7_000L
 private const val ANSWER_MS = 5_000L
 private const val MAX_RESTARTS = 5
-private const val LIVE_AI_END_MS = 15_000L
+// An answer still being spoken holds the end back: 17 s were seen (#257).
+private const val LIVE_AI_END_MS = 45_000L
 private const val STOP_SERVICE_DESTROYED = 23L
 private const val PHOTO_WAIT_MS = 8_000L
 
