@@ -69,6 +69,7 @@ class AndroidLiveStream(
                 if (live) failUnlessRestarting(LiveProblem.JOIN_FAILED)
                 return false
             }
+            g.joined()
             activeWifi = LiveWifi.DIRECT
             activeSsid = ""
             say("The glasses joined at ${result.address}:${result.port}")
