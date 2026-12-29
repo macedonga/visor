@@ -66,6 +66,8 @@ data class AssistantConfig(
     val liveWebSearch: Boolean = false,
     /** A short sound in the glasses once Live AI hears the wearer (#258). */
     val liveReadySound: Boolean = true,
+    // In Live AI voice only, let the model turn the camera on briefly when asked to look.
+    val liveVoiceOnlyLook: Boolean = false,
     // Questions the wearer's own wake phrase starts go to this OpenAI-compatible server instead (#100); off while empty.
     val phraseBaseUrl: String = "",
     val phraseApiKey: String = "",
@@ -399,6 +401,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putString("live_voice", next.liveVoice)
             .putBoolean("live_web_search", next.liveWebSearch)
             .putBoolean("live_ready_sound", next.liveReadySound)
+            .putBoolean("live_voice_only_look", next.liveVoiceOnlyLook)
             .apply()
         _config.value = next
     }
@@ -458,6 +461,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             // One switch was for both before.
             liveWebSearch = prefs.getBoolean("live_web_search", prefs.getBoolean("web_search", d.liveWebSearch)),
             liveReadySound = prefs.getBoolean("live_ready_sound", d.liveReadySound),
+            liveVoiceOnlyLook = prefs.getBoolean("live_voice_only_look", d.liveVoiceOnlyLook),
         )
     }
 

@@ -409,6 +409,14 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                         ToggleRow(stringResource(Res.string.ai_web), config.liveWebSearch, { on -> model.store.update { it.copy(liveWebSearch = on) } })
                     } else null,
                     row { ToggleRow(stringResource(Res.string.ai_live_sound), config.liveReadySound, { on -> model.store.update { it.copy(liveReadySound = on) } }) },
+                    if (config.vision && liveProvider != Provider.GROK) row {
+                        ToggleRow(
+                            stringResource(Res.string.ai_live_voice_only_look),
+                            config.liveVoiceOnlyLook,
+                            { on -> model.store.update { it.copy(liveVoiceOnlyLook = on) } },
+                            sub = stringResource(Res.string.ai_live_voice_only_look_sub),
+                        )
+                    } else null,
                     config.liveService?.takeIf { !config.liveSameProvider && config.hasLiveModel }?.let { live -> row { ConsentRow(model.store, live) } },
                 )
             }

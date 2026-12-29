@@ -24,6 +24,7 @@ fun AssistantConfigStore.toBackup(includeKeys: Boolean): JSONObject {
         .put("liveProvider", a.liveProvider?.name.orEmpty()).put("liveBaseUrl", a.liveBaseUrl)
         .put("liveModel", a.liveModel).put("liveVoice", a.liveVoice).put("liveWebSearch", a.liveWebSearch)
         .put("liveReadySound", a.liveReadySound)
+        .put("liveVoiceOnlyLook", a.liveVoiceOnlyLook)
         .put("phraseBaseUrl", a.phraseBaseUrl).put("phraseModel", a.phraseModel)
     if (includeKeys) {
         assistantJson
@@ -52,6 +53,7 @@ fun AssistantConfigStore.restoreBackup(o: JSONObject, encrypted: Boolean) {
             webSearch = o.optBoolean("webSearch", it.webSearch),
             liveWebSearch = o.optBoolean("liveWebSearch", o.optBoolean("webSearch", it.liveWebSearch)),
             liveReadySound = o.optBoolean("liveReadySound", it.liveReadySound),
+            liveVoiceOnlyLook = o.optBoolean("liveVoiceOnlyLook", it.liveVoiceOnlyLook),
             audioInput = o.optBoolean("audioInput", it.audioInput),
             vision = o.optBoolean("vision", it.vision),
             alwaysPhoto = o.optBoolean("alwaysPhoto", it.alwaysPhoto),
