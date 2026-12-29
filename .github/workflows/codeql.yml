@@ -56,6 +56,11 @@ jobs:
         with:
           cache-read-only: true
 
+      # The kit from source, as Build has it: its last release can be older than what the app uses.
+      - if: matrix.build-mode == 'manual'
+        name: Get the VDK
+        run: git clone --quiet https://github.com/macedonga/visor-kit.git ../visor-kit && git -C ../visor-kit checkout --quiet --detach fb017f936c0a8a909ba169209882b16876f3fb52
+
       - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ matrix.language }}
