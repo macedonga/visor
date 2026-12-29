@@ -163,19 +163,28 @@ fun GlassesRow(key: String, overline: String? = null) {
         )
 
         is Control.Choice -> {
-            val current = value.trim()
-            val shown = c.shown(current, host.product, engineering)
-            if (shown.size <= 4 && shown.all { it.label.length <= 16 && it.detail == null } && shown.any { it.value == current }) {
+            val own = host.deck.ownOption?.takeIf { it.key == key }
+            val ownOn = host.deck.ownChosen(key, value) != null
+            val current = if (own != null && ownOn) own.id else value.trim()
+            val shown = c.shown(value.trim(), host.product, engineering)
+            if (own == null && shown.size <= 4 && shown.all { it.label.length <= 16 && it.detail == null } && shown.any { it.value == current }) {
                 PillsRow(
                     spec.label, shown.map { it.value to it.label }, current, onPick = write,
                     onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy,
                 )
             } else {
-                ValueRow(spec.label, spec.words(value), onClick = { sheet = true }, onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy)
+                ValueRow(spec.label, host.deck.words(key, value), onClick = { sheet = true }, onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy)
+                if (own != null && ownOn && !engineering) own.more()
                 if (sheet) {
                     ChoiceSheet(
-                        spec.label, shown.map { Triple(it.value, it.label, it.detail) }, current,
-                        onPick = write, onDismiss = { sheet = false }, sub = spec.note.takeIf { engineering },
+                        spec.label,
+                        shown.map { Triple(it.value, it.label, it.detail) } + listOfNotNull(own?.let { Triple(it.id, it.label(), it.detail()) }),
+                        current,
+                        onPick = { picked ->
+                            own?.choose?.invoke(picked == own.id)
+                            write(if (picked == own?.id) own.carrier else picked)
+                        },
+                        onDismiss = { sheet = false }, sub = spec.note.takeIf { engineering },
                     )
                 }
             }
@@ -282,7 +291,7 @@ fun SettingDetails(id: String, onDismiss: () -> Unit) {
         SheetBody {
             SheetTitle(spec.label, restriction ?: spec.note.takeIf { host.engineering })
             Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                Reading(stringResource(Res.string.settings_now), value?.let { spec.words(it) } ?: stringResource(Res.string.settings_not_read))
+                Reading(stringResource(Res.string.settings_now), value?.let { host.deck.words(key, it) } ?: stringResource(Res.string.settings_not_read))
                 Reading(stringResource(Res.string.settings_default), default?.let { spec.words(it) } ?: stringResource(Res.string.settings_unknown))
             }
             Row(Modifier.padding(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

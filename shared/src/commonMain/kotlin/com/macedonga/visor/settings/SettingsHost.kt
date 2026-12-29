@@ -78,7 +78,38 @@ class SettingsDeck(
     val editor: @Composable (SettingSpec, String?, Boolean, (String) -> Unit) -> Unit = { _, _, _, _ -> },
     /** The details of a pin that is not a glasses setting. */
     val otherDetails: @Composable (id: String, onDismiss: () -> Unit) -> Unit = { _, _ -> },
+    /** An action of the phone's own that a setting of the glasses can also stand for. */
+    val ownOption: OwnOption? = null,
 )
+
+/**
+ * One more choice under [key], which the glasses store as [carrier], a value with another meaning of its own. The phone
+ * keeps which of the two is meant: [chosen] for the pairs it is [id].
+ */
+class OwnOption(
+    val key: String,
+    val carrier: String,
+    val id: String,
+    val label: @Composable () -> String,
+    val detail: @Composable () -> String,
+    val chosen: StateFlow<Set<String>>,
+    val choose: (Boolean) -> Unit,
+    /** Under the setting's row while it is chosen. */
+    val more: @Composable () -> Unit,
+)
+
+/** The [OwnOption] of [key] when [value] stands for it in this pair. */
+@Composable
+fun SettingsDeck.ownChosen(key: String, value: String?): OwnOption? {
+    val own = ownOption?.takeIf { it.key == key } ?: return null
+    val pairs by own.chosen.collectAsStateWithLifecycle()
+    val state by settings.state.collectAsStateWithLifecycle()
+    return own.takeIf { value?.trim() == own.carrier && state.pair in pairs }
+}
+
+/** [value] of the setting [key] in the phone's language. */
+@Composable
+fun SettingsDeck.words(key: String, value: String): String = ownChosen(key, value)?.label?.invoke() ?: specOf(settings, key).words(value)
 
 val LocalSettingsDeck = staticCompositionLocalOf<SettingsDeck> { error("no settings deck above this page") }
 

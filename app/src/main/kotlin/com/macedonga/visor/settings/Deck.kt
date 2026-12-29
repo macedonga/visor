@@ -1,13 +1,18 @@
 package com.macedonga.visor.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -20,12 +25,15 @@ import com.macedonga.visor.core.settings.Control
 import com.macedonga.visor.core.settings.GlassesSettings
 import com.macedonga.visor.features.Feature
 import com.macedonga.visor.features.FeatureDetails
+import com.macedonga.visor.features.HOLD_KEY
 import com.macedonga.visor.home.LastSeen
 import com.macedonga.visor.language.VOICE_KEY
 import com.macedonga.visor.language.isPhoneVoice
 import com.macedonga.visor.language.unavailableLanguageSettings
+import com.macedonga.visor.outside.HoldIntent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 
 @HiltViewModel
 class PageModel @Inject constructor(
@@ -34,6 +42,7 @@ class PageModel @Inject constructor(
     val pins: Pins,
     val toggles: VisorToggles,
     val lastSeen: LastSeen,
+    val hold: HoldIntent,
 ) : ViewModel()
 
 /** The shared settings pages over this phone's services, with what only Android has: voices, locales, apps, its own switches. */
@@ -59,10 +68,39 @@ fun rememberSettingsDeck(model: PageModel = hiltViewModel()): SettingsDeck {
                     else -> CommonEditor(spec, model.settings, value, enabled, write)
                 }
             },
+            ownOption = OwnOption(
+                HOLD_KEY, HoldIntent.CARRIER, HoldIntent.ID,
+                label = { stringResource(R.string.hold_to_app) }, detail = { stringResource(R.string.hold_intent) },
+                chosen = model.hold.pairs, choose = model.hold::set, more = { HoldIntentRow() },
+            ),
             otherDetails = { id, onDismiss -> OtherDetails(id, model.toggles, onDismiss) },
         )
     }
 }
+
+/** The broadcast's name, for the app that is to receive it. */
+@Composable
+private fun HoldIntentRow() {
+    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+    var copied by remember { mutableStateOf(false) }
+    if (copied) LaunchedEffect(Unit) {
+        delay(COPIED_MS)
+        copied = false
+    }
+    Hairline()
+    RowFrame(stringResource(R.string.hold_intent), onClick = null, sub = HoldIntent.EVENT) {
+        ActionPill(
+            stringResource(if (copied) R.string.mcp_copied else R.string.meta_ai_copy),
+            {
+                clipboard.setPrimaryClip(ClipData.newPlainText(HoldIntent.EVENT, HoldIntent.EVENT))
+                copied = true
+            },
+            modifier = Modifier.padding(start = 12.dp), quiet = true,
+        )
+    }
+}
+
+private const val COPIED_MS = 2_000L
 
 @Composable
 internal fun languageRestriction(key: String): String? {
