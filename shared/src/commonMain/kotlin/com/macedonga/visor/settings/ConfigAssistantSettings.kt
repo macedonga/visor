@@ -38,6 +38,7 @@ class ConfigAssistantSettings(
     override val onPhone: OnPhone,
     override val wakeWord: WakeWordModel?,
     override val datebook: Datebook? = null,
+    override val maps: RouteMaps? = null,
     private val asked: suspend (String) -> String,
 ) : AssistantSettings {
 

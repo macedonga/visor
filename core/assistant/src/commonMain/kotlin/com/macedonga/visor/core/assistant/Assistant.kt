@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.update as updateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
@@ -136,6 +137,15 @@ class Assistant(
 
     /** Whether the glasses stream their microphone here now. */
     val hears: StateFlow<Boolean> = _hears.asStateFlow()
+
+    private val _microphone = MutableStateFlow<OpenMicrophone?>(null)
+
+    /** The glasses' microphone while it is open for the assistant. */
+    val microphone: StateFlow<OpenMicrophone?> = _microphone.asStateFlow()
+
+    // How the newest interaction started (1023 field 3), which can come before or after its microphone opens.
+    @Volatile
+    private var started: Pair<String, MicrophoneStart>? = null
 
     /** Every turn, oldest first. */
     val turns: StateFlow<List<TurnRecord>> = diary.turns
@@ -258,6 +268,16 @@ class Assistant(
 
         override suspend fun sayLiveModelLost() {
             link?.let { sayLiveModelLost(it) }
+        }
+
+        override fun ready(): Int {
+            if (!store.config.value.liveReadySound) return 0
+            val samples = readySound()
+            val sound = LiveAudioPlayout()
+            val id = Uuid.random().toString()
+            sound.pushAudio(id, samples, READY_SOUND_RATE, "", "", "")
+            sound.finishAudio(id)
+            return samples.size * 1000 / READY_SOUND_RATE
         }
 
         override fun cameraOn() {
@@ -886,6 +906,7 @@ class Assistant(
         ears?.stop()
         ears = null
         _hears.value = false
+        _microphone.value = null
         link = null
     }
 
@@ -1012,6 +1033,10 @@ class Assistant(
                 val header = Wire.parse(payload)
                 val stream = header.bytes(1).decodeToString()
                 val interaction = header.bytes(2).decodeToString()
+                _microphone.value = OpenMicrophone(
+                    Uuid.random().toString(), interaction,
+                    if (liveAi.active) MicrophoneStart.LIVE_AI else started?.takeIf { it.first == interaction }?.second,
+                )
                 // Short ids are real: Orca sends "2" (#145).
                 if (stream.isNotBlank()) {
                     l.streamIds[interaction] = stream
@@ -1023,6 +1048,7 @@ class Assistant(
             MT_STREAM_AUDIO, 0 -> if (liveAi.active) liveAi.onMic(payload) else ears?.hear(payload)
             MT_STREAM_END -> {
                 _hears.value = false
+                _microphone.value = null
                 l.listening?.let { l.partnerSessions[it] }?.microphoneEnded = true
                 micEnded?.complete(Unit)
                 ears?.finish()
@@ -1151,12 +1177,28 @@ class Assistant(
         }
     }
 
+    private fun noteStart(interaction: String, start: MicrophoneStart) {
+        if (interaction.isEmpty()) return
+        started = interaction to start
+        _microphone.updateFlow { if (it?.interaction == interaction) it.copy(start = start) else it }
+    }
+
     /** 1023 StartInteraction: Live AI's, a typed question's, a 3p session's, or a plain turn. */
     private suspend fun startInteraction(l: Link, m0: Int, blob: ByteArray) {
         turnAt = currentTimeMillis()
         val fields = runCatching { Thrift.loads(blob) }.getOrDefault(emptyMap())
         // After a switch to LIVE_AI the next interaction is the session's.
-        if (fields[5] == LIVE_AI_USE_CASE || liveAi.phase.value == LiveAiPhase.STARTING) {
+        val live = fields[5] == LIVE_AI_USE_CASE || liveAi.phase.value == LiveAiPhase.STARTING
+        noteStart(
+            fields[1].asText(),
+            when {
+                live -> MicrophoneStart.LIVE_AI
+                fields[3] == WAKE_WORD_INVOCATION -> MicrophoneStart.WAKE_WORD
+                fields[3] in FOLLOW_UP_INVOCATIONS -> MicrophoneStart.FOLLOW_UP
+                else -> MicrophoneStart.OTHER
+            },
+        )
+        if (live) {
             l.currentPartner?.let(l::end)
             l.currentPartner = null
             voiceNotes.makeWay()
@@ -3193,6 +3235,7 @@ class Assistant(
         // ev57 field 11, invocationMethod: 1 for the wake word, 3 for the reply to an answer that asked something, 5 for
         // a question after any other answer.
         val FOLLOW_UP_INVOCATIONS = setOf(3L, 5L)
+        const val WAKE_WORD_INVOCATION = 1L
         const val FRESH_WINDOW_MS = 2 * 60_000L
         val WAKE_WORD_ONLY = Regex(
             "^((hey|hej|hi|ehi|ei|ok|okay)?[ ,]*(meta|mata|metta|matta|meda)|(хей|хэй|хай|эй)([ ,]+(мета|мэта|метта|мэтта|это|вета))?|мета|мэта|метта|мэтта|вета|всем[ ,]+это)[.!?]*$",

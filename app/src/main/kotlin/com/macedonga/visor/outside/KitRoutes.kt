@@ -251,6 +251,7 @@ class KitRoutes @Inject constructor(
         answer(Methods.ASSISTANT_TOOLS_ANSWER) { caller, answer -> tools.answer(caller.packageName, answer) }
         answer(Methods.ASSISTANT_HISTORY) { _, query -> conversations.history(query) }
         stream(Topics.ASSISTANT_TURNS) { _, _ -> conversations.turns() }
+        stream(Topics.ASSISTANT_LISTENING) { _, _ -> conversations.listening() }
         answer(Methods.NOTIFY_POST) { caller, notice -> notices.post(caller.packageName, notice) }
         answer(Methods.NOTIFY_REMOVE) { caller, removal -> notices.remove(caller.packageName, removal.id) }
         answer(Methods.SETTINGS_LIST) { _, query -> settings.list(query) }

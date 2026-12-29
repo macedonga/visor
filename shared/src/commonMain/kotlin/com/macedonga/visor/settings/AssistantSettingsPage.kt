@@ -66,6 +66,7 @@ import com.macedonga.visor.metaai.LocalAssistantPhone
 import com.macedonga.visor.ui.VisorIcons
 import com.macedonga.visor.ui.nowMillis
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -114,6 +115,8 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
 
     // The one new events go to comes first; read again when the page comes back, for a permission given or an account added.
     var calendarRead by rememberOnResume { nowMillis() }
+    val mapApps by produceState(emptyList<String>(), calendarRead) { value = model.maps?.installed().orEmpty() }
+    val mapApp by remember(model) { model.maps?.chosen ?: emptyFlow() }.collectAsStateWithLifecycle(null)
     val calendars by produceState(emptyList<PhoneCalendar>(), calendarRead) { value = model.datebook?.calendars().orEmpty() }
 
     var check by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
@@ -405,6 +408,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                     if (liveProvider in Provider.liveSearchers) row {
                         ToggleRow(stringResource(Res.string.ai_web), config.liveWebSearch, { on -> model.store.update { it.copy(liveWebSearch = on) } })
                     } else null,
+                    row { ToggleRow(stringResource(Res.string.ai_live_sound), config.liveReadySound, { on -> model.store.update { it.copy(liveReadySound = on) } }) },
                     config.liveService?.takeIf { !config.liveSameProvider && config.hasLiveModel }?.let { live -> row { ConsentRow(model.store, live) } },
                 )
             }
@@ -540,6 +544,9 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                     if (calendars.size > 1) row {
                         ValueRow(stringResource(Res.string.ai_calendar), calendars.first().name, onClick = { sheet = "calendar" })
                     } else null,
+                    if (mapApps.size > 1) row {
+                        ValueRow(stringResource(Res.string.ai_maps), mapApp?.takeIf { it in mapApps } ?: mapApps.first(), onClick = { sheet = "maps" })
+                    } else null,
                     { model.Toggle("quiet_actions") },
                     { model.Toggle("low_vision") },
                     if (model.shows("confirm_on_display")) row { model.Toggle("confirm_on_display") } else null,
@@ -665,6 +672,10 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                 calendarRead = nowMillis()
             },
             onDismiss = { sheet = null },
+        )
+        "maps" -> ChoiceSheet(
+            stringResource(Res.string.ai_maps), mapApps.map { Triple(it, it, null) }, mapApp,
+            onPick = { model.maps?.choose(it) }, onDismiss = { sheet = null },
         )
         "speech" -> ChoiceSheet(
             stringResource(Res.string.ai_speech_language),

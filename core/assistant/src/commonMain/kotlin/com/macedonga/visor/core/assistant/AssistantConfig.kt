@@ -64,6 +64,8 @@ data class AssistantConfig(
     val liveVoice: String = "",
     // Apart from [webSearch]: a live model can refuse the search its service sells apart, and the session with it (#242).
     val liveWebSearch: Boolean = false,
+    /** A short sound in the glasses once Live AI hears the wearer (#258). */
+    val liveReadySound: Boolean = true,
     // Questions the wearer's own wake phrase starts go to this OpenAI-compatible server instead (#100); off while empty.
     val phraseBaseUrl: String = "",
     val phraseApiKey: String = "",
@@ -396,6 +398,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putString("live_model", next.liveModel)
             .putString("live_voice", next.liveVoice)
             .putBoolean("live_web_search", next.liveWebSearch)
+            .putBoolean("live_ready_sound", next.liveReadySound)
             .apply()
         _config.value = next
     }
@@ -454,6 +457,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             liveVoice = prefs.getString("live_voice", d.liveVoice).orEmpty(),
             // One switch was for both before.
             liveWebSearch = prefs.getBoolean("live_web_search", prefs.getBoolean("web_search", d.liveWebSearch)),
+            liveReadySound = prefs.getBoolean("live_ready_sound", d.liveReadySound),
         )
     }
 

@@ -12,7 +12,11 @@ import com.macedonga.visor.core.assistant.OnPhone
 import com.macedonga.visor.core.assistant.agents.AgentHub
 import com.macedonga.visor.core.assistant.mcp.McpHub
 import com.macedonga.visor.core.assistant.muse.MuseAccount
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+
+/** The map apps on the phone by name, and the one routes open in. */
+class RouteMaps(val installed: suspend () -> List<String>, val chosen: Flow<String>, val choose: (String) -> Unit)
 
 /** What the assistant's settings page reads and sets: the config, the ChatGPT plan, the Muse, the MCP servers. */
 interface AssistantSettings {
@@ -29,6 +33,9 @@ interface AssistantSettings {
 
     /** Where the assistant puts new events; null leaves its row out. */
     val datebook: Datebook? get() = null
+
+    /** The map app routes open in; null where the phone itself picks it. */
+    val maps: RouteMaps? get() = null
 
     /** One question to the model, as a test of the key and the model. */
     suspend fun ask(prompt: String): String

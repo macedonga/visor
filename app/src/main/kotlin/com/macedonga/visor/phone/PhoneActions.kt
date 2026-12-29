@@ -70,7 +70,7 @@ class PhoneActions @Inject constructor(
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 32, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
-    override suspend fun directions(destination: String, mode: String): PhoneDone {
+    override suspend fun directions(destination: String, mode: String, app: String): PhoneDone {
         val link = Uri.parse(DIRECTIONS).buildUpon().appendQueryParameter("api", "1").appendQueryParameter("destination", destination)
             .apply { if (mode in MODES) appendQueryParameter("travelmode", mode) }.build()
         val route = Intent(Intent.ACTION_VIEW, link)
@@ -78,9 +78,9 @@ class PhoneActions @Inject constructor(
         val maps = pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=x")), PackageManager.MATCH_DEFAULT_ONLY)
             .map { it.activityInfo.packageName }.toSet()
         val intent = if (maps.isEmpty() || handler(route) in maps) route else Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(destination)))
-        val app = handler(intent)?.let(::label).orEmpty()
-        note("Directions to a place of ${destination.length} characters${if (mode.isNotEmpty()) " by $mode" else ""} in ${app.ifEmpty { "the app the phone picks" }}")
-        return open(intent, DIRECTIONS_ID, context.getString(R.string.phone_directions, destination), app)
+        val map = handler(intent)?.let(::label).orEmpty()
+        note("Directions to a place of ${destination.length} characters${if (mode.isNotEmpty()) " by $mode" else ""} in ${map.ifEmpty { "the app the phone picks" }}")
+        return open(intent, DIRECTIONS_ID, context.getString(R.string.phone_directions, destination), map)
     }
 
     override suspend fun play(query: String, app: String): PhoneDone {
