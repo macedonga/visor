@@ -359,7 +359,7 @@ class Assistant(
                             runCatching { l.mux.send(checkNotNull(l.m0), start, messageType = MT_NET_EVENT) }
                                 .onFailure { return@launch say("The follow-up did not reach the glasses: ${it.message}") }
                             l.claimed.add(sub)
-                            answer(l, sub, if (audio != null) "" else text, Visual.NONE, audio = audio, fallbackTranscript = text)
+                            appOrAnswer(l, sub, text, Visual.NONE, audio = audio)
                         }
                         // Nothing came from the glasses: the whole question was left to the server. Their own
                         // transcript comes only after their stream ends, so wait for that, and never answer the wake word.
@@ -377,7 +377,7 @@ class Assistant(
                             val audio = if (wantAudio()) turnEars.wav() else null
                             l.words.remove(micInteraction)
                             say("Heard ${question.length} characters myself: the glasses left this question to the server, answered as $turn")
-                            answer(l, turn, if (audio != null) "" else question, Visual.NONE, audio = audio, fallbackTranscript = question)
+                            appOrAnswer(l, turn, question, Visual.NONE, audio = audio)
                         }
                     }
                 }
@@ -413,7 +413,7 @@ class Assistant(
             val question = asked()
             l.words.remove(micInteraction)
             say("Sending ${audio.size / 1000} KB of audio: the glasses left this question to the server, answered as $turn")
-            answer(l, turn, "", Visual.NONE, audio = audio, fallbackTranscript = question)
+            appOrAnswer(l, turn, question, Visual.NONE, audio = audio)
         }
     }
 
@@ -1507,7 +1507,10 @@ class Assistant(
                 val audio = turnEars?.wav()
                 if (audio != null) {
                     say("Sending ${audio.size / 1000} KB of audio to the model")
-                    answer(l, interaction, "", visual, glasses, audio = audio, fallbackTranscript = transcript)
+                    // Of a language the glasses do not hear, only the phone's words can hold an app's phrase.
+                    val phones = l.foreign || (store.config.value.speechLanguage.isNotEmpty() && chosenLocale() == null)
+                    val said = if (phones) l.words[mic]?.joinToString(" ")?.trim().orEmpty() else transcript
+                    appOrAnswer(l, interaction, transcript, visual, glasses, audio, said, intent)
                 } else if (!l.foreign) {
                     say("No microphone audio came for $interaction; answering from transcript")
                     if (!doneWithoutModel(intent)) dispatch(l, interaction, transcript, intent, slots, visual, body, glasses)
@@ -1541,7 +1544,7 @@ class Assistant(
                 l.heard.remove(mic)
                 l.words.remove(mic)
                 if (own.isNullOrEmpty()) say("The phone heard nothing; answering the glasses' words") else say("Heard ${own.length} characters myself")
-                answer(l, interaction, own?.takeIf { it.isNotEmpty() } ?: transcript, visual)
+                appOrAnswer(l, interaction, own?.takeIf { it.isNotEmpty() } ?: transcript, visual)
             }
             return
         }
@@ -1619,13 +1622,21 @@ class Assistant(
             }
             // Left to the server by the glasses: the phone's player does them at once.
             phone != null && intent in MEDIA_CONTROLS -> scope.launch { mediaControl(phone, l, interaction, transcript, MEDIA_CONTROLS.getValue(intent)) }
-            else -> {
-                // A question that names an app goes to the app, not the model. A partner turn keeps Meta's own flow.
-                val claim = if (interaction in l.partnerTurns) null else apps.claim(transcript)
-                if (claim != null) scope.launch { appAnswer(l, interaction, transcript, intent, claim) }
-                else scope.launch { answer(l, interaction, transcript, visual, glasses) }
-            }
+            else -> scope.launch { appOrAnswer(l, interaction, transcript, visual, glasses, intent = intent) }
         }
+    }
+
+    /**
+     * A question that names an app goes to the app, not the model. A partner turn keeps Meta's own flow. [said] is the
+     * wearer's words where they are not [question]. With [audio], the model hears that instead of reading [question].
+     */
+    private suspend fun appOrAnswer(
+        l: Link, interaction: String, question: String, visual: Visual, glasses: GlassesToolbox? = null, audio: ByteArray? = null,
+        said: String = question, intent: String = "",
+    ) {
+        val claim = if (said.isEmpty() || interaction in l.partnerTurns) null else apps.claim(said)
+        if (claim != null) appAnswer(l, interaction, said, intent, claim)
+        else answer(l, interaction, if (audio != null) "" else question, visual, glasses, audio = audio, fallbackTranscript = if (audio != null) question else "")
     }
 
     /** [claim]'s app answers the question, in the glasses' voice; when it does not in time, the wearer hears so. */
