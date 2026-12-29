@@ -530,13 +530,15 @@ abstract class LiveStream(
 
     /**
      * The camera for a Live AI session, as the Meta app opens it: the glasses' MMAI_LIVE app over the Bluetooth
-     * session, 432x576 at 2 fps and 250 kbit/s, every frame a keyframe, OCR allowed, no audio (that is on svc15).
+     * session, 432x576, every frame a keyframe, OCR allowed, no audio (that is on svc15). The Meta app asks for 2 fps
+     * and 250 kbit/s. A live model takes one frame a second at most, and the rest only crowds the microphone's sound on
+     * the same link (#262), so this asks for half, and for the Meta app's when the glasses refuse.
      */
     fun startLiveAi() {
         liveAiWants = true
         if (job?.isActive == true || _running.value || lent) return
         start(
-            GlassesApp.MMAI_LIVE, SessionApp.MMAI_LIVE, StreamQuality.LIVE_AI, 250_000, 2,
+            GlassesApp.MMAI_LIVE, SessionApp.MMAI_LIVE, StreamQuality.LIVE_AI, 125_000, 1,
             overWifi = false, liveAi = true,
         )
     }
@@ -656,6 +658,12 @@ abstract class LiveStream(
         val r = _rung.value ?: Rung(p.quality, p.bitrate, p.frameRate)
         var configured = configure(r, if (p.liveAi) 0 else 1)
         say("Configure video ${r.words}: ${configured.words()}")
+        if (p.liveAi && r.frameRate == 1 && configured != null && configured.code != 0L) {
+            val next = Rung(p.quality, 250_000, 2)
+            _rung.value = next
+            configured = configure(next, 0)
+            say("Configure video ${next.words}: ${configured.words()}")
+        }
         // Too much for these glasses: the pilot walks down until they take one.
         while (p.auto && configured != null && configured.code != 0L) {
             val next = pilot.refused(currentTimeMillis()) ?: break
