@@ -68,7 +68,20 @@ private val VISUAL_WORDS = listOf(
     "davanti a me", "foto", "cosa sto",
     "nhìn thấy", "đang nhìn", "trước mặt", "cái gì đây", "đây là gì", "cái này là gì", "đọc giúp", "đọc cái", "mô tả",
     "dịch cái này", "tấm ảnh", "bức ảnh",
+    "qué es esto", "qué es eso", "qué estoy viendo", "qué ves", "delante de mí", "léeme", "lee esto", "traduce esto", "imagen",
+    "qu'est-ce que c'est", "c'est quoi", "que vois-tu", "qu'est-ce que je", "devant moi", "décris", "lis ça", "lis-moi", "traduis ça", "image",
+    "что это такое", "что это за", "что я вижу", "что ты видишь", "передо мной", "посмотри", "опиши", "прочитай", "прочти", "переведи это", "фото", "фотографию",
 )
 
-// Whole words only, so "seems" or "outlook" do not count; "inquadr" takes any ending.
-private val VISUAL = Regex("(?<!\\p{L})(" + VISUAL_WORDS.joinToString("|") { Regex.escape(it) } + "|inquadr\\p{L}*)(?!\\p{L})")
+/** Phrases of languages without spaces between words, or that end a word with more letters: found anywhere. */
+private val VISUAL_PARTS = listOf(
+    "这是什么", "那是什么", "这个是什么", "那个是什么", "这是啥", "眼前", "面前", "看看这", "看一下这", "看下这", "看到什么", "看到了什么", "看见什么",
+    "描述一下", "识别", "读一下", "读出来", "翻译这", "翻译一下这", "这个多少钱", "拍照", "拍张照", "照片",
+    "這是什麼", "那是什麼", "看到什麼", "看看這", "翻譯這", "翻譯一下這", "識別", "讀一下",
+    "이게 뭐", "이거 뭐", "저게 뭐", "저거 뭐", "이것은 무엇", "눈앞", "내 앞에", "뭐가 보", "무엇이 보", "묘사해", "읽어 줘", "읽어줘", "이거 번역", "사진",
+    "これは何", "これはなに", "これ何", "あれは何", "目の前", "何が見え", "読んで", "これを訳", "これを翻訳", "写真",
+)
+
+// Whole words only, so "seems" or "outlook" do not count; "inquadr" takes any ending, and "что это" counts only as
+// the end of the question: "что это значит" asks for a meaning.
+private val VISUAL = Regex("(?<!\\p{L})(" + VISUAL_WORDS.joinToString("|") { Regex.escape(it) } + "|inquadr\\p{L}*|что это(?=\\P{L}*$))(?!\\p{L})|" + VISUAL_PARTS.joinToString("|") { Regex.escape(it) })
