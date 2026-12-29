@@ -11201,7 +11201,7 @@
 {
 "key":"live_notes_user_consented",
 "label":"Live notes consent",
-"note":"Records that the user agreed to live notes. Nothing on the glasses reads it.",
+"note":"Records that the user agreed to live notes. Voice notes need it while the flag voice_memo.enable_consents is on.",
 "group":"Privacy and data",
 "invert":false,"confidence":"medium",
 "control":{

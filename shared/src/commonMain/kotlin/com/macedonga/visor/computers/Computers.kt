@@ -41,7 +41,7 @@ object Computers {
     private const val REPORT_LINES = 1000
     internal val REPORTED = listOf(
         "Visor ", "Computers: ", "Kit: ", "Glasses: ", "Glasses build: ", "No glasses", "Link: ", "Link handshake: ", "Reason: ", "Connect failed: ",
-        "Verdict: ", "Device status", "Hinge: ", "Charging: ", "Power: ", "Warning: ", "LE: ", "Wi-Fi link: ", "Media: ", "Albums: ",
+        "Verdict: ", "Device status", "Hinge: ", "Charging: ", "Power: ", "Camera light: ", "Warning: ", "LE: ", "Wi-Fi link: ", "Media: ", "Albums: ",
         "Pictures: ", "Fetch: ", "Settings: ", "Live: ", "Capture: ", "Camera: ",
     )
 }
