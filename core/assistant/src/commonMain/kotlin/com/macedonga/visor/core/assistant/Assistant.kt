@@ -370,13 +370,14 @@ class Assistant(
                                 if (withTimeoutOrNull(MIC_END_WAIT_MS) { ended.await() } != null) settle(l, interaction, words, heard)
                                 else say("The glasses kept their microphone open: answering without waiting for it")
                             }
-                            if (link !== l || interaction in l.closed || interaction in l.lines || !l.claimed.add(interaction)) return@launch
-                            l.fresh.add(interaction)
+                            if (link !== l || interaction in l.closed || interaction in l.lines) return@launch
+                            val turn = l.claimFirst(interaction) ?: return@launch
+                            l.fresh.add(turn)
                             val question = asked().ifEmpty { text }
                             val audio = if (wantAudio()) turnEars.wav() else null
                             l.words.remove(micInteraction)
-                            say("Heard ${question.length} characters myself: the glasses left this question to the server")
-                            answer(l, interaction, if (audio != null) "" else question, Visual.NONE, audio = audio, fallbackTranscript = question)
+                            say("Heard ${question.length} characters myself: the glasses left this question to the server, answered as $turn")
+                            answer(l, turn, if (audio != null) "" else question, Visual.NONE, audio = audio, fallbackTranscript = question)
                         }
                     }
                 }
@@ -407,12 +408,12 @@ class Assistant(
             if (closed == true) settle(l, interaction, words, heard)
             if (link !== l || interaction in l.closed || interaction in l.partnerTurns || interaction in l.claimed || interaction in l.lines) return@launch
             val audio = turnEars.wav(minMs = UNCLAIMED_AUDIO_MS) ?: return@launch
-            if (!l.claimed.add(interaction)) return@launch
-            l.fresh.add(interaction)
+            val turn = l.claimFirst(interaction) ?: return@launch
+            l.fresh.add(turn)
             val question = asked()
             l.words.remove(micInteraction)
-            say("Sending ${audio.size / 1000} KB of audio: the glasses left this question to the server")
-            answer(l, interaction, "", Visual.NONE, audio = audio, fallbackTranscript = question)
+            say("Sending ${audio.size / 1000} KB of audio: the glasses left this question to the server, answered as $turn")
+            answer(l, turn, "", Visual.NONE, audio = audio, fallbackTranscript = question)
         }
     }
 
@@ -544,6 +545,18 @@ class Assistant(
         // The interaction the microphone is open for, and each request's session when the two differ.
         @Volatile var listening: String? = null
         val sessionOf = ConcurrentHashMap<String, String>()
+        // A session's first turn, by the session's id: the glasses play an answer only under the turn's own id (#265).
+        val firstTurns = ConcurrentHashMap<String, String>()
+        /** Takes the first question heard on [mic] and says which turn to answer; null once it is answered or closed. */
+        fun claimFirst(mic: String): String? {
+            val turn = firstTurns[mic] ?: mic
+            if (turn in closed || !claimed.add(turn)) return null
+            if (turn != mic) {
+                claimed.add(mic)
+                sessionOf[turn] = mic
+            }
+            return turn
+        }
         val earsOf = ConcurrentHashMap<String, Ears>()
         @Volatile var m0: Int? = null
         @Volatile var s0: Int? = null
@@ -1221,6 +1234,11 @@ class Assistant(
             setPhase(l, AssistantPhase.LISTENING)
         }
         l.rememberKillswitch(id, namedKillswitch(fields))
+        val firstTurn = fields[18].asStruct()[40].asText()
+        if (l.sessionTurn && id.isNotEmpty() && firstTurn.isNotBlank() && firstTurn != id) {
+            l.firstTurns[id] = firstTurn
+            l.rememberKillswitch(firstTurn, namedKillswitch(fields))
+        }
         // On a voice's session turns the glasses never speak the phone's text, so the phone speaks; a plain turn undoes it.
         // Field 4 names the voice, or is a boolean on newer firmware, which names it in 18.4 (#260).
         val named = fields[4].asText().ifEmpty { fields[18].asStruct()[4].asText().takeIf { VOICE_ID.matches(it) }.orEmpty() }
