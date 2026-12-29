@@ -414,7 +414,6 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                             stringResource(Res.string.ai_live_voice_only_look),
                             config.liveVoiceOnlyLook,
                             { on -> model.store.update { it.copy(liveVoiceOnlyLook = on) } },
-                            sub = stringResource(Res.string.ai_live_voice_only_look_sub),
                         )
                     } else null,
                     config.liveService?.takeIf { !config.liveSameProvider && config.hasLiveModel }?.let { live -> row { ConsentRow(model.store, live) } },

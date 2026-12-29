@@ -1334,6 +1334,7 @@
     <string name="import_alone_by_hand">请先手动导入一次</string>
     <string name="import_alone_same_wifi">手机和眼镜需要连接同一 Wi-Fi</string>
     <string name="ai_live_sound">准备好聆听时播放提示音</string>
+    <string name="ai_live_voice_only_look">仅语音时按要求查看</string>
     <string name="hold_to_app">发送给其他应用</string>
     <string name="hold_intent">Android intent</string>
     <string name="ai_maps">路线使用的地图应用</string>

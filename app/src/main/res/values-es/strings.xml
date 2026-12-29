@@ -1380,6 +1380,7 @@
     <string name="import_alone_by_hand">Primero importa una vez a mano</string>
     <string name="import_alone_same_wifi">El móvil y las gafas deben estar en la misma Wi-Fi</string>
     <string name="ai_live_sound">Sonido cuando está lista para escuchar</string>
+    <string name="ai_live_voice_only_look">Mirar cuando lo pidas en solo voz</string>
     <string name="hold_to_app">Enviar a otra app</string>
     <string name="hold_intent">Intent de Android</string>
     <string name="ai_maps">App de mapas para las rutas</string>

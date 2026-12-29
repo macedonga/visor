@@ -1380,6 +1380,7 @@
     <string name="import_alone_by_hand">Importez d\'abord une fois à la main</string>
     <string name="import_alone_same_wifi">Le téléphone et les lunettes doivent être sur le même Wi-Fi</string>
     <string name="ai_live_sound">Son quand elle est prête à écouter</string>
+    <string name="ai_live_voice_only_look">Regarder sur demande en mode voix seule</string>
     <string name="hold_to_app">Envoyer à une autre app</string>
     <string name="hold_intent">Intent Android</string>
     <string name="ai_maps">App de cartes pour les itinéraires</string>

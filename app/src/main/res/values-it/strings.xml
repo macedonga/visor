@@ -1380,6 +1380,7 @@
     <string name="import_alone_by_hand">Prima importa una volta a mano</string>
     <string name="import_alone_same_wifi">Telefono e occhiali devono essere sulla stessa rete Wi-Fi</string>
     <string name="ai_live_sound">Suono quando è pronta ad ascoltare</string>
+    <string name="ai_live_voice_only_look">Guarda quando lo chiedi in solo voce</string>
     <string name="hold_to_app">Invia a un\'altra app</string>
     <string name="hold_intent">Intent Android</string>
     <string name="ai_maps">App di mappe per i percorsi</string>

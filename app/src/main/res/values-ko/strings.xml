@@ -1356,6 +1356,7 @@
     <string name="import_alone_by_hand">먼저 한 번 직접 가져오세요</string>
     <string name="import_alone_same_wifi">휴대폰과 안경이 같은 Wi-Fi에 있어야 합니다</string>
     <string name="ai_live_sound">들을 준비가 되면 소리 내기</string>
+    <string name="ai_live_voice_only_look">음성 전용에서 요청할 때만 보기</string>
     <string name="hold_to_app">다른 앱으로 보내기</string>
     <string name="hold_intent">Android 인텐트</string>
     <string name="ai_maps">길찾기에 사용할 지도 앱</string>

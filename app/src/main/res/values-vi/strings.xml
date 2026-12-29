@@ -1337,6 +1337,7 @@
     <string name="import_alone_by_hand">Hãy nhập thủ công một lần trước</string>
     <string name="import_alone_same_wifi">Điện thoại và kính phải dùng chung Wi-Fi</string>
     <string name="ai_live_sound">Âm thanh khi sẵn sàng nghe</string>
+    <string name="ai_live_voice_only_look">Nhìn khi được yêu cầu ở chế độ chỉ giọng nói</string>
     <string name="hold_to_app">Gửi tới ứng dụng khác</string>
     <string name="hold_intent">Intent Android</string>
     <string name="ai_maps">Ứng dụng bản đồ để chỉ đường</string>

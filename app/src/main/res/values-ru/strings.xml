@@ -1432,6 +1432,7 @@
     <string name="import_alone_by_hand">Сначала импортируйте один раз вручную</string>
     <string name="import_alone_same_wifi">Телефон и очки должны быть в одной сети Wi-Fi</string>
     <string name="ai_live_sound">Звук, когда можно говорить</string>
+    <string name="ai_live_voice_only_look">Смотреть по просьбе в режиме «только голос»</string>
     <string name="hold_to_app">Отправить другому приложению</string>
     <string name="hold_intent">Android intent</string>
     <string name="ai_maps">Приложение карт для маршрутов</string>

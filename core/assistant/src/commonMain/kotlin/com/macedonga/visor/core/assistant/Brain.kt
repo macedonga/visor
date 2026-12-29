@@ -56,6 +56,8 @@ private fun Exchange.told(): String = if (actions.isEmpty()) answer else {
     "$answer [Visor: $did${if (heard) "" else ". The wearer got no answer"}]".trim()
 }
 
+internal const val PHOTO_TOOL = "look_at_view"
+
 /** What a model without eyes is told in place of a tool's picture. */
 internal const val UNSEEN = "you cannot see the picture; if the answer needs it, say so briefly"
 
@@ -1807,7 +1809,6 @@ class Brain(
             "add_event" to ("Event" to "title"),
         )
         const val GLASSES_SOURCE = "glasses"
-        const val PHOTO_TOOL = "look_at_view"
         const val NO_PHOTO = "This model cannot see what the wearer sees. If the question needs it, say so briefly."
         const val PHOTO_HELP = "Look at what the wearer sees through the glasses. Use it when their question " +
             "needs the current view, such as identifying something, reading text or describing their surroundings. " +

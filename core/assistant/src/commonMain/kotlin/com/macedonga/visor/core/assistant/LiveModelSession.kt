@@ -167,7 +167,8 @@ internal class LiveModelSession(
     private var currentTurn: TurnState? = null
     private val pendingCalls = LinkedHashMap<String, CallSpec>()
     private val handledCallIds: MutableSet<String> = concurrentSet()
-    private val geminiToolJobs = HashMap<String, Job>()
+    // The looks through the camera under way, with their calls: an interruption ends them, and no other tool halfway.
+    private val looks = HashMap<Job, List<String>>()
 
     /** Opens the WebSocket and waits for the session handshake (`setupComplete`, `session.started`, or `session.updated`). */
     override suspend fun start() {
@@ -217,7 +218,6 @@ internal class LiveModelSession(
             }
             runCatching { socket.close(1000, null) }
         }
-        synchronized(stateLock) { geminiToolJobs.clear() }
         playout.interrupt()
         scope.cancel()
     }
@@ -562,15 +562,11 @@ internal class LiveModelSession(
             }
         }
         json.optJSONObject("toolCallCancellation")?.optJSONArray("ids")?.let { ids ->
-            for (i in 0 until ids.length()) {
-                val id = ids.getString(i)
-                handledCallIds += id
-                synchronized(stateLock) { geminiToolJobs.remove(id) }?.cancel()
-            }
+            for (i in 0 until ids.length()) handledCallIds += ids.getString(i)
+            synchronized(stateLock) { looks.filterValues(handledCallIds::containsAll).keys.toList() }.forEach { it.cancel() }
         }
         json.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.objects()?.takeIf { it.isNotEmpty() }?.let { calls ->
             activeToolCalls.incrementAndFetch()
-            val callIds = calls.mapNotNull { it.optString("id").takeIf(String::isNotEmpty) }
             val job = scope.launch {
                 try {
                     val responses = JSONArray()
@@ -607,14 +603,12 @@ internal class LiveModelSession(
                 } catch (e: Exception) {
                     playout.note("Live AI: tool execution failed: ${e.message}")
                 } finally {
-                    synchronized(stateLock) { callIds.forEach { geminiToolJobs.remove(it) } }
                     activeToolCalls.decrementAndFetch()
                 }
             }
-            synchronized(stateLock) {
-                for (id in callIds) {
-                    if (id in handledCallIds) job.cancel() else geminiToolJobs[id] = job
-                }
+            if (calls.all { it.optString("name") == PHOTO_TOOL }) {
+                synchronized(stateLock) { looks[job] = calls.map { it.optString("id") } }
+                job.invokeOnCompletion { synchronized(stateLock) { looks.remove(job) } }
             }
         }
     }
