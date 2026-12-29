@@ -2106,29 +2106,43 @@ class Assistant(
      * One that never answers is not followed by a second wait.
      */
     private suspend fun startLiveModelSession(locale: Locale, onFailed: () -> Unit): LiveSession? {
-        val c = store.config.value.let { if (liveAi.voiceOnly) it.copy(vision = false) else it }
+        val base = store.config.value
+        val onDemandCamera = liveAi.voiceOnly && base.vision && base.liveVoiceOnlyLook && base.liveProvider != Provider.GROK
+        val c = if (liveAi.voiceOnly) base.copy(vision = false) else base
         return try {
-            openLiveModel(c, locale, onFailed)
+            openLiveModel(c, locale, onFailed, onDemandCamera)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             val other = c.liveProvider?.liveDefaultModel.orEmpty()
             if (e is LiveModelSilent || other.isBlank() || other == c.effectiveLiveModel) throw e
             say("Live AI: ${c.effectiveLiveModel} did not start (${e.message}); trying $other")
-            openLiveModel(c.copy(liveModel = other), locale, onFailed)
+            openLiveModel(c.copy(liveModel = other), locale, onFailed, onDemandCamera)
         }
     }
 
-    private suspend fun openLiveModel(c: AssistantConfig, locale: Locale, onFailed: () -> Unit): LiveSession? {
+    private suspend fun openLiveModel(
+        c: AssistantConfig,
+        locale: Locale,
+        onFailed: () -> Unit,
+        onDemandCamera: Boolean,
+    ): LiveSession? {
         val provider = c.liveProvider ?: return null
         if (!c.hasLiveModel || c.liveService?.let(store::allows) != true) return null
         val protocol = liveProtocolFor(provider, c.effectiveLiveModel)
         val frameGrabber: suspend () -> ByteArray? = { runCatching { liveFrame() }.getOrNull()?.let(modelJpeg) }
         val hasCamera = c.vision && provider != Provider.GROK
-        val capturePhoto = if (hasCamera && protocol != LiveProtocol.GEMINI) frameGrabber else null
+        val peek = if (onDemandCamera) VoiceOnlyCameraPeek() else null
+        val capturePhoto: (suspend () -> ByteArray?)? = when {
+            peek != null -> ({ peek.grab() })
+            hasCamera && protocol != LiveProtocol.GEMINI -> frameGrabber
+            else -> null
+        }
         val note = when {
             provider == Provider.GROK && c.vision ->
                 LIVE_AI_BRIEF.trim() + " This voice model cannot see the camera view; if the wearer asks about what they see, say so briefly."
+            onDemandCamera ->
+                LIVE_AI_VOICE_ONLY_LOOK + if (liveAiDetailed()) LIVE_AI_DETAILED else LIVE_AI_BRIEF
             !c.vision ->
                 LIVE_AI_NO_CAMERA + if (liveAiDetailed()) LIVE_AI_DETAILED else LIVE_AI_BRIEF
             else -> liveAiNote()
@@ -2143,6 +2157,45 @@ class Assistant(
             throw e
         }
         return session
+    }
+
+    /**
+     * Briefly turns the Live AI camera on for one fresh frame in voice-only mode, then turns it right back off.
+     * Repeated calls within [LIVE_PEEK_CACHE_MS] reuse the frame just taken instead of restarting the camera.
+     */
+    private inner class VoiceOnlyCameraPeek {
+        private val lock = Mutex()
+        private var lastAt = 0L
+        private var lastJpeg: ByteArray? = null
+
+        suspend fun grab(): ByteArray? = lock.withLock {
+            val cached = lastJpeg
+            if (cached != null && currentTimeMillis() - lastAt < LIVE_PEEK_CACHE_MS) {
+                say("Live AI: reusing recent camera frame")
+                return cached
+            }
+            say("Live AI: peeking through the camera")
+            val previous = runCatching { liveFrame() }.getOrNull()
+            camera.on()
+            try {
+                val deadline = currentTimeMillis() + LIVE_PEEK_WAIT_MS
+                while (currentTimeMillis() < deadline) {
+                    delay(LIVE_PEEK_POLL_MS)
+                    val frame = runCatching { liveFrame() }.getOrNull()
+                    if (frame != null && (previous == null || !frame.contentEquals(previous))) {
+                        val jpeg = modelJpeg(frame)
+                        lastJpeg = jpeg
+                        lastAt = currentTimeMillis()
+                        return jpeg
+                    }
+                }
+                say("Live AI: no camera frame arrived in time")
+                return null
+            } finally {
+                camera.off()
+                say("Live AI: camera back off")
+            }
+        }
     }
 
     /** Streams a live model's PCM output onto s0 as real-time Opus frames, aborting on barge-in. */
@@ -3451,6 +3504,10 @@ private const val LIVE_AI_NOTE =
         "view right now."
 
 private const val LIVE_AI_NO_CAMERA = "This is Live AI: a continuous spoken conversation. Camera use is turned off."
+private const val LIVE_AI_VOICE_ONLY_LOOK = "This is Live AI: a continuous spoken conversation in voice-only mode. The camera stays off until you call look_at_view when the wearer asks you to look at something or asks what they see."
+private const val LIVE_PEEK_WAIT_MS = 6_000L
+private const val LIVE_PEEK_POLL_MS = 250L
+private const val LIVE_PEEK_CACHE_MS = 8_000L
 
 private const val LIVE_AI_BRIEF = " Answer briefly and naturally; speak only about what matters to the question."
 

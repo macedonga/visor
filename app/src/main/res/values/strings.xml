@@ -1389,6 +1389,8 @@
     <string name="import_alone_by_hand">Import once by hand first</string>
     <string name="import_alone_same_wifi">Needs the phone and the glasses on the same Wi-Fi</string>
     <string name="ai_live_sound">Sound when ready to listen</string>
+    <string name="ai_live_voice_only_look">Look when asked in voice only</string>
+    <string name="ai_live_voice_only_look_sub">Turn the camera on briefly for one frame, then back off</string>
     <string name="hold_to_app">Send to another app</string>
     <string name="hold_intent">Android intent</string>
     <string name="ai_maps">Map app for directions</string>

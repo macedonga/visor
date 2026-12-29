@@ -167,6 +167,7 @@ internal class LiveModelSession(
     private var currentTurn: TurnState? = null
     private val pendingCalls = LinkedHashMap<String, CallSpec>()
     private val handledCallIds: MutableSet<String> = concurrentSet()
+    private val geminiToolJobs = HashMap<String, Job>()
 
     /** Opens the WebSocket and waits for the session handshake (`setupComplete`, `session.started`, or `session.updated`). */
     override suspend fun start() {
@@ -216,6 +217,7 @@ internal class LiveModelSession(
             }
             runCatching { socket.close(1000, null) }
         }
+        synchronized(stateLock) { geminiToolJobs.clear() }
         playout.interrupt()
         scope.cancel()
     }
@@ -560,11 +562,16 @@ internal class LiveModelSession(
             }
         }
         json.optJSONObject("toolCallCancellation")?.optJSONArray("ids")?.let { ids ->
-            for (i in 0 until ids.length()) handledCallIds += ids.getString(i)
+            for (i in 0 until ids.length()) {
+                val id = ids.getString(i)
+                handledCallIds += id
+                synchronized(stateLock) { geminiToolJobs.remove(id) }?.cancel()
+            }
         }
         json.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.objects()?.takeIf { it.isNotEmpty() }?.let { calls ->
             activeToolCalls.incrementAndFetch()
-            scope.launch {
+            val callIds = calls.mapNotNull { it.optString("id").takeIf(String::isNotEmpty) }
+            val job = scope.launch {
                 try {
                     val responses = JSONArray()
                     for (call in calls) {
@@ -575,7 +582,16 @@ internal class LiveModelSession(
                         val args = call.optJSONObject("args") ?: JSONObject()
                         val outcome = runToolAndRecord(name, args)
                         if (id in handledCallIds) continue
-                        val text = if (outcome.result.pictures.isEmpty()) outcome.result.text else "${outcome.result.text}\n[Visor: $UNSEEN]"
+                        if (!outcome.result.isError) {
+                            for (pic in outcome.result.pictures) {
+                                val mediaMsg = JSONObject().put(
+                                    "realtimeInput",
+                                    JSONObject().put("video", JSONObject().put("mimeType", "image/jpeg").put("data", Base64.encode(pic))),
+                                )
+                                if (socket === ws) socket.send(mediaMsg.toString())
+                            }
+                        }
+                        val text = outcome.result.text
                         val res = JSONObject()
                             .put("name", name)
                             .put("response", JSONObject().put(if (outcome.result.isError) "error" else "result", text))
@@ -591,7 +607,13 @@ internal class LiveModelSession(
                 } catch (e: Exception) {
                     playout.note("Live AI: tool execution failed: ${e.message}")
                 } finally {
+                    synchronized(stateLock) { callIds.forEach { geminiToolJobs.remove(it) } }
                     activeToolCalls.decrementAndFetch()
+                }
+            }
+            synchronized(stateLock) {
+                for (id in callIds) {
+                    if (id in handledCallIds) job.cancel() else geminiToolJobs[id] = job
                 }
             }
         }
