@@ -1176,7 +1176,9 @@ class Assistant(
         }
         l.rememberKillswitch(id, namedKillswitch(fields))
         // On a voice's session turns the glasses never speak the phone's text, so the phone speaks; a plain turn undoes it.
-        fields[4].asText().takeIf { it.isNotEmpty() && !it.startsWith("3p_") }?.let { voice ->
+        // Field 4 names the voice, or is a boolean on newer firmware, which names it in 18.4 (#260).
+        val named = fields[4].asText().ifEmpty { fields[18].asStruct()[4].asText().takeIf { VOICE_ID.matches(it) }.orEmpty() }
+        named.takeIf { it.isNotEmpty() && !it.startsWith("3p_") }?.let { voice ->
             val marked = voice in store.sessionVoices.value
             if (l.sessionTurn && !marked) {
                 store.markSessionVoice(voice)
@@ -3163,6 +3165,9 @@ class Assistant(
         const val SESSION_USE_CASE = 7L
         const val LIVE_AI_USE_CASE = 3L
         const val REMOTE_SUCCESS = 12L
+
+        /** A voice of the glasses' own, such as ko_KR.0. */
+        val VOICE_ID = Regex("[a-z]{2,3}_[A-Z]{2}\\.\\w+")
         const val WAKE_VERIFICATION_WAIT_MS = 5_000L
         const val SESSION_COMPLETED = 5L
         const val SESSION_STOPPED = 6L
