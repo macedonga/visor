@@ -110,8 +110,10 @@ fun GlassesRow(key: String, overline: String? = null) {
     val state = host.state
     val info = settings.catalogue[key]
     val spec = specOf(settings, key)
-    val value = state.valueOf(key, info)
     val writable = info?.writable == true && spec.control !is Control.ReadOnly
+    // Some switches have no default in the firmware and are not on the glasses until first set (#256): off, not unread.
+    val value = state.valueOf(key, info)
+        ?: "false".takeIf { writable && info?.kind == Kind.BOOL && (state.readAt != null || state.unserved) }
     val locked = writable && !host.ready
     val changed = state.changed(key, info)
     // Sent and not yet seen back: a ring turns, and after a while a line says the glasses have not answered.

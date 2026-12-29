@@ -105,7 +105,11 @@ class VoiceNotes internal constructor(
                 synchronized(this) { take?.let(::ending) }
                 connection.send(reply, ack(f.bytes(1), ByteArray(0), true), messageType = MT_ACK)
             }
-            MT_START_REQUEST -> connection.send(reply, ack(ByteArray(0), ByteArray(0), true), messageType = MT_ACK)
+            MT_START_REQUEST -> {
+                // Asked for by voice and refused by the glasses, which leave the wearer's consent to the phone.
+                say("The glasses refused a voice note: they need \"Live notes consent\" (Settings, Advanced)")
+                connection.send(reply, ack(ByteArray(0), ByteArray(0), true), messageType = MT_ACK)
+            }
             else -> if (message.payload.isNotEmpty()) say("Voice notes: message type $type, ${message.payload.size} bytes, not answered")
         }
     }
