@@ -25,4 +25,4 @@ private fun note(hz: Double): ShortArray {
 private const val NOTE_MS = 110
 private const val RISE_S = 0.008
 private const val DECAY_S = 0.06
-private const val LOUDNESS = 0.18
+private const val LOUDNESS = 0.5
