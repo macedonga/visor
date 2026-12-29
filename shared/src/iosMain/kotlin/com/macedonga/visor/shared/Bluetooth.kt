@@ -20,6 +20,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -98,6 +99,7 @@ internal object Bluetooth {
     private val channels = HashMap<String, CompletableDeferred<Pair<CBL2CAPChannel?, NSError?>>>()
     private val reads = HashMap<String, PsmRead>()
     private val disconnects = HashMap<String, (String) -> Unit>()
+    private var rediscovered: ((CBPeripheral) -> Unit)? = null
     private var onFound: ((NearbyGlasses) -> Unit)? = null
 
     // As last reported in this scan, by identifier.
@@ -190,17 +192,23 @@ internal object Bluetooth {
      * person leaving the question, or one side dropping the bond, ends the read at once as not paired, with a
      * [PairingEnded] for cause: a read again would only ask again.
      */
-    suspend fun readPsm(peripheral: CBPeripheral, timeoutMs: Long): PsmFound {
+    suspend fun readPsm(peripheral: CBPeripheral, timeoutMs: Long, current: () -> Boolean = { true }): PsmFound {
         val id = peripheral.identifier.UUIDString
         var again = 0
         while (true) {
             val read = PsmRead()
             withContext(Dispatchers.Main) {
+                if (!current() || peripheral.state != CBPeripheralStateConnected) {
+                    throw TransportConnectException(ConnectFailure.NO_ANSWER, "the link went before the PSM read")
+                }
                 reads[id] = read
                 read.next(peripheral)
             }
-            val answer = withTimeoutOrNull(timeoutMs) { read.done.await() }
-            withContext(Dispatchers.Main) { if (reads[id] === read) reads.remove(id) }
+            val answer = try {
+                withTimeoutOrNull(timeoutMs) { read.done.await() }
+            } finally {
+                withContext(Dispatchers.Main + NonCancellable) { if (reads[id] === read) reads.remove(id) }
+            }
             answer ?: throw TransportConnectException(ConnectFailure.NO_ANSWER, "the glasses did not answer the PSM read")
             val error = answer.error
             error?.pairingEnded()?.let { throw it }
@@ -224,17 +232,26 @@ internal object Bluetooth {
      * PSM read's refusal: with it, or with an encryption or authentication refusal of the open's own, still there after
      * the last try, the open ends as not paired, with a [PairingEnded]; so does the person leaving iOS's question.
      */
-    suspend fun openL2cap(peripheral: CBPeripheral, psm: Int, timeoutMs: Long, refused: NSError? = null): CBL2CAPChannel {
+    suspend fun openL2cap(peripheral: CBPeripheral, psm: Int, timeoutMs: Long, refused: NSError? = null, current: () -> Boolean = { true }): CBL2CAPChannel {
         val id = peripheral.identifier.UUIDString
         var tries = 0
         while (true) {
             val done = CompletableDeferred<Pair<CBL2CAPChannel?, NSError?>>()
             withContext(Dispatchers.Main) {
+                // A disconnect during AGAIN_MS has already completed the previous wait.
+                if (!current() || peripheral.state != CBPeripheralStateConnected || channels.containsKey(id)) {
+                    throw TransportConnectException(ConnectFailure.NO_ANSWER, "no free link to open L2CAP")
+                }
                 channels[id] = done
                 peripheral.openL2CAPChannel(psm.toUShort())
             }
-            val opened = withTimeoutOrNull(timeoutMs) { done.await() }
-            withContext(Dispatchers.Main) { if (channels[id] === done) channels.remove(id) }
+            val opened = try {
+                withTimeoutOrNull(timeoutMs) { done.await() }
+            } finally {
+                withContext(Dispatchers.Main + NonCancellable) {
+                    if (channels[id] === done) channels.remove(id)
+                }
+            }
             opened?.first?.let { return it }
             val error = opened?.second
             error?.pairingEnded()?.let { throw it }
@@ -259,6 +276,21 @@ internal object Bluetooth {
         Unit
     }
 
+    // A nearby pair's name and model cannot identify the pair whose key we have. Share setup's scan if it is running.
+    suspend fun rediscover(identifier: String): CBPeripheral? = withContext(Dispatchers.Main) {
+        val central = ready()
+        if (rediscovered != null) return@withContext null
+        val found = CompletableDeferred<CBPeripheral>()
+        rediscovered = { if (it.identifier.UUIDString == identifier) found.complete(it) }
+        if (onFound == null) central.scanForPeripheralsWithServices(listOf(CBUUID.UUIDWithString(META_SERVICE)), null)
+        try {
+            withTimeoutOrNull(5_000L) { found.await() }
+        } finally {
+            rediscovered = null
+            if (onFound == null && central.state == CBManagerStatePoweredOn) central.stopScan()
+        }
+    }
+
     /** Report every pair of glasses heard, and again when they enter or leave pairing mode, until [stopScan]. */
     suspend fun scan(found: (NearbyGlasses) -> Unit) {
         val central = ready()
@@ -271,7 +303,7 @@ internal object Bluetooth {
 
     suspend fun stopScan() = withContext(Dispatchers.Main) {
         onFound = null
-        manager?.stopScan()
+        if (rediscovered == null) manager?.stopScan()
         Unit
     }
 
@@ -322,6 +354,7 @@ internal object Bluetooth {
             advertisementData: Map<Any?, *>,
             RSSI: NSNumber,
         ) {
+            rediscovered?.invoke(didDiscoverPeripheral)
             val found = onFound ?: return
             val maker = (advertisementData[CBAdvertisementDataManufacturerDataKey] as? NSData)?.toByteArray() ?: ByteArray(0)
             // After the company id: the product (0x0102 is Ray-Ban Meta Gen 2) and whether they take a new phone.
@@ -338,7 +371,12 @@ internal object Bluetooth {
 
     private class PeripheralDelegate : NSObject(), CBPeripheralDelegateProtocol {
         override fun peripheral(peripheral: CBPeripheral, didOpenL2CAPChannel: CBL2CAPChannel?, error: NSError?) {
-            channels[peripheral.identifier.UUIDString]?.complete((if (error == null) didOpenL2CAPChannel else null) to error)
+            val waiting = channels.remove(peripheral.identifier.UUIDString)
+            val delivered = waiting?.complete((if (error == null) didOpenL2CAPChannel else null) to error)
+            if (delivered != true || error != null) {
+                didOpenL2CAPChannel?.inputStream?.close()
+                didOpenL2CAPChannel?.outputStream?.close()
+            }
         }
 
         // The PSM characteristic's read, and its subscription, which [LeHold] keeps.

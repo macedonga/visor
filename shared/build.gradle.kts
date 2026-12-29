@@ -49,6 +49,7 @@ kotlin {
         // What a pair last said is kept as JSON.
         implementation(libs.kotlinx.serialization.json)
     }
+    sourceSets.iosTest.dependencies { implementation(kotlin("test")) }
     sourceSets.iosMain.dependencies {
         // The assistant, in the framework with the rest.
         implementation(project(":core:assistant"))
