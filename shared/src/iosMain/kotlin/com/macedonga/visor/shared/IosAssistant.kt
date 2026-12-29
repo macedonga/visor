@@ -155,6 +155,7 @@ internal class IosAssistant(
         glassesPhotos = photos,
         glassesVoice = { settings.value("assistant_voice_id") },
         liveAiDetailed = { asBool(settings.value("detailed_responses_live_ai_enabled")) },
+        liveAiVoiceOnly = { asBool(settings.value("live_ai_voice_only")) },
         followUps = { asBool(settings.value("assistant_follow_up_enabled")) },
         hearing = hearing,
         processingTimeoutS = { (glassesConfig.state.value.values[PROCESSING_TIMEOUT] as? Number)?.toLong() },

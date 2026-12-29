@@ -47,6 +47,9 @@ internal interface LiveAiHost {
     /** Opens and closes the [LiveAiCamera]. */
     fun cameraOn()
     fun cameraOff()
+
+    /** The wearer set Live AI to voice only on the glasses. */
+    val voiceOnly: Boolean
     fun note(text: String)
 }
 
@@ -85,6 +88,10 @@ internal class LiveAi(
     @Volatile var interaction = ""
         private set
 
+    /** This session goes without the camera (#263). */
+    @Volatile var voiceOnly = false
+        private set
+
     private var ears: Ears? = null
     private var micDecoder: MicOpusDecoder? = null
     @Volatile private var liveSession: LiveSession? = null
@@ -115,7 +122,17 @@ internal class LiveAi(
         if (active && session == sessionId) return
         sessionId = session
         _phase.value = LiveAiPhase.STARTING
-        host.cameraOn()
+        openCamera(host.voiceOnly)
+    }
+
+    private fun openCamera(voiceOnly: Boolean) {
+        this.voiceOnly = voiceOnly
+        if (voiceOnly) {
+            host.note("Live AI: voice only, the camera stays off")
+            host.cameraOff()
+        } else {
+            host.cameraOn()
+        }
     }
 
     /** START_INTERACTION for Live AI: acknowledge it the way the server does, then listen. */
@@ -130,7 +147,7 @@ internal class LiveAi(
         micChunks = 0
         _phase.value = LiveAiPhase.STARTING
         // Some sessions start without the ev289 that opens it; an open one stays as it is.
-        host.cameraOn()
+        openCamera(host.voiceOnly || fields[VOICE_ONLY] == true)
         for ((event, body) in serverHello(id)) {
             host.event(event, body)
             delay(20)
@@ -399,6 +416,8 @@ internal class LiveAi(
     }
 
     private companion object {
+        /** isLiveAiVoiceOnly in StartInteraction. */
+        const val VOICE_ONLY = 22
         const val PAYLOAD_AUDIO = 1
         const val PAYLOAD_VIDEO = 2
         const val KEEPALIVE_MS = 5_000L

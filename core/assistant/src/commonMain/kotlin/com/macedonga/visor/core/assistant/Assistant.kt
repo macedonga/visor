@@ -93,6 +93,8 @@ class Assistant(
     private val glassesVoice: () -> String?,
     /** The wearer asked the glasses for detailed Live AI answers (detailed_responses_live_ai_enabled). */
     private val liveAiDetailed: () -> Boolean,
+    /** Live AI without the camera (live_ai_voice_only). */
+    private val liveAiVoiceOnly: () -> Boolean,
     /** "Respond without Hey Meta" on the glasses (assistant_follow_up_enabled): they listen again after an answer. */
     private val followUps: () -> Boolean,
     /** Conversation focus, which the phone starts when the wearer asks for it by voice. */
@@ -287,6 +289,8 @@ class Assistant(
         override fun cameraOff() {
             camera.off()
         }
+
+        override val voiceOnly: Boolean get() = liveAiVoiceOnly()
 
         override fun note(text: String) = say(text)
     }, display)
@@ -2027,7 +2031,7 @@ class Assistant(
         val initialQuestion = if (audio != null) "" else question
         record(TurnRecord(sub, started, initialQuestion, source = TurnSource.LIVE_AI, session = session, conversation = "live-$session"))
         if (audio != null) keepAudio(sub, audio)
-        val image = runCatching { liveFrame() }.getOrNull()?.let { modelJpeg(it) }
+        val image = if (liveAi.voiceOnly) null else runCatching { liveFrame() }.getOrNull()?.let { modelJpeg(it) }
         if (image != null) keepPhoto(sub, image)
         var problem = ""
         val did = Deeds()
@@ -2080,7 +2084,7 @@ class Assistant(
     }
 
     private suspend fun startLiveModelSession(locale: Locale, onFailed: () -> Unit): LiveSession? {
-        val c = store.config.value
+        val c = store.config.value.let { if (liveAi.voiceOnly) it.copy(vision = false) else it }
         val provider = c.liveProvider ?: return null
         if (!c.hasLiveModel || c.liveService?.let(store::allows) != true) return null
         val protocol = liveProtocolFor(provider, c.effectiveLiveModel)
@@ -2091,8 +2095,7 @@ class Assistant(
             provider == Provider.GROK && c.vision ->
                 LIVE_AI_BRIEF.trim() + " This voice model cannot see the camera view; if the wearer asks about what they see, say so briefly."
             !c.vision ->
-                "This is Live AI: a continuous spoken conversation. Camera use is turned off." +
-                    if (liveAiDetailed()) LIVE_AI_DETAILED else LIVE_AI_BRIEF
+                LIVE_AI_NO_CAMERA + if (liveAiDetailed()) LIVE_AI_DETAILED else LIVE_AI_BRIEF
             else -> liveAiNote()
         }
         val toolset = brain.liveTools(locale, note, glasses = liveToolbox(), hasCamera = hasCamera, capturePhoto = capturePhoto)
@@ -2984,7 +2987,7 @@ class Assistant(
         return id
     }
 
-    private fun liveAiNote(): String = LIVE_AI_NOTE + if (liveAiDetailed()) LIVE_AI_DETAILED else LIVE_AI_BRIEF
+    private fun liveAiNote(): String = (if (liveAi.voiceOnly) LIVE_AI_NO_CAMERA else LIVE_AI_NOTE) + if (liveAiDetailed()) LIVE_AI_DETAILED else LIVE_AI_BRIEF
 
     /** [id]'s question again, with the model and settings as they are now; the new answer replaces the old one. */
     fun askAgain(id: String) {
@@ -3411,6 +3414,8 @@ private const val SEGMENT_BYTES = 1_024
 private const val LIVE_AI_NOTE =
     "This is Live AI: a continuous conversation while the wearer shows you what they see. The image is the camera's " +
         "view right now."
+
+private const val LIVE_AI_NO_CAMERA = "This is Live AI: a continuous spoken conversation. Camera use is turned off."
 
 private const val LIVE_AI_BRIEF = " Answer briefly and naturally; speak only about what matters to the question."
 
