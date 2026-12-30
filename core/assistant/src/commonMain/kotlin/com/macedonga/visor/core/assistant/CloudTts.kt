@@ -32,14 +32,26 @@ suspend fun cloudSpeech(config: AssistantConfig, text: String): SpeechPcm = with
     throw SpeechError(if (known != null) "the service answered 404" else "the service has neither audio/speech nor audio in chat completions")
 }
 
+/** The voices of OpenAI's two tts-1 models. */
+private val TTS1_VOICES = listOf("alloy", "ash", "coral", "echo", "fable", "onyx", "nova", "sage", "shimmer")
+
+/** The voices OpenAI documents for its speech models and for the Realtime model that reads a text aloud; a model not here is typed in. */
+private val OPENAI_VOICES = mapOf(
+    "tts-1" to TTS1_VOICES,
+    "tts-1-hd" to TTS1_VOICES,
+    "gpt-4o-mini-tts" to listOf("alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse", "marin", "cedar"),
+    "gpt-realtime-2.1-mini" to listOf("alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar"),
+)
+
 /**
  * The voices the speech service lists for its model on GET audio/voices, an extension some services have (#154):
  * `{"voices": ["alba", ...]}`, or LocalAI's `{"data": [{"model": ..., "voices": [...]}]}` (from #155). Empty when it
- * has no list, and the voice is then typed in.
+ * has no list, and the voice is then typed in. OpenAI lists none: the voices it documents for its own models stand in.
  */
 suspend fun speechVoices(config: AssistantConfig): List<String> = withContext(Dispatchers.IO) {
     val base = config.ttsBaseUrl.trim().trimEnd('/')
     if (base.isEmpty()) return@withContext emptyList()
+    if (base.equals(OPENAI_API, ignoreCase = true)) return@withContext OPENAI_VOICES[config.ttsModel.trim()].orEmpty()
     val model = config.ttsModel.takeIf { it.isNotBlank() }?.let { "?model=" + urlEncode(it) }.orEmpty()
     try {
         // The key goes to the service the wearer typed, never where a redirect points.
