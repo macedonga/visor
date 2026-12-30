@@ -8,6 +8,7 @@ import com.macedonga.visor.core.protocol.Wire
 import com.macedonga.visor.core.session.DataXConnection
 import com.macedonga.visor.core.session.DataXMessage
 import com.macedonga.visor.core.session.Responder
+import com.macedonga.visor.ui.phoneLocale
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -62,7 +63,7 @@ class MapsStore @Inject constructor(@ApplicationContext private val context: Con
 
     // In field order. Routing is always REAL: SIMULATED would replay a fake trip.
     private fun values(all: Boolean): ByteArray {
-        val metric = LocaleData.getMeasurementSystem(ULocale.getDefault()) == LocaleData.MeasurementSystem.SI
+        val metric = LocaleData.getMeasurementSystem(ULocale.forLocale(phoneLocale())) == LocaleData.MeasurementSystem.SI
         var b = Wire.fieldVarint(MUTED, if (prefs.getBoolean(KEY_MUTED, false)) MUTE_ON else MUTE_OFF) +
             Wire.fieldVarint(UNITS, if (metric) UNITS_METRIC else UNITS_IMPERIAL) +
             Wire.fieldVarint(MAP_MODE, prefs.getLong(KEY_MAP_MODE, PERSPECTIVE))

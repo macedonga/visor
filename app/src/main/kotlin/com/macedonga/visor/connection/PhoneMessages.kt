@@ -30,6 +30,7 @@ import com.macedonga.visor.notify.GlassesNotification
 import com.macedonga.visor.notify.RecentChats
 import com.macedonga.visor.notify.TextReplies
 import com.macedonga.visor.ui.allows
+import com.macedonga.visor.ui.phoneLocale
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.nio.ByteBuffer
 import java.util.Locale
@@ -475,7 +476,7 @@ class PhoneMessages @Inject constructor(
     private fun nameOf(number: String): String = context.contactName(number) ?: written(number)
 
     private fun written(number: String): String {
-        val country = context.getSystemService(TelephonyManager::class.java)?.simCountryIso?.uppercase(Locale.ROOT)?.ifEmpty { null } ?: Locale.getDefault().country
+        val country = context.getSystemService(TelephonyManager::class.java)?.simCountryIso?.uppercase(Locale.ROOT)?.ifEmpty { null } ?: phoneLocale().country
         return PhoneNumberUtils.formatNumber(number, country) ?: number
     }
 

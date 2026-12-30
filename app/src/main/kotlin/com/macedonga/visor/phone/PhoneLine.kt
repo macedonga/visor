@@ -34,6 +34,7 @@ import com.macedonga.visor.core.assistant.Reminders
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.notify.NotifyApps
 import com.macedonga.visor.ui.allows
+import com.macedonga.visor.ui.phoneLocale
 import com.macedonga.visor.ui.temperatureWords
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
@@ -186,7 +187,7 @@ class PhoneLine @Inject constructor(
             .getOrElse { return@withContext HandsetDone("The weather could not be fetched: ${it.message}.", failed = true) }
         log.add("Phone: the weather for ${spot.name}, from Open-Meteo")
         cards.weather(f)
-        val wind = if (LocalePreferences.getTemperatureUnit() == TemperatureUnit.FAHRENHEIT) "%.0f mph".format(Locale.ROOT, f.windKmh * 0.621371)
+        val wind = if (LocalePreferences.getTemperatureUnit(phoneLocale()) == TemperatureUnit.FAHRENHEIT) "%.0f mph".format(Locale.ROOT, f.windKmh * 0.621371)
             else "%.0f km/h".format(Locale.ROOT, f.windKmh)
         val now = "${f.place}, from Open-Meteo: now ${temperatureWords(f.celsius)}, feels like ${temperatureWords(f.feels)}, ${f.sky.words}, " +
             "wind $wind, humidity ${f.humidity}%."

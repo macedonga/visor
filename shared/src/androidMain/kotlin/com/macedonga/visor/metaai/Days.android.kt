@@ -8,6 +8,7 @@ import com.macedonga.visor.core.assistant.LocalDate
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.res.gallery_today
 import com.macedonga.visor.res.gallery_yesterday
+import com.macedonga.visor.ui.phoneLocale
 import com.macedonga.visor.ui.stringResource
 import java.time.DayOfWeek
 import java.time.Instant
@@ -49,7 +50,7 @@ internal actual fun monthTitle(month: YearMonth): String {
 }
 
 @Composable
-internal actual fun firstWeekday(): Int = WeekFields.of(LocalConfiguration.current.locales[0]).firstDayOfWeek.value
+internal actual fun firstWeekday(): Int = WeekFields.of(phoneLocale()).firstDayOfWeek.value
 
 @Composable
 internal actual fun weekdayLetter(day: Int): String = DayOfWeek.of(day).getDisplayName(TextStyle.NARROW, LocalConfiguration.current.locales[0])

@@ -20,6 +20,7 @@ import com.macedonga.visor.kit.protocol.header
 import com.macedonga.visor.kit.protocol.stat
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.settings.CardsOnDisplay
+import com.macedonga.visor.ui.phoneLocale
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -182,7 +183,7 @@ class DisplayCards @Inject constructor(
 
     /** [celsius] as a card shows it, "18°", in the phone's unit. */
     private fun degrees(celsius: Double): String =
-        Math.round(if (LocalePreferences.getTemperatureUnit() == TemperatureUnit.FAHRENHEIT) celsius * 9 / 5 + 32 else celsius).toString() + "°"
+        Math.round(if (LocalePreferences.getTemperatureUnit(phoneLocale()) == TemperatureUnit.FAHRENHEIT) celsius * 9 / 5 + 32 else celsius).toString() + "°"
 
     private companion object {
         const val APP = "com.macedonga.visor"

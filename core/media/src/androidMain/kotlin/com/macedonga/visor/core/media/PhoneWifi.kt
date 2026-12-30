@@ -2,6 +2,7 @@ package com.macedonga.visor.core.media
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.LocaleManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
@@ -78,7 +79,12 @@ class GlassesNetwork(private val context: Context) {
 /** The country code the glasses' network starts with: the mobile network's, else the phone's region. */
 fun countryCode(context: Context): String =
     context.getSystemService(TelephonyManager::class.java)?.networkCountryIso?.uppercase()?.takeIf { it.length == 2 }
-        ?: Locale.getDefault().country.takeIf { it.length == 2 } ?: "US"
+        ?: phoneCountry(context).takeIf { it.length == 2 } ?: "US"
+
+/** Not the default locale's: a language chosen for Visor alone names no country. */
+private fun phoneCountry(context: Context): String =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) context.getSystemService(LocaleManager::class.java).systemLocales[0].country
+    else Locale.getDefault().country
 
 /**
  * What Wi-Fi Direct needs at runtime: location before Android 13, Nearby devices from 13, and from
