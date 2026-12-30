@@ -130,6 +130,8 @@ data class DeviceState(
     val bandFit: String? = null,
     val bandOrientation: String? = null,
     val profiles: Profiles? = null,
+    /** The glasses take their camera light for covered or altered, and can refuse the camera for it. */
+    val tampered: Boolean? = null,
 ) {
     val worn: Boolean? get() = mount?.let { it == "DON" }
 }
@@ -233,6 +235,7 @@ private fun decodeDeviceStateFull(payload: ByteArray, base: DeviceState): Device
         val p = Wire.parse(top.bytes(10))
         state = state.copy(deepSleepPending = bool(p.varint(1)), inDeepSleep = bool(p.varint(2)))
     }
+    if (top.has(12)) state = state.copy(tampered = bool(Wire.parse(top.bytes(12)).varint(1)))
     if (top.has(13)) {
         val t = Wire.parse(top.bytes(13))
         state = state.copy(thermal = Thermal(

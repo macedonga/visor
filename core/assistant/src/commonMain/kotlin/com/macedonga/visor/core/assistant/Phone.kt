@@ -8,8 +8,14 @@ import com.macedonga.visor.core.assistant.mcp.ToolResult
  * that plays on the phone.
  */
 interface Phone {
-    /** Directions to [destination], by [mode] (driving, walking, bicycling, transit, or empty), in the map app. */
-    suspend fun directions(destination: String, mode: String): PhoneDone
+    /**
+     * Directions to [destination], by [mode] (driving, walking, bicycling, transit, or empty), in the map app named
+     * [app], one of [mapApps], or in the one the wearer uses when [app] is empty.
+     */
+    suspend fun directions(destination: String, mode: String, app: String = ""): PhoneDone
+
+    /** The map apps the wearer can name for a route. Empty where the phone itself picks the app. */
+    val mapApps: List<String> get() = emptyList()
 
     /** [query] in the music app named [app], or in the one the wearer uses when [app] is empty; an empty query plays anything. */
     suspend fun play(query: String, app: String): PhoneDone
@@ -29,6 +35,7 @@ interface Phone {
  * The app an action used, and why it did not work if it did not. [opened]: the app is open on the phone for it;
  * [tapToOpen]: it waits in a notification. [playing]: what plays now, when known. [gaveUp]: the step that did not work
  * before the app was opened instead, as a clause. [choices]: nothing was opened, and these apps may be the one meant.
+ * [note]: a sentence more for the wearer.
  */
 data class PhoneDone(
     val app: String,
@@ -38,6 +45,7 @@ data class PhoneDone(
     val playing: String = "",
     val gaveUp: String = "",
     val choices: List<String> = emptyList(),
+    val note: String = "",
 )
 
 /** What plays on the phone, or [unknown] with the reason nothing is known. */
@@ -63,8 +71,11 @@ internal class PhoneTools(private val phone: Phone) {
         Triple(
             "directions", "Open the route to a place in the phone's map app, ready for the wearer to start.",
             schema(
-                "destination" to text("The place as precisely as known: a name with its town, or an address."),
-                "mode" to text("Only when the wearer says how they travel.", "driving", "walking", "bicycling", "transit"),
+                *listOfNotNull(
+                    "destination" to text("The place as precisely as known: a name with its town, or an address."),
+                    "mode" to text("Only when the wearer says how they travel.", "driving", "walking", "bicycling", "transit"),
+                    phone.mapApps.takeIf { it.isNotEmpty() }?.let { "app" to text("Only when the wearer names the map app.", *it.toTypedArray()) },
+                ).toTypedArray(),
                 required = "destination",
             ),
         ),
@@ -95,7 +106,7 @@ internal class PhoneTools(private val phone: Phone) {
         "directions" -> {
             val to = input.optString("destination").trim()
             if (to.isEmpty()) ToolResult("no destination", true) to null
-            else phone.directions(to, input.optString("mode").trim()).let { done ->
+            else phone.directions(to, input.optString("mode").trim(), input.optString("app").trim()).let { done ->
                 told(done) {
                     if (it.tapToOpen) "The route to $to waits in a notification on the phone; tapping it opens ${it.app.ifEmpty { "the map app" }}."
                     else "The route to $to is open in ${it.app.ifEmpty { "the map app" }} on the phone; the wearer starts it there."
@@ -150,7 +161,7 @@ internal class PhoneTools(private val phone: Phone) {
 
     private fun told(done: PhoneDone, ok: (PhoneDone) -> String) =
         if (done.failure != null) ToolResult("It did not work: ${listOf(done.gaveUp, done.failure).filter { it.isNotEmpty() }.joinToString("; ")}.", true)
-        else ToolResult(ok(done), false)
+        else ToolResult(listOf(ok(done), done.note).filter { it.isNotEmpty() }.joinToString(" "), false)
 
     private companion object {
         // What each tool does, in the prompt's words.

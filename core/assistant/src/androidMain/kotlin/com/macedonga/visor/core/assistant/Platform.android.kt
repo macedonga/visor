@@ -131,33 +131,6 @@ internal actual fun inflate(data: ByteArray): ByteArray {
 internal actual fun gunzip(data: ByteArray): ByteArray = GZIPInputStream(data.inputStream()).use { it.ioReadBytes() }
 
 // A blocking read ignores cancellation, so the connection is closed under it.
-internal actual suspend fun speechHttp(
-    url: String, headers: Map<String, String>, body: ByteArray?, connectMs: Int, readMs: Int, waitMs: Long,
-): HttpAnswer {
-    val holder = arrayOfNulls<HttpURLConnection>(1)
-    return speechBoundedSuspend(waitMs, abandon = { holder[0]?.disconnect() }) {
-        checkOnline()
-        val http = URL(url).openConnection() as HttpURLConnection
-        holder[0] = http
-        try {
-            if (body != null) http.requestMethod = "POST"
-            http.connectTimeout = connectMs
-            http.readTimeout = readMs
-            http.instanceFollowRedirects = false
-            headers.forEach(http::setRequestProperty)
-            if (body != null) {
-                http.doOutput = true
-                http.outputStream.use { it.write(body) }
-            }
-            val code = http.responseCode
-            val bytes = (if (code in 200..299) http.inputStream else http.errorStream)?.use { it.ioReadBytes() } ?: ByteArray(0)
-            HttpAnswer(code, bytes)
-        } finally {
-            http.disconnect()
-        }
-    }
-}
-
 internal actual suspend fun http(
     url: String, headers: Map<String, String>, body: ByteArray?, connectMs: Int, readMs: Int, followRedirects: Boolean,
 ): HttpAnswer =

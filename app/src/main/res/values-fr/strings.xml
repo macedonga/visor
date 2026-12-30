@@ -539,6 +539,8 @@
     <string name="kit_scope_name_settings">Paramètres</string>
     <string name="kit_scope_conversations">Lire vos questions à l\'assistant et ses réponses</string>
     <string name="kit_scope_name_conversations">Conversations</string>
+    <string name="kit_scope_name_listening">Écoute</string>
+    <string name="kit_scope_listening">Savoir quand vous commencez et arrêtez de parler à l\'assistant, pas ce que vous dites</string>
     <string name="kit_scope_raw">Envoyer et lire les messages bruts du protocole des lunettes, pour la recherche. Uniquement avec le mode développeur activé</string>
     <string name="kit_scope_name_raw">Protocole brut</string>
     <string name="settings_diagnostics">Diagnostics</string>
@@ -972,6 +974,8 @@
     <string name="onboard_login_button">Se connecter</string>
     <string name="onboard_login_done">Connecté à Meta.</string>
     <string name="onboard_login_failed">La connexion a échoué.</string>
+    <string name="login_accounts_center">Espace Comptes</string>
+    <string name="login_facebook_help">Compte Meta créé avec Facebook ? Ajoutez-lui un mot de passe dans l\'%1$s, puis retirez-en Facebook. Les deux comptes ne seront plus liés.</string>
     <string name="onboard_login_other">Utiliser un autre compte</string>
     <string name="onboard_login_log">Voir ce qui s\'est passé</string>
     <string name="native_login_stuck">Cette étape ne s\'est pas chargée. Revenez en arrière et réessayez.</string>
@@ -1372,4 +1376,12 @@
     <string name="app_language_system">Langue du téléphone</string>
     <string name="a11y_video_position">Position de lecture</string>
     <string name="a11y_time_of">%1$s sur %2$s</string>
+    <string name="import_alone">Avec Visor ouvert et les lunettes en charge</string>
+    <string name="import_alone_by_hand">Importez d\'abord une fois à la main</string>
+    <string name="import_alone_same_wifi">Le téléphone et les lunettes doivent être sur le même Wi-Fi</string>
+    <string name="ai_live_sound">Son quand elle est prête à écouter</string>
+    <string name="ai_live_voice_only_look">Regarder sur demande en mode voix seule</string>
+    <string name="hold_to_app">Envoyer à une autre app</string>
+    <string name="hold_intent">Intent Android</string>
+    <string name="ai_maps">App de cartes pour les itinéraires</string>
 </resources>

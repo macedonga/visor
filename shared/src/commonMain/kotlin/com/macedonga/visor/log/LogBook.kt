@@ -44,6 +44,9 @@ fun linkNotes(before: GlassesState, now: GlassesState, handshake: () -> String?)
         if (d.deepSleepPending != old?.deepSleepPending || d.inDeepSleep != old?.inDeepSleep) {
             add("Power: deep sleep pending ${d.deepSleepPending}, in deep sleep ${d.inDeepSleep}")
         }
+        if (d.tampered != old?.tampered || d.led?.privacyLedOk != old?.led?.privacyLedOk) {
+            add("Camera light: ok ${d.led?.privacyLedOk}, tampered ${d.tampered}")
+        }
     }
 }
 

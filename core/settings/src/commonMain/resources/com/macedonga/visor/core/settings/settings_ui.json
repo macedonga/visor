@@ -11136,9 +11136,9 @@
 "label_it":"Live AI solo voce",
 "label_zh":"Live AI 仅语音",
 "label_ru":"Live AI только голосом",
-"note":"Sets Live AI to voice only. The phone sends this flag with each voice stream.",
-"note_fr":"Passe Live AI en mode voix uniquement. Le téléphone envoie cet indicateur à chaque flux vocal.",
-"note_zh":"将 Live AI 设置为仅语音。手机会在每次语音流传输时发送该标志位。",
+"note":"Live AI without the camera.",
+"note_fr":"Live AI sans la caméra.",
+"note_zh":"不使用摄像头的 Live AI。",
 "group":"Live AI and translation",
 "invert":false,"confidence":"medium",
 "control":{
@@ -11201,7 +11201,7 @@
 {
 "key":"live_notes_user_consented",
 "label":"Live notes consent",
-"note":"Records that the user agreed to live notes. Nothing on the glasses reads it.",
+"note":"Records that the user agreed to live notes. The glasses refuse voice notes without it.",
 "group":"Privacy and data",
 "invert":false,"confidence":"medium",
 "control":{

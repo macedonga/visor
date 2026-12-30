@@ -66,9 +66,6 @@ expect class JSONArray() {
     fun length(): Int
 }
 
-/** JSON null as a stored value, the same on Android and iPhone. */
-internal expect val jsonNull: Any
-
 /** A JSON array's elements as objects. Throws if one is not an object. */
 internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
 

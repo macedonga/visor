@@ -469,6 +469,13 @@ abstract class LiveStream(
     @Volatile
     private var commandedAt = 0L
 
+    // When the glasses closed their side of Live AI's stream. The session's own end comes seconds later, on svc15.
+    @Volatile
+    private var closedAt = 0L
+    // A last frame can still be on its way; more than that is the stream going on.
+    private val closedByGlasses: Boolean
+        get() = params?.liveAi == true && closedAt > startedAt && receiver.lastFrameAt < closedAt + 1_000
+
     // The Wi-Fi session while the stream runs on one, with what it took to bring it up.
     @Volatile
     private var wifi: SessionHost? = null
@@ -523,13 +530,15 @@ abstract class LiveStream(
 
     /**
      * The camera for a Live AI session, as the Meta app opens it: the glasses' MMAI_LIVE app over the Bluetooth
-     * session, 432x576 at 2 fps and 250 kbit/s, every frame a keyframe, OCR allowed, no audio (that is on svc15).
+     * session, 432x576, every frame a keyframe, OCR allowed, no audio (that is on svc15). The Meta app asks for 2 fps
+     * and 250 kbit/s. A live model takes one frame a second at most, and the rest only crowds the microphone's sound on
+     * the same link (#262), so this asks for half, and for the Meta app's when the glasses refuse.
      */
     fun startLiveAi() {
         liveAiWants = true
         if (job?.isActive == true || _running.value || lent) return
         start(
-            GlassesApp.MMAI_LIVE, SessionApp.MMAI_LIVE, StreamQuality.LIVE_AI, 250_000, 2,
+            GlassesApp.MMAI_LIVE, SessionApp.MMAI_LIVE, StreamQuality.LIVE_AI, 125_000, 1,
             overWifi = false, liveAi = true,
         )
     }
@@ -649,6 +658,12 @@ abstract class LiveStream(
         val r = _rung.value ?: Rung(p.quality, p.bitrate, p.frameRate)
         var configured = configure(r, if (p.liveAi) 0 else 1)
         say("Configure video ${r.words}: ${configured.words()}")
+        if (p.liveAi && r.frameRate == 1 && configured != null && configured.code != 0L) {
+            val next = Rung(p.quality, 250_000, 2)
+            _rung.value = next
+            configured = configure(next, 0)
+            say("Configure video ${next.words}: ${configured.words()}")
+        }
         // Too much for these glasses: the pilot walks down until they take one.
         while (p.auto && configured != null && configured.code != 0L) {
             val next = pilot.refused(currentTimeMillis()) ?: break
@@ -699,6 +714,8 @@ abstract class LiveStream(
                 say("No video ${NO_VIDEO_MS / 1000} s after the start")
                 return end(failed(LiveProblem.NO_VIDEO))
             }
+            // A camera started while they end the session collides with it. One that goes on gets its camera back.
+            if (closedByGlasses && now - closedAt < LIVE_AI_END_MS) continue
             val why = when {
                 _wifiLost.value -> "the Wi-Fi link dropped"
                 last > startedAt && now - last > 4_000 -> "no video for ${(now - last) / 1000} s"
@@ -807,7 +824,7 @@ abstract class LiveStream(
         stopping = scope.launch {
             last?.cancelAndJoin()
             before?.join()
-            if (wifi != null || (!noSession && connection.state.value.link == LinkState.READY)) {
+            if (!closedByGlasses && (wifi != null || (!noSession && connection.state.value.link == LinkState.READY))) {
                 val answer = ask(StreamType.CONTROL_STREAM_REQUEST) { controlStream(it, StreamAction.STOP) }
                 say("Stop: ${answer.words()}")
             }
@@ -1130,6 +1147,7 @@ abstract class LiveStream(
             StreamType.CONTROL_STREAM_STOPPED -> {
                 val reason = parseStreamStopped(message.payload)
                 say("The glasses stopped the stream: ${stopReasonWords(reason)}")
+                if (reason == STOP_SERVICE_DESTROYED && receiver.lastFrameAt > startedAt) closedAt = currentTimeMillis()
                 val problem = stopProblem(reason)
                 // With no frame yet after a restart, a stop by hand can still be the last run's. In Live AI it is a pause.
                 val byHand = receiver.lastFrameAt > startedAt && params?.liveAi != true
@@ -1180,6 +1198,9 @@ private const val NO_VIDEO_MS = 12_000L
 private const val APP_START_MS = 7_000L
 private const val ANSWER_MS = 5_000L
 private const val MAX_RESTARTS = 5
+// An answer still being spoken holds the end back: 17 s were seen (#257).
+private const val LIVE_AI_END_MS = 45_000L
+private const val STOP_SERVICE_DESTROYED = 23L
 private const val PHOTO_WAIT_MS = 8_000L
 
 // The audio every Live asks for: AAC-LC at 48 kHz, stereo.

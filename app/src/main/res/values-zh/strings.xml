@@ -527,6 +527,8 @@
     <string name="kit_scope_name_settings">设置</string>
     <string name="kit_scope_conversations">读取你向助手提出的问题及其回答</string>
     <string name="kit_scope_name_conversations">对话</string>
+    <string name="kit_scope_name_listening">聆听</string>
+    <string name="kit_scope_listening">知道你何时开始和停止与助手说话，但不知道你说了什么</string>
     <string name="kit_scope_raw">发送和读取眼镜自身的协议消息，用于研究。仅在开发者模式开启时</string>
     <string name="kit_scope_name_raw">原始协议</string>
     <string name="settings_diagnostics">诊断</string>
@@ -936,6 +938,8 @@
     <string name="onboard_login_button">登录</string>
     <string name="onboard_login_done">已登录 Meta。</string>
     <string name="onboard_login_failed">登录失败。</string>
+    <string name="login_accounts_center">账户中心</string>
+    <string name="login_facebook_help">Meta 账户是用 Facebook 创建的？请在%1$s中为它添加密码，然后从中移除 Facebook。这会解除两个账户的关联。</string>
     <string name="onboard_login_other">使用其他账号</string>
     <string name="onboard_login_log">查看发生了什么</string>
     <string name="native_login_stuck">此步骤未能加载。请返回后重试。</string>
@@ -1326,4 +1330,12 @@
     <string name="app_language_system">手机语言</string>
     <string name="a11y_video_position">播放位置</string>
     <string name="a11y_time_of">%1$s，共 %2$s</string>
+    <string name="import_alone">Visor 打开且眼镜充电时</string>
+    <string name="import_alone_by_hand">请先手动导入一次</string>
+    <string name="import_alone_same_wifi">手机和眼镜需要连接同一 Wi-Fi</string>
+    <string name="ai_live_sound">准备好聆听时播放提示音</string>
+    <string name="ai_live_voice_only_look">仅语音时按要求查看</string>
+    <string name="hold_to_app">发送给其他应用</string>
+    <string name="hold_intent">Android intent</string>
+    <string name="ai_maps">路线使用的地图应用</string>
 </resources>

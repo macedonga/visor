@@ -529,6 +529,8 @@
     <string name="kit_scope_name_settings">설정</string>
     <string name="kit_scope_conversations">어시스턴트에게 한 질문과 답변 읽기</string>
     <string name="kit_scope_name_conversations">대화</string>
+    <string name="kit_scope_name_listening">듣기</string>
+    <string name="kit_scope_listening">어시스턴트에게 말하기 시작하고 끝낸 시점 알기 (말한 내용은 제외)</string>
     <string name="kit_scope_raw">연구 목적으로 안경의 원시 프로토콜 메시지 송수신 (개발자 모드 켜짐 필요)</string>
     <string name="kit_scope_name_raw">원시 프로토콜</string>
     <string name="settings_diagnostics">진단</string>
@@ -952,6 +954,8 @@
     <string name="onboard_login_button">로그인</string>
     <string name="onboard_login_done">Meta에 로그인되었습니다.</string>
     <string name="onboard_login_failed">로그인에 실패했습니다.</string>
+    <string name="login_accounts_center">계정 센터</string>
+    <string name="login_facebook_help">Facebook으로 만든 Meta 계정인가요? %1$s에서 비밀번호를 추가한 다음 Facebook을 삭제하세요. 두 계정의 연결이 해제됩니다.</string>
     <string name="onboard_login_other">다른 계정 사용</string>
     <string name="onboard_login_log">오류 내용 보기</string>
     <string name="native_login_stuck">이 단계를 불러오지 못했습니다. 뒤로 가서 다시 시도하세요.</string>
@@ -1348,4 +1352,12 @@
     <string name="app_language_system">휴대전화 언어</string>
     <string name="a11y_video_position">재생 위치</string>
     <string name="a11y_time_of">%2$s 중 %1$s</string>
+    <string name="import_alone">Visor가 열려 있고 안경이 충전 중일 때</string>
+    <string name="import_alone_by_hand">먼저 한 번 직접 가져오세요</string>
+    <string name="import_alone_same_wifi">휴대폰과 안경이 같은 Wi-Fi에 있어야 합니다</string>
+    <string name="ai_live_sound">들을 준비가 되면 소리 내기</string>
+    <string name="ai_live_voice_only_look">음성 전용에서 요청할 때만 보기</string>
+    <string name="hold_to_app">다른 앱으로 보내기</string>
+    <string name="hold_intent">Android 인텐트</string>
+    <string name="ai_maps">길찾기에 사용할 지도 앱</string>
 </resources>

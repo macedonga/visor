@@ -321,9 +321,9 @@ class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveR
             say("Meta AI was never turned on on these glasses; turning it on")
             writeDrive(ASSISTANT_ENABLED, "true")
         }
-        // The Meta app turns two-stage stabilization on at every connect for these models; off, video is not stabilized.
-        if (full && finished && _state.value.product in TWO_STAGE_EIS_PRODUCTS && !asBool(value(TWO_STAGE_EIS))) {
-            say("Turning on two-stage video stabilization, as the Meta app does")
+        // Off, these models do not stabilize video, so it goes on once. A stored value is the person's choice (#151).
+        if (full && finished && _state.value.product in TWO_STAGE_EIS_PRODUCTS && TWO_STAGE_EIS !in stored) {
+            say("Turning on two-stage video stabilization")
             writeQuietly(TWO_STAGE_EIS, "true")
         }
     }

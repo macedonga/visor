@@ -44,7 +44,7 @@ Visor works with Ray-Ban Meta, Oakley Meta and the other Meta glasses. It speaks
 | Feature | What it does |
 |---|---|
 | **Home** | A 3D model of your pair, lit by a light that shows their state: connected, charging, asleep, recording, out of reach. Under it: both batteries, free space, volume, temperature and your latest photos. |
-| **Gallery** | Imports photos and videos over Wi-Fi Direct, on its own while the glasses charge or when you ask. Live photos become Motion Photos. Files go to `Pictures/Visor` and `Movies/Visor`. |
+| **Gallery** | Imports photos and videos over Wi-Fi Direct, on its own while the glasses charge or when you ask. Live photos become Motion Photos, or Live Photos on an iPhone. Files go to `Pictures/Visor` and `Movies/Visor`. |
 | **Live view** | The glasses' camera on your phone, with recording, an instant replay of the last minutes, snapshots, RTMP broadcast and Live AI. |
 | **Assistant** | "Hey Meta" goes to your own model: Claude, ChatGPT, Gemini, Grok, your Muse, or any OpenAI-compatible endpoint. Your own agents answer too, by name or every question: OpenClaw, Hermes, Manus or a ChatGPT dot. Without internet, a model on the phone can answer. The glasses read the answer in their own voice. It calls, texts, opens apps, sets reminders and adds events to your calendar, on Android it also reads your notifications, and you choose what it may use. A diary on the phone keeps every conversation, and you can continue one from the app. |
 | **Notifications** | Message notifications go to the glasses, which announce the sender by the name in your contacts. |
@@ -194,7 +194,7 @@ Everything else stays between the phone, the glasses and your computer.
 
 ## Build from source
 
-You need JDK 21 (the one bundled with Android Studio works) and the Android SDK with platform 37.
+You need JDK 21 (the one bundled with Android Studio works) and the Android SDK with platform 37. Clone [visor-kit](https://github.com/macedonga/visor-kit) next to this repo: `main` can use more of it than its last release has.
 
 ```
 ./gradlew :app:assembleDebug

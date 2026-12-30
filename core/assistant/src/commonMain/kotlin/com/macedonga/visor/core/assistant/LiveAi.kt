@@ -41,9 +41,15 @@ internal interface LiveAiHost {
     /** Says to the wearer that the live model went for good. */
     suspend fun sayLiveModelLost()
 
+    /** Live AI hears the wearer now, for the first time in this session. The milliseconds of sound this plays, 0 for none. */
+    fun ready(): Int
+
     /** Opens and closes the [LiveAiCamera]. */
     fun cameraOn()
     fun cameraOff()
+
+    /** The wearer set Live AI to voice only on the glasses. */
+    val voiceOnly: Boolean
     fun note(text: String)
 }
 
@@ -82,6 +88,10 @@ internal class LiveAi(
     @Volatile var interaction = ""
         private set
 
+    /** This session goes without the camera (#263). */
+    @Volatile var voiceOnly = false
+        private set
+
     private var ears: Ears? = null
     private var micDecoder: MicOpusDecoder? = null
     @Volatile private var liveSession: LiveSession? = null
@@ -96,6 +106,11 @@ internal class LiveAi(
 
     private var keepalive: Job? = null
     private var heardAudio = false
+    // Whether the wearer was told that Live AI hears them, once a session.
+    private var told = false
+    // Until when the microphone hears the sound that says so, which is nothing the wearer said.
+    @Volatile
+    private var deafUntil = 0L
     private val nonce = AtomicInteger(1)
     private var micChunks = 0
 
@@ -107,7 +122,17 @@ internal class LiveAi(
         if (active && session == sessionId) return
         sessionId = session
         _phase.value = LiveAiPhase.STARTING
-        host.cameraOn()
+        openCamera(host.voiceOnly)
+    }
+
+    private fun openCamera(voiceOnly: Boolean) {
+        this.voiceOnly = voiceOnly
+        if (voiceOnly) {
+            host.note("Live AI: voice only, the camera stays off")
+            host.cameraOff()
+        } else {
+            host.cameraOn()
+        }
     }
 
     /** START_INTERACTION for Live AI: acknowledge it the way the server does, then listen. */
@@ -117,10 +142,12 @@ internal class LiveAi(
         if (id.isEmpty()) return
         interaction = id
         heardAudio = false
+        synchronized(askLock) { told = false }
+        deafUntil = 0
         micChunks = 0
         _phase.value = LiveAiPhase.STARTING
         // Some sessions start without the ev289 that opens it; an open one stays as it is.
-        host.cameraOn()
+        openCamera(host.voiceOnly || fields[VOICE_ONLY] == true)
         for ((event, body) in serverHello(id)) {
             host.event(event, body)
             delay(20)
@@ -167,6 +194,8 @@ internal class LiveAi(
                     earlyPcm.toList().also { earlyPcm.clear() }
                 }
                 buffered.forEach(opened::hearPcm16k)
+                // Someone who already talks needs no sign to start.
+                if (buffered.takeLast(RECENT_CHUNKS).any(::isSpeech)) synchronized(askLock) { told = true } else tellReady()
             }
         } else {
             startEars(locale)
@@ -175,10 +204,25 @@ internal class LiveAi(
         keepalive = scope.launch { keepAlive() }
     }
 
+    /** Once the microphone's sound comes in and something listens to it. Both start on their own time. */
+    private fun tellReady() {
+        synchronized(askLock) {
+            if (told || _phase.value != LiveAiPhase.LISTENING || (liveSession == null && ears == null)) return
+            told = true
+        }
+        val sound = host.ready()
+        if (sound > 0) deafUntil = currentTimeMillis() + sound + ECHO_MS
+    }
+
+    /** Loud enough to be the wearer, who is closer to the microphones than the room is. */
+    private fun isSpeech(samples: ShortArray): Boolean =
+        samples.isNotEmpty() && samples.sumOf { it.toLong() * it } / samples.size > SPEECH_LEVEL.toLong() * SPEECH_LEVEL
+
     private fun startEars(locale: Locale): Ears? =
         speech?.ears(locale, onUtterance = ::heard, onProblem = { host.note("Live AI: $it") }, keepAudio = host.wantAudio())?.also {
             ears = it
             it.start()
+            tellReady()
         } ?: null.also { host.note("Live AI: no speech recogniser was given") }
 
     private fun fallbackToEars(locale: Locale, why: String) {
@@ -221,9 +265,11 @@ internal class LiveAi(
             heardAudio = true
             scope.launch { firstPayload(PAYLOAD_AUDIO) }
         }
+        val deaf = currentTimeMillis() < deafUntil
         val decoder = micDecoder
         if (decoder != null) {
-            decoder.decode(chunk) { samples, _ ->
+            decoder.decode(chunk) { heard, _ ->
+                val samples = if (deaf) ShortArray(heard.size) else heard
                 val session = liveSession
                 if (session != null) {
                     session.hearPcm16k(samples)
@@ -239,7 +285,7 @@ internal class LiveAi(
                     }
                 }
             }
-        } else {
+        } else if (!deaf) {
             ears?.hear(chunk)
         }
     }
@@ -259,7 +305,10 @@ internal class LiveAi(
             ThriftWriter().i32(1, type).i64(2, now).i64(3, now).str(4, id).str(5, "$SERVER_HOST:tsp_lla/assistant/sgserver").done(),
         )
         host.note("Live AI: acknowledged the first ${if (type == PAYLOAD_AUDIO) "audio" else "video"}")
-        if (type == PAYLOAD_AUDIO && active && interaction == id) _phase.value = LiveAiPhase.LISTENING
+        if (type == PAYLOAD_AUDIO && active && interaction == id) {
+            _phase.value = LiveAiPhase.LISTENING
+            tellReady()
+        }
     }
 
     /** A question and its answer's sub-interaction. Until it is [sent], what the wearer adds after a pause joins it. */
@@ -367,11 +416,16 @@ internal class LiveAi(
     }
 
     private companion object {
+        /** isLiveAiVoiceOnly in StartInteraction. */
+        const val VOICE_ONLY = 22
         const val PAYLOAD_AUDIO = 1
         const val PAYLOAD_VIDEO = 2
         const val KEEPALIVE_MS = 5_000L
         const val AIR_SESSION_MS = 20_000
         const val MAX_EARLY_CHUNKS = 400
+        const val RECENT_CHUNKS = 15
+        const val ECHO_MS = 250
+        const val SPEECH_LEVEL = 1_000
         const val REST_MS = 700L
         const val REST_POLL_MS = 100L
         const val REST_MAX_MS = 8_000L

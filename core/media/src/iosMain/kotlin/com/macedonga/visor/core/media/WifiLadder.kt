@@ -41,7 +41,8 @@ import platform.UIKit.UIDevice
 
 /** Joins [ssid] as an accessory's network: null once the phone is on it, else why not. */
 fun interface AccessoryJoin {
-    suspend fun join(ssid: String, passphrase: String): String?
+    /** With [ask] false it joins only a network iOS already keeps for the glasses, and shows nothing. */
+    suspend fun join(ssid: String, passphrase: String, ask: Boolean): String?
 }
 
 /**
@@ -80,13 +81,23 @@ class WifiLadder(
 
     /** Forget what is kept for the pair [serial]. */
     fun forget(serial: String) {
-        for (key in listOf(NAME, KEY, LAST)) defaults.removeObjectForKey(key + serial)
+        for (key in listOf(NAME, KEY, LAST, HOTSPOT_WORKED)) defaults.removeObjectForKey(key + serial)
     }
 
     override fun state(): String = "iOS ${UIDevice.currentDevice.systemVersion}, Wi-Fi ${wifiAddress()?.let { "at $it" } ?: "on no network"}"
 
     /** Why Wi-Fi to the glasses is taken now, or null: the app says, from the Live and the mirror. */
     var busy: () -> String? = { null }
+
+    /** Set while an import runs on its own: it takes only the ways that ask the person nothing. */
+    @Volatile var unattended = false
+
+    /** Whether an import for the pair [serial] has a way that asks nothing: one an import by hand opened before. */
+    fun silentWay(serial: String): Boolean = defaults.boolForKey(LOCAL_REACHED) &&
+        (defaults.stringForKey(LAST + serial) != null || (accessory != null && defaults.boolForKey(HOTSPOT_WORKED + serial)))
+
+    /** Whether this copy can join the glasses' own network with nobody's help. */
+    val joinsGlasses: Boolean get() = accessory != null
 
     override fun blocked(): ImportNetwork.Blocked? = busy()?.let { ImportNetwork.Blocked(ImportProblem.Kind.WIFI_BUSY, it) }
 
@@ -108,6 +119,8 @@ class WifiLadder(
 
         // iOS asked the person about the local network as this import began: the first reach waits for the answer.
         private var asking = false
+
+        private val alone = unattended
 
         override suspend fun prepare() {
             goodbye?.join()
@@ -145,8 +158,9 @@ class WifiLadder(
         private suspend fun sharedNetwork(serial: String, before: suspend (DataXConnection) -> Unit): GlassesLink.Wifi? {
             if (wifiAddress() == null) return null.also { say("This phone is on no Wi-Fi network") }
             var names = wifi.saved() ?: return null.also { say("The glasses did not list their Wi-Fi networks") }
-            if (names.isEmpty()) names = listOfNotNull(askHome())
+            if (names.isEmpty() && !alone) names = listOfNotNull(askHome())
             val last = defaults.stringForKey(LAST + serial)
+            if (alone) names = names.filter { it == last }
             for (name in names.sortedByDescending { it == last }.take(SHARED_TRIES)) {
                 say("Asking the glasses to join $name")
                 val result = joinGlasses(connection, name, typed[name] ?: wifi.keyOf(name).orEmpty(), timeoutMs = JOIN_MS, before = before)
@@ -194,6 +208,7 @@ class WifiLadder(
 
         /** The glasses host a network under a name and password kept for this pair, and this phone joins it. */
         private suspend fun glassesNetwork(serial: String, before: suspend (DataXConnection) -> Unit): GlassesLink.Wifi {
+            if (alone && (accessory == null || !defaults.boolForKey(HOTSPOT_WORKED + serial))) throw WifiUnavailable("no network with the glasses without asking")
             val name = kept(NAME + serial) { "Visor-%04x".fmt(secureRandomBytes(2).let { ((it[0].toInt() and 0xFF) shl 8) or (it[1].toInt() and 0xFF) }) }
             val password = kept(KEY + serial) { secureRandomBytes(PASSWORD_LENGTH).map { ALPHABET[(it.toInt() and 0xFF) % ALPHABET.length] }.joinToString("") }
             val country = NSLocale.currentLocale.countryCode?.takeIf { it.length == 2 } ?: "US"
@@ -213,14 +228,17 @@ class WifiLadder(
             // As an accessory's, iOS asks the person once for this network, then joins it without asking.
             if (accessory != null) {
                 // Empty once joined; null when no answer came.
-                val why = withTimeoutOrNull(ACCESSORY_MS) { withContext(Dispatchers.Main) { accessory.join(info.ssid, info.password).orEmpty() } } ?: "no answer"
+                val why = withTimeoutOrNull(ACCESSORY_MS) { withContext(Dispatchers.Main) { accessory.join(info.ssid, info.password, ask = !alone).orEmpty() } } ?: "no answer"
                 if (why.isEmpty()) {
                     say("This phone joined ${info.ssid} as the glasses' network")
-                    reach(address, info.port, tries = JOINED_TRIES)?.let { return it }
+                    reach(address, info.port, tries = JOINED_TRIES)?.let { return it.also { defaults.setBool(true, HOTSPOT_WORKED + serial) } }
                 } else {
                     say("No accessory join of ${info.ssid} ($why)")
                 }
             }
+            // iOS may ask about a join that is not an accessory's.
+            if (alone) throw WifiUnavailable("this phone did not join ${info.ssid} on its own")
+
             // Once iOS has said this copy of Visor may not join networks itself, the join is by hand from the start.
             if (defaults.stringForKey(HOTSPOT_REFUSED) != appBuild()) {
                 val refused = joinHotspot(info.ssid, info.password)
@@ -347,6 +365,8 @@ class WifiLadder(
         const val NAME = "wifi.hotspot.name."
         const val KEY = "wifi.hotspot.key."
         const val LAST = "wifi.shared."
+        // Whether iOS has joined the glasses' network as an accessory's before.
+        const val HOTSPOT_WORKED = "wifi.hotspot.worked."
         // The app's build when iOS said it may not join networks for it, and whether Wi-Fi has ever reached the glasses.
         const val HOTSPOT_REFUSED = "wifi.hotspot.refused"
         const val LOCAL_REACHED = "wifi.local.reached"

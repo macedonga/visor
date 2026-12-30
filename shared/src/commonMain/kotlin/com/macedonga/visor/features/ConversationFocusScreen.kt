@@ -81,7 +81,7 @@ fun ConversationFocusScreen(model: HearingModel) {
             val host = LocalHost.current
             val holds = model.holdStartsFocus(host.state)
             val onWear by model.focusOnWear.collectAsStateWithLifecycle()
-            val before = host.settings.value(HOLD_KEY)?.let { specOf(host.settings, HOLD_KEY).words(it) }
+            val before = host.settings.value(HOLD_KEY)?.let { host.deck.words(HOLD_KEY, it) }
             Column {
                 SectionLabel(stringResource(Res.string.cf_start))
                 Rows(

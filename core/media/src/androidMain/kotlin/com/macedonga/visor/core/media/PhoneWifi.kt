@@ -211,15 +211,49 @@ class PhoneGroup(private val context: Context, private val note: (String) -> Uni
     // phone's own network's channel comes first: there the radio never has to leave the group.
     private val prefs = context.getSharedPreferences("wifi_direct", Context.MODE_PRIVATE)
 
+    // Radar channels the glasses did not join on when another one worked, such as 5300 and 5520 MHz (#255). Others are
+    // not kept: a pair whose Wi-Fi is restarting refuses any channel for a while.
+    private val shunned: Set<String> get() = prefs.getStringSet(SHUNNED_MHZ, null).orEmpty()
+
+    /** Where the group is, in MHz. */
+    private var upOn = 0
+
+    /** The glasses joined: later groups go up here, and not on [failed], where they had not joined just before. */
+    fun joined(failed: Int = 0) {
+        val now = shunned - upOn.toString() + setOfNotNull(failed.takeIf { it in RADAR_MHZ && it != upOn }?.toString())
+        prefs.edit().putInt(LAST_MHZ, upOn).putStringSet(SHUNNED_MHZ, now).apply()
+    }
+
+    /** The group again on another channel, after the glasses did not join on this one: the one they left, or 0 when Android has no other. */
+    suspend fun elsewhere(): Int {
+        val from = upOn
+        remove()
+        return try {
+            if (create(not = from) == from) 0 else from
+        } catch (unavailable: WifiUnavailable) {
+            note("Wi-Fi Direct: ${unavailable.message}")
+            0
+        }
+    }
+
+    private fun pick(band: Int, not: Int): Int {
+        val skip = shunned + not.toString()
+        val known = listOf(phoneWifiMhz(context), prefs.getInt(LAST_MHZ, 0)).filter { inBand(it, band) }
+        known.firstOrNull { it.toString() !in skip }?.let { return it }
+        // Left to itself, Android takes the phone's own channel again.
+        return if (known.isEmpty() && not == 0) 0 else OPEN_MHZ.firstOrNull { inBand(it, band) && it.toString() !in skip } ?: 0
+    }
+
     /**
      * [band] [BAND_2GHZ] or [BAND_5GHZ] pins the group to 2.4 or 5 GHz; [BAND_AUTO] lets the phone choose. Returns the
      * frequency in MHz. A dropped channel or a group a killed run left up can make the first try fail, so a fresh
-     * channel tries again, and last Android makes a group with a name and password of its own.
+     * channel tries again, and last Android makes a group with a name and password of its own. [not] is a channel to
+     * keep off.
      */
     @SuppressLint("MissingPermission")
-    suspend fun create(band: Int = BAND_AUTO): Int {
+    suspend fun create(band: Int = BAND_AUTO, not: Int = 0): Int {
         val m = manager ?: throw WifiUnavailable("this phone has no Wi-Fi Direct")
-        val last = phoneWifiMhz(context).takeIf { inBand(it, band) } ?: prefs.getInt(LAST_MHZ, 0).takeIf { inBand(it, band) } ?: 0
+        val first = pick(band, not)
         var why = ""
         var answered = false
         for (attempt in 0 until ATTEMPTS) {
@@ -245,7 +279,7 @@ class PhoneGroup(private val context: Context, private val note: (String) -> Uni
                 }
             }
             val own = attempt == ATTEMPTS - 1
-            val mhz = if (attempt == 0) last else 0
+            val mhz = if (attempt == 0) first else 0
             val refused = if (own) act { m.createGroup(ch, it) } else act { m.createGroup(ch, config(band, mhz), it) }
             val which = if (own) "Android's own group" else "our group" + if (mhz > 0) " on $mhz MHz" else ""
             note("Wi-Fi Direct try ${attempt + 1}: $which ${if (refused == null) "accepted" else reason(refused)}")
@@ -266,7 +300,7 @@ class PhoneGroup(private val context: Context, private val note: (String) -> Uni
                             ssid = up.networkName
                             passphrase = up.passphrase
                         }
-                        prefs.edit().putInt(LAST_MHZ, up.frequency).apply()
+                        upOn = up.frequency
                         return up.frequency
                     }
                 }
@@ -319,6 +353,11 @@ class PhoneGroup(private val context: Context, private val note: (String) -> Uni
         const val ATTEMPTS = 3
         const val RETRY_MILLIS = 1_000L
         const val LAST_MHZ = "last_mhz"
+        const val SHUNNED_MHZ = "shunned_mhz"
+        val RADAR_MHZ = 5250..5730
+
+        // 5 GHz channels no radar shares.
+        val OPEN_MHZ = listOf(5180, 5220)
 
         fun reason(code: Int) = when (code) {
             NO_ANSWER -> "Android did not answer"
@@ -383,13 +422,24 @@ class PhoneGroupNetwork(private val context: Context, private val connection: Gl
 
         override suspend fun join(before: suspend (DataXConnection) -> Unit): GlassesLink.Wifi {
             say("Asking the glasses to join ${group.ssid}")
-            val result = joinGlasses(connection, group.ssid, group.passphrase, timeoutMs = JOIN_TIMEOUT_MILLIS, before = before)
-                ?: throw WifiUnavailable("the glasses did not answer the Wi-Fi join", ImportProblem.Kind.GLASSES_DID_NOT_JOIN)
+            var result = ask(before)
+            var failed = 0
+            if (!result.ok && result.retryable) {
+                say("The glasses could not join Wi-Fi Direct (${result.statusName}): trying another channel")
+                failed = group.elsewhere()
+                // What the import wants was asked for with the first join.
+                if (failed > 0) result = ask {}
+            }
             if (!result.ok) throw WifiUnavailable("the glasses could not join Wi-Fi Direct (${result.statusName})", ImportProblem.Kind.GLASSES_DID_NOT_JOIN)
+            group.joined(failed)
             say("The glasses joined at ${result.address}")
             val address = checkNotNull(result.address)
             return GlassesLink.Wifi(address, result.port, pastVpn(context, address))
         }
+
+        private suspend fun ask(before: suspend (DataXConnection) -> Unit): JoinResult =
+            joinGlasses(connection, group.ssid, group.passphrase, timeoutMs = JOIN_TIMEOUT_MILLIS, before = before)
+                ?: throw WifiUnavailable("the glasses did not answer the Wi-Fi join", ImportProblem.Kind.GLASSES_DID_NOT_JOIN)
 
         override suspend fun leave() = group.remove()
     }

@@ -79,7 +79,7 @@ jobs:
 
       # The kit's multiplatform modules, from source until its next release carries them.
       - name: Get the VDK
-        run: git clone --quiet https://github.com/macedonga/visor-kit.git ../visor-kit && git -C ../visor-kit checkout --quiet --detach 3a67b3b5a460926736e56256f04f4404f5036767
+        run: git clone --quiet https://github.com/macedonga/visor-kit.git ../visor-kit && git -C ../visor-kit checkout --quiet --detach fb017f936c0a8a909ba169209882b16876f3fb52
 
       - name: Build the MSI
         run: VISOR_VERSION_NAME="$VERSION" ./gradlew :desktop:packageMsi

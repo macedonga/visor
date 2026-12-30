@@ -53,31 +53,11 @@ import com.macedonga.visor.core.assistant.PhoneCalendar
 import com.macedonga.visor.core.assistant.Provider
 import com.macedonga.visor.core.assistant.Refusal
 import com.macedonga.visor.core.assistant.SPEECH_LANGUAGES
-import com.macedonga.visor.core.assistant.AnswerSpeechMode
-import com.macedonga.visor.core.assistant.SpeechConfig
-import com.macedonga.visor.core.assistant.SpeechModel
 import com.macedonga.visor.core.assistant.TtsPath
 import com.macedonga.visor.core.assistant.isLiveModelId
 import com.macedonga.visor.core.assistant.listModels
-import com.macedonga.visor.core.assistant.liveVoicesFor
 import com.macedonga.visor.core.assistant.muse.MuseAccount
-import com.macedonga.visor.core.assistant.speechCatalogKey
-import com.macedonga.visor.core.assistant.speechConfig
-import com.macedonga.visor.core.assistant.speechModels
-import com.macedonga.visor.core.assistant.speechProblem
 import com.macedonga.visor.core.assistant.speechVoices
-import com.macedonga.visor.core.assistant.speechKeyFor
-import com.macedonga.visor.core.assistant.probeSpeechService
-import com.macedonga.visor.core.assistant.speechPairAllowed
-import com.macedonga.visor.core.assistant.answerSpeechActive
-import com.macedonga.visor.core.assistant.cancelSpeechPreview
-import com.macedonga.visor.core.assistant.speechModeOf
-import com.macedonga.visor.core.assistant.normalizeSpeechUrl
-import com.macedonga.visor.core.assistant.isOpenAiSpeechUrl
-import com.macedonga.visor.core.assistant.SPEECH_NEED_PAIR
-import com.macedonga.visor.core.assistant.SPEECH_NO_KEY
-import com.macedonga.visor.core.assistant.SPEECH_LIVE_LIMIT
-import com.macedonga.visor.core.assistant.SPEECH_NEED_OPENAI
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.language.VOICE_KEY
 import com.macedonga.visor.language.isPhoneVoice
@@ -86,6 +66,7 @@ import com.macedonga.visor.metaai.LocalAssistantPhone
 import com.macedonga.visor.ui.VisorIcons
 import com.macedonga.visor.ui.nowMillis
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -128,12 +109,14 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
         config.baseUrl.takeIf { config.provider == Provider.OPENAI_COMPATIBLE },
         config.liveBaseUrl.takeIf { config.liveProvider == Provider.OPENAI_COMPATIBLE && !config.liveSameProvider },
         config.phraseBaseUrl.takeIf { it.isNotBlank() },
-        config.ttsBaseUrl.takeIf { config.tts == TtsPath.CLOUD || config.answerSpeech },
+        config.ttsBaseUrl.takeIf { config.tts == TtsPath.CLOUD },
     )
     val needsLan by produceState(false, lanAllowed, lanUrls) { value = !lanAllowed && lanUrls.any { phone.reachesLocalNetwork(it) } }
 
     // The one new events go to comes first; read again when the page comes back, for a permission given or an account added.
     var calendarRead by rememberOnResume { nowMillis() }
+    val mapApps by produceState(emptyList<String>(), calendarRead) { value = model.maps?.installed().orEmpty() }
+    val mapApp by remember(model) { model.maps?.chosen ?: emptyFlow() }.collectAsStateWithLifecycle(null)
     val calendars by produceState(emptyList<PhoneCalendar>(), calendarRead) { value = model.datebook?.calendars().orEmpty() }
 
     var check by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
@@ -165,20 +148,20 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
 
     // Listing the speech service's models checks its key and fills the model list.
     var ttsCheck by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
-    LaunchedEffect(config.tts, config.answerSpeech, config.ttsBaseUrl, config.ttsApiKey, lanAllowed) {
-        val boundKey = config.speechKeyFor(config.ttsBaseUrl)
-        if ((config.tts != TtsPath.CLOUD && !config.answerSpeech) || boundKey.isBlank()) {
+    LaunchedEffect(config.tts, config.ttsBaseUrl, config.ttsApiKey, lanAllowed) {
+        if (config.tts != TtsPath.CLOUD || config.ttsApiKey.isBlank()) {
             ttsCheck = KeyCheck.None
             return@LaunchedEffect
         }
         ttsCheck = KeyCheck.Checking
         delay(350)
+        val probe = config.copy(provider = Provider.OPENAI_COMPATIBLE, baseUrl = config.ttsBaseUrl, apiKey = config.ttsApiKey)
         ttsCheck = try {
-            KeyCheck.Works(probeSpeechService(config))
+            KeyCheck.Works(listModels(probe))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (e.message == SPEECH_NO_KEY) KeyCheck.Refused("") else KeyCheck.Failed("")
+            if ((e as? ModelsError)?.refused == true) KeyCheck.Refused(e.message.orEmpty()) else KeyCheck.Failed(e.message ?: e::class.simpleName.orEmpty())
         }
     }
 
@@ -272,44 +255,8 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
     var trying by remember { mutableStateOf(false) }
     var ttsTrying by remember { mutableStateOf(false) }
     var ttsProblem by remember { mutableStateOf<String?>(null) }
-    var answerTrying by remember { mutableStateOf(false) }
-    var answerProblem by remember { mutableStateOf<String?>(null) }
-    var previewEpoch by remember { mutableStateOf(0) }
-    LaunchedEffect(config.answerSpeechModel, config.answerSpeechVoice, config.answerSpeechMode, config.ttsModel, config.ttsVoice, config.answerSpeech, config.tts, config.ttsBaseUrl, config.ttsApiKey, config.ttsKeyUrl) {
-        previewEpoch += 1
-        cancelSpeechPreview()
-        ttsTrying = false
-        ttsProblem = null
-        answerTrying = false
-        answerProblem = null
-    }
-    var listedSpeechModels by remember { mutableStateOf<List<SpeechModel>>(emptyList()) }
-    var speechCatalogProblem by remember { mutableStateOf<String?>(null) }
-    var pendingSpeechModel by remember { mutableStateOf("") }
-    var pendingReserveModel by remember { mutableStateOf("") }
-    LaunchedEffect(config.answerSpeech, config.ttsBaseUrl, config.ttsApiKey, config.ttsKeyUrl) {
-        if (!config.answerSpeech || !isOpenAiSpeechUrl(config.ttsBaseUrl)) {
-            listedSpeechModels = emptyList()
-            speechCatalogProblem = null
-            return@LaunchedEffect
-        }
-        val key = config.speechCatalogKey()
-        try {
-            val listed = speechModels(config.speechConfig())
-            if (config.speechCatalogKey() != key) return@LaunchedEffect
-            listedSpeechModels = listed
-            speechCatalogProblem = if (listed.isEmpty()) SPEECH_NEED_PAIR else null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            if (config.speechCatalogKey() == key) speechCatalogProblem = SPEECH_NEED_PAIR
-        }
-    }
     val scope = rememberCoroutineScope()
     val phoneSpeaks = phoneSpeaksVoice(voice, sessionVoices) || config.speechLanguage.isNotEmpty()
-    val openAiSpeech = isOpenAiSpeechUrl(config.ttsBaseUrl)
-    val newSpeechMode = answerSpeechActive(config)
-    val keyHeldElsewhere = config.ttsApiKey.isNotBlank() && config.speechKeyFor(config.ttsBaseUrl).isBlank()
     val known = settings.specs.keys
 
     SettingsPage(stringResource(Res.string.topic_meta_ai)) {
@@ -461,6 +408,14 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                     if (liveProvider in Provider.liveSearchers) row {
                         ToggleRow(stringResource(Res.string.ai_web), config.liveWebSearch, { on -> model.store.update { it.copy(liveWebSearch = on) } })
                     } else null,
+                    row { ToggleRow(stringResource(Res.string.ai_live_sound), config.liveReadySound, { on -> model.store.update { it.copy(liveReadySound = on) } }) },
+                    if (config.vision && liveProvider != Provider.GROK) row {
+                        ToggleRow(
+                            stringResource(Res.string.ai_live_voice_only_look),
+                            config.liveVoiceOnlyLook,
+                            { on -> model.store.update { it.copy(liveVoiceOnlyLook = on) } },
+                        )
+                    } else null,
                     config.liveService?.takeIf { !config.liveSameProvider && config.hasLiveModel }?.let { live -> row { ConsentRow(model.store, live) } },
                 )
             }
@@ -526,10 +481,10 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                             onPick = { path -> model.store.update { it.copy(tts = path) } },
                         )
                     },
-                    if (config.tts == TtsPath.CLOUD || config.answerSpeech) row {
+                    if (config.tts == TtsPath.CLOUD) row {
                         ValueRow(stringResource(Res.string.ai_tts_url), config.ttsBaseUrl, onClick = { sheet = "tts_url" })
                     } else null,
-                    if (config.tts == TtsPath.CLOUD || config.answerSpeech) row {
+                    if (config.tts == TtsPath.CLOUD) row {
                         val (sub, problem) = when (val c = ttsCheck) {
                             KeyCheck.None -> null to null
                             KeyCheck.Checking -> stringResource(Res.string.ai_key_checking) to null
@@ -539,102 +494,41 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                         }
                         ValueRow(
                             stringResource(Res.string.ai_tts_key),
-                            if (config.speechKeyFor(config.ttsBaseUrl).isBlank()) stringResource(Res.string.settings_not_set) else masked(config.ttsApiKey) ?: stringResource(Res.string.settings_not_set),
-                            onClick = { sheet = "tts_key" },
-                            sub = if (keyHeldElsewhere) stringResource(Res.string.ai_answer_speech_key_kept) else sub,
-                            problem = problem, busy = ttsCheck == KeyCheck.Checking,
+                            masked(config.ttsApiKey) ?: stringResource(Res.string.settings_not_set),
+                            onClick = { sheet = "tts_key" }, sub = sub, problem = problem, busy = ttsCheck == KeyCheck.Checking,
                         )
                     } else null,
-                    if (config.tts == TtsPath.CLOUD && !newSpeechMode) row {
+                    if (config.tts == TtsPath.CLOUD) row {
                         ValueRow(
                             stringResource(Res.string.ai_tts_model),
                             modelWords(config.ttsModel).ifEmpty { stringResource(Res.string.settings_not_set) },
                             onClick = { sheet = "tts_model" },
                         )
                     } else null,
-                    if (config.tts == TtsPath.CLOUD && !newSpeechMode) row {
+                    if (config.tts == TtsPath.CLOUD) row {
                         ValueRow(
                             stringResource(Res.string.ai_tts_voice),
                             config.ttsVoice.ifEmpty { stringResource(Res.string.ai_tts_voice_default) },
                             onClick = { sheet = "tts_voice" },
                         )
                     } else null,
-                    row {
-                        ToggleRow(
-                            stringResource(Res.string.ai_answer_speech),
-                            config.answerSpeech,
-                            { on -> model.store.update { it.copy(answerSpeech = on) } },
-                            sub = stringResource(Res.string.ai_answer_speech_sub),
-                            problem = if (config.answerSpeech && !newSpeechMode) speechProblemText(SPEECH_NEED_OPENAI) else if (config.answerSpeech) speechProblemText(speechProblem(config)).ifEmpty { speechCatalogProblem?.let { speechProblemText(it) } } else null,
-                        )
-                    },
-                    if (newSpeechMode) row {
-                        val pair = listOf(config.answerSpeechModel, config.answerSpeechVoice).filter { it.isNotBlank() }.joinToString(" · ")
-                        ValueRow(
-                            stringResource(Res.string.ai_answer_speech_model),
-                            pair.ifEmpty { stringResource(Res.string.settings_not_set) },
-                            onClick = { sheet = "answer_speech_model" },
-                            problem = speechProblemText(speechProblem(config)).ifEmpty { speechCatalogProblem?.let { speechProblemText(it) } },
-                        )
-                    } else null,
-                    if (newSpeechMode) row {
-                        ValueRow(
-                            stringResource(Res.string.ai_answer_speech_reserve),
-                            listOf(config.answerSpeechReserveModel, config.answerSpeechReserveVoice).filter { it.isNotBlank() }.joinToString(" · ")
-                                .ifEmpty { stringResource(Res.string.ai_answer_speech_none) },
-                            onClick = { sheet = "answer_speech_reserve" },
-                        )
-                    } else null,
-                    if (newSpeechMode) row {
-                        ToggleRow(
-                            stringResource(Res.string.ai_answer_speech_phone),
-                            config.answerSpeechPhone,
-                            { on -> model.store.update { it.copy(answerSpeechPhone = on) } },
-                            sub = stringResource(Res.string.ai_answer_speech_phone_sub),
-                        )
-                    } else null,
-                    if (newSpeechMode && model.previewSpeech != null) row {
+                    if (config.tts == TtsPath.CLOUD && model.previewSpeech != null) row {
+                        // A sample sentence on the phone's speaker: no model and no glasses.
                         val sample = stringResource(Res.string.ai_tts_sample)
-                        val previewFailed = stringResource(Res.string.ai_answer_speech_failed)
-                        RowFrame(
-                            stringResource(Res.string.ai_answer_speech_try),
-                            onClick = if (!answerTrying) ({
-                                answerProblem = null
-                                answerTrying = true
-                                val epoch = previewEpoch
-                                scope.launch {
-                                    try {
-                                        model.previewSpeech?.invoke(config, sample)
-                                    } catch (_: CancellationException) {
-                                    } catch (_: Exception) {
-                                        if (epoch == previewEpoch) answerProblem = previewFailed
-                                    } finally {
-                                        if (epoch == previewEpoch) answerTrying = false
-                                    }
-                                }
-                            }) else null,
-                            sub = if (answerTrying) stringResource(Res.string.ai_tts_trying) else null,
-                            problem = answerProblem,
-                            busy = answerTrying,
-                        )
-                    } else null,
-                    if (!newSpeechMode && config.tts == TtsPath.CLOUD && model.previewCloudSpeech != null) row {
-                        val sample = stringResource(Res.string.ai_tts_sample)
-                        val previewFailed = stringResource(Res.string.ai_answer_speech_failed)
                         RowFrame(
                             stringResource(Res.string.ai_tts_try),
                             onClick = if (!ttsTrying) ({
                                 ttsProblem = null
                                 ttsTrying = true
-                                val epoch = previewEpoch
                                 scope.launch {
                                     try {
-                                        model.previewCloudSpeech?.invoke(config, sample)
-                                    } catch (_: CancellationException) {
-                                    } catch (_: Exception) {
-                                        if (epoch == previewEpoch) ttsProblem = previewFailed
+                                        model.previewSpeech?.invoke(config, sample)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        ttsProblem = e.message ?: e::class.simpleName.orEmpty()
                                     } finally {
-                                        if (epoch == previewEpoch) ttsTrying = false
+                                        ttsTrying = false
                                     }
                                 }
                             }) else null,
@@ -656,6 +550,9 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                     } else null,
                     if (calendars.size > 1) row {
                         ValueRow(stringResource(Res.string.ai_calendar), calendars.first().name, onClick = { sheet = "calendar" })
+                    } else null,
+                    if (mapApps.size > 1) row {
+                        ValueRow(stringResource(Res.string.ai_maps), mapApp?.takeIf { it in mapApps } ?: mapApps.first(), onClick = { sheet = "maps" })
                     } else null,
                     { model.Toggle("quiet_actions") },
                     { model.Toggle("low_vision") },
@@ -783,6 +680,10 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
             },
             onDismiss = { sheet = null },
         )
+        "maps" -> ChoiceSheet(
+            stringResource(Res.string.ai_maps), mapApps.map { Triple(it, it, null) }, mapApp,
+            onPick = { model.maps?.choose(it) }, onDismiss = { sheet = null },
+        )
         "speech" -> ChoiceSheet(
             stringResource(Res.string.ai_speech_language),
             listOf(Triple("", stringResource(Res.string.ai_speech_language_glasses), null)) + SPEECH_LANGUAGES.map { Triple(it, languageName(it), null) },
@@ -795,7 +696,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
             onDismiss = { sheet = null }, keyboard = KeyboardType.Uri, valid = ::isWebAddress,
         )
         "tts_key" -> TextSheet(
-            stringResource(Res.string.ai_tts_key), "", onSave = { key -> model.store.update { it.copy(ttsApiKey = key.trim(), ttsKeyUrl = normalizeSpeechUrl(it.ttsBaseUrl)) } },
+            stringResource(Res.string.ai_tts_key), config.ttsApiKey, onSave = { key -> model.store.update { it.copy(ttsApiKey = key.trim()) } },
             onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
             extra = { set -> ActionPill(stringResource(Res.string.ai_paste), { phone.paste()?.let { set(it.trim()) } }, quiet = true) },
         )
@@ -826,7 +727,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
             onDismiss = { sheet = null },
         )
         "tts_voice" -> VoiceSheet(
-            config.ttsBaseUrl, config.speechKeyFor(config.ttsBaseUrl), config.ttsModel, config.ttsVoice,
+            config.ttsBaseUrl, config.ttsApiKey, config.ttsModel, config.ttsVoice,
             onPick = { name -> model.store.update { it.copy(ttsVoice = name) } }, onDismiss = { sheet = null },
         )
         "model", "lines" -> {
@@ -888,97 +789,14 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                 )
             }
         }
-        "live_voice" -> {
-            val listedLive = liveVoicesFor(config.effectiveLiveModel)
-            val savedLive = config.liveVoice.ifBlank { config.liveProvider?.liveDefaultVoice.orEmpty() }
-            val voices = if (savedLive.isNotBlank() && savedLive !in listedLive) listedLive + savedLive else listedLive
-            if (voices.isNotEmpty()) {
-                ChoiceSheet(
-                    stringResource(Res.string.meta_ai_live_ai) + " · " + stringResource(Res.string.ai_tts_voice),
-                    voices.map { Triple(it, it, null as String?) },
-                    savedLive,
-                    onPick = { name -> model.store.update { it.copy(liveVoice = name) } },
-                    onDismiss = { sheet = null },
-                )
-            } else {
-                TextSheet(
-                    stringResource(Res.string.meta_ai_live_ai) + " · " + stringResource(Res.string.ai_tts_voice),
-                    config.liveVoice,
-                    onSave = { name -> model.store.update { it.copy(liveVoice = name.trim()) } },
-                    onDismiss = { sheet = null },
-                    hint = config.liveProvider?.liveDefaultVoice?.takeIf { it.isNotEmpty() } ?: "voice-id",
-                )
-            }
-        }
-        "answer_speech_model" -> ChoiceSheet(
-            stringResource(Res.string.ai_tts_model),
-            listedSpeechModels.map { Triple(it.id, it.id, null) },
-            config.answerSpeechModel,
-            onPick = { id ->
-                if (listedSpeechModels.any { it.id == id }) {
-                    pendingSpeechModel = id
-                    sheet = "answer_speech_voice"
-                }
-            },
-            onDismiss = { if (sheet == "answer_speech_model") { pendingSpeechModel = ""; sheet = null } },
-        )
-        "answer_speech_voice" -> AnswerSpeechVoiceSheet(
-            config,
-            pendingSpeechModel.ifBlank { config.answerSpeechModel },
-            onPick = { name ->
-                val modelId = pendingSpeechModel.ifBlank { config.answerSpeechModel }
-                model.store.update { cur ->
-                    if (!speechPairAllowed(cur, modelId, name)) cur
-                    else cur.copy(
-                        answerSpeechModel = modelId,
-                        answerSpeechVoice = name,
-                        answerSpeechMode = speechModeOf(modelId) ?: AnswerSpeechMode.SPEECH,
-                    )
-                }
-                pendingSpeechModel = ""
-            },
-            onDismiss = { pendingSpeechModel = ""; sheet = null },
-        )
-        "answer_speech_reserve" -> ChoiceSheet(
-            stringResource(Res.string.ai_answer_speech_reserve),
-            listOf(Triple("", stringResource(Res.string.ai_answer_speech_none), null)) +
-                listedSpeechModels.filter { it.mode == AnswerSpeechMode.SPEECH }.map { Triple(it.id, it.id, null) },
-            config.answerSpeechReserveModel,
-            onPick = { id ->
-                if (id.isEmpty()) {
-                    model.store.update { it.copy(answerSpeechReserveModel = "", answerSpeechReserveVoice = "") }
-                    sheet = null
-                } else {
-                    pendingReserveModel = id
-                    sheet = "answer_speech_reserve_voice"
-                }
-            },
-            onDismiss = { if (sheet == "answer_speech_reserve") { pendingReserveModel = ""; sheet = null } },
-        )
-        "answer_speech_reserve_voice" -> AnswerSpeechVoiceSheet(
-            config,
-            pendingReserveModel.ifBlank { config.answerSpeechReserveModel },
-            onPick = { name ->
-                val modelId = pendingReserveModel
-                model.store.update { cur ->
-                    if (modelId.isBlank() || speechModeOf(modelId) == AnswerSpeechMode.REALTIME || !speechPairAllowed(cur, modelId, name)) cur
-                    else cur.copy(answerSpeechReserveModel = modelId, answerSpeechReserveVoice = name)
-                }
-                pendingReserveModel = ""
-            },
-            onDismiss = { pendingReserveModel = ""; sheet = null },
+        "live_voice" -> TextSheet(
+            stringResource(Res.string.meta_ai_live_ai) + " · " + stringResource(Res.string.ai_tts_voice),
+            config.liveVoice,
+            onSave = { name -> model.store.update { it.copy(liveVoice = name.trim()) } },
+            onDismiss = { sheet = null },
+            hint = config.liveProvider?.liveDefaultVoice?.takeIf { it.isNotEmpty() } ?: "voice-id",
         )
     }
-}
-
-@Composable
-private fun speechProblemText(code: String): String = when (code) {
-    "" -> ""
-    SPEECH_NEED_PAIR -> stringResource(Res.string.ai_answer_speech_need_pair)
-    SPEECH_NO_KEY -> stringResource(Res.string.ai_answer_speech_no_key)
-    SPEECH_LIVE_LIMIT -> stringResource(Res.string.ai_answer_speech_live_limit)
-    SPEECH_NEED_OPENAI -> stringResource(Res.string.ai_answer_speech_need_openai)
-    else -> stringResource(Res.string.ai_answer_speech_failed)
 }
 
 private fun liveModelCheck(base: KeyCheck, provider: Provider): KeyCheck {
@@ -1163,47 +981,6 @@ private fun ModelSheet(title: String, check: KeyCheck, current: String, emptyLab
                 ModelRow(m.name, m.id.takeIf { it != m.name }, m.id == current) { onPick(m.id); onDismiss() }
             }
             item { ModelRow(stringResource(Res.string.ai_other_model), null, false) { typing = true } }
-        }
-    }
-}
-
-@Composable
-private fun AnswerSpeechVoiceSheet(config: AssistantConfig, modelId: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val title = stringResource(Res.string.ai_tts_voice)
-    var voices by remember { mutableStateOf<List<String>?>(null) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(modelId, config.ttsBaseUrl, config.ttsApiKey, config.ttsKeyUrl) {
-        voices = null
-        problem = null
-        val mode = speechModeOf(modelId) ?: AnswerSpeechMode.SPEECH
-        val model = SpeechModel(modelId, mode)
-        try {
-            val listed = com.macedonga.visor.core.assistant.speechVoices(config.speechConfig().copy(model = modelId, mode = mode), model).map { it.id }
-            voices = listed
-            if (listed.isEmpty()) problem = SPEECH_NEED_PAIR
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            problem = SPEECH_NEED_PAIR
-            voices = emptyList()
-        }
-    }
-    VisorSheet(onDismiss) {
-        SheetTitle(title)
-        val list = voices
-        if (list == null) {
-            Row(Modifier.padding(horizontal = SIDE, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Spinner()
-                Text(stringResource(Res.string.ai_key_checking), style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 12.dp))
-            }
-            return@VisorSheet
-        }
-        if (problem != null || list.isEmpty()) {
-            Text(stringResource(Res.string.ai_answer_speech_keep), style = Visor.type.body, color = Visor.colors.signal, modifier = Modifier.padding(horizontal = SIDE, vertical = 8.dp))
-        } else {
-            LazyColumn(Modifier.heightIn(max = 560.dp)) {
-                items(list.size) { i -> ModelRow(list[i], null, list[i] == config.answerSpeechVoice) { onPick(list[i]); onDismiss() } }
-            }
         }
     }
 }

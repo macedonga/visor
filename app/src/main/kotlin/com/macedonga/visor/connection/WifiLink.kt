@@ -178,6 +178,8 @@ class WifiLink @Inject constructor(
         if (joined == null) {
             g.remove()
             group = null
+        } else {
+            g.joined()
         }
         return joined
     }

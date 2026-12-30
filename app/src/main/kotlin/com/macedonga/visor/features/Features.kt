@@ -11,6 +11,7 @@ import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.GlassesSettings
 import com.macedonga.visor.core.settings.SettingsState
 import com.macedonga.visor.core.settings.same
+import com.macedonga.visor.outside.HoldIntent
 import com.macedonga.visor.pairs.pairPrefs
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -60,6 +61,7 @@ class Features @Inject constructor(
     private val settings: GlassesSettings,
     private val connection: GlassesConnection,
     private val hearing: Hearing,
+    private val hold: HoldIntent,
     @ApplicationContext private val context: Context,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -212,10 +214,12 @@ class Features @Inject constructor(
     fun setHoldStartsFocus(on: Boolean): Boolean {
         val now = settings.value(HOLD_KEY)
         if (on) {
-            if (now != null && now != HOLD_FOCUS) prefs.edit().putString(HOLD_BEFORE, now).apply()
+            if (now != null && now != HOLD_FOCUS) prefs.edit().putString(HOLD_BEFORE, if (hold.on) HoldIntent.ID else now).apply()
             return settings.write(HOLD_KEY, HOLD_FOCUS)
         }
-        return settings.write(HOLD_KEY, prefs.getString(HOLD_BEFORE, null)?.takeIf { it != HOLD_FOCUS } ?: HOLD_ASSISTANT)
+        val before = prefs.getString(HOLD_BEFORE, null)?.takeIf { it != HOLD_FOCUS } ?: HOLD_ASSISTANT
+        hold.set(before == HoldIntent.ID)
+        return settings.write(HOLD_KEY, if (before == HoldIntent.ID) HoldIntent.CARRIER else before)
     }
 
     /** Read the glasses' configuration again, to see where every feature stands. */

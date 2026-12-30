@@ -1,13 +1,10 @@
 package com.macedonga.visor.core.assistant
 
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.coroutines.coroutineContext
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 // The path is not on this service; the other request shape may be.
 private class NotHere : Exception()
@@ -19,27 +16,21 @@ private enum class SpeechShape { AUDIO_SPEECH, CHAT_AUDIO }
 private val shapes = ConcurrentHashMap<String, SpeechShape>()
 
 /** [text] spoken by the cloud speech service. The first call to an address finds out which shape it answers. */
-suspend fun cloudSpeech(config: AssistantConfig, text: String, waitMs: Long = 20_000): SpeechPcm = withTimeoutOrNull(waitMs.coerceAtLeast(1)) {
-    withContext(Dispatchers.IO) {
-        val base = config.ttsBaseUrl.trim().trimEnd('/')
-        if (base.isEmpty()) throw SpeechError("no speech service is set")
-        if (config.ttsModel.isBlank()) throw SpeechError("no speech model is chosen")
-        val known = shapes[base]
-        val started = speechNowMs()
-        for (shape in known?.let(::listOf) ?: SpeechShape.entries) {
-            coroutineContext.ensureActive()
-            val left = (waitMs - (speechNowMs() - started)).coerceAtLeast(0)
-            if (left <= 0) throw SpeechError("no speech in time")
-            try {
-                val wav = request(config, base, text, shape, left)
-                shapes[base] = shape
-                return@withContext parseWav(wav)
-            } catch (_: NotHere) {
-            }
+suspend fun cloudSpeech(config: AssistantConfig, text: String): SpeechPcm = withContext(Dispatchers.IO) {
+    val base = config.ttsBaseUrl.trim().trimEnd('/')
+    if (base.isEmpty()) throw SpeechError("no speech service is set")
+    if (config.ttsModel.isBlank()) throw SpeechError("no speech model is chosen")
+    val known = shapes[base]
+    for (shape in known?.let(::listOf) ?: SpeechShape.entries) {
+        try {
+            val wav = request(config, base, text, shape)
+            shapes[base] = shape
+            return@withContext parseWav(wav)
+        } catch (_: NotHere) {
         }
-        throw SpeechError(if (known != null) "the service answered 404" else "the service has neither audio/speech nor audio in chat completions")
     }
-} ?: throw SpeechError("no speech in time")
+    throw SpeechError(if (known != null) "the service answered 404" else "the service has neither audio/speech nor audio in chat completions")
+}
 
 /**
  * The voices the speech service lists for its model on GET audio/voices, an extension some services have (#154):
@@ -58,7 +49,7 @@ suspend fun speechVoices(config: AssistantConfig): List<String> = withContext(Di
         val data = answer.optJSONArray("data")
         val groups = data?.let { d -> (0 until d.length()).mapNotNull { d.optJSONObject(it)?.takeIf { g -> g.has("voices") } } }.orEmpty()
         val list = answer.optJSONArray("voices")
-            ?: groups.firstOrNull { it.optString("model") == config.ttsModel.trim() }?.optJSONArray("voices")
+            ?: (groups.firstOrNull { it.optString("model") == config.ttsModel.trim() } ?: groups.singleOrNull())?.optJSONArray("voices")
             ?: data?.takeIf { groups.isEmpty() }
             ?: return@withContext emptyList()
         (0 until list.length()).mapNotNull { i ->
@@ -75,10 +66,9 @@ suspend fun speechVoices(config: AssistantConfig): List<String> = withContext(Di
     }
 }
 
-private fun key(config: AssistantConfig): Map<String, String> {
-    val speechKey = config.speechKeyFor(config.ttsBaseUrl)
-    return if (speechKey.isNotBlank()) mapOf("Authorization" to "Bearer ${speechKey.trim()}") else emptyMap()
-}
+/** The bearer header of [config]'s key, to the service the wearer typed; none without a key. */
+internal fun key(config: AssistantConfig): Map<String, String> =
+    if (config.ttsApiKey.isNotBlank()) mapOf("Authorization" to "Bearer ${config.ttsApiKey.trim()}") else emptyMap()
 
 // WAV, not raw PCM: its header carries the rate, whatever the service samples at.
 private fun body(config: AssistantConfig, text: String, shape: SpeechShape): JSONObject = when (shape) {
@@ -91,22 +81,18 @@ private fun body(config: AssistantConfig, text: String, shape: SpeechShape): JSO
 }
 
 /** Cancelled with its turn. */
-private suspend fun request(config: AssistantConfig, base: String, text: String, shape: SpeechShape, waitMs: Long): ByteArray {
-    coroutineContext.ensureActive()
+private suspend fun request(config: AssistantConfig, base: String, text: String, shape: SpeechShape): ByteArray {
     val chat = shape == SpeechShape.CHAT_AUDIO
-    val budget = waitMs.coerceAtLeast(1)
-    val connect = budget.coerceAtMost(8_000).coerceAtMost((budget / 2).coerceAtLeast(1)).toInt()
-    val read = (budget - connect).coerceAtLeast(1).toInt()
-    val reply = speechHttp(
+    val reply = http(
         if (chat) "$base/chat/completions" else "$base/audio/speech", mapOf("Content-Type" to "application/json") + key(config),
-        body(config, text, shape).toString().encodeToByteArray(), connectMs = connect, readMs = read, waitMs = budget,
+        body(config, text, shape).toString().encodeToByteArray(), connectMs = 8_000, readMs = 20_000,
     )
-    if (reply.code in 300..399) throw SpeechError("speech redirect refused")
     if (reply.code !in 200..299) {
-        val message = runCatching { JSONObject(reply.text).getJSONObject("error").getString("message") }.getOrNull()
+        val words = reply.text
+        val message = runCatching { JSONObject(words).getJSONObject("error").getString("message") }.getOrNull()
         // A 404 with the API's own error is an answer (an unknown model); a bare one is a missing path.
         if (reply.code == 404 && message == null) throw NotHere()
-        throw SpeechError("HTTP ${reply.code}")
+        throw SpeechError(message ?: words.take(200).ifBlank { "HTTP ${reply.code}" })
     }
     if (!chat) return reply.bytes
     val data = runCatching {

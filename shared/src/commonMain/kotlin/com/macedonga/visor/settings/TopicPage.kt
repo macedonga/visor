@@ -61,7 +61,8 @@ fun LazyListScope.topicCards(shown: (Topic) -> Boolean, summary: @Composable (To
 /** A topic in a few words, from where the glasses' settings stand now; null for a topic that is about more than them. */
 @Composable
 fun glassesWords(topic: Topic, settings: SettingsBook, state: SettingsState): String? {
-    @Composable fun shown(key: String): String? = state.valueOf(key, settings.catalogue[key])?.let { specOf(settings, key).words(it) }
+    val deck = LocalSettingsDeck.current
+    @Composable fun shown(key: String): String? = state.valueOf(key, settings.catalogue[key])?.let { deck.words(key, it) }
     fun isOn(key: String): Boolean? = state.valueOf(key, settings.catalogue[key])?.let { asBool(it) != specOf(settings, key).invert }
     return when (topic) {
         Topic.CONTROLS -> listOfNotNull(

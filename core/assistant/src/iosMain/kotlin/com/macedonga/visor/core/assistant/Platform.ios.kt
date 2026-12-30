@@ -509,10 +509,6 @@ private fun unzip(data: ByteArray, window: Int, whole: Boolean): ByteArray = mem
 }
 
 // A request has one timeout here, the wait for data: the connection's is left out.
-internal actual suspend fun speechHttp(
-    url: String, headers: Map<String, String>, body: ByteArray?, connectMs: Int, readMs: Int, waitMs: Long,
-): HttpAnswer = http(url, headers, body, connectMs, readMs, followRedirects = false)
-
 internal actual suspend fun http(
     url: String, headers: Map<String, String>, body: ByteArray?, connectMs: Int, readMs: Int, followRedirects: Boolean,
 ): HttpAnswer =

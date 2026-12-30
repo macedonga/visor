@@ -27,10 +27,12 @@ import com.macedonga.visor.core.session.Responder
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.log.responderScope
 import com.macedonga.visor.notify.MirrorListener
+import com.macedonga.visor.outside.HoldIntent
 import com.macedonga.visor.phone.mayOpenApps
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -48,7 +50,11 @@ import kotlinx.coroutines.sync.withLock
  * an app starts from the foreground or as a companion only. Other requests are logged once and not answered.
  */
 @Singleton
-class PhoneMedia @Inject constructor(@ApplicationContext private val context: Context, private val log: EventLog) : Responder {
+class PhoneMedia @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val log: EventLog,
+    private val hold: Provider<HoldIntent>,
+) : Responder {
     private val scope = responderScope(log, "Media", Dispatchers.Main)
     private val sending = Mutex()
     private val main = Handler(Looper.getMainLooper())
@@ -89,7 +95,7 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
                 val f = fields(message)
                 val pkg = f?.bytes(1)?.decodeToString().orEmpty()
                 val payload = f?.bytes(2)?.decodeToString().orEmpty()
-                scope.launch { tryLaunch(pkg, payload) }
+                if (payload == TAP_AND_HOLD && pkg == HoldIntent.CARRIER_PACKAGE && hold.get().on) hold.get().send() else scope.launch { tryLaunch(pkg, payload) }
             }
             // Empty from the music screen's connect button; AIActionsLaunchApp {2 Android package} from the native handler.
             MT_CONNECT_AUDIO_APP -> {

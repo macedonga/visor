@@ -155,6 +155,7 @@ internal class IosAssistant(
         glassesPhotos = photos,
         glassesVoice = { settings.value("assistant_voice_id") },
         liveAiDetailed = { asBool(settings.value("detailed_responses_live_ai_enabled")) },
+        liveAiVoiceOnly = { asBool(settings.value("live_ai_voice_only")) },
         followUps = { asBool(settings.value("assistant_follow_up_enabled")) },
         hearing = hearing,
         processingTimeoutS = { (glassesConfig.state.value.values[PROCESSING_TIMEOUT] as? Number)?.toLong() },
@@ -272,7 +273,7 @@ internal class IosAssistant(
     }
 
     override fun settings(wakeWord: WakeWordModel?): AssistantSettings =
-        ConfigAssistantSettings(store, assistant.phase, chatGpt, muse, hub, agents, onPhone, wakeWord, datebook) { assistant.ask(it) }
+        ConfigAssistantSettings(store, assistant.phase, chatGpt, muse, hub, agents, onPhone, wakeWord, datebook, MapChoice.row) { assistant.ask(it) }
 
     // Each pair has its own phrase.
     override fun wakeWord(scope: CoroutineScope): WakeWordModel? = WakeWordEnrolment(assistant, settings, wakePrefs(connection.pair.value), scope)

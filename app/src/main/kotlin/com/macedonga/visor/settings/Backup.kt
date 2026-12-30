@@ -40,6 +40,7 @@ import com.macedonga.visor.login.MetaLogin
 import com.macedonga.visor.notify.NotifyApps
 import com.macedonga.visor.notify.NotifyChoice
 import com.macedonga.visor.outside.DeveloperMode
+import com.macedonga.visor.outside.HoldIntent
 import com.macedonga.visor.outside.NetworkClient
 import com.macedonga.visor.outside.NetworkClients
 import com.macedonga.visor.pairs.Pairs
@@ -96,6 +97,7 @@ class Backups @Inject constructor(
     private val developer: DeveloperMode,
     private val networkClients: NetworkClients,
     private val pairs: Pairs,
+    private val hold: HoldIntent,
     private val log: EventLog,
 ) {
     private val prefs = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
@@ -150,6 +152,7 @@ class Backups @Inject constructor(
             .put("assistant", assistantJson)
             .put("notifications", JSONObject().put("enabled", notify.enabled.value).put("onlyLocked", notify.onlyLocked.value).put("muted", JSONArray(apps.muted.value.sorted())))
             .put("import", import.mode.value.name)
+            .put("holdIntent", JSONArray(hold.pairs.value.toList()))
             .put("albums", JSONObject().put("photos", albums.photos.value).put("videos", albums.videos.value).put("together", albums.together.value))
             .put("live", liveJson)
             .put("pins", JSONArray(pins.ids.value))
@@ -312,6 +315,7 @@ class Backups @Inject constructor(
             o.optJSONArray("muted")?.let { a -> apps.restore(a.strings().toSet()) }
         }
         backup.optString("import").takeIf { it.isNotEmpty() }?.let { m -> runCatching { AutoImport.valueOf(m) }.getOrNull()?.let(import::set) }
+        backup.optJSONArray("holdIntent")?.let { hold.restore(it.strings().toSet()) }
         backup.optJSONObject("albums")?.let { o ->
             o.optString("photos").takeIf { it.isNotEmpty() }?.let(albums::setPhotos)
             o.optString("videos").takeIf { it.isNotEmpty() }?.let(albums::setVideos)

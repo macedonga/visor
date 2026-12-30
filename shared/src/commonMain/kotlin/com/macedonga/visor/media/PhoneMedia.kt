@@ -44,6 +44,25 @@ interface PhoneMedia {
 
     /** Ends the import under way. */
     fun stopImport()
+
+    /** The import that starts on its own, and what stays on the glasses; null where another page has them. */
+    val alone: ImportAlone? get() = null
+}
+
+/** What an import that starts on its own still needs. */
+enum class AloneNeeds { NOTHING, ONE_BY_HAND, SAME_WIFI }
+
+/** Imports with Visor open and the glasses charging, which ask the person nothing, and whether captures stay on the glasses. */
+interface ImportAlone {
+    val on: StateFlow<Boolean>
+    val keep: StateFlow<Boolean>
+    val running: StateFlow<Boolean>
+    fun set(on: Boolean)
+    fun setKeep(on: Boolean)
+    fun needs(): AloneNeeds
+
+    /** Whether the home or the gallery is on screen: under a settings page the rows would lock while it runs. */
+    var welcome: Boolean
 }
 
 /**

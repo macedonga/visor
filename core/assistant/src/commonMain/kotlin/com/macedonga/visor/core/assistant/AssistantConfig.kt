@@ -28,21 +28,8 @@ data class AssistantConfig(
     // The cloud speech service, OpenAI compatible; the key stays out of backups like the model's.
     val ttsBaseUrl: String = "https://api.openai.com/v1",
     val ttsApiKey: String = "",
-    // Normalized speech URL the current [ttsApiKey] was saved for. Empty when no key is bound.
-    val ttsKeyUrl: String = "",
     val ttsModel: String = "",
     val ttsVoice: String = "",
-    // Separate answer speech for ordinary Hey Meta replies; off until the wearer turns it on.
-    val answerSpeech: Boolean = false,
-    val answerSpeechMode: AnswerSpeechMode = AnswerSpeechMode.SPEECH,
-    val answerSpeechModel: String = "",
-    val answerSpeechVoice: String = "",
-    val answerSpeechReserveModel: String = "",
-    val answerSpeechReserveVoice: String = "",
-    // Owner: hear the answer even if the chosen cloud voice fails; the wearer can turn this off.
-    val answerSpeechPhone: Boolean = true,
-    // GPT-Live stays experimental and off until the wearer opts in.
-    val answerSpeechGptLive: Boolean = false,
     // No spoken answer when every tool the model used did what was asked, such as music that now plays.
     val quietAfterActions: Boolean = false,
     // Answers for a wearer who is blind or sees little.
@@ -77,6 +64,10 @@ data class AssistantConfig(
     val liveVoice: String = "",
     // Apart from [webSearch]: a live model can refuse the search its service sells apart, and the session with it (#242).
     val liveWebSearch: Boolean = false,
+    /** A short sound in the glasses once Live AI hears the wearer (#258). */
+    val liveReadySound: Boolean = true,
+    // In Live AI voice only, let the model turn the camera on briefly when asked to look.
+    val liveVoiceOnlyLook: Boolean = false,
     // Questions the wearer's own wake phrase starts go to this OpenAI-compatible server instead (#100); off while empty.
     val phraseBaseUrl: String = "",
     val phraseApiKey: String = "",
@@ -153,83 +144,6 @@ internal fun phoneDataOf(names: Collection<String>): Set<PhoneData> = PhoneData.
 
 /** Who says the answer out loud. */
 enum class TtsPath { GLASSES, PHONE, CLOUD }
-
-/** How a chosen answer-speech model is spoken: HTTP speech, Realtime, or experimental GPT-Live. */
-enum class AnswerSpeechMode { SPEECH, REALTIME, GPT_LIVE }
-
-internal const val OPENAI_SPEECH_API = "https://api.openai.com/v1"
-
-/** True when [url] is OpenAI's speech API. Scheme and host ignore case; the path does not. */
-fun isOpenAiSpeechUrl(url: String): Boolean = sameSpeechUrl(url, OPENAI_SPEECH_API)
-
-fun normalizeSpeechUrl(url: String): String = url.trim().trimEnd('/')
-
-private data class SpeechUrlParts(val scheme: String, val host: String, val rest: String)
-
-private fun speechUrlParts(url: String): SpeechUrlParts? {
-    val raw = normalizeSpeechUrl(url)
-    val split = raw.indexOf("://")
-    if (split <= 0) return null
-    val scheme = raw.substring(0, split)
-    val after = raw.substring(split + 3)
-    val slash = after.indexOf('/')
-    val host = if (slash < 0) after else after.substring(0, slash)
-    val rest = if (slash < 0) "" else after.substring(slash)
-    if (host.isEmpty()) return null
-    return SpeechUrlParts(scheme, host, rest)
-}
-
-/** Same speech service: scheme and host ignore case, path and the rest do not. */
-fun sameSpeechUrl(a: String, b: String): Boolean {
-    val left = speechUrlParts(a) ?: return false
-    val right = speechUrlParts(b) ?: return false
-    return left.scheme.equals(right.scheme, ignoreCase = true) &&
-        left.host.equals(right.host, ignoreCase = true) &&
-        left.rest == right.rest
-}
-
-/** The speech key may go to [url] only when it was saved for that same speech service. */
-fun AssistantConfig.speechKeyFor(url: String): String {
-    if (ttsApiKey.isBlank()) return ""
-    if (!sameSpeechUrl(url, ttsBaseUrl)) return ""
-    val bound = ttsKeyUrl.ifBlank { ttsBaseUrl }
-    if (!sameSpeechUrl(url, bound)) return ""
-    return ttsApiKey
-}
-
-/**
- * Keep the speech key bound to the address it was saved for. A new address does not receive it.
- * Returning to the old address can use it again. Saving a key binds it to the current address.
- */
-internal fun bindSpeechKey(before: AssistantConfig, next: AssistantConfig): AssistantConfig {
-    val url = normalizeSpeechUrl(next.ttsBaseUrl)
-    val key = next.ttsApiKey.trim()
-    if (key.isEmpty()) return next.copy(ttsApiKey = "", ttsKeyUrl = "")
-    val keyChanged = key != before.ttsApiKey.trim()
-    val explicit = normalizeSpeechUrl(next.ttsKeyUrl)
-    val previousBound = normalizeSpeechUrl(before.ttsKeyUrl)
-    if (keyChanged && (explicit.isEmpty() || explicit == previousBound || sameSpeechUrl(explicit, url))) {
-        return next.copy(ttsApiKey = key, ttsKeyUrl = url)
-    }
-    val bound = explicit.ifBlank { previousBound }.ifBlank { normalizeSpeechUrl(before.ttsBaseUrl) }
-    return next.copy(ttsApiKey = key, ttsKeyUrl = bound)
-}
-
-/** Encrypted backup may carry the speech key only when it belongs to the address being saved. */
-fun speechBackupKey(config: AssistantConfig): String? {
-    val key = config.speechKeyFor(config.ttsBaseUrl)
-    return key.takeIf { it.isNotBlank() }
-}
-
-/** Binding restored with a speech key: the saved binding, or the backup address for an older file. */
-fun restoredSpeechKeyUrl(backupUrl: String, backupKeyUrl: String, keyPresent: Boolean): String {
-    if (!keyPresent) return ""
-    return normalizeSpeechUrl(backupKeyUrl).ifBlank { normalizeSpeechUrl(backupUrl) }
-}
-
-/** New answer speech runs only for the exact OpenAI speech address. Otherwise the previous TTS path stays. */
-fun answerSpeechActive(config: AssistantConfig): Boolean =
-    config.answerSpeech && isOpenAiSpeechUrl(config.ttsBaseUrl)
 
 /** Languages the wearer can speak that the glasses have no pack for, heard and spoken by the phone. */
 val SPEECH_LANGUAGES = listOf(
@@ -441,7 +355,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
 
     fun update(change: (AssistantConfig) -> AssistantConfig) {
         val before = _config.value
-        val next = bindSpeechKey(before, change(before))
+        val next = change(before)
         // Turned on again, search and audio are tried again with every model.
         if (next.webSearch && !before.webSearch && _noSearch.value.isNotEmpty()) setNoSearch(emptySet())
         if (next.audioInput && !before.audioInput && _noAudio.value.isNotEmpty()) setNoAudio(emptySet())
@@ -464,17 +378,8 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putString("tts", next.tts.name)
             .putString("tts_base_url", next.ttsBaseUrl)
             .putString("tts_api_key", next.ttsApiKey)
-            .putString("tts_key_url", next.ttsKeyUrl)
             .putString("tts_model", next.ttsModel)
             .putString("tts_voice", next.ttsVoice)
-            .putBoolean("answer_speech", next.answerSpeech)
-            .putString("answer_speech_mode", next.answerSpeechMode.name)
-            .putString("answer_speech_model", next.answerSpeechModel)
-            .putString("answer_speech_voice", next.answerSpeechVoice)
-            .putString("answer_speech_reserve_model", next.answerSpeechReserveModel)
-            .putString("answer_speech_reserve_voice", next.answerSpeechReserveVoice)
-            .putBoolean("answer_speech_phone", next.answerSpeechPhone)
-            .putBoolean("answer_speech_gpt_live", next.answerSpeechGptLive)
             .putString("phrase_base_url", next.phraseBaseUrl)
             .putString("phrase_api_key", next.phraseApiKey)
             .putString("phrase_model", next.phraseModel)
@@ -495,6 +400,8 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putString("live_model", next.liveModel)
             .putString("live_voice", next.liveVoice)
             .putBoolean("live_web_search", next.liveWebSearch)
+            .putBoolean("live_ready_sound", next.liveReadySound)
+            .putBoolean("live_voice_only_look", next.liveVoiceOnlyLook)
             .apply()
         _config.value = next
     }
@@ -527,20 +434,8 @@ class AssistantConfigStore(private val prefs: Prefs) {
                 ?: if (prefs.getBoolean("glasses_voice", true)) TtsPath.GLASSES else TtsPath.PHONE,
             ttsBaseUrl = prefs.getString("tts_base_url", d.ttsBaseUrl).orEmpty(),
             ttsApiKey = prefs.getString("tts_api_key", d.ttsApiKey).orEmpty(),
-            ttsKeyUrl = prefs.getString("tts_key_url", null)?.let(::normalizeSpeechUrl)
-                ?: prefs.getString("tts_base_url", d.ttsBaseUrl).orEmpty().let(::normalizeSpeechUrl)
-                    .takeIf { prefs.getString("tts_api_key", d.ttsApiKey).orEmpty().isNotBlank() }.orEmpty(),
             ttsModel = prefs.getString("tts_model", d.ttsModel).orEmpty(),
             ttsVoice = prefs.getString("tts_voice", d.ttsVoice).orEmpty(),
-            answerSpeech = prefs.getBoolean("answer_speech", d.answerSpeech),
-            answerSpeechMode = prefs.getString("answer_speech_mode", null)?.let { runCatching { AnswerSpeechMode.valueOf(it) }.getOrNull() }
-                ?: d.answerSpeechMode,
-            answerSpeechModel = prefs.getString("answer_speech_model", d.answerSpeechModel).orEmpty(),
-            answerSpeechVoice = prefs.getString("answer_speech_voice", d.answerSpeechVoice).orEmpty(),
-            answerSpeechReserveModel = prefs.getString("answer_speech_reserve_model", d.answerSpeechReserveModel).orEmpty(),
-            answerSpeechReserveVoice = prefs.getString("answer_speech_reserve_voice", d.answerSpeechReserveVoice).orEmpty(),
-            answerSpeechPhone = prefs.getBoolean("answer_speech_phone", d.answerSpeechPhone),
-            answerSpeechGptLive = prefs.getBoolean("answer_speech_gpt_live", d.answerSpeechGptLive),
             phraseBaseUrl = prefs.getString("phrase_base_url", d.phraseBaseUrl).orEmpty(),
             phraseApiKey = prefs.getString("phrase_api_key", d.phraseApiKey).orEmpty(),
             phraseModel = prefs.getString("phrase_model", d.phraseModel).orEmpty(),
@@ -565,6 +460,8 @@ class AssistantConfigStore(private val prefs: Prefs) {
             liveVoice = prefs.getString("live_voice", d.liveVoice).orEmpty(),
             // One switch was for both before.
             liveWebSearch = prefs.getBoolean("live_web_search", prefs.getBoolean("web_search", d.liveWebSearch)),
+            liveReadySound = prefs.getBoolean("live_ready_sound", d.liveReadySound),
+            liveVoiceOnlyLook = prefs.getBoolean("live_voice_only_look", d.liveVoiceOnlyLook),
         )
     }
 

@@ -10,7 +10,7 @@ import kotlin.concurrent.Volatile
  * What is said of an answer while it is written: [say] gets it piece by piece and answers false when no more is wanted.
  * Words that a tool call may still turn into an announcement ("let me check") wait until they are too long for one.
  */
-internal class Draft(private val say: (String) -> Boolean, private val strictSure: Boolean = false) {
+internal class Draft(private val say: (String) -> Boolean) {
     // The start of the text being written that was said, and that of the text before it.
     private var given = ""
     private var before = ""
@@ -46,7 +46,7 @@ internal class Draft(private val say: (String) -> Boolean, private val strictSur
 
     /** [text] is what the model has written so far; [sure] when it can only be the answer. */
     fun hear(text: String, sure: Boolean) {
-        if (over || !follow(text) || (given.isEmpty() && !sure && (strictSure || pieceEnd(text, 0, SURE_LENGTH, ended = false) < 0))) return
+        if (over || !follow(text) || (given.isEmpty() && !sure && pieceEnd(text, 0, SURE_LENGTH, ended = false) < 0)) return
         while (!over) {
             val end = pieceEnd(text, given.length, if (begun) NEXT_PIECE else FIRST_PIECE, ended = false)
             if (end < 0) return

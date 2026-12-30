@@ -13,11 +13,15 @@ import com.macedonga.visor.res.phone_directions
 import com.macedonga.visor.res.phone_open
 import com.macedonga.visor.res.phone_play
 import com.macedonga.visor.ui.getString
+import com.macedonga.visor.settings.RouteMaps
 import kotlin.coroutines.resume
 import kotlin.io.encoding.Base64
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -74,17 +78,23 @@ internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
 
     override fun offers(tool: String): Boolean = tool == "directions" || tool == "play_media" || tool == "open_app"
 
-    override suspend fun directions(destination: String, mode: String): PhoneDone {
-        // Maps' own flags: by car, on foot, by public transport; for a bicycle, Maps' usual way.
-        val flag = mapOf("driving" to "d", "walking" to "w", "transit" to "r")[mode]
-        val link = "https://maps.apple.com/?daddr=${encoded(destination)}" + flag?.let { "&dirflg=$it" }.orEmpty()
-        log("Phone: directions to a place of ${destination.length} characters${if (mode.isNotEmpty()) " by $mode" else ""} in Maps")
-        return when (openOrNotice(link, getString(Res.string.phone_directions, destination), MAPS, DIRECTIONS_ID)) {
-            Opened.APP -> PhoneDone(MAPS, opened = true)
-            Opened.NOTICE -> PhoneDone(MAPS, tapToOpen = true)
-            Opened.NO_APP -> PhoneDone(MAPS, "Maps did not open the route")
-            Opened.NO_NOTICES -> PhoneDone(MAPS, "Visor may not post notifications, and it cannot open Maps from the background")
+    override val mapApps: List<String> = MapApp.entries.map { it.label }
+
+    override suspend fun directions(destination: String, mode: String, app: String): PhoneDone {
+        val named = if (app.isEmpty()) null else MapApp.entries.firstOrNull { it.label.equals(app, ignoreCase = true) }
+            ?: return PhoneDone("", "Visor opens routes only in ${mapApps.joinToString(" or ")}")
+        val there = MapApp.entries.filter { it.installed() }
+        if (named != null && named !in there) {
+            return PhoneDone(named.label, "${named.label} is not on the phone" + there.firstOrNull()?.let { "; offer ${it.label}" }.orEmpty())
         }
+        // The person may have deleted the one they chose. Without any, the link opens Apple's map in the browser.
+        val map = named ?: MapChoice.app.value.takeIf { it in there } ?: there.firstOrNull() ?: MapApp.APPLE
+        log("Phone: directions to a place of ${destination.length} characters${if (mode.isNotEmpty()) " by $mode" else ""} in ${map.label}")
+        val opened = openOrNotice(map.route(encoded(destination), mode), getString(Res.string.phone_directions, destination), map.label, DIRECTIONS_ID)
+        val done = done(opened, map.label)
+        if (named == null || done.failure != null || named == MapChoice.app.value) return done
+        MapChoice.choose(named)
+        return done.copy(note = "Routes open there from now on.")
     }
 
     override suspend fun play(query: String, app: String): PhoneDone {
@@ -147,7 +157,6 @@ internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
     private val youtubeMusic = IosYouTubeMusic()
 
     private companion object {
-        const val MAPS = "Maps"
         const val LAST = "phone_actions.last_player"
         const val DIRECTIONS_ID = "directions"
         const val PLAY_ID = "play"
@@ -174,6 +183,41 @@ private enum class LinkedApp(val link: String, vararg val names: String) {
     ;
 
     val label: String get() = names.first()
+}
+
+/** The map apps Visor opens a route in on an iPhone. */
+internal enum class MapApp(val label: String, private val look: String, val route: (place: String, mode: String) -> String) {
+    // By car, on foot, by public transport; for a bicycle, Maps' usual way.
+    APPLE("Apple Maps", "maps://", { place, mode ->
+        "https://maps.apple.com/?daddr=$place" + mapOf("driving" to "d", "walking" to "w", "transit" to "r")[mode]?.let { "&dirflg=$it" }.orEmpty()
+    }),
+    GOOGLE("Google Maps", "comgooglemaps://", { place, mode ->
+        "comgooglemaps://?daddr=$place" + mode.takeIf { it.isNotEmpty() }?.let { "&directionsmode=$it" }.orEmpty()
+    }),
+    ;
+
+    suspend fun installed(): Boolean =
+        withContext(Dispatchers.Main) { NSURL.URLWithString(look)?.let { UIApplication.sharedApplication.canOpenURL(it) } == true }
+}
+
+/** The map app for routes: picked in the settings, or the last one the wearer named. */
+internal object MapChoice {
+    private const val KEY = "phone_actions.maps"
+    private val prefs = NSUserDefaults.standardUserDefaults
+    private val _app = MutableStateFlow(MapApp.entries.firstOrNull { it.name == prefs.stringForKey(KEY) } ?: MapApp.APPLE)
+    val app: StateFlow<MapApp> = _app.asStateFlow()
+
+    /** The choice as the settings show it. */
+    val row = RouteMaps(
+        installed = { MapApp.entries.filter { it.installed() }.map { it.label } },
+        chosen = _app.map { it.label },
+        choose = { name -> MapApp.entries.firstOrNull { it.label == name }?.let(::choose) },
+    )
+
+    fun choose(app: MapApp) {
+        prefs.setObject(app.name, KEY)
+        _app.value = app
+    }
 }
 
 /** The music apps Visor opens on an iPhone, each on its search. */

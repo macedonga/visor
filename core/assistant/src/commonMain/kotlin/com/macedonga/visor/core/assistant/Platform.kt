@@ -178,11 +178,6 @@ internal expect suspend fun http(
     url: String, headers: Map<String, String>, body: ByteArray?, connectMs: Int, readMs: Int, followRedirects: Boolean = true,
 ): HttpAnswer
 
-/** Speech-only HTTP. The waiter returns by [waitMs] even if the platform call stays blocked. */
-internal expect suspend fun speechHttp(
-    url: String, headers: Map<String, String>, body: ByteArray?, connectMs: Int, readMs: Int, waitMs: Long,
-): HttpAnswer
-
 /**
  * A POST of [body] whose answer is read as it comes: [read] gets the status and the body's lines one by one, an
  * error's body too, and may stop before the end. Cancelling the coroutine ends the request. Throws when no answer comes.

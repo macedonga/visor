@@ -167,13 +167,15 @@ internal class LiveModelSession(
     private var currentTurn: TurnState? = null
     private val pendingCalls = LinkedHashMap<String, CallSpec>()
     private val handledCallIds: MutableSet<String> = concurrentSet()
+    // The looks through the camera under way, with their calls: an interruption ends them, and no other tool halfway.
+    private val looks = HashMap<Job, List<String>>()
 
     /** Opens the WebSocket and waits for the session handshake (`setupComplete`, `session.started`, or `session.updated`). */
     override suspend fun start() {
         connect()
         // A plain error, not a cancellation: the caller falls back to speech recognition on it.
         withTimeoutOrNull(HANDSHAKE_TIMEOUT_MS) { readyDeferred.await() }
-            ?: throw IllegalStateException("no handshake in ${HANDSHAKE_TIMEOUT_MS / 1000} s")
+            ?: throw LiveModelSilent("no handshake in ${HANDSHAKE_TIMEOUT_MS / 1000} s")
         if (vision) {
             videoJob = scope.launch { refreshFrames() }
         }
@@ -561,10 +563,11 @@ internal class LiveModelSession(
         }
         json.optJSONObject("toolCallCancellation")?.optJSONArray("ids")?.let { ids ->
             for (i in 0 until ids.length()) handledCallIds += ids.getString(i)
+            synchronized(stateLock) { looks.filterValues(handledCallIds::containsAll).keys.toList() }.forEach { it.cancel() }
         }
         json.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.objects()?.takeIf { it.isNotEmpty() }?.let { calls ->
             activeToolCalls.incrementAndFetch()
-            scope.launch {
+            val job = scope.launch {
                 try {
                     val responses = JSONArray()
                     for (call in calls) {
@@ -575,7 +578,16 @@ internal class LiveModelSession(
                         val args = call.optJSONObject("args") ?: JSONObject()
                         val outcome = runToolAndRecord(name, args)
                         if (id in handledCallIds) continue
-                        val text = if (outcome.result.pictures.isEmpty()) outcome.result.text else "${outcome.result.text}\n[Visor: $UNSEEN]"
+                        if (!outcome.result.isError) {
+                            for (pic in outcome.result.pictures) {
+                                val mediaMsg = JSONObject().put(
+                                    "realtimeInput",
+                                    JSONObject().put("video", JSONObject().put("mimeType", "image/jpeg").put("data", Base64.encode(pic))),
+                                )
+                                if (socket === ws) socket.send(mediaMsg.toString())
+                            }
+                        }
+                        val text = outcome.result.text
                         val res = JSONObject()
                             .put("name", name)
                             .put("response", JSONObject().put(if (outcome.result.isError) "error" else "result", text))
@@ -593,6 +605,10 @@ internal class LiveModelSession(
                 } finally {
                     activeToolCalls.decrementAndFetch()
                 }
+            }
+            if (calls.all { it.optString("name") == PHOTO_TOOL }) {
+                synchronized(stateLock) { looks[job] = calls.map { it.optString("id") } }
+                job.invokeOnCompletion { synchronized(stateLock) { looks.remove(job) } }
             }
         }
     }
@@ -1009,3 +1025,6 @@ internal class LiveModelSession(
         val DECODE = Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
     }
 }
+
+/** The server took the connection, or not even that, and never answered. */
+internal class LiveModelSilent(message: String) : IllegalStateException(message)
