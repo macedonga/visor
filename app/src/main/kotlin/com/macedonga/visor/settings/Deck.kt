@@ -71,7 +71,7 @@ fun rememberSettingsDeck(model: PageModel = hiltViewModel()): SettingsDeck {
             ownOption = OwnOption(
                 HOLD_KEY, HoldIntent.CARRIER, HoldIntent.ID,
                 label = { stringResource(R.string.hold_to_app) }, detail = { stringResource(R.string.hold_intent) },
-                chosen = model.hold.pairs, choose = model.hold::set, more = { HoldIntentRow() },
+                chosen = model.hold.pairs, choose = model.hold::set, more = { HoldIntentRow(model.hold) },
             ),
             otherDetails = { id, onDismiss -> OtherDetails(id, model.toggles, onDismiss) },
         )
@@ -80,7 +80,8 @@ fun rememberSettingsDeck(model: PageModel = hiltViewModel()): SettingsDeck {
 
 /** The broadcast's name, for the app that is to receive it. */
 @Composable
-private fun HoldIntentRow() {
+private fun HoldIntentRow(hold: HoldIntent) {
+    val step by hold.step.collectAsState()
     val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
     var copied by remember { mutableStateOf(false) }
     if (copied) LaunchedEffect(Unit) {
@@ -88,7 +89,10 @@ private fun HoldIntentRow() {
         copied = false
     }
     Hairline()
-    RowFrame(stringResource(R.string.hold_intent), onClick = null, sub = HoldIntent.EVENT) {
+    RowFrame(
+        stringResource(R.string.hold_intent), onClick = null, sub = HoldIntent.EVENT,
+        busy = step?.working == true, problem = step?.problem?.let { stringResource(it) },
+    ) {
         ActionPill(
             stringResource(if (copied) R.string.mcp_copied else R.string.meta_ai_copy),
             {

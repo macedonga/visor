@@ -48,6 +48,12 @@ class HoldIntent @Inject constructor(@ApplicationContext private val context: Co
         return state.pair in _pairs.value && (state.readAt == null || settings.value(HOLD_KEY) == CARRIER)
     }
 
+    /** How far the glasses are with sending the gesture to the phone; [problem] is why they may not. */
+    class Step(val working: Boolean = false, val problem: Int? = null)
+
+    /** Null before it is picked and once the glasses send it. The first time takes minutes: their configuration has to be read. */
+    val step = MutableStateFlow<Step?>(null)
+
     /** Whether Visor turned on this pair's switches that send the gesture to the phone, and so turns them off again. */
     var flagged: Boolean
         get() = settings.state.value.pair in prefs.getStringSet(FLAGGED, null).orEmpty()

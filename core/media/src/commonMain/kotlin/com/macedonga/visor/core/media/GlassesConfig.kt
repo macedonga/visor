@@ -142,11 +142,14 @@ class GlassesConfig(
     /** [read], waited for: true once the report came in. A second ask joins the read on its way. */
     suspend fun readNow(): Boolean = readAsync().await()
 
-    /** The configuration, read once if it never was, after any photos still to come over; [onRead] hears the read start. True once there is one. */
-    suspend fun readOnce(timeoutMs: Long, onRead: () -> Unit): Boolean {
+    /**
+     * The configuration, read once if it never was; [onRead] hears the read start. True once there is one. Photos still
+     * to come over go first, unless someone [waits] for this.
+     */
+    suspend fun readOnce(timeoutMs: Long, waits: Boolean = false, onRead: () -> Unit): Boolean {
         if (_state.value.params.isNotEmpty()) return true
         if (_state.value.unserved) return false
-        withTimeoutOrNull(BRING_OVER_MS) { combine(media.importing, media.fresh) { importing, fresh -> !importing && fresh.isEmpty() }.first { it } }
+        if (!waits) withTimeoutOrNull(BRING_OVER_MS) { combine(media.importing, media.fresh) { importing, fresh -> !importing && fresh.isEmpty() }.first { it } }
         media.importing.first { !it }
         onRead()
         read()
