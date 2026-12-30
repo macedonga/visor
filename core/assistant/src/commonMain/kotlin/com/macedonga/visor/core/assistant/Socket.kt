@@ -22,6 +22,12 @@ internal interface WebSocketListener {
 
     /** [status] is the server's HTTP status when it refused the socket. */
     fun onFailure(webSocket: WebSocket, error: Throwable, status: Int?)
+
+    /**
+     * The server refused the socket with [status] and [error]; [body] gives the start of its answer, read only by a
+     * listener that asks for the service's own words.
+     */
+    fun onRefused(webSocket: WebSocket, error: Throwable, status: Int, body: () -> String?) = onFailure(webSocket, error, status)
 }
 
 /** Opens a WebSocket to [url]: ten seconds to connect, no limit on a quiet read, a ping every 20 s. */

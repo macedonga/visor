@@ -28,7 +28,24 @@ internal actual fun openWebSocket(url: String, headers: Map<String, String>, lis
         override fun onMessage(webSocket: okhttp3.WebSocket, bytes: ByteString) = listener.onMessage(on(webSocket), bytes.toByteArray())
         override fun onClosing(webSocket: okhttp3.WebSocket, code: Int, reason: String) = listener.onClosing(on(webSocket), code, reason)
         override fun onClosed(webSocket: okhttp3.WebSocket, code: Int, reason: String) = listener.onClosed(on(webSocket), code, reason)
-        override fun onFailure(webSocket: okhttp3.WebSocket, t: Throwable, response: Response?) = listener.onFailure(on(webSocket), t, response?.code)
+        override fun onFailure(webSocket: okhttp3.WebSocket, t: Throwable, response: Response?) {
+            val socket = on(webSocket)
+            if (response == null) {
+                return listener.onFailure(socket, t, null)
+            }
+            // The body is read only by a listener that wants the service's words: the first 8 KB, within two seconds
+            // as a whole, where the socket set no earlier end.
+            listener.onRefused(socket, t, response.code) {
+                runCatching {
+                    val source = response.body.source()
+                    val timeout = source.timeout()
+                    val end = System.nanoTime() + 2_000_000_000L
+                    if (!timeout.hasDeadline() || timeout.deadlineNanoTime() > end) timeout.deadlineNanoTime(end)
+                    source.request(8_192)
+                    source.buffer.readString(minOf(source.buffer.size, 8_192L), Charsets.UTF_8)
+                }.getOrNull()
+            }
+        }
     })
     return socket
 }

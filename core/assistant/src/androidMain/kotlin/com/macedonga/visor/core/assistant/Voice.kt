@@ -228,7 +228,7 @@ class Voice(private val context: Context) : SpeechOut {
 }
 
 /** Says [line] in the cloud voice on this phone's speaker: no model and no glasses. */
-suspend fun previewSpeech(config: AssistantConfig, line: String) = playAloud(cloudSpeech(config, line))
+suspend fun previewSpeech(config: AssistantConfig, line: String) = playAloud(if (isRealtimeSpeech(config)) realtimePcm(config, line) else cloudSpeech(config, line))
 
 /** [pcm] on this phone's own speaker, until it has played. */
 suspend fun playAloud(pcm: SpeechPcm) {

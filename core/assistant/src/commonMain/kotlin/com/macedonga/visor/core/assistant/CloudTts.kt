@@ -78,7 +78,8 @@ suspend fun speechVoices(config: AssistantConfig): List<String> = withContext(Di
     }
 }
 
-private fun key(config: AssistantConfig): Map<String, String> =
+/** The bearer header of [config]'s key, to the service the wearer typed; none without a key. */
+internal fun key(config: AssistantConfig): Map<String, String> =
     if (config.ttsApiKey.isNotBlank()) mapOf("Authorization" to "Bearer ${config.ttsApiKey.trim()}") else emptyMap()
 
 // WAV, not raw PCM: its header carries the rate, whatever the service samples at.

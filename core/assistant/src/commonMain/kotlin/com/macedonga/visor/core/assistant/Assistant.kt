@@ -2758,15 +2758,33 @@ class Assistant(
     /** Each of [pieces] as audio, to [out]: in the cloud voice when chosen, and once that fails in the phone's, never silence. */
     private suspend fun voicePieces(voice: SpeechOut, pieces: Flow<String>, locale: Locale, out: SendChannel<List<OpusPacket>>) {
         val c = store.config.value
+        val realtime = isRealtimeSpeech(c)
         var cloud = c.tts == TtsPath.CLOUD
         var wait = CLOUD_SPEECH_WAIT_MS
         pieces.collect { piece ->
-            val packets = if (cloud) cloudVoice(voice, c, piece.trim(), wait) else null
-            if (packets == null) cloud = false
-            out.send(packets ?: voice.speak(piece.trim(), locale))
+            val text = piece.trim()
+            val said = when {
+                !cloud -> Said.NONE
+                realtime -> realtimeVoice(voice, c, text, wait, out)
+                else -> {
+                    val packets = cloudVoice(voice, c, text, wait)
+                    if (packets == null) {
+                        Said.NONE
+                    } else {
+                        out.send(packets)
+                        Said.WHOLE
+                    }
+                }
+            }
+            // A piece the cloud voice began is not said again: it stays cut, and the phone has the rest of the answer.
+            if (said != Said.WHOLE) cloud = false
+            if (said == Said.NONE) out.send(voice.speak(text, locale))
             wait = NEXT_SPEECH_WAIT_MS
         }
     }
+
+    /** How much of a piece the cloud voice said. */
+    private enum class Said { WHOLE, PART, NONE }
 
     /** [text] in the cloud voice; null when it failed. */
     private suspend fun cloudVoice(voice: SpeechOut, c: AssistantConfig, text: String, wait: Long): List<OpusPacket>? = try {
@@ -2778,6 +2796,35 @@ class Assistant(
     } catch (error: Exception) {
         say("Speech: the service failed (${error.message}); the phone speaks instead")
         null
+    }
+
+    /** [text] read by the Realtime model in the cloud voice, each batch of packets to [out] as it comes. */
+    private suspend fun realtimeVoice(voice: SpeechOut, c: AssistantConfig, text: String, wait: Long, out: SendChannel<List<OpusPacket>>): Said {
+        val encoder = runCatching { voice.encoder(REALTIME_PCM_RATE) }.getOrElse {
+            say("Speech: no Opus encoder (${it.message})")
+            return Said.NONE
+        }
+        var said = Said.NONE
+        // Each batch goes as it is read, and once the stream has taken it, it is said: a piece the service fails
+        // half way is left cut, not said again.
+        suspend fun send(packets: List<OpusPacket>) {
+            if (packets.isEmpty()) return
+            out.send(packets)
+            said = Said.PART
+        }
+        try {
+            realtimeSpeech(c, text, wait) { send(encoder.encode(it)) }
+            send(encoder.finish())
+            if (said == Said.PART) said = Said.WHOLE
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            val rest = if (said == Said.NONE) "the phone speaks instead" else "the piece is left cut"
+            say("Speech: the service failed (${error.message}); $rest")
+        } finally {
+            encoder.close()
+        }
+        return said
     }
 
     /** ev71, ev52 and ev342, with explicit NetEvent types for partner turns and tagged type 0 otherwise. */
