@@ -32,16 +32,21 @@ suspend fun cloudSpeech(config: AssistantConfig, text: String): SpeechPcm = with
     throw SpeechError(if (known != null) "the service answered 404" else "the service has neither audio/speech nor audio in chat completions")
 }
 
-/** The voices of OpenAI's two tts-1 models. */
-private val TTS1_VOICES = listOf("alloy", "ash", "coral", "echo", "fable", "onyx", "nova", "sage", "shimmer")
-
-/** The voices OpenAI documents for its speech models and for the Realtime model that reads a text aloud; a model not here is typed in. */
+/** The voices OpenAI documents for the Realtime model that reads a text aloud; with another model the voice is typed in. */
 private val OPENAI_VOICES = mapOf(
-    "tts-1" to TTS1_VOICES,
-    "tts-1-hd" to TTS1_VOICES,
-    "gpt-4o-mini-tts" to listOf("alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse", "marin", "cedar"),
-    "gpt-realtime-2.1-mini" to listOf("alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar"),
+    REALTIME_MODEL to listOf("alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar"),
 )
+
+// OpenAI turns these off on 2027-01-06 and names the Realtime model as what follows them.
+private val ENDED_SPEECH = setOf("tts-1", "tts-1-hd", "gpt-4o-mini-tts")
+
+// The voices only the ended models had, each with a near one that is still there.
+private val NEAR_VOICES = mapOf("fable" to "ballad", "onyx" to "cedar", "nova" to "marin")
+
+/** The Cloud voice moved off a model that OpenAI ended; another service may still have one of the same name. */
+internal fun AssistantConfig.withLastingSpeech(): AssistantConfig =
+    if (ttsModel.trim() !in ENDED_SPEECH || !ttsBaseUrl.trim().trimEnd('/').equals(OPENAI_API, ignoreCase = true)) this
+    else copy(ttsModel = REALTIME_MODEL, ttsVoice = NEAR_VOICES[ttsVoice.trim()] ?: ttsVoice)
 
 /**
  * The voices the speech service lists for its model on GET audio/voices, an extension some services have (#154):

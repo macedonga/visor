@@ -355,7 +355,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
 
     fun update(change: (AssistantConfig) -> AssistantConfig) {
         val before = _config.value
-        val next = change(before)
+        val next = change(before).withLastingSpeech()
         // Turned on again, search and audio are tried again with every model.
         if (next.webSearch && !before.webSearch && _noSearch.value.isNotEmpty()) setNoSearch(emptySet())
         if (next.audioInput && !before.audioInput && _noAudio.value.isNotEmpty()) setNoAudio(emptySet())
@@ -462,7 +462,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             liveWebSearch = prefs.getBoolean("live_web_search", prefs.getBoolean("web_search", d.liveWebSearch)),
             liveReadySound = prefs.getBoolean("live_ready_sound", d.liveReadySound),
             liveVoiceOnlyLook = prefs.getBoolean("live_voice_only_look", d.liveVoiceOnlyLook),
-        )
+        ).withLastingSpeech()
     }
 
     private companion object {

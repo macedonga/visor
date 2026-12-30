@@ -7,7 +7,7 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** OpenAI's Realtime model that reads the Cloud voice's text aloud: one more way of Voice > Cloud. */
-private const val REALTIME_MODEL = "gpt-realtime-2.1-mini"
+internal const val REALTIME_MODEL = "gpt-realtime-2.1-mini"
 
 /** The rate the Realtime audio comes at. */
 internal const val REALTIME_PCM_RATE = 24_000
