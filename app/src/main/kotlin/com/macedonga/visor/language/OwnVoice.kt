@@ -8,6 +8,7 @@ import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.GlassesSettings
 import com.macedonga.visor.core.settings.asBool
 import com.macedonga.visor.log.EventLog
+import com.macedonga.visor.outside.HoldIntent
 import com.macedonga.visor.settings.LIVE_AI_WITH_MUSE
 import com.macedonga.visor.settings.MUSE_KEY
 import kotlinx.coroutines.CoroutineScope
@@ -26,13 +27,22 @@ const val SESSION_PATH_FLAG = "wearables_ai_phone_call.session_centric_air_infra
 /** How long the glasses wait for an answer before they speak their own error; 20 s from the factory. */
 const val PROCESSING_TIMEOUT = "assistant_on_sn.default_processing_timeout_s"
 
+/**
+ * With both off, as they are from the factory, the glasses try Amazon Music's touch and hold themselves and the phone
+ * hears nothing of it (#185): the first sends it to the phone, the second keeps them from trying first.
+ */
+private val HOLD_FLAGS = listOf(
+    "sg_partner_ecosystem.sn_amazon_android_execute_tap_and_hold_on_phone",
+    "sg_partner_ecosystem.sn_amazon_android_stop_rfcomm_usage",
+)
+
 private const val CAPTION_VOICE = "live_caption_voice_id"
 
-private class Wanted(val enabled: Boolean, val ownVoice: Boolean, val wait: Long, val muse: Boolean)
+private class Wanted(val enabled: Boolean, val ownVoice: Boolean, val wait: Long, val muse: Boolean, val hold: Boolean)
 
 /**
- * Keeps the answer timeout chosen in the app, Live AI allowed while Muse is on, as custom wake phrases have it, and, for
- * answers in the glasses' own voice, Meta's session flag off.
+ * Keeps the answer timeout chosen in the app, Live AI allowed while Muse is on, as custom wake phrases have it, for
+ * answers in the glasses' own voice, Meta's session flag off, and touch and hold sent to the phone while [hold] is on.
  */
 fun keepAssistantConfig(
     scope: CoroutineScope,
@@ -40,6 +50,7 @@ fun keepAssistantConfig(
     config: GlassesConfig,
     settings: GlassesSettings,
     store: AssistantConfigStore,
+    hold: HoldIntent,
     log: EventLog,
 ) {
     scope.launch {
@@ -49,30 +60,38 @@ fun keepAssistantConfig(
             // A phone language has no glasses voice to keep. Settings come in on connect, well inside the settle below.
             settings.state.map { isPhoneVoice(settings.value(VOICE_KEY)) }.distinctUntilChanged(),
             settings.state.map { asBool(settings.value(MUSE_KEY)) }.distinctUntilChanged(),
-        ) { ready, (enabled, own, wait), partner, muse ->
-            Wanted(enabled, own && !partner, wait, enabled && muse).takeIf { ready }
+            combine(settings.state, hold.pairs) { _, _ -> hold.on }.distinctUntilChanged(),
+        ) { ready, (enabled, own, wait), partner, muse, held ->
+            Wanted(enabled, own && !partner, wait, enabled && muse, held).takeIf { ready }
         }.collectLatest { now ->
             now ?: return@collectLatest
-            if (!(now.enabled || now.ownVoice)) return@collectLatest
+            if (!(now.enabled || now.ownVoice || now.hold || hold.flagged)) return@collectLatest
             // Let the link settle first.
             delay(SETTLE_MS)
-            if (!config.readOnce(READ_MS) { log.add("Assistant: reading the glasses' configuration once") }) return@collectLatest
+            if (!config.readOnce(READ_MS) { log.add("Assistant: reading the glasses' configuration once") }) {
+                if (now.hold) log.add("Touch and hold: the glasses' configuration cannot be read, so they may keep it to themselves")
+                return@collectLatest
+            }
             val state = config.state.first { it.busy == null }
             val changes = buildMap<String, Any> {
                 if (now.enabled && PROCESSING_TIMEOUT in state.params && (state.values[PROCESSING_TIMEOUT] as? Number)?.toLong() != now.wait) put(PROCESSING_TIMEOUT, now.wait)
                 if (now.muse && LIVE_AI_WITH_MUSE in state.params && state.values[LIVE_AI_WITH_MUSE] != true) put(LIVE_AI_WITH_MUSE, true)
                 if (now.ownVoice && SESSION_PATH_FLAG in state.params && state.values[SESSION_PATH_FLAG] == true) put(SESSION_PATH_FLAG, false)
+                if (now.hold || hold.flagged) HOLD_FLAGS.forEach { if (it in state.params && (state.values[it] == true) != now.hold) put(it, now.hold) }
             }
+            val holdChanges = HOLD_FLAGS.any { it in changes }
             if (changes.isEmpty()) return@collectLatest
             if (PROCESSING_TIMEOUT in changes) log.add("Assistant: letting the glasses wait ${now.wait} s for an answer, not ${state.values[PROCESSING_TIMEOUT]}")
             if (LIVE_AI_WITH_MUSE in changes) log.add("Assistant: keeping Live AI allowed while Muse is on")
             if (SESSION_PATH_FLAG in changes) log.add("Own voice: turning Meta's session path off, so the glasses speak answers in every language")
+            if (holdChanges) log.add(if (now.hold) "Touch and hold: having the glasses send it to the phone" else "Touch and hold: giving Amazon Music back to the glasses")
             config.apply(changes)
             val written = withTimeoutOrNull(WRITE_MS) {
                 config.state.first { s -> s.busy == null && changes.all { (key, value) -> s.values[key] == value } }
             }
             if (written == null) return@collectLatest log.add("Assistant: the glasses did not take the change: ${config.state.value.note?.why.orEmpty()}")
-            if (SESSION_PATH_FLAG !in changes && LIVE_AI_WITH_MUSE !in changes) return@collectLatest
+            if (holdChanges) hold.flagged = now.hold
+            if (SESSION_PATH_FLAG !in changes && LIVE_AI_WITH_MUSE !in changes && !holdChanges) return@collectLatest
             log.add(if (restartGlassesAssistant(settings)) "Assistant: restarting the glasses' assistant to apply it" else "Assistant: restart the glasses to apply it")
         }
     }

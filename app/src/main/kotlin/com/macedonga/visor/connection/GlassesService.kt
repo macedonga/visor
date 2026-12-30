@@ -32,6 +32,7 @@ import com.macedonga.visor.core.connection.GlassesTarget
 import com.macedonga.visor.core.identity.Diagnosis
 import com.macedonga.visor.core.media.BroadcastPhase
 import com.macedonga.visor.core.media.GlassesConfig
+import com.macedonga.visor.outside.HoldIntent
 import com.macedonga.visor.core.media.LivePhase
 import com.macedonga.visor.core.media.LiveStream
 import com.macedonga.visor.core.media.MediaImport
@@ -113,6 +114,9 @@ class GlassesService : Service() {
 
     @Inject
     lateinit var glassesConfig: GlassesConfig
+
+    @Inject
+    lateinit var hold: HoldIntent
 
     @Inject
     lateinit var assistantConfig: AssistantConfigStore
@@ -221,7 +225,7 @@ class GlassesService : Service() {
             holdLe()
             notePlaces(this, scope, connection, media.places)
             importOnItsOwn(this, scope, connection, media, importChoice)
-            keepAssistantConfig(scope, connection, glassesConfig, glassesSettings, assistantConfig, log)
+            keepAssistantConfig(scope, connection, glassesConfig, glassesSettings, assistantConfig, hold, log)
             developer.keep(scope)
             keepCameraInLine(scope, glassesSettings, assistantConfig, log)
             keepMuseWithWakeWord(scope, glassesSettings, log)
