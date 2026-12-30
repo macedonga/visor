@@ -212,6 +212,7 @@ object ConnectionModule {
             PhoneSharing.SVC to sharing,
             PhoneCalls.SVC to calls,
             PhoneMedia.SVC to media,
+            PhoneMedia.FULFILLMENT_SVC to media.fulfillment,
             CaptureState.SVC to captureState,
             LeaseService.SVC to leases,
             Navigation.SVC to navigation,

@@ -77,6 +77,8 @@ class HoldIntent @Inject constructor(@ApplicationContext private val context: Co
     fun send() {
         context.sendBroadcast(Intent(EVENT).putExtra(DeveloperIntents.EXTRA_TIME, System.currentTimeMillis()))
         log.add("Touch and hold: sent $EVENT")
+        // It came, so whatever the row says about setting it up is over.
+        step.value = null
     }
 
     companion object {

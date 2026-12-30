@@ -65,6 +65,7 @@ class PhoneMedia @Inject constructor(
     @Volatile private var controller: MediaController? = null
     private var sentInfo: ByteArray? = null
     private var sentArt: Bitmap? = null
+    @Volatile private var lastReliable = EMPTY
 
     private val onSessions = MediaSessionManager.OnActiveSessionsChangedListener { follow(it.orEmpty()) }
     private val onChange = object : MediaController.Callback() {
@@ -95,7 +96,7 @@ class PhoneMedia @Inject constructor(
                 val f = fields(message)
                 val pkg = f?.bytes(1)?.decodeToString().orEmpty()
                 val payload = f?.bytes(2)?.decodeToString().orEmpty()
-                if (payload == TAP_AND_HOLD && pkg == HoldIntent.CARRIER_PACKAGE && hold.get().on) hold.get().send() else scope.launch { tryLaunch(pkg, payload) }
+                if (payload == TAP_AND_HOLD) held(pkg) else scope.launch { tryLaunch(pkg, payload) }
             }
             // Empty from the music screen's connect button; AIActionsLaunchApp {2 Android package} from the native handler.
             MT_CONNECT_AUDIO_APP -> {
@@ -119,6 +120,33 @@ class PhoneMedia @Inject constructor(
             }
             else -> if (unserved.add(message.info.messageType)) log.add("Partner ecosystem: request ${message.info.messageType} not served")
         }
+    }
+
+    /**
+     * svc11001, partner_fulfillment_engine: where glasses on Meta's newer music platform send a hold instead of
+     * [MT_TRY_LAUNCH]. ReliableMessage {1 request, 2 id, 3 type, 4 message} comes again until it is acknowledged on its
+     * channel. The hold is an input request {3 partner, 5 trigger}; the glasses leave its input source out.
+     */
+    val fulfillment = Responder { message, connection ->
+        if (message.info.messageType != MT_RELIABLE || message.info.flags.isClosed) return@Responder
+        val f = fields(message) ?: return@Responder
+        val (request, id, type) = Triple(f.bytes(1), f.bytes(2), f.varint(3))
+        connection.send(
+            DataXConnection.mirror(message.info.channelId),
+            Wire.fieldBytes(1, request) + Wire.fieldVarint(2, type) + Wire.fieldBytes(3, id), messageType = MT_RELIABLE_ACK,
+        )
+        val repeated = id.isNotEmpty() && id.contentEquals(lastReliable)
+        lastReliable = id
+        if (repeated) return@Responder
+        val input = if (type == MT_INPUT_REQUEST) runCatching { Wire.parse(f.bytes(4)) }.getOrNull() else null
+        val partner = input?.bytes(3)?.decodeToString().orEmpty()
+        val pkg = PARTNERS[partner]
+        if (pkg == null || input?.bytes(5)?.decodeToString() != HELD) return@Responder log.add("Partner request not served: $type $partner".trim())
+        held(pkg)
+    }
+
+    private fun held(pkg: String) {
+        if (pkg == HoldIntent.CARRIER_PACKAGE && hold.get().on) hold.get().send() else scope.launch { tryLaunch(pkg, TAP_AND_HOLD) }
     }
 
     override suspend fun closed(channelId: Int, connection: DataXConnection) {
@@ -287,6 +315,7 @@ class PhoneMedia @Inject constructor(
 
     companion object {
         const val SVC = 9012
+        const val FULFILLMENT_SVC = 11001
         private const val MT_TRY_LAUNCH = 1
         private const val MT_INFO_REQUEST = 3
         private const val MT_INFO_RESPONSE = 4
@@ -301,6 +330,9 @@ class PhoneMedia @Inject constructor(
         private const val MT_PLAYER_INFO = 100
         private const val MT_ART_PIECE = 101
         private const val MT_ART_LAST = 102
+        private const val MT_INPUT_REQUEST = 2001L
+        private const val MT_RELIABLE_ACK = 2010
+        private const val MT_RELIABLE = 2011
         private const val CONTENT_UNKNOWN = 0L
         private const val LIKED_UNKNOWN = 0L
         private const val LIKED_YES = 1L
@@ -316,6 +348,8 @@ class PhoneMedia @Inject constructor(
         // The Meta app does not launch it either.
         private const val BE_MY_EYES = "com.bemyeyes.bemyeyes"
         private const val TAP_AND_HOLD = "EXECUTE_TAP_AND_HOLD"
+        private const val HELD = "TAP_AND_HOLD"
+        private val PARTNERS = mapOf("spotify" to SPOTIFY, "amazon_music" to HoldIntent.CARRIER_PACKAGE, "apple_music" to "com.apple.android.music")
         private const val CHANNEL = "glasses_requests"
         private const val ACCESS_ID = 9012
         private val LIKE_WORDS = listOf("like", "thumbs", "heart", "favorite", "favourite")
