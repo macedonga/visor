@@ -12,6 +12,7 @@ import com.macedonga.visor.core.connection.CaptionsState
 import com.macedonga.visor.core.connection.GlassesState
 import com.macedonga.visor.core.connection.PrompterLook
 import com.macedonga.visor.core.connection.PrompterState
+import com.macedonga.visor.core.identity.language.LANGUAGE_FEATURE
 import com.macedonga.visor.core.identity.language.PackOffer
 import com.macedonga.visor.core.protocol.Band
 import com.macedonga.visor.core.settings.SettingsState
@@ -31,6 +32,7 @@ import com.macedonga.visor.language.GlassesLanguage
 import com.macedonga.visor.language.GlassesVoice
 import com.macedonga.visor.language.LanguageModel
 import com.macedonga.visor.language.LanguageWork
+import com.macedonga.visor.language.PackOffers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -120,8 +122,12 @@ internal class FakeTools(glasses: StateFlow<GlassesState>) : PhoneTools {
         override val glasses = glasses
         override val work = MutableStateFlow<LanguageWork>(LanguageWork.Idle)
         override val installed = MutableStateFlow(setOf("en_US", "it_IT"))
-        override val offers = MutableStateFlow(emptyMap<String, PackOffer>())
-        override val offersProblem = MutableStateFlow("")
+        override val offers = MutableStateFlow<PackOffers>(
+            PackOffers.Found(
+                listOf("en_gb" to 172, "fr_fr" to 181, "de_de" to 178, "es_es" to 184, "pl_pl" to 169, "tr_tr" to 175)
+                    .associate { (pack, mb) -> pack to PackOffer(LANGUAGE_FEATURE + pack, "$pack-language_resource", "1", "", mb * 1_000_000L, "") },
+            ),
+        )
         override val voicePhotos = true
         override fun allowVoicePhotos() = Unit
         override fun refreshOffers() = Unit

@@ -278,6 +278,9 @@
     <string name="voice_tone_midhigh_cheerful">Médium-aiguë, enjouée</string>
     <string name="voice_tone_medium_neutral">Médium, neutre</string>
     <string name="voice_tone_medium_warm">Médium, chaleureuse</string>
+    <string name="voice_tone_medium_gentle">Médium, douce</string>
+    <string name="voice_tone_warm_cheerful">Chaleureuse, enjouée</string>
+    <string name="voice_tone_bright">Brillante</string>
     <string name="voice_tone_medium_soft_narrative">Médium, douce, narrative</string>
     <string name="voice_tone_mid_clear">Médium, claire</string>
     <string name="voice_tone_mid_direct">Médium, directe</string>

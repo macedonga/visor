@@ -270,6 +270,9 @@
     <string name="voice_tone_midhigh_cheerful">Trung bình cao, vui tươi</string>
     <string name="voice_tone_medium_neutral">Trung bình, trung tính</string>
     <string name="voice_tone_medium_warm">Trung bình, ấm áp</string>
+    <string name="voice_tone_medium_gentle">Trung bình, dịu dàng</string>
+    <string name="voice_tone_warm_cheerful">Ấm áp, vui tươi</string>
+    <string name="voice_tone_bright">Tươi sáng</string>
     <string name="voice_tone_medium_soft_narrative">Trung bình, nhẹ nhàng, kể chuyện</string>
     <string name="voice_tone_mid_clear">Tầm trung, rõ</string>
     <string name="voice_tone_mid_direct">Tầm trung, thẳng thắn</string>

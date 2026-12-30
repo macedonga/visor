@@ -110,7 +110,6 @@ class PhoneLanguage(private val install: LanguageInstall, override val glasses: 
     override val work = install.work
     override val installed = install.installed
     override val offers = install.offers
-    override val offersProblem = install.offersProblem
 
     // The question belongs to the assistant's settings, which answer it there.
     override val voicePhotos: Boolean get() = true

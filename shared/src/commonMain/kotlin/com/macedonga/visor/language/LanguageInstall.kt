@@ -27,13 +27,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -69,6 +73,14 @@ interface PackCarrier {
      * by one. Null when it went, else why not.
      */
     suspend fun send(session: DataXConnection, namespace: String, name: String, path: String, uuid: ByteArray? = null, onProgress: (Long) -> Unit): String?
+}
+
+/** What Meta has for the pair: not asked, being asked, its packs by suffix, or the English why it could not be asked. */
+sealed interface PackOffers {
+    data object Unknown : PackOffers
+    data object Asking : PackOffers
+    data class Found(val packs: Map<String, PackOffer>) : PackOffers
+    data class Failed(val why: String, val unreachable: Boolean) : PackOffers
 }
 
 /** Which packs this phone put on each pair, kept across launches. */
@@ -113,28 +125,36 @@ open class LanguageInstall(
         }
     }
 
-    /** What Meta has, by pack suffix, and why it could not be asked. */
-    private val _offers = MutableStateFlow<Map<String, PackOffer>>(emptyMap())
-    val offers: StateFlow<Map<String, PackOffer>> = _offers.asStateFlow()
-    private val _offersProblem = MutableStateFlow("")
-    val offersProblem: StateFlow<String> = _offersProblem.asStateFlow()
+    private val _offers = MutableStateFlow<PackOffers>(PackOffers.Unknown)
+    val offers: StateFlow<PackOffers> = _offers.asStateFlow()
+
+    private var asking: Job? = null
 
     private var job: Job? = null
 
     init {
+        // Meta answers for one pair on one firmware.
+        scope.launch {
+            connection.state.mapNotNull { it.info }.map { it.serial to it.build }.distinctUntilChanged().drop(1).collect {
+                asking?.cancel()
+                _offers.value = PackOffers.Unknown
+            }
+        }
         // The voice in use says its language is there.
         scope.launch { settings.state.collect { languageOfVoice(settings.value(VOICE_KEY))?.takeUnless { it.partner }?.let { markInstalled(it.locale) } } }
     }
 
-    /** Ask Meta for every language's pack, for the sizes. */
+    /** Ask Meta which languages it has a pack of. */
     fun refreshOffers() {
-        scope.launch {
-            runCatching { ask(GLASSES_LANGUAGES.mapNotNull { it.pack }) }
-                .onSuccess { found ->
-                    _offers.value = found.associateBy { it.feature.removePrefix(LANGUAGE_FEATURE) }
-                    _offersProblem.value = ""
-                }
-                .onFailure { _offersProblem.value = it.message.orEmpty() }
+        asking?.cancel()
+        _offers.value = PackOffers.Asking
+        asking = scope.launch {
+            val answer = runCatching { ask(GLASSES_LANGUAGES.mapNotNull { it.pack }) }.fold(
+                { found -> PackOffers.Found(found.associateBy { it.feature.removePrefix(LANGUAGE_FEATURE) }) },
+                { PackOffers.Failed(it.message.orEmpty(), it is IOException || (it as? TokenError)?.unreachable == true) },
+            )
+            ensureActive()
+            _offers.value = answer
         }
     }
 

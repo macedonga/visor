@@ -19,7 +19,6 @@ class LanguageViewModel @Inject constructor(
     override val work = installer.work
     override val installed = installer.installed
     override val offers = installer.offers
-    override val offersProblem = installer.offersProblem
     override val voicePhotos get() = assistant.config.value.voicePhotos
     override fun allowVoicePhotos() = assistant.update { it.copy(voicePhotos = true) }
     override fun refreshOffers() = installer.refreshOffers()

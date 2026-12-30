@@ -273,6 +273,9 @@
     <string name="voice_tone_midhigh_cheerful">中高，欢快</string>
     <string name="voice_tone_medium_neutral">中，平实</string>
     <string name="voice_tone_medium_warm">中，温暖</string>
+    <string name="voice_tone_medium_gentle">中，柔和</string>
+    <string name="voice_tone_warm_cheerful">温暖，欢快</string>
+    <string name="voice_tone_bright">明亮</string>
     <string name="voice_tone_medium_soft_narrative">中，柔和，叙事</string>
     <string name="voice_tone_mid_clear">中音，清晰</string>
     <string name="voice_tone_mid_direct">中音，干脆</string>

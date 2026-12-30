@@ -292,6 +292,9 @@
     <string name="voice_tone_midhigh_cheerful">Выше среднего, весёлый</string>
     <string name="voice_tone_medium_neutral">Средний, нейтральный</string>
     <string name="voice_tone_medium_warm">Средний, тёплый</string>
+    <string name="voice_tone_medium_gentle">Средний, нежный</string>
+    <string name="voice_tone_warm_cheerful">Тёплый, весёлый</string>
+    <string name="voice_tone_bright">Звонкий</string>
     <string name="voice_tone_medium_soft_narrative">Средний, мягкий, повествовательный</string>
     <string name="voice_tone_mid_clear">Средний, чистый</string>
     <string name="voice_tone_mid_direct">Средний, прямой</string>

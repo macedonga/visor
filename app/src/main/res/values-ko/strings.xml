@@ -271,6 +271,9 @@
     <string name="voice_tone_midhigh_cheerful">중고음, 밝음</string>
     <string name="voice_tone_medium_neutral">중간, 중립적</string>
     <string name="voice_tone_medium_warm">중간, 따뜻함</string>
+    <string name="voice_tone_medium_gentle">중간, 부드러움</string>
+    <string name="voice_tone_warm_cheerful">따뜻하고 쾌활함</string>
+    <string name="voice_tone_bright">밝음</string>
     <string name="voice_tone_medium_soft_narrative">중간, 부드러운 내레이션</string>
     <string name="voice_tone_mid_clear">중음, 또렷함</string>
     <string name="voice_tone_mid_direct">중음, 직설적</string>

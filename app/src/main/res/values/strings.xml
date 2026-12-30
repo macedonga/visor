@@ -279,6 +279,9 @@
     <string name="voice_tone_midhigh_cheerful">Medium-high, cheerful</string>
     <string name="voice_tone_medium_neutral">Medium, neutral</string>
     <string name="voice_tone_medium_warm">Medium, warm</string>
+    <string name="voice_tone_medium_gentle">Medium, gentle</string>
+    <string name="voice_tone_warm_cheerful">Warm, cheerful</string>
+    <string name="voice_tone_bright">Bright</string>
     <string name="voice_tone_medium_soft_narrative">Medium, soft, narrative</string>
     <string name="voice_tone_mid_clear">Midrange, clear</string>
     <string name="voice_tone_mid_direct">Midrange, direct</string>

@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.core.connection.GlassesState
 import com.macedonga.visor.core.design.Visor
-import com.macedonga.visor.core.identity.language.PackOffer
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
@@ -59,9 +58,7 @@ interface LanguageModel {
     /** The languages on the glasses, as far as this phone knows. */
     val installed: StateFlow<Set<String>>
 
-    /** What Meta has, by pack suffix, and why it could not be asked. */
-    val offers: StateFlow<Map<String, PackOffer>>
-    val offersProblem: StateFlow<String>
+    val offers: StateFlow<PackOffers>
 
     /** Photos by voice are on, so a phone language does not ask for them. */
     val voicePhotos: Boolean
@@ -82,9 +79,12 @@ fun LanguageScreen(model: LanguageModel) {
     val work by model.work.collectAsStateWithLifecycle()
     val installed by model.installed.collectAsStateWithLifecycle()
     val offers by model.offers.collectAsStateWithLifecycle()
-    val offersProblem by model.offersProblem.collectAsStateWithLifecycle()
+    val packs = (offers as? PackOffers.Found)?.packs.orEmpty()
     val ready = glasses.link == LinkState.READY
-    LaunchedEffect(glasses.info != null) { if (glasses.info != null && offers.isEmpty()) model.refreshOffers() }
+    // A failure is asked again when the page opens, not by itself.
+    LaunchedEffect(glasses.info != null, offers is PackOffers.Unknown) {
+        if (glasses.info != null && (offers is PackOffers.Unknown || offers is PackOffers.Failed)) model.refreshOffers()
+    }
 
     val voiceId = state.stored[VOICE_KEY] ?: settings.value(VOICE_KEY)
     val current = languageOfVoice(voiceId)
@@ -132,15 +132,17 @@ fun LanguageScreen(model: LanguageModel) {
                 }
             }
         }
-        item(key = "languages") {
+        val others = GLASSES_LANGUAGES.filter { it != current && (it.locale in installed || it.pack in packs) }
+            .sortedWith(compareBy({ it.locale !in installed }, { it.nativeName() }))
+        val asked = offers
+        if (others.isNotEmpty() || asked is PackOffers.Asking || asked is PackOffers.Failed) item(key = "languages") {
             Column {
                 SectionLabel(stringResource(Res.string.language_languages))
-                val others = GLASSES_LANGUAGES.filter { it != current }.sortedWith(compareBy({ it.locale !in installed }, { it.nativeName() }))
-                Card {
+                if (others.isNotEmpty() || asked is PackOffers.Asking) Card {
                     others.forEachIndexed { i, language ->
                         if (i > 0) Hairline()
                         val on = language.locale in installed
-                        val size = language.pack?.let { offers[it] }?.size
+                        val size = language.pack?.let { packs[it] }?.size
                         val waiting = (switching != null && language.voices.any { it.id == switching }) ||
                             (work as? LanguageWork.Working)?.language == language
                         LanguageRow(
@@ -158,8 +160,15 @@ fun LanguageScreen(model: LanguageModel) {
                             if (on) model.use(language.voices.first { it.id == language.defaultVoice }) else asking = language
                         }
                     }
+                    if (asked is PackOffers.Asking) {
+                        if (others.isNotEmpty()) Hairline()
+                        RowFrame(stringResource(Res.string.language_asking), onClick = null, busy = true)
+                    }
                 }
-                if (offersProblem.isNotEmpty()) Footnote(stringResource(Res.string.language_offers_problem, offersProblem))
+                if (asked is PackOffers.Failed) {
+                    Footnote(if (asked.unreachable) stringResource(Res.string.language_err_network) else stringResource(Res.string.language_offers_problem, asked.why))
+                    ActionPill(stringResource(Res.string.try_again), { model.refreshOffers() }, Modifier.padding(start = 32.dp, top = 10.dp), quiet = true)
+                }
             }
         }
         item(key = "partner_languages") {
@@ -202,7 +211,7 @@ fun LanguageScreen(model: LanguageModel) {
     }
 
     asking?.let { language ->
-        val size = language.pack?.let { offers[it] }?.size
+        val size = language.pack?.let { packs[it] }?.size
         ConfirmSheet(
             stringResource(Res.string.language_confirm_title, language.nativeName()), size?.let { byteWords(it) },
             stringResource(Res.string.language_download),

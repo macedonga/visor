@@ -85,6 +85,19 @@ val GLASSES_LANGUAGES: List<GlassesLanguage> = listOf(
     GlassesLanguage("ja_JP", "ja_jp", listOf(v("ja_JP.0", Res.string.voice_tone_midlow_warm_narrative), v("ja_JP.1", Res.string.voice_tone_medium)), "ja_JP.0"),
     GlassesLanguage("ko_KR", "ko_kr", listOf(v("ko_KR.0", Res.string.voice_tone_medium_soft_narrative), v("ko_KR.1", Res.string.voice_tone_low_deep)), "ko_KR.0"),
     GlassesLanguage("zh_CN", "zh_cn", listOf(v("zh_CN.0", Res.string.voice_tone_high_gentle), v("zh_CN.1", Res.string.voice_tone_low_deep)), "zh_CN.0"),
+    GlassesLanguage("pl_PL", "pl_pl", listOf(v("pl_PL.mai_01", Res.string.voice_tone_default)), "pl_PL.mai_01"),
+    GlassesLanguage("pt_PT", "pt_pt", listOf(v("pt_PT.mai_01", Res.string.voice_tone_default)), "pt_PT.mai_01"),
+    GlassesLanguage("ar_001", "ar_001", listOf(v("ar_001.0", Res.string.voice_tone_default)), "ar_001.0"),
+    GlassesLanguage("ar_EG", "ar_eg", listOf(v("ar_EG.0", Res.string.voice_tone_default)), "ar_EG.0"),
+    GlassesLanguage("he_IL", "he_il", listOf(v("he_IL.mai_01", Res.string.voice_tone_default)), "he_IL.mai_01"),
+    GlassesLanguage("id_ID", "id_id", listOf(v("id_ID.mai_01", Res.string.voice_tone_default)), "id_ID.mai_01"),
+    GlassesLanguage("ms_MY", "ms_my", listOf(v("ms_MY.mai_01", Res.string.voice_tone_default)), "ms_MY.mai_01"),
+    GlassesLanguage("tl_PH", "tl_ph", listOf(v("tl_PH.mai_01", Res.string.voice_tone_default)), "tl_PH.mai_01"),
+    GlassesLanguage("th_TH", "th_th", listOf(v("th_TH.mai_01", Res.string.voice_tone_default)), "th_TH.mai_01"),
+    GlassesLanguage("kn_IN", "kn_in", listOf(v("kn_IN.0", Res.string.voice_tone_high_clear), v("kn_IN.1", Res.string.voice_tone_bright)), "kn_IN.0"),
+    GlassesLanguage("te_IN", "te_in", listOf(v("te_IN.0", Res.string.voice_tone_warm_cheerful), v("te_IN.1", Res.string.voice_tone_medium_gentle)), "te_IN.0"),
+    GlassesLanguage("ta_IN", "ta_in", listOf(v("ta_IN.0", Res.string.voice_tone_default)), "ta_IN.0"),
+    GlassesLanguage("mr_IN", "mr_in", listOf(v("mr_IN.0", Res.string.voice_tone_default)), "mr_IN.0"),
 )
 
 val PARTNER_LANGUAGES: List<GlassesLanguage> = listOf(
