@@ -117,6 +117,8 @@
     <string name="details_length">Длительность</string>
     <string name="details_size">Размер</string>
     <string name="details_name">Название</string>
+    <string name="details_share_sound">Поделиться звуком</string>
+    <string name="details_sound_failed">Не удалось получить звук</string>
     <string name="details_where">Место</string>
     <string name="details_model">Модель</string>
     <string name="details_exposure">Экспозиция</string>
@@ -381,6 +383,9 @@
     <string name="meta_ai_set_up">Настроить модель</string>
     <string name="meta_ai_copy">Копировать</string>
     <string name="meta_ai_share">Поделиться</string>
+    <string name="meta_ai_share_text">Поделиться текстом</string>
+    <string name="meta_ai_share_sound">Поделиться записью</string>
+    <string name="meta_ai_share_sound_failed">Не удалось поделиться записью</string>
     <string name="meta_ai_again">Спросить снова</string>
     <string name="meta_ai_continue">Продолжить этот разговор</string>
     <string name="meta_ai_delete">Удалить</string>

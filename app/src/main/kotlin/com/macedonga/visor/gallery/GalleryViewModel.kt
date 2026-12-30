@@ -22,12 +22,14 @@ import com.macedonga.visor.core.media.ImportProblem
 import com.macedonga.visor.core.media.Kept
 import com.macedonga.visor.core.media.MediaImport
 import com.macedonga.visor.core.session.LinkState
+import com.macedonga.visor.ui.shareSound
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -149,6 +151,25 @@ class GalleryViewModel @Inject constructor(
         return Intent.createChooser(send, null)
     }
 
+    /** The sound of the videos on this phone; [show] gets the file to share. */
+    fun sound(show: (File) -> Unit) = object : VideoSound {
+        override suspend fun has(item: GalleryItem): Boolean = orFalse { hasSound(context, Uri.parse(item.phone!!.uri)) }
+
+        override suspend fun share(item: GalleryItem): Boolean = orFalse {
+            val phone = item.phone!!
+            val file = videoSound(context, Uri.parse(phone.uri), phone.name.substringBeforeLast('.'))
+            file?.let(show) != null
+        }
+
+        private inline fun orFalse(run: () -> Boolean): Boolean = try {
+            run()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun paths(files: Map<String, File>): Map<String, String> = files.mapValues { it.value.path }
 }
 
@@ -172,6 +193,7 @@ fun GalleryRoute(model: GalleryViewModel = hiltViewModel()) {
                 prefs.edit().putBoolean(PLACES_PUT_OFF, true).apply()
             },
             share = { items -> model.shareIntent(items)?.let(context::startActivity) },
+            sound = remember(model, context) { model.sound { shareSound(context, it, "audio/mp4", it.name) } },
             openMap = { lat, lon -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon"))) } },
             darkroom = model.darkroom,
             onEdited = { item ->

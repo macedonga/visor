@@ -27,9 +27,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,12 +46,14 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.media.CaptureType
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
+import com.macedonga.visor.settings.Spinner
 import com.macedonga.visor.stage.SHEET_RADIUS
 import com.macedonga.visor.ui.VisorIcons
 import com.macedonga.visor.ui.asHeading
@@ -58,13 +62,14 @@ import com.macedonga.visor.ui.stringResource
 import com.macedonga.visor.ui.temperatureWords
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** The camera's own words about a photo, from the phone copy. */
 private class CameraWords(val exposure: String?, val iso: String?, val aperture: String?, val focal: String?, val model: String?)
 
 /** What is known about a capture: time, place, file, camera and sensors. */
 @Composable
-fun Details(item: GalleryItem, model: GalleryModel, openMap: (lat: Double, lon: Double) -> Unit, modifier: Modifier) {
+fun Details(item: GalleryItem, model: GalleryModel, openMap: (lat: Double, lon: Double) -> Unit, sound: VideoSound?, modifier: Modifier) {
     val colors = Visor.colors
     val reading by produceState<SensorReading?>(null, item.key, item.kept?.handle ?: item.capture?.handle) {
         value = model.sensors(item)
@@ -121,6 +126,7 @@ fun Details(item: GalleryItem, model: GalleryModel, openMap: (lat: Double, lon: 
                 if (phone.video && phone.durationMs > 0) Fact(stringResource(Res.string.details_length), duration(phone.durationMs))
                 Fact(stringResource(Res.string.details_size), byteWords(phone.size))
                 Fact(stringResource(Res.string.details_name), phone.name)
+                if (phone.video && sound != null) key(item.key) { ShareSound(item, sound) }
             } else {
                 item.capture?.main?.let { Fact(stringResource(Res.string.details_size), byteWords(it.size)) }
                 Fact(stringResource(Res.string.details_where), stringResource(Res.string.gallery_on_glasses))
@@ -164,6 +170,38 @@ fun Details(item: GalleryItem, model: GalleryModel, openMap: (lat: Double, lon: 
             }
         }
     }
+}
+
+/** Shares the sound of a video that has some. Lowering the details stops it. */
+@Composable
+private fun ShareSound(item: GalleryItem, sound: VideoSound) {
+    val colors = Visor.colors
+    val has by produceState(false) { value = sound.has(item) }
+    if (!has) return
+    val scope = rememberCoroutineScope()
+    var working by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(enabled = !working, role = Role.Button) {
+                working = true
+                failed = false
+                scope.launch {
+                    failed = !sound.share(item)
+                    working = false
+                }
+            }
+            .heightIn(min = 48.dp)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(VisorIcons.Share, null, Modifier.size(16.dp), tint = colors.textSecondary)
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(Res.string.details_share_sound), style = Visor.type.label, color = colors.textPrimary)
+        if (working) Spinner(Modifier.padding(start = 10.dp))
+    }
+    if (failed) Text(stringResource(Res.string.details_sound_failed), style = Visor.type.label, color = colors.signal)
 }
 
 @Composable

@@ -105,6 +105,8 @@
     <string name="details_length">Durée</string>
     <string name="details_size">Taille</string>
     <string name="details_name">Nom</string>
+    <string name="details_share_sound">Partager le son</string>
+    <string name="details_sound_failed">Impossible d\'obtenir le son</string>
     <string name="details_where">Lieu</string>
     <string name="details_model">Modèle</string>
     <string name="details_exposure">Exposition</string>
@@ -367,6 +369,9 @@
     <string name="meta_ai_set_up">Configurer le modèle</string>
     <string name="meta_ai_copy">Copier</string>
     <string name="meta_ai_share">Partager</string>
+    <string name="meta_ai_share_text">Partager le texte</string>
+    <string name="meta_ai_share_sound">Partager l\'enregistrement</string>
+    <string name="meta_ai_share_sound_failed">Impossible de partager l\'enregistrement</string>
     <string name="meta_ai_again">Redemander</string>
     <string name="meta_ai_continue">Continuer cette conversation</string>
     <string name="meta_ai_delete">Supprimer</string>

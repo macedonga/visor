@@ -376,6 +376,7 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
                 origin = { k -> if (k == STAGE_KEY) bounds[STAGE_KEY] else if (k == staged?.key && fold < 0.2f) bounds[STAGE_KEY] else bounds[k] },
                 model = model,
                 openMap = host.openMap,
+                sound = host.sound,
                 onPage = { item ->
                     stagedKey = item.key
                     // Bring the tile into view under the viewer, so closing has somewhere to land.

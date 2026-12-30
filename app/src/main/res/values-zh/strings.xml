@@ -103,6 +103,8 @@
     <string name="details_length">时长</string>
     <string name="details_size">大小</string>
     <string name="details_name">名称</string>
+    <string name="details_share_sound">分享声音</string>
+    <string name="details_sound_failed">无法获取声音</string>
     <string name="details_where">位置</string>
     <string name="details_model">型号</string>
     <string name="details_exposure">曝光</string>
@@ -361,6 +363,9 @@
     <string name="meta_ai_set_up">设置模型</string>
     <string name="meta_ai_copy">复制</string>
     <string name="meta_ai_share">分享</string>
+    <string name="meta_ai_share_text">分享文字</string>
+    <string name="meta_ai_share_sound">分享录音</string>
+    <string name="meta_ai_share_sound_failed">无法分享录音</string>
     <string name="meta_ai_again">重新提问</string>
     <string name="meta_ai_continue">继续这段对话</string>
     <string name="meta_ai_delete">删除</string>

@@ -99,6 +99,8 @@
     <string name="details_length">Thời lượng</string>
     <string name="details_size">Dung lượng</string>
     <string name="details_name">Tên</string>
+    <string name="details_share_sound">Chia sẻ âm thanh</string>
+    <string name="details_sound_failed">Không lấy được âm thanh</string>
     <string name="details_where">Vị trí</string>
     <string name="details_model">Kiểu máy</string>
     <string name="details_exposure">Phơi sáng</string>
@@ -359,6 +361,9 @@
     <string name="meta_ai_set_up">Thiết lập mô hình</string>
     <string name="meta_ai_copy">Sao chép</string>
     <string name="meta_ai_share">Chia sẻ</string>
+    <string name="meta_ai_share_text">Chia sẻ văn bản</string>
+    <string name="meta_ai_share_sound">Chia sẻ bản ghi âm</string>
+    <string name="meta_ai_share_sound_failed">Không chia sẻ được bản ghi âm</string>
     <string name="meta_ai_again">Hỏi lại</string>
     <string name="meta_ai_continue">Tiếp tục cuộc trò chuyện này</string>
     <string name="meta_ai_delete">Xóa</string>

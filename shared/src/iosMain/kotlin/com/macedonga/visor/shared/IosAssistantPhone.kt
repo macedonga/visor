@@ -20,10 +20,14 @@ import com.macedonga.visor.res.agent_not_code
 import com.macedonga.visor.res.agent_scan_hint
 import com.macedonga.visor.settings.rememberOnResume
 import com.macedonga.visor.ui.BackHandler
+import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionRecordPermissionDenied
 import platform.AVFAudio.AVAudioSessionRecordPermissionGranted
 import platform.Foundation.NSBundle
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSURL
 import platform.Speech.SFSpeechRecognizer
 import platform.Speech.SFSpeechRecognizerAuthorizationStatus
 import platform.UIKit.UIActivityViewController
@@ -60,6 +64,17 @@ internal class IosAssistantPhone(private val hub: McpHub) : AssistantPhone {
         // An iPad shows it as a popover, which needs a place to point at.
         sheet.popoverPresentationController?.sourceView = top.view
         top.presentViewController(sheet, animated = true, completion = null)
+    }
+
+    // A link under the name wanted: the sheet shows the file's own.
+    @OptIn(ExperimentalForeignApi::class)
+    override fun shareSound(path: String, name: String): Boolean {
+        val named = NSTemporaryDirectory() + name + ".wav"
+        val files = NSFileManager.defaultManager
+        files.removeItemAtPath(named, null)
+        if (!files.linkItemAtPath(path, named, null) && !files.copyItemAtPath(path, named, null)) return false
+        shareSheet(NSURL.fileURLWithPath(named))
+        return true
     }
 
     @Composable

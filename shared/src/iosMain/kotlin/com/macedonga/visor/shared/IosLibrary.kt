@@ -14,6 +14,7 @@ import com.macedonga.visor.gallery.GalleryPictures
 import com.macedonga.visor.gallery.PhoneItem
 import com.macedonga.visor.gallery.PlaceSource
 import com.macedonga.visor.gallery.SensorReading
+import com.macedonga.visor.gallery.VideoSound
 import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.max
@@ -44,7 +45,12 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import platform.AVFoundation.AVAssetImageGenerator
+import platform.AVFoundation.AVAssetExportPresetAppleM4A
+import platform.AVFoundation.AVAssetExportSession
+import platform.AVFoundation.AVAssetExportSessionStatusCompleted
 import platform.AVFoundation.AVAssetTrack
+import platform.AVFoundation.AVFileTypeAppleM4A
+import platform.AVFoundation.AVMediaTypeAudio
 import platform.AVFoundation.AVMediaTypeVideo
 import platform.AVFoundation.AVURLAsset
 import platform.AVFoundation.duration
@@ -90,6 +96,7 @@ import platform.Foundation.NSFileModificationDate
 import platform.Foundation.NSFileSize
 import platform.Foundation.NSLocale
 import platform.Foundation.NSNumber
+import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.dateWithTimeIntervalSince1970
@@ -358,6 +365,31 @@ internal class IosLibrary(private val scope: CoroutineScope, private val origina
         // An iPad shows it as a popover, which must say where it comes from.
         sheet.popoverPresentationController?.sourceView = top.view
         top.presentViewController(sheet, animated = true, completion = null)
+    }
+
+    override val sound = object : VideoSound {
+        override suspend fun has(item: GalleryItem): Boolean {
+            val phone = item.phone ?: return false
+            return withContext(Dispatchers.Default) { asset(phone).tracksWithMediaType(AVMediaTypeAudio).isNotEmpty() }
+        }
+
+        override suspend fun share(item: GalleryItem): Boolean {
+            val phone = item.phone ?: return false
+            val out = NSURL.fileURLWithPath(NSTemporaryDirectory() + phone.name.substringBeforeLast('.') + ".m4a")
+            files.removeItemAtURL(out, null)
+            val export = AVAssetExportSession.exportSessionWithAsset(asset(phone), AVAssetExportPresetAppleM4A) ?: return false
+            export.outputURL = out
+            export.outputFileType = AVFileTypeAppleM4A
+            suspendCancellableCoroutine { done ->
+                export.exportAsynchronouslyWithCompletionHandler { if (done.isActive) done.resume(Unit) }
+                done.invokeOnCancellation { export.cancelExport() }
+            }
+            if (export.status != AVAssetExportSessionStatusCompleted) return false
+            shareSheet(out)
+            return true
+        }
+
+        private fun asset(phone: PhoneItem) = AVURLAsset.URLAssetWithURL(captureUrl(phone.uri), options = null)
     }
 
     override fun openMap(lat: Double, lon: Double) {

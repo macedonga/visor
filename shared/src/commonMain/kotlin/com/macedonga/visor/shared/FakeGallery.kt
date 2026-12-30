@@ -14,6 +14,7 @@ import com.macedonga.visor.gallery.GalleryPictures
 import com.macedonga.visor.gallery.PhoneItem
 import com.macedonga.visor.gallery.PhotoDarkroom
 import com.macedonga.visor.gallery.PlaceSource
+import com.macedonga.visor.gallery.VideoSound
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.ui.nowMillis
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +101,10 @@ internal class FakeLibrary : CaptureLibrary {
 
     override suspend fun camera(item: PhoneItem) = CameraFacts(exposureS = 1.0 / 120, iso = "100", fNumber = 2.2, focalMm = 4.7, model = null)
     override fun share(uris: List<String>) = Unit
+    override val sound = object : VideoSound {
+        override suspend fun has(item: GalleryItem) = true
+        override suspend fun share(item: GalleryItem) = true
+    }
     override fun openMap(lat: Double, lon: Double) = Unit
 
     private companion object {

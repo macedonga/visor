@@ -164,6 +164,14 @@ interface GalleryModel {
     }
 }
 
+/** The sound of the videos on the phone. */
+interface VideoSound {
+    suspend fun has(item: GalleryItem): Boolean
+
+    /** Takes it out of the video and opens the share sheet with it; false when that failed. */
+    suspend fun share(item: GalleryItem): Boolean
+}
+
 /** What only the phone the gallery runs on can ask or open. */
 class GalleryHost(
     /** Runs an import once the phone allows one. */
@@ -174,6 +182,7 @@ class GalleryHost(
     val onPlacesLater: () -> Unit = {},
     /** The phone's share sheet for the phone copies among these. */
     val share: (List<GalleryItem>) -> Unit = {},
+    val sound: VideoSound? = null,
     /** A place on the phone's map. */
     val openMap: (lat: Double, lon: Double) -> Unit = { _, _ -> },
     /** Where the editor reads and writes this phone's photos. */

@@ -33,6 +33,7 @@ import com.macedonga.visor.settings.rememberOnResume
 import com.macedonga.visor.ui.allows
 import com.macedonga.visor.ui.copy
 import com.macedonga.visor.ui.paste
+import com.macedonga.visor.ui.shareSound
 import java.io.File
 
 /** The assistant's pages on Android: Custom Tabs, the clipboard, the share sheet, the permissions and the speech recogniser. */
@@ -62,6 +63,11 @@ class AppAssistantPhone(private val context: Context) : AssistantPhone {
             intent.type = "text/plain"
         }
         context.startActivity(Intent.createChooser(intent, null))
+    }
+
+    override fun shareSound(path: String, name: String): Boolean {
+        val file = File(path).takeIf { it.exists() } ?: return false
+        return runCatching { shareSound(context, file, "audio/x-wav", "$name.wav") }.isSuccess
     }
 
     @Composable

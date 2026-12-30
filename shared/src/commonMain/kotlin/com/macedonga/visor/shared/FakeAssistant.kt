@@ -268,6 +268,7 @@ private object FakeAssistantPhone : AssistantPhone {
     override fun copy(text: String, label: String) = Unit
     override fun paste(): String? = null
     override fun share(text: String, photo: String?) = Unit
+    override fun shareSound(path: String, name: String) = true
 
     @Composable
     override fun language(): String = "en"

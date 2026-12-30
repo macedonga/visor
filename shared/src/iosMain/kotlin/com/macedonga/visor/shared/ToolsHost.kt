@@ -53,7 +53,7 @@ internal fun topController(): UIViewController? {
     return top
 }
 
-private fun shareSheet(item: Any) {
+internal fun shareSheet(item: Any) {
     val top = topController() ?: return
     val sheet = UIActivityViewController(activityItems = listOf(item), applicationActivities = null)
     // An iPad shows it as a popover, which needs a place to point at.

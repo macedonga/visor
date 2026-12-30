@@ -18,6 +18,7 @@ import com.macedonga.visor.gallery.PhoneItem
 import com.macedonga.visor.gallery.PhotoDarkroom
 import com.macedonga.visor.gallery.PlaceSource
 import com.macedonga.visor.gallery.SensorReading
+import com.macedonga.visor.gallery.VideoSound
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +58,9 @@ interface CaptureLibrary {
 
     /** The phone's share sheet for these. */
     fun share(uris: List<String>)
+
+    /** The sound of the videos among them. */
+    val sound: VideoSound
 
     /** A place on the phone's map. */
     fun openMap(lat: Double, lon: Double)
@@ -135,6 +139,7 @@ fun PhoneGallery(library: CaptureLibrary, newest: Boolean = false, edit: Boolean
     val host = remember(library) {
         GalleryHost(
             share = { items -> library.share(items.mapNotNull { it.phone?.uri }) },
+            sound = library.sound,
             openMap = library::openMap,
             darkroom = library.darkroom,
             onEdited = { library.reload() },

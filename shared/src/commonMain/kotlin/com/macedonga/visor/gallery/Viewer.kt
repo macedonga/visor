@@ -113,6 +113,7 @@ fun Viewer(
     /** What the details read, and the phone's map for a place among them. */
     model: GalleryModel,
     openMap: (lat: Double, lon: Double) -> Unit,
+    sound: VideoSound?,
     onPage: (GalleryItem) -> Unit,
     onClose: () -> Unit,
     onFavorite: (GalleryItem) -> Unit,
@@ -275,6 +276,7 @@ fun Viewer(
                 current,
                 model,
                 openMap,
+                sound,
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()

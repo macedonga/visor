@@ -35,6 +35,9 @@ interface AssistantPhone {
     /** [text] to another app, with the photo at [photo] when there is one. */
     fun share(text: String, photo: String?)
 
+    /** The WAV at [path] to another app, called [name] there; false when it is gone. */
+    fun shareSound(path: String, name: String): Boolean
+
     /** The language the app is shown in, as a BCP 47 tag. */
     @Composable
     fun language(): String

@@ -106,6 +106,8 @@
     <string name="details_length">Length</string>
     <string name="details_size">Size</string>
     <string name="details_name">Name</string>
+    <string name="details_share_sound">Share sound</string>
+    <string name="details_sound_failed">Could not get the sound</string>
     <string name="details_where">Where</string>
     <string name="details_model">Model</string>
     <string name="details_exposure">Exposure</string>
@@ -368,6 +370,9 @@
     <string name="meta_ai_set_up">Set up the model</string>
     <string name="meta_ai_copy">Copy</string>
     <string name="meta_ai_share">Share</string>
+    <string name="meta_ai_share_text">Share text</string>
+    <string name="meta_ai_share_sound">Share recording</string>
+    <string name="meta_ai_share_sound_failed">Could not share the recording</string>
     <string name="meta_ai_again">Ask again</string>
     <string name="meta_ai_continue">Continue this conversation</string>
     <string name="meta_ai_delete">Delete</string>

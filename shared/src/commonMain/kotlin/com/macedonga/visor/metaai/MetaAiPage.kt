@@ -340,12 +340,14 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
         )
     }
     val voiceQuestion = stringResource(Res.string.meta_ai_voice_question)
+    val noteWord = stringResource(Res.string.meta_ai_note)
     pressed?.let { what ->
         Actions(
             what, turns, asking, configured, canContinue = !oneChat,
             onDismiss = { pressed = null },
             onCopy = { turn -> phone.copy(if (turn.note != null) noteText(turn) else turn.answer, turn.question.ifBlank { voiceQuestion }) },
             onShare = { phone.share(if (it.note != null) noteText(it) else shareText(it, voiceQuestion), it.image.takeIf { p -> p.isNotEmpty() }) },
+            onShareSound = { phone.shareSound(it.audio, soundName(it, noteWord)) },
             onAgain = { model.askAgain(it.interactionId) },
             onContinue = { c ->
                 continuing = c.id
@@ -370,6 +372,7 @@ private fun Actions(
     onDismiss: () -> Unit,
     onCopy: (TurnRecord) -> Unit,
     onShare: (TurnRecord) -> Unit,
+    onShareSound: (TurnRecord) -> Boolean,
     onAgain: (TurnRecord) -> Unit,
     onContinue: (DiaryConversation) -> Unit,
     onDelete: (Set<String>) -> Unit,
@@ -412,7 +415,20 @@ private fun Actions(
                     SheetTitle(turn.questionWords())
                     if (noteText(turn).isNotEmpty()) {
                         ActionRow(VisorIcons.Copy, stringResource(Res.string.meta_ai_copy)) { then { onCopy(turn) } }
-                        ActionRow(VisorIcons.Share, stringResource(Res.string.meta_ai_share)) { then { onShare(turn) } }
+                        ActionRow(VisorIcons.Share, stringResource(Res.string.meta_ai_share_text)) { then { onShare(turn) } }
+                    }
+                    // As its player shows: a note without words has nothing but its sound.
+                    if (turn.note?.let { it.state != NoteState.RECORDING && it.lengthMs > 0 } == true) {
+                        var gone by remember { mutableStateOf(false) }
+                        ActionRow(VisorIcons.Share, stringResource(Res.string.meta_ai_share_sound)) { if (onShareSound(turn)) onDismiss() else gone = true }
+                        if (gone) {
+                            Text(
+                                stringResource(Res.string.meta_ai_share_sound_failed),
+                                style = Visor.type.label,
+                                color = colors.signal,
+                                modifier = Modifier.padding(start = SIDE + 38.dp, end = SIDE, bottom = 10.dp),
+                            )
+                        }
                     }
                     // Without a model there is nothing more to make of a note that has its words.
                     if (turn.note?.state == NoteState.DONE && (turn.note?.words.isNullOrEmpty() || (configured && turn.question.isEmpty()))) {
@@ -452,6 +468,13 @@ private fun ActionRow(icon: ImageVector, text: String, onClick: () -> Unit) {
 /** A voice note as text: its title, its summary and its words. */
 private fun noteText(turn: TurnRecord): String =
     listOf(turn.question, turn.answer, turn.note?.words.orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
+
+/** What a note's recording is called where it is shared: its title, or [word] and its day. */
+private fun soundName(turn: TurnRecord, word: String): String =
+    turn.question.replace(NOT_IN_NAMES, " ").trim().take(60).trim().trimEnd('.').ifEmpty { "$word ${turn.date}" }
+
+// What file systems and other apps refuse in a name.
+private val NOT_IN_NAMES = Regex("[\\\\/:*?\"<>|\\x00-\\x1f]+")
 
 /** The question and its answer as text. */
 private fun shareText(turn: TurnRecord, voiceQuestion: String): String {
