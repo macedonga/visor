@@ -393,5 +393,16 @@ class ThriftWriter {
         return this
     }
 
+    fun strings(fid: Int, map: Map<String, String>): ThriftWriter {
+        header(fid, Thrift.MAP)
+        buf += Wire.encodeVarintUnsigned(map.size.toLong())
+        // An empty map is its size alone.
+        if (map.isNotEmpty()) buf += ((Thrift.BIN shl 4) or Thrift.BIN).toByte()
+        map.forEach { (key, value) ->
+            for (text in listOf(key.encodeToByteArray(), value.encodeToByteArray())) buf += Wire.encodeVarintUnsigned(text.size.toLong()) + text
+        }
+        return this
+    }
+
     fun done(): ByteArray = buf + byteArrayOf(0)
 }

@@ -55,6 +55,7 @@ internal const val EV_ACTION_FULFILLMENT_RESPONSE = 67
 internal const val EV_START_OF_USER_SPEECH = 71
 internal const val EV_REMOTE_IMAGE_CAPTURE_REQUEST = 73
 internal const val EV_REMOTE_IMAGE_CAPTURE_RESPONSE = 74
+internal const val EV_PREDEFINED_INTENT_REQUEST = 203
 internal const val EV_LIVE_AI_STREAM_INITIATION_ACK = 261
 internal const val EV_LIVE_AI_CLIENT_RECEIVED_FIRST_FRAME = 262
 internal const val EV_SERVER_CONNECTION_STATUS = 263
@@ -69,6 +70,7 @@ internal const val EV_START_REMOTE_INTERACTION = 337
 internal const val EV_SESSION_STATE_UPDATE = 339
 internal const val EV_ON_PHONE_UNDERSTANDING = 342
 internal const val EV_REMOTE_INTERACTION_COMPLETE = 360
+internal const val EV_ICA_TRANSPORT_ACK = 378
 internal const val EV_TTS_START_INFO = 388
 internal const val EV_TTS_END_INFO = 389
 internal const val EV_KEEP_AIR_SESSION_ALIVE = 392
@@ -119,6 +121,17 @@ internal fun serverHello(id: String): List<Pair<Int, ByteArray>> = listOf(
     EV_SERVER_CONNECTION_STATUS to ThriftWriter().str(1, id).bool(2, false).bool(3, false).i32(4, 1).bool(7, false).done(),
     EV_SERVER_CONNECTION_STATUS to ThriftWriter().str(1, id).bool(2, true).bool(3, false).i32(4, 2).done(),
 )
+
+/**
+ * PredefinedIntentRequest {2 intent, 4 slots, 5 domain, 6 interaction} for a ringing call. A slot is JSON: the caller as a
+ * PersonEntity, whose provider 3 is the phone's own line. The glasses choose the words, in their language.
+ */
+internal fun incomingCall(id: String, name: String, number: String, known: Boolean): ByteArray {
+    val caller = JSONObject().put("name", name).put("provider", 3).put("isKnownContact", known)
+    if (number.isNotEmpty()) caller.put("providerSpecificContactID", number)
+    val slots = mapOf("SL:CONTACT" to caller.toString(), "SL:CALL_MODALITY" to "\"AUDIO\"")
+    return ThriftWriter().str(2, "IN:INCOMING_CALL").strings(4, slots).str(5, "calling").str(6, id).done()
+}
 
 internal class NetEvent(val id: Int, val body: ByteArray)
 

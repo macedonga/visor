@@ -472,15 +472,7 @@ class PhoneMessages @Inject constructor(
     }
 
     /** The contact's name for a number, else the number as the phone writes it. */
-    private fun nameOf(number: String): String {
-        if (context.allows(Manifest.permission.READ_CONTACTS)) {
-            val uri = Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
-            runCatching {
-                context.contentResolver.query(uri, arrayOf(PhoneLookup.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-            }.getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
-        }
-        return written(number)
-    }
+    private fun nameOf(number: String): String = context.contactName(number) ?: written(number)
 
     private fun written(number: String): String {
         val country = context.getSystemService(TelephonyManager::class.java)?.simCountryIso?.uppercase(Locale.ROOT)?.ifEmpty { null } ?: Locale.getDefault().country
@@ -553,4 +545,13 @@ class PhoneMessages @Inject constructor(
             else -> "inbox"
         }
     }
+}
+
+/** The contact's name for a number, or null: none has it, or Visor may not read them. */
+internal fun Context.contactName(number: String): String? {
+    if (number.none(Char::isDigit) || !allows(Manifest.permission.READ_CONTACTS)) return null
+    val uri = Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+    return runCatching {
+        contentResolver.query(uri, arrayOf(PhoneLookup.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    }.getOrNull()?.takeIf { it.isNotBlank() }
 }

@@ -224,6 +224,13 @@ class Assistant(
         }
     }
 
+    /** Has the glasses say who rings on the phone's line, for the call they know as [id]. False when it could not be sent. */
+    suspend fun announceCall(id: String, name: String, number: String, known: Boolean): Boolean {
+        val l = link ?: return false
+        val m0 = l.m0 ?: return false
+        return runCatching { sendNetEvent(l, m0, netEvent(EV_PREDEFINED_INTENT_REQUEST, incomingCall(id, name, number, known))) }.isSuccess
+    }
+
     /** Sends the glasses' assistant every new list of [timers], once it is registered: it rings from that list. */
     fun takeTimersFrom(timers: Timers) {
         scope.launch {
@@ -1184,6 +1191,7 @@ class Assistant(
                 pending?.saw("ev74")
                 say("The glasses took the photo: ${describe(event.body)}")
             }
+            EV_ICA_TRANSPORT_ACK -> say("The glasses on the call announcement: ${describe(event.body)}")
             CustomWakeWord.EV_RESULT -> wakeWord.onResult(runCatching { Thrift.loads(event.body) }.getOrDefault(emptyMap()))
             // ev387 acknowledges a tool call; ev396 is the tool registry sync sent at connect: nothing to answer.
             EV_MCP_REQUEST_ACK, EV_CARBON_CROSS_SURFACE -> Unit

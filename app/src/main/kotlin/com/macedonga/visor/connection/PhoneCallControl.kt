@@ -16,30 +16,42 @@ import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
+import com.macedonga.visor.core.assistant.Assistant
 import com.macedonga.visor.core.protocol.Wire
 import com.macedonga.visor.core.session.DataXConnection
 import com.macedonga.visor.core.session.DataXMessage
+import com.macedonga.visor.core.settings.GlassesSettings
+import com.macedonga.visor.core.settings.asBool
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.notify.GlassesNotification
 import com.macedonga.visor.phone.mayOpenApps
 import com.macedonga.visor.ui.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
  * svc70 call control, beside the texts: OUTGOING_CALL_REQUEST (4) by OUTGOING_CALL_RESPONSE (10) {1 request id,
  * 2 result, 3 error detail}; CALL_STATE_REQUEST (3) by CALL_STATE_RESPONSE (9) {1 call states}; ANSWER_INCOMING_CALL_REQUEST
  * (38) by its response (39) {1 request id, 2 success}; COMMS_HEALTH_REQUEST (59) by COMMS_HEALTH_RESPONSE (60). The other
- * listeners get the ack they wait for: 6 by 15, 13 by 14, 22 by 36. Cellular calls (provider 3) go through Telecom, and
- * WhatsApp calls open the contact's WhatsApp call row; any other provider is refused.
+ * listeners get the ack they wait for: 6 by 15, 13 by 14, 22 by 36. On 22, a call ringing on the phone's line, the caller's
+ * name goes back too ([announce]). Cellular calls (provider 3) go through Telecom, and WhatsApp calls open the contact's
+ * WhatsApp call row; any other provider is refused.
  */
 @Singleton
 class PhoneCallControl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val requests: RequestLog,
     private val log: EventLog,
+    // Providers: the assistant places calls through this class, and the settings need the connection it serves.
+    private val assistant: Provider<Assistant>,
+    private val settings: Provider<GlassesSettings>,
 ) {
+    // The last call announced: the glasses may report one ring more than once.
+    @Volatile private var announced = ""
+
     suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.flags.isClosed) return
         val reply = DataXConnection.mirror(message.info.channelId)
@@ -51,8 +63,28 @@ class PhoneCallControl @Inject constructor(
             MT_COMMS_HEALTH_REQUEST -> commsHealth(request, reply, connection)
             MT_CALL_ENGINE_SUBSCRIPTION -> send("calls://engine/subscribe", reply, connection, MT_CALL_ENGINE_SUBSCRIPTION_ACK, ByteArray(0), "call engine subscription acknowledged")
             MT_OUTGOING_ERROR_LISTENER -> send("calls://errors/subscribe", reply, connection, MT_OUTGOING_ERROR_LISTENER_ACK, ByteArray(0), "call error listener acknowledged")
-            MT_CALLING_SVC_SUBSCRIBE -> send("calls://svc/subscribe", reply, connection, MT_CALLING_SVC_ACK, ByteArray(0), "calling service state acknowledged")
+            MT_CALLING_SVC_SUBSCRIBE -> {
+                send("calls://svc/subscribe", reply, connection, MT_CALLING_SVC_ACK, ByteArray(0), "calling service state acknowledged")
+                announce(request)
+            }
         }
+    }
+
+    /**
+     * CallSvcQueryStateResponse {1 the call: {1 whose, 2 state, 4 number without its plus, 6 call id}}. The glasses leave
+     * "Announce calls" to the phone too: they report every ring, whatever it says.
+     */
+    private suspend fun announce(request: Wire.Fields) {
+        val call = runCatching { Wire.parse(request.bytes(1)) }.getOrNull() ?: return
+        if (call.varint(1) != CALL_ON_PHONE_LINE || call.varint(2) != CALL_RINGING) return
+        if (!asBool(settings.get().value(ANNOUNCE_CALLS))) return
+        val id = call.bytes(6).decodeToString().ifEmpty { UUID.randomUUID().toString() }
+        if (id == announced) return
+        announced = id
+        val number = call.bytes(4).decodeToString()
+        val name = context.contactName(number) ?: context.contactName("+$number")
+        val sent = assistant.get().announceCall(id, name ?: UNKNOWN_CALLER, number, known = name != null)
+        log.add(if (sent) "Calls: the glasses were asked to announce ${if (name != null) "a contact" else "an unknown caller"}" else "Calls: the caller could not be announced")
     }
 
     /** CallState on the phone's own line: ringing in as RINGING_INBOUND, a call under way as ACTIVE, else none. */
@@ -249,6 +281,11 @@ class PhoneCallControl @Inject constructor(
         private const val MT_ANSWER_INCOMING_CALL_RESPONSE = 39
         private const val MT_CALLING_SVC_SUBSCRIBE = 22
         private const val MT_CALLING_SVC_ACK = 36
+        private const val CALL_ON_PHONE_LINE = 1L
+        private const val CALL_RINGING = 1L
+        private const val ANNOUNCE_CALLS = "user_setup_ica_toggle_enabled"
+        // The Meta app's own words, sent with isKnownContact false: the glasses have theirs for it.
+        private const val UNKNOWN_CALLER = "Unknown Caller"
         private const val MT_COMMS_HEALTH_REQUEST = 59
         private const val MT_COMMS_HEALTH_RESPONSE = 60
         private const val RESULT_OK = 1L

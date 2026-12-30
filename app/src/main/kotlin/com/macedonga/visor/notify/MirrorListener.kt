@@ -143,10 +143,12 @@ class MirrorListener : NotificationListenerService(), Messaging {
         // The Messages app's conversations are kept whether or not the glasses listen: the Display's list reads them.
         val sms = sbn.packageName == Telephony.Sms.getDefaultSmsPackage(this)
         if (sms) remember(sbn)
-        if (sms && !display) return
+        // The glasses get texts over Bluetooth only from an iPhone; should that link be up, they have this one already.
+        if (sms && !display && connection.state.value.device?.profiles?.map == "CONNECTED") return
         // Glasses without a display read out chat messages only and drop the rest unpresented: another app's
         // chat goes to them as a WhatsApp message, and so does what Visor has to tell; anything else not at all.
-        val chatProvider = PROVIDERS[sbn.packageName] ?: GlassesNotification.PROVIDER_WHATSAPP.takeIf { !display && (chat(sbn.notification) || own(sbn)) }
+        val says = chat(sbn.notification) || own(sbn) || sms && sbn.notification.category == Notification.CATEGORY_MESSAGE
+        val chatProvider = PROVIDERS[sbn.packageName] ?: GlassesNotification.PROVIDER_WHATSAPP.takeIf { !display && says }
         if (chatProvider == null && !display) return
         apps.saw(sbn.packageName)
         if (!choice.enabled.value || !ready() || sbn.packageName in apps.muted.value) return
@@ -436,7 +438,6 @@ class MirrorListener : NotificationListenerService(), Messaging {
 
     private fun ready() = connection.state.value.link == LinkState.READY
 
-    // The Display mirrors the phone's texts and removals too; other glasses get them over Bluetooth already.
     private fun display() = isDisplayBuild(connection.state.value.info?.build)
 
     /** Visor's own notifications for the wearer: a reminder, or how a tool of the assistant's ended. */
