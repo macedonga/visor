@@ -26,7 +26,7 @@ enum class WebSearch {
 
 /**
  * Where an answer comes from: a known service with its API address, the page where a key is made, and how it
- * searches the web, and whether its API takes [audio]; or [OPENAI_COMPATIBLE], any server that speaks Chat Completions
+ * searches the web, and whether its API takes [audio] and has a [fast] tier that costs more; or [OPENAI_COMPATIBLE], any server that speaks Chat Completions
  * at the address the person gives. [CHATGPT] is the person's own ChatGPT plan, signed in instead of a key, and
  * [MUSE] their Muse, reached with the Meta login. [AGENT] is one of their agents, and
  * [PHONE] a model on the phone itself. [billing]
@@ -36,11 +36,12 @@ enum class Provider(
     val title: String, val api: String, val keys: String, val search: WebSearch?, val defaultModel: String = "",
     val billing: String = "", val limits: String = billing, val audio: Boolean = true,
     val liveDefaultModel: String = "", val liveDefaultVoice: String = "",
-    val knownLiveModels: List<String> = emptyList(),
+    val knownLiveModels: List<String> = emptyList(), val fast: Boolean = false,
 ) {
     CLAUDE(
         "Claude", ANTHROPIC_API, "https://console.anthropic.com/settings/keys", WebSearch.CLAUDE, DEFAULT_CLAUDE_MODEL,
         "https://console.anthropic.com/settings/billing", "https://console.anthropic.com/settings/limits", audio = false,
+        fast = true,
     ),
     CHATGPT("ChatGPT", OPENAI_API, "", WebSearch.RESPONSES, billing = CHATGPT_USAGE),
     MUSE("Muse", "", "", null),
@@ -51,24 +52,24 @@ enum class Provider(
         billing = "https://platform.openai.com/settings/organization/billing/overview",
         limits = "https://platform.openai.com/settings/organization/limits",
         liveDefaultModel = "gpt-live-1.1", liveDefaultVoice = "marin",
-        knownLiveModels = listOf("gpt-live-1.1", "gpt-live-1", "gpt-realtime-2.1"),
+        knownLiveModels = listOf("gpt-live-1.1", "gpt-live-1", "gpt-realtime-2.1"), fast = true,
     ),
     // Gemini's billing is set per project, from the key's page.
     GEMINI(
         "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "https://aistudio.google.com/apikey", WebSearch.GEMINI,
         billing = "https://aistudio.google.com/apikey", limits = "https://aistudio.google.com/rate-limit",
         liveDefaultModel = "gemini-3.8-live",
-        knownLiveModels = listOf("gemini-3.8-live", "gemini-3.8-live-extended-thinking"),
+        knownLiveModels = listOf("gemini-3.8-live", "gemini-3.8-live-extended-thinking"), fast = true,
     ),
     GROK(
         "Grok", "https://api.x.ai/v1", "https://console.x.ai", WebSearch.RESPONSES,
         billing = "https://console.x.ai/team/default/billing",
         liveDefaultModel = "grok-voice-3.0", liveDefaultVoice = "eve",
-        knownLiveModels = listOf("grok-voice-3.0"),
+        knownLiveModels = listOf("grok-voice-3.0"), fast = true,
     ),
     OPENROUTER(
         "OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/settings/keys", WebSearch.OPENROUTER,
-        billing = "https://openrouter.ai/settings/credits",
+        billing = "https://openrouter.ai/settings/credits", fast = true,
     ),
     GROQ("Groq", "https://api.groq.com/openai/v1", "https://console.groq.com/keys", WebSearch.GROQ, billing = "https://console.groq.com/settings/billing"),
     OPENAI_COMPATIBLE("", "", "", null, liveDefaultVoice = "marin");

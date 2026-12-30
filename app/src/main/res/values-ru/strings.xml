@@ -744,6 +744,7 @@
     <string name="ai_muse_failed">Нет подключения: %1$s</string>
     <string name="ai_web_unavailable">Эта модель не умеет искать в интернете</string>
     <string name="ai_audio_unavailable">Эта модель не принимает аудио</string>
+    <string name="ai_fast_unavailable">Эта модель не умеет отвечать быстрее</string>
     <string name="ai_key_checking">Спрашиваем у провайдера…</string>
     <plurals name="ai_key_works">
         <item quantity="one">Работает · %d модель</item>
@@ -755,6 +756,7 @@
     <string name="ai_key_failed">Не удалось связаться с провайдером: %1$s</string>
     <string name="ai_paste">Вставить</string>
     <string name="ai_model">Модель</string>
+    <string name="ai_fast">Ответы быстрее, цена выше</string>
     <string name="ai_default_model">По умолчанию (%1$s)</string>
     <string name="ai_other_model">Ввести ID модели…</string>
     <string name="ai_other_voice">Ввести ID голоса…</string>

@@ -694,6 +694,7 @@
     <string name="ai_muse_failed">未连接：%1$s</string>
     <string name="ai_web_unavailable">此模型无法搜索网页</string>
     <string name="ai_audio_unavailable">此模型不支持音频输入</string>
+    <string name="ai_fast_unavailable">此模型无法更快地回答</string>
     <string name="ai_key_checking">正在向服务商验证…</string>
     <plurals name="ai_key_works">
         <item quantity="other">可用 · %d 个模型</item>
@@ -702,6 +703,7 @@
     <string name="ai_key_failed">无法连接到服务商：%1$s</string>
     <string name="ai_paste">粘贴</string>
     <string name="ai_model">模型</string>
+    <string name="ai_fast">回答更快，价格更高</string>
     <string name="ai_default_model">默认（%1$s）</string>
     <string name="ai_other_model">输入模型 ID…</string>
     <string name="ai_other_voice">输入语音 ID…</string>

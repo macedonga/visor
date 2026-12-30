@@ -17,6 +17,8 @@ data class AssistantConfig(
     val webSearch: Boolean = false,
     // Send the glasses' microphone audio straight to the model instead of a transcript.
     val audioInput: Boolean = false,
+    // The providers paid more to answer sooner, each turned on by itself so that no other costs more (#276).
+    val fastFor: Set<Provider> = emptySet(),
     // Let a visual question use the glasses' camera.
     val vision: Boolean = true,
     // Include a photo from the glasses' camera with every question while vision is on.
@@ -78,6 +80,11 @@ data class AssistantConfig(
     /** The model for a question the custom wake phrase started, or null when that phrase uses the main one. */
     val phraseConfig: AssistantConfig? get() = if (phraseBaseUrl.isBlank()) null
         else copy(provider = Provider.OPENAI_COMPATIBLE, baseUrl = phraseBaseUrl, apiKey = phraseApiKey, model = phraseModel, linesModel = "")
+
+    /** Questions go out on the provider's faster tier, at its higher price. */
+    val fast: Boolean get() = provider.fast && provider in fastFor
+
+    fun withFast(on: Boolean) = copy(fastFor = if (on) fastFor + provider else fastFor - provider)
 
     /** A model can answer: a service needs its key or sign-in, an OpenAI-compatible server may need neither. */
     val hasModel: Boolean get() = when (provider) {
@@ -143,6 +150,9 @@ val AssistantConfig.services: List<AiService> get() = listOfNotNull(
 
 /** The [PhoneData] these names stand for, without the ones this Visor does not know. */
 internal fun phoneDataOf(names: Collection<String>): Set<PhoneData> = PhoneData.entries.filter { it.name in names }.toSet()
+
+/** The providers these names stand for, without the ones this Visor does not know. */
+internal fun providersOf(names: Collection<String>): Set<Provider> = Provider.entries.filter { it.name in names }.toSet()
 
 /** Who says the answer out loud. */
 enum class TtsPath { GLASSES, PHONE, CLOUD }
@@ -228,6 +238,19 @@ class AssistantConfigStore(private val prefs: Prefs) {
     private fun setNoAudio(keys: Set<String>) {
         _noAudio.value = keys
         prefs.edit().putStringSet(NO_AUDIO, keys).apply()
+    }
+
+    private val _noFast = MutableStateFlow(prefs.getStringSet(NO_FAST, null).orEmpty().toSet())
+    /** The provider and model pairs without a faster tier, so their answers come at the usual speed and price. */
+    val noFast: StateFlow<Set<String>> = _noFast.asStateFlow()
+
+    fun cannotHurry(c: AssistantConfig): Boolean = modelKey(c) in _noFast.value
+
+    fun markCannotHurry(c: AssistantConfig) = setNoFast(_noFast.value + modelKey(c))
+
+    private fun setNoFast(keys: Set<String>) {
+        _noFast.value = keys
+        prefs.edit().putStringSet(NO_FAST, keys).apply()
     }
 
     /**
@@ -358,9 +381,10 @@ class AssistantConfigStore(private val prefs: Prefs) {
     fun update(change: (AssistantConfig) -> AssistantConfig) {
         val before = _config.value
         val next = change(before).withLastingSpeech()
-        // Turned on again, search and audio are tried again with every model.
+        // Turned on again, search, audio and the faster tier are tried again with every model.
         if (next.webSearch && !before.webSearch && _noSearch.value.isNotEmpty()) setNoSearch(emptySet())
         if (next.audioInput && !before.audioInput && _noAudio.value.isNotEmpty()) setNoAudio(emptySet())
+        if ((next.fastFor - before.fastFor).isNotEmpty() && _noFast.value.isNotEmpty()) setNoFast(emptySet())
         // What a server took holds for the address and models it was found with.
         val moved = next.provider != before.provider || next.baseUrl != before.baseUrl || next.model != before.model ||
             next.linesModel != before.linesModel
@@ -374,6 +398,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putString("base_url", next.baseUrl)
             .putBoolean("web_search", next.webSearch)
             .putBoolean("audio_input", next.audioInput)
+            .putStringSet("fast_for", next.fastFor.map { it.name }.toSet())
             .putBoolean("vision", next.vision)
             .putBoolean("always_photo", next.alwaysPhoto)
             .putBoolean("voice_photos", next.voicePhotos)
@@ -428,6 +453,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             baseUrl = baseUrl,
             webSearch = prefs.getBoolean("web_search", d.webSearch),
             audioInput = prefs.getBoolean("audio_input", d.audioInput),
+            fastFor = providersOf(prefs.getStringSet("fast_for", null).orEmpty()),
             vision = prefs.getBoolean("vision", d.vision),
             alwaysPhoto = prefs.getBoolean("always_photo", d.alwaysPhoto),
             voicePhotos = prefs.getBoolean("voice_photos", d.voicePhotos),
@@ -473,6 +499,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
         const val SESSION_VOICES = "session_voices"
         const val NO_SEARCH = "no_search"
         const val NO_AUDIO = "no_audio"
+        const val NO_FAST = "no_fast"
         const val SLOTS = "provider_slots"
         const val LIVE_SLOTS = "live_provider_slots"
         const val ALLOWED = "ai_allowed"

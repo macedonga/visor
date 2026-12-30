@@ -1038,11 +1038,11 @@ class Brain(
                 hear(heard, claudeWords(blocks), held || blocks.any { it.optString("type") == "tool_use" }, sure = last || tools.length() == 0)
             }
             val answer = try {
-                post("$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), body(), live)
+                postFast(c, turn, "$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), body(), live)
             } catch (error: ModelRefused) {
                 if (!quick || effortKey in refused || error.code != 400 || !EFFORT_REFUSED.containsMatchIn(error.detail)) throw error
                 refused += effortKey
-                post("$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), body(), live)
+                postFast(c, turn, "$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), body(), live)
             }
             val blocks = answer.getJSONArray("content")
             val list = blocks.objects()
@@ -1121,7 +1121,7 @@ class Brain(
                 live?.draft?.ask()
                 onPhone.respond(c.onPhone, body) { live?.heard?.invoke(it) }
             } else try {
-                send(url, headers, body, live)
+                send(c, turn, url, headers, body, live)
             } catch (error: IllegalStateException) {
                 val unseen = pictured?.takeIf { refusedAsWritten(error) }
                 // A server without tools refuses the field; then the conversation goes on without memory. The person's
@@ -1137,7 +1137,7 @@ class Brain(
                             "that this model cannot use camera tools. Otherwise answer normally. Do not claim a camera action succeeded."))
                     body.apply { remove("tools"); remove("tool_choice") }
                 }
-                send(url, headers, body, live)
+                send(c, turn, url, headers, body, live)
             }
             pictured = null
             val choice = answer.getJSONArray("choices").getJSONObject(0)
@@ -1231,7 +1231,7 @@ class Brain(
                 hear(heard, responseWords(items), held || items.any { it.optString("type") == "function_call" }, sure = last || !search && functions.isEmpty())
             }
             val answer = try {
-                respond(c, body(), tokens, live)
+                respond(c, turn, body(), tokens, live)
             } catch (error: IllegalStateException) {
                 val unseen = pictured?.takeIf { refusedAsWritten(error) }
                 if (unseen != null) unseen.put("content", "[Visor: $UNSEEN]")
@@ -1239,7 +1239,7 @@ class Brain(
                     if (!plan || PLAN_FLAT in refused || functions.isEmpty() || !NAMESPACE_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
                     refused += PLAN_FLAT
                 }
-                respond(c, body(), tokens, live)
+                respond(c, turn, body(), tokens, live)
             }
             pictured = null
             val items = answer.optJSONArray("output")?.objects().orEmpty()
@@ -1277,14 +1277,14 @@ class Brain(
      * its encrypted reasoning comes back for the next round; a model that does not reason refuses both, and is then
      * asked without them.
      */
-    private suspend fun respond(c: AssistantConfig, body: JSONObject, tokens: Int, live: Live?): JSONObject {
+    private suspend fun respond(c: AssistantConfig, turn: Turn?, body: JSONObject, tokens: Int, live: Live?): JSONObject {
         val plan = c.provider == Provider.CHATGPT
         val url = c.api.trimEnd('/') + "/responses"
         val key = (if (plan) "plan " else "$url ") + body.optString("model")
         // The plan takes no length limit; it sets its own.
         if (!plan) body.put("max_output_tokens", tokens + THINKING_TOKENS)
         val call: suspend (JSONObject) -> JSONObject = when {
-            !plan -> { b -> post(url, bearerHeaders(c.apiKey), b, live) }
+            !plan -> { b -> postFast(c, turn, url, bearerHeaders(c.apiKey), b, live) }
             live == null -> { b -> patiently { chatGpt.respond(b) } }
             else -> { b ->
                 live.draft.ask()
@@ -1365,14 +1365,14 @@ class Brain(
                 val parts = answer.optJSONArray("candidates")?.getJSONObject(0)?.getJSONObject("content")?.getJSONArray("parts")?.objects().orEmpty()
                 hear(heard, geminiWords(parts), parts.any { it.has("functionCall") }, sure = last || tools.length() == 0)
             }
-            val answer = if (!levels || thinkingKey in refused) post(url, headers, body, live) else try {
-                post(url, headers, JSONObject(body.toString()).apply {
+            val answer = if (!levels || thinkingKey in refused) postFast(c, turn, url, headers, body, live) else try {
+                postFast(c, turn, url, headers, JSONObject(body.toString()).apply {
                     getJSONObject("generationConfig").put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
                 }, live)
             } catch (error: IllegalStateException) {
                 if (!REASONING_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
                 refused += thinkingKey
-                post(url, headers, body, live)
+                postFast(c, turn, url, headers, body, live)
             }
             val candidate = answer.optJSONArray("candidates")?.optJSONObject(0)
                 ?: error("the model gave no answer" + (answer.optJSONObject("promptFeedback")?.optString("blockReason")?.let { " ($it)" } ?: ""))
@@ -1422,14 +1422,14 @@ class Brain(
      * models, and servers relaying them (Azure, a proxy), want max_completion_tokens. The first answer finds out which,
      * and that is kept for the address and model.
      */
-    private suspend fun send(url: String, headers: Map<String, String>, body: JSONObject, live: Live?): JSONObject {
+    private suspend fun send(c: AssistantConfig, turn: Turn?, url: String, headers: Map<String, String>, body: JSONObject, live: Live?): JSONObject {
         val key = url + " " + body.optString("model")
         val known = store.fields(key)
         // Every OpenAI model takes max_completion_tokens.
         var f = known ?: Fields(reasoningOff = true, completionTokens = "api.openai.com" in url)
         while (true) {
             try {
-                val answer = post(url, headers, shaped(body, f), live)
+                val answer = postFast(c, turn, url, headers, shaped(body, f), live)
                 // A model that cannot stop thinking (Gemini's Pro models) spends a spoken answer's tokens on it.
                 if (known == null && !f.reasoningOff && !f.thinks && thoughtOnly(answer)) {
                     f = f.copy(thinks = true)
@@ -1465,8 +1465,8 @@ class Brain(
      * [call], tried again after a moment when it failed in passing: the server overloaded, the connection dropped. It
      * asks the model only, so no tool runs twice; the turn's own time ends it. Not once some of its [draft] is said.
      */
-    private suspend fun <T> patiently(draft: Draft? = null, call: suspend () -> T): T {
-        for (wait in RETRY_MS) {
+    private suspend fun <T> patiently(draft: Draft? = null, waits: List<Long> = RETRY_MS, call: suspend () -> T): T {
+        for (wait in waits) {
             try {
                 return call()
             } catch (error: Exception) {
@@ -1507,17 +1507,52 @@ class Brain(
     // The addresses and models whose streams were read to the end.
     private val streams = concurrentSet<String>()
 
+    // The faster tier was full: until then it is left alone, so that no answer waits for another refusal.
+    @Volatile
+    private var fastAgainAt = 0L
+
+    /**
+     * [post], on the provider's faster tier when the person pays for it, for an answer they wait for. When that tier is
+     * full the others answer as usual at the usual price, but Claude refuses, and so does a model without one: the same is
+     * then asked as usual. Only an answer without the tier shows that it was the tier that was refused.
+     */
+    private suspend fun postFast(
+        c: AssistantConfig, turn: Turn?, url: String, headers: Map<String, String>, body: JSONObject, live: Live?,
+    ): JSONObject {
+        if (turn == null || !c.fast || store.cannotHurry(c) || Turn.clock() < fastAgainAt) return post(url, headers, body, live)
+        val (field, value) = when {
+            c.provider == Provider.CLAUDE -> "speed" to "fast"
+            url.startsWith("$GEMINI_API/models/") -> "serviceTier" to "priority"
+            else -> "service_tier" to "priority"
+        }
+        try {
+            return post(url, headers, body.put(field, value), live, waits = emptyList())
+        } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
+            body.remove(field)
+            val refusal = error as? ModelRefused
+            val usual = if (refusal == null) passing(error) else refusal.why != Refusal.KEY && refusal.why != Refusal.CREDIT
+            if (!usual || live?.draft?.saying == true) throw error
+            return post(url, headers, body, live).also {
+                if (refusal != null && refusal.code in setOf(400, 403, 404, 422)) store.markCannotHurry(c)
+                else fastAgainAt = Turn.clock() + FULL_MS
+            }
+        }
+    }
+
     /** Cancelled with its turn. With [live] the answer is read while it is written, and whole from a server without streams. */
-    private suspend fun post(url: String, headers: Map<String, String>, body: JSONObject, live: Live? = null): JSONObject {
+    private suspend fun post(
+        url: String, headers: Map<String, String>, body: JSONObject, live: Live? = null, waits: List<Long> = RETRY_MS,
+    ): JSONObject {
         val key = "stream $url " + body.optString("model")
         live?.draft?.ask()
-        if (live == null || key in refused) return patiently { postWhole(url, headers, body) }
+        if (live == null || key in refused) return patiently(waits = waits) { postWhole(url, headers, body) }
         return try {
-            patiently(live.draft) { written(live.draft) { stream(url, headers, body, live) } }.also { streams += key }
+            patiently(live.draft, waits) { written(live.draft) { stream(url, headers, body, live) } }.also { streams += key }
         } catch (error: IllegalStateException) {
             // Not every server says that it is the stream it refuses.
             if (error !is NoStream && !refusesStream(error) && (key in streams || !refusedAsWritten(error))) throw error
-            patiently { postWhole(url, headers, body) }.also { if (key !in streams) refused += key }
+            patiently(waits = waits) { postWhole(url, headers, body) }.also { if (key !in streams) refused += key }
         }
     }
 
@@ -1643,6 +1678,7 @@ class Brain(
         // With some of the answer said, this long without a word from the model is the end of it.
         const val STALLED_MS = 10_000L
         val RETRY_MS = listOf(500L, 1_500L)
+        const val FULL_MS = 60_000L
         val TIMED_OUT = Regex("time(d )?out|after \\d+ ?ms", RegexOption.IGNORE_CASE)
         const val NAMESPACE = "visor"
         const val PLAN_FLAT = "plan flat tools"

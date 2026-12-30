@@ -714,6 +714,7 @@
     <string name="ai_muse_failed">Non connesso: %1$s</string>
     <string name="ai_web_unavailable">Questo modello non può cercare sul web</string>
     <string name="ai_audio_unavailable">Questo modello non accetta audio</string>
+    <string name="ai_fast_unavailable">Questo modello non può rispondere più in fretta</string>
     <string name="ai_key_checking">Chiedo al fornitore…</string>
     <plurals name="ai_key_works">
         <item quantity="one">Funziona · %d modello</item>
@@ -723,6 +724,7 @@
     <string name="ai_key_failed">Impossibile raggiungere il fornitore: %1$s</string>
     <string name="ai_paste">Incolla</string>
     <string name="ai_model">Modello</string>
+    <string name="ai_fast">Risposte più veloci, prezzo più alto</string>
     <string name="ai_default_model">Predefinito (%1$s)</string>
     <string name="ai_other_model">Inserisci l\'ID di un modello…</string>
     <string name="ai_other_voice">Inserisci l\'ID di una voce…</string>

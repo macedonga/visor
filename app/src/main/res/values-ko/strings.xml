@@ -701,6 +701,7 @@
     <string name="ai_muse_failed">연결되지 않음: %1$s</string>
     <string name="ai_web_unavailable">이 모델은 웹 검색을 지원하지 않습니다</string>
     <string name="ai_audio_unavailable">이 모델은 오디오 입력을 지원하지 않습니다</string>
+    <string name="ai_fast_unavailable">이 모델은 더 빠른 답변을 지원하지 않습니다</string>
     <string name="ai_key_checking">제공업체에 확인 중…</string>
     <plurals name="ai_key_works">
         <item quantity="other">작동함 · 모델 %d개</item>
@@ -709,6 +710,7 @@
     <string name="ai_key_failed">제공업체에 연결할 수 없음: %1$s</string>
     <string name="ai_paste">붙여넣기</string>
     <string name="ai_model">모델</string>
+    <string name="ai_fast">더 빠른 답변, 더 높은 요금</string>
     <string name="ai_default_model">기본값 (%1$s)</string>
     <string name="ai_other_model">모델 ID 직접 입력…</string>
     <string name="ai_other_voice">음성 ID 직접 입력…</string>

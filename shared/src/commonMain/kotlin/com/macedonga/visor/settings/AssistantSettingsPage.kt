@@ -249,6 +249,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
     }
     val noSearch by model.store.noSearch.collectAsStateWithLifecycle()
     val noAudio by model.store.noAudio.collectAsStateWithLifecycle()
+    val noFast by model.store.noFast.collectAsStateWithLifecycle()
 
     var trial by remember { mutableStateOf("") }
     var trialError by remember { mutableStateOf<Throwable?>(null) }
@@ -321,6 +322,10 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                             modelWords(config.answerModel).ifEmpty { stringResource(Res.string.settings_not_set) },
                             onClick = { sheet = "model" },
                         )
+                    } else null,
+                    if (config.provider.fast) row {
+                        val refused = config.fast && "${config.provider.name} ${config.answerModel}" in noFast
+                        model.Toggle("fast", problem = if (refused) stringResource(Res.string.ai_fast_unavailable) else null)
                     } else null,
                     if (!ownMuse && !ownAgent && !ownPhone) row {
                         ValueRow(

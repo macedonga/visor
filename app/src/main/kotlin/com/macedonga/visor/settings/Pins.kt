@@ -172,6 +172,10 @@ class VisorToggles @Inject constructor(
             assistant.config.on { it.audioInput }, { on -> assistant.update { it.copy(audioInput = on) } },
         ),
         VisorToggle(
+            "fast", R.string.ai_fast, null, Topic.META_AI,
+            assistant.config.on { it.fast }, { on -> assistant.update { it.withFast(on) } },
+        ),
+        VisorToggle(
             "vision", R.string.ai_vision, null, Topic.META_AI,
             assistant.config.on { it.vision }, { on -> assistant.update { it.copy(vision = on) } },
         ),
@@ -220,6 +224,7 @@ class VisorToggles @Inject constructor(
     private fun unofferedOf(c: AssistantConfig): Set<String> = buildSet {
         if (c.provider.search == null) add("web")
         if (!c.provider.audio) add("audio_input")
+        if (!c.provider.fast) add("fast")
         if (!c.vision) add("always_photo")
         if (c.provider != Provider.MUSE || c.muse.isEmpty()) add("muse_one_chat")
     }

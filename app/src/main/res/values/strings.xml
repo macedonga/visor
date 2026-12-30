@@ -718,6 +718,7 @@
     <string name="ai_muse_failed">Not connected: %1$s</string>
     <string name="ai_web_unavailable">This model can\'t search the web</string>
     <string name="ai_audio_unavailable">This model can\'t take audio</string>
+    <string name="ai_fast_unavailable">This model can\'t answer faster</string>
     <string name="ai_key_checking">Asking the provider…</string>
     <plurals name="ai_key_works">
         <item quantity="one">Works · %d model</item>
@@ -727,6 +728,7 @@
     <string name="ai_key_failed">Could not reach the provider: %1$s</string>
     <string name="ai_paste">Paste</string>
     <string name="ai_model">Model</string>
+    <string name="ai_fast">Faster answers, higher price</string>
     <string name="ai_default_model">Default (%1$s)</string>
     <string name="ai_other_model">Enter a model ID…</string>
     <string name="ai_other_voice">Enter a voice ID…</string>

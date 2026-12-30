@@ -18,6 +18,7 @@ import com.macedonga.visor.res.Res
 import com.macedonga.visor.res.ai_always_photo
 import com.macedonga.visor.res.ai_answer
 import com.macedonga.visor.res.ai_audio_input
+import com.macedonga.visor.res.ai_fast
 import com.macedonga.visor.res.ai_low_vision
 import com.macedonga.visor.res.ai_muse_one_chat
 import com.macedonga.visor.res.ai_quiet_actions
@@ -62,6 +63,7 @@ class ConfigAssistantSettings(
         val SWITCHES: Map<String, Triple<StringResource, (AssistantConfig) -> Boolean, (AssistantConfig, Boolean) -> AssistantConfig>> = mapOf(
             "assistant" to Triple(Res.string.ai_answer, { c -> c.enabled }, { c, on -> c.copy(enabled = on) }),
             "audio_input" to Triple(Res.string.ai_audio_input, { c -> c.audioInput }, { c, on -> c.copy(audioInput = on) }),
+            "fast" to Triple(Res.string.ai_fast, { c -> c.fast }, { c, on -> c.withFast(on) }),
             "vision" to Triple(Res.string.ai_vision, { c -> c.vision }, { c, on -> c.copy(vision = on) }),
             "always_photo" to Triple(Res.string.ai_always_photo, { c -> c.alwaysPhoto }, { c, on -> c.copy(alwaysPhoto = on) }),
             "voice_photos" to Triple(Res.string.ai_voice_photos, { c -> c.voicePhotos }, { c, on -> c.copy(voicePhotos = on) }),

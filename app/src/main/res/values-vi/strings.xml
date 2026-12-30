@@ -693,6 +693,7 @@
     <string name="ai_muse_failed">Chưa kết nối: %1$s</string>
     <string name="ai_web_unavailable">Mô hình này không tìm kiếm web được</string>
     <string name="ai_audio_unavailable">Mô hình này không nhận âm thanh được</string>
+    <string name="ai_fast_unavailable">Mô hình này không trả lời nhanh hơn được</string>
     <string name="ai_key_checking">Đang hỏi nhà cung cấp…</string>
     <plurals name="ai_key_works">
         <item quantity="other">Dùng được · %d mô hình</item>
@@ -701,6 +702,7 @@
     <string name="ai_key_failed">Không kết nối được nhà cung cấp: %1$s</string>
     <string name="ai_paste">Dán</string>
     <string name="ai_model">Mô hình</string>
+    <string name="ai_fast">Trả lời nhanh hơn, giá cao hơn</string>
     <string name="ai_default_model">Mặc định (%1$s)</string>
     <string name="ai_other_model">Nhập ID mô hình…</string>
     <string name="ai_other_voice">Nhập ID giọng…</string>
