@@ -352,8 +352,12 @@ class Assistant(
                 if ((l.foreign || micInteraction !in l.answered) && !isWakeWordOnly(text.trim())) words += text
                 scope.launch {
                     val interaction = l.partnerInteraction(micInteraction)
-                    if (interaction !in l.partnerTurns) delay(OWN_RECOGNITION_GRACE_MS)
-                    if (interaction in l.closed) return@launch
+                    // In a session left to the server no ev57 comes, and the wait can outlast the time the glasses give a follow-up.
+                    if (interaction !in l.partnerTurns && !l.leftToServer(interaction)) delay(OWN_RECOGNITION_GRACE_MS)
+                    if (interaction in l.closed) {
+                        if (l.leftToServer(interaction)) say("Heard ${text.length} characters after the glasses closed the session: not answered")
+                        return@launch
+                    }
                     when {
                         // The question itself, which the glasses recognised and sent as ev57.
                         interaction in l.claimed && interaction !in l.answered -> Unit
@@ -366,6 +370,7 @@ class Assistant(
                             runCatching { l.mux.send(checkNotNull(l.m0), start, messageType = MT_NET_EVENT) }
                                 .onFailure { return@launch say("The follow-up did not reach the glasses: ${it.message}") }
                             l.claimed.add(sub)
+                            l.sessionOf[sub] = interaction
                             appOrAnswer(l, sub, text, Visual.NONE, audio = audio)
                         }
                         // Nothing came from the glasses: the whole question was left to the server. Their own
@@ -384,6 +389,7 @@ class Assistant(
                             val audio = if (wantAudio()) turnEars.wav() else null
                             l.words.remove(micInteraction)
                             say("Heard ${question.length} characters myself: the glasses left this question to the server, answered as $turn")
+                            if (turn != interaction) openTurn(l, turn)
                             appOrAnswer(l, turn, question, Visual.NONE, audio = audio)
                         }
                     }
@@ -420,8 +426,20 @@ class Assistant(
             val question = asked()
             l.words.remove(micInteraction)
             say("Sending ${audio.size / 1000} KB of audio: the glasses left this question to the server, answered as $turn")
+            if (turn != interaction) openTurn(l, turn)
             appOrAnswer(l, turn, question, Visual.NONE, audio = audio)
         }
+    }
+
+    /** ev337 and ev71 for a session's first [turn] as soon as its question is heard. Sent only with the answer, it was not heard (#265). */
+    private suspend fun openTurn(l: Link, turn: String) {
+        l.opened.add(turn)
+        val body = ThriftWriter().str(1, turn).done()
+        runCatching {
+            val m0 = checkNotNull(l.m0)
+            l.mux.send(m0, netEvent(EV_START_REMOTE_INTERACTION, body), messageType = MT_NET_EVENT)
+            l.mux.send(m0, netEvent(EV_START_OF_USER_SPEECH, body), messageType = MT_NET_EVENT)
+        }.onFailure { say("The turn could not be opened: ${it.message}") }
     }
 
     /**
@@ -563,6 +581,18 @@ class Assistant(
                 sessionOf[turn] = mic
             }
             return turn
+        }
+        // The first turns opened by openTurn, whose question the glasses left to the server.
+        val opened: MutableSet<String> = concurrentSet()
+        fun leftToServer(mic: String): Boolean = firstTurns[mic]?.let { it in opened } == true
+        /** The glasses closed the session [turn] opened: what is still to be answered in it would not be heard. */
+        fun endSession(turn: String) {
+            if (turn !in opened) return
+            val mic = sessionOf[turn] ?: return
+            val turns = sessionOf.entries.filter { it.value == mic }.map { it.key }
+            closed.add(mic)
+            closed.addAll(turns)
+            cut.addAll(turns)
         }
         val earsOf = ConcurrentHashMap<String, Ears>()
         @Volatile var m0: Int? = null
@@ -1168,6 +1198,7 @@ class Assistant(
                     val interaction = l.partnerInteraction(it)
                     l.closed.add(interaction)
                     if (!l.sessionTurn || fields[2] != REMOTE_SUCCESS) l.cut.add(interaction)
+                    if (fields[2] != REMOTE_SUCCESS) l.endSession(interaction)
                     // A completed turn is closed, which with its answer lets the session take the next; a failed one ends it.
                     l.partnerSession(it)?.let { session ->
                         if (it == session.id || (interaction == session.interaction && fields[2] != REMOTE_SUCCESS)) l.end(session)
@@ -2847,7 +2878,7 @@ class Assistant(
             Triple(responseType, EV_FINAL_TRANSCRIPTION, e52),
             Triple(responseType, EV_ON_PHONE_UNDERSTANDING, e342),
         )) {
-            if (event == EV_START_OF_USER_SPEECH && interaction in l.partnerTurns) continue
+            if (event == EV_START_OF_USER_SPEECH && (interaction in l.partnerTurns || interaction in l.opened)) continue
             sendNetEvent(l, m0, netEvent(event, body), type)
             delay(20)
         }
