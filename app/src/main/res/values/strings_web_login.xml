@@ -1,0 +1,8 @@
+<resources>
+    <string name="web_login">Sign in on the Meta page in Visor</string>
+    <string name="web_preparing">Preparing sign-in…</string>
+    <string name="web_loading">Loading…</string>
+    <string name="web_loaded">Page loaded</string>
+    <string name="web_failed">Could not complete sign-in. Try again.\n\n%1$s</string>
+    <string name="web_retry">Retry</string>
+</resources>

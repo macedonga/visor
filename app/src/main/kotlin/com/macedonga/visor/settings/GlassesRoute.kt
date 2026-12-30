@@ -1,6 +1,8 @@
 package com.macedonga.visor.settings
 
 import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -17,6 +19,7 @@ import com.macedonga.visor.core.identity.IdentityStore
 import com.macedonga.visor.home.LastSeen
 import com.macedonga.visor.home.SeenBook
 import com.macedonga.visor.login.MetaLogin
+import com.macedonga.visor.login.WebLoginActivity
 import com.macedonga.visor.pairs.KnownPair
 import com.macedonga.visor.pairs.Looks
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -94,6 +97,7 @@ fun GlassesRoute(open: (NavKey) -> Unit, model: GlassesPageModel = hiltViewModel
     model,
     // The login page reads the request begin() leaves pending.
     onLogin = { model.login.begin(); open(LoginKey) },
+    onWebLogin = LocalContext.current.let { context -> { context.startActivity(Intent(context, WebLoginActivity::class.java)) } },
     onChangeOwner = { open(OnboardingKey(login = true, address = it)) },
     onSetUp = { open(OnboardingKey()) },
 )

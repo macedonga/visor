@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 /** [unreachable]: Meta was not reached at all, so the login itself may well be fine. */
-open class TokenError(message: String, val unreachable: Boolean = false) : Exception(message)
+open class TokenError(message: String, val unreachable: Boolean = false, val httpStatus: Int? = null) : Exception(message)
 
 class Token(val value: String) {
     /** Never the value. This ends up in logs. */

@@ -45,6 +45,7 @@ import com.macedonga.visor.core.identity.IdentityStore
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.login.MetaLogin
+import com.macedonga.visor.login.WebLoginActivity
 import com.macedonga.visor.settings.Need
 import com.macedonga.visor.settings.openAppPage
 import com.macedonga.visor.settings.openListenerPage
@@ -362,6 +363,7 @@ fun OnboardingRoute(
                 if (wanted.isEmpty()) openListenerPage(context) else launcher.launch(wanted)
             },
             onLogin = onLogin,
+            onWebLogin = { context.startActivity(Intent(context, WebLoginActivity::class.java)) },
             onRestore = onRestore,
             onEventLog = onEventLog,
             onDemo = onDemo,

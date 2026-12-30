@@ -128,8 +128,12 @@ class NativeLoginViewModel @Inject constructor(val login: MetaLogin, @Applicatio
             session = s
             s.onState = { _state.value = it }
             s.onOutcome = { outcome ->
-                login.finishNative(outcome)
-                Handler(Looper.getMainLooper()).post(onDone)
+                Handler(Looper.getMainLooper()).post {
+                    if (login.pending === request) {
+                        login.finishNative(outcome)
+                        onDone()
+                    }
+                }
             }
             s.start(request.url)
         }
@@ -137,6 +141,7 @@ class NativeLoginViewModel @Inject constructor(val login: MetaLogin, @Applicatio
 
     override fun onCleared() {
         session?.close()
+        if (startedFor != null && login.pending === startedFor) login.finishNative(BloksSession.Outcome.Cancelled)
     }
 }
 

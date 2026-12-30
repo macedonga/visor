@@ -26,7 +26,7 @@ class AccountIdentity(
  * user id and the account fields come back with it.
  */
 fun exchangeAccountToken(userToken: Token): AccountIdentity {
-    val payload = authPost(
+    val (_, payload) = authPost(
         "https://$AR_HOST/app_token_exchange",
         linkedMapOf(
             "target_app_id" to ACCOUNTS_APP_ID,

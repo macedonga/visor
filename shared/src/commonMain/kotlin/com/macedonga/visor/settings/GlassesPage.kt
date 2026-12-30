@@ -80,7 +80,7 @@ interface GlassesModel {
  * without [onSetUp] neither is setting up or forgetting.
  */
 @Composable
-fun GlassesPage(model: GlassesModel, onLogin: (() -> Unit)?, onChangeOwner: ((String?) -> Unit)?, onSetUp: (() -> Unit)?, onPhoneSettings: (() -> Unit)? = null) {
+fun GlassesPage(model: GlassesModel, onLogin: (() -> Unit)?, onChangeOwner: ((String?) -> Unit)?, onSetUp: (() -> Unit)?, onPhoneSettings: (() -> Unit)? = null, onWebLogin: (() -> Unit)? = null) {
     val back = LocalBack.current
     val glasses by model.state.collectAsStateWithLifecycle()
     val running by model.running.collectAsStateWithLifecycle()
@@ -275,6 +275,9 @@ fun GlassesPage(model: GlassesModel, onLogin: (() -> Unit)?, onChangeOwner: ((St
                             }
                         }
                     },
+                    if (onWebLogin != null && login == MetaAccount.OUT) {
+                        { ValueRow(stringResource(Res.string.web_login), null, onClick = onWebLogin) }
+                    } else null,
                     { ValueRow(stringResource(Res.string.glasses_change_owner), null, onClick = { onChangeOwner((glasses.target?.link as? GlassesLink.Bluetooth)?.address) }) },
                 )
             }
