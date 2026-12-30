@@ -681,6 +681,7 @@
     <string name="ai_chatgpt_other_sub">Nếu trang ChatGPT báo lỗi, hoặc để đổi tài khoản hay không gian làm việc</string>
     <string name="ai_provider_muse_sub">Bằng đăng nhập Meta của bạn</string>
     <string name="ai_muse_account">Muse của bạn</string>
+    <string name="ai_muse_one_chat">Một cuộc trò chuyện với Muse</string>
     <string name="ai_muse_none">Tài khoản Meta này không có Muse</string>
     <string name="ai_muse_removed">Visor đã bị xóa trong ứng dụng Muse</string>
     <string name="ai_muse_login_ended">Đăng nhập Meta để dùng Muse của bạn</string>

@@ -56,6 +56,7 @@ import com.macedonga.visor.res.Res
 import com.macedonga.visor.ui.nowMillis
 import com.macedonga.visor.core.assistant.NoteState
 import com.macedonga.visor.core.assistant.ON_GLASSES
+import com.macedonga.visor.core.assistant.Provider
 import com.macedonga.visor.core.assistant.TurnRecord
 import com.macedonga.visor.core.assistant.date
 import com.macedonga.visor.core.design.LightFrame
@@ -134,7 +135,9 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
     var fresh by rememberSaveable { mutableStateOf(false) }
     val open = remember(turns, now) { model.openConversation() }
     val target = continuing ?: open.takeUnless { fresh }
-    val targetLabel = target?.let { id ->
+    // Its Muse remembers the one chat whatever the diary's conversations are: none to pick or leave.
+    val oneChat = config.provider == Provider.MUSE && config.museOneChat
+    val targetLabel = target?.takeUnless { oneChat }?.let { id ->
         turns.lastOrNull { it.conversation == id }?.let { t -> if (t.date == today()) clockTime(t.at) else dayTitle(t.date) + ", " + clockTime(t.at) }
     }
 
@@ -339,7 +342,7 @@ fun MetaAiPage(model: MetaAi, onSettings: () -> Unit, onMemories: () -> Unit, on
     val voiceQuestion = stringResource(Res.string.meta_ai_voice_question)
     pressed?.let { what ->
         Actions(
-            what, turns, asking, configured,
+            what, turns, asking, configured, canContinue = !oneChat,
             onDismiss = { pressed = null },
             onCopy = { turn -> phone.copy(if (turn.note != null) noteText(turn) else turn.answer, turn.question.ifBlank { voiceQuestion }) },
             onShare = { phone.share(if (it.note != null) noteText(it) else shareText(it, voiceQuestion), it.image.takeIf { p -> p.isNotEmpty() }) },
@@ -363,6 +366,7 @@ private fun Actions(
     turns: List<TurnRecord>,
     asking: Set<String>,
     configured: Boolean,
+    canContinue: Boolean,
     onDismiss: () -> Unit,
     onCopy: (TurnRecord) -> Unit,
     onShare: (TurnRecord) -> Unit,
@@ -394,7 +398,7 @@ private fun Actions(
                     if (answered) ActionRow(VisorIcons.Copy, stringResource(Res.string.meta_ai_copy)) { then { onCopy(turn) } }
                     if (answered) ActionRow(VisorIcons.Share, stringResource(Res.string.meta_ai_share)) { then { onShare(turn) } }
                     if (turn.from.isEmpty() && turn.problem != ON_GLASSES && !turn.awaiting(asking)) ActionRow(VisorIcons.Replay, stringResource(Res.string.meta_ai_again)) { then { onAgain(turn) } }
-                    ActionRow(VisorIcons.Reply, stringResource(Res.string.meta_ai_continue)) { then { onContinue(pressed.conversation) } }
+                    if (canContinue) ActionRow(VisorIcons.Reply, stringResource(Res.string.meta_ai_continue)) { then { onContinue(pressed.conversation) } }
                     ActionRow(VisorIcons.Trash, stringResource(Res.string.meta_ai_delete)) { then { onDelete(setOf(turn.interactionId)) } }
                     val all = whole(pressed.conversation)
                     if (all.size > 1) {

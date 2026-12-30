@@ -12,6 +12,7 @@ import com.macedonga.visor.core.assistant.monoNanos
 import com.macedonga.visor.core.transport.IOException
 import kotlin.io.encoding.Base64
 import kotlin.uuid.Uuid
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +31,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.onTimeout
@@ -127,6 +130,7 @@ class MuseAccount(
     private fun removed() {
         close()
         chats.clear()
+        endLasting()
         store.update { it.copy(muse = "") }
         _link.value = Link.Failed(Why.REMOVED)
         note("Visor was removed in the Muse app")
@@ -259,6 +263,22 @@ class MuseAccount(
 
     // By the last answer in each, which is how the next question names its conversation.
     private val chats = LinkedHashMap<String, Chat>()
+
+    // The chat that lasts, where the person wants one; Muse has it from its first answer on.
+    @Volatile private var lasting: Chat? = null
+
+    private fun endLasting() {
+        lasting = null
+        prefs.edit().remove(LASTING_CHAT).apply()
+    }
+
+    init {
+        // Off and on again starts another.
+        scope.launch { store.config.map { it.museOneChat }.distinctUntilChanged().collect { if (!it) endLasting() } }
+    }
+
+    private fun lastingChat(): Chat =
+        lasting ?: prefs.getString(LASTING_CHAT, null).let { Chat(it ?: Uuid.random().toString(), open = it != null) }.also { lasting = it }
     private val asking = Mutex()
 
     // The questions waiting for Muse or being answered, and the commands the last one offered.
@@ -287,7 +307,8 @@ class MuseAccount(
         spoken: Boolean, offered: MuseCommands?,
     ): String {
         val last = past.lastOrNull()?.second?.trim()
-        val chat = last?.let(chats::remove) ?: Chat(Uuid.random().toString())
+        val one = store.config.value.museOneChat
+        val chat = if (one) lastingChat() else last?.let(chats::remove) ?: Chat(Uuid.random().toString())
         val before = if (chat.open || past.isEmpty()) "" else past.joinToString("\n", "What was said before:\n", "\n") { (q, a) -> "Wearer: $q\nYou: $a" }
         val about = (if (guide == chat.told) "" else "$guide\n") + before
         val text = (if (about.isEmpty()) "" else "[Visor: ${about.trim()}]\n\n") + question
@@ -296,8 +317,12 @@ class MuseAccount(
         try {
             val said = converse(chat, text, image ?: pastImage.takeUnless { chat.open }, audio, spoken, offeredLast)
             chat.told = guide
-            chats[said.trim()] = chat
-            while (chats.size > MAX_CHATS) chats.remove(chats.keys.first())
+            if (one) {
+                if (store.config.value.museOneChat && prefs.getString(LASTING_CHAT, null) != chat.id) prefs.edit().putString(LASTING_CHAT, chat.id).apply()
+            } else {
+                chats[said.trim()] = chat
+                while (chats.size > MAX_CHATS) chats.remove(chats.keys.first())
+            }
             return said
         } finally {
             commands = null
@@ -305,9 +330,12 @@ class MuseAccount(
         }
     }
 
-    /** The chat that gave [answer] is not gone on with: the next question about it gets one of its own. */
-    internal suspend fun leave(answer: String) {
-        asking.withLock { chats.remove(answer.trim()) }
+    /** The chat that gave [answer] is not gone on with: the next question about it gets one of its own. Only [anew] ends the one that lasts. */
+    internal suspend fun leave(answer: String, anew: Boolean) {
+        asking.withLock {
+            chats.remove(answer.trim())
+            if (anew) endLasting()
+        }
     }
 
     /** One text written by Muse outside any conversation, in a chat kept for that. A question goes first: it is then written anew after it. */
@@ -390,6 +418,7 @@ class MuseAccount(
     private companion object {
         const val NODE = "node"
         const val NOTES_CHAT = "notes_chat"
+        const val LASTING_CHAT = "lasting_chat"
 
         const val IDLE_MS = 5 * 60_000L
         const val WAKE_MS = 3_000L

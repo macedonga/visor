@@ -689,6 +689,7 @@
     <string name="ai_chatgpt_other_sub">ChatGPT 페이지에 오류가 표시되거나 계정 또는 워크스페이스를 바꾸려는 경우</string>
     <string name="ai_provider_muse_sub">Meta 로그인으로 사용</string>
     <string name="ai_muse_account">내 Muse</string>
+    <string name="ai_muse_one_chat">Muse와 채팅 하나로 대화</string>
     <string name="ai_muse_none">이 Meta 계정에는 Muse가 없습니다</string>
     <string name="ai_muse_removed">Muse 앱에서 Visor가 삭제되었습니다</string>
     <string name="ai_muse_login_ended">Muse를 사용하려면 Meta에 로그인하세요</string>

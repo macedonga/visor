@@ -702,6 +702,7 @@
     <string name="ai_chatgpt_other_sub">Si la page de ChatGPT affiche une erreur, ou pour changer de compte ou d\'espace de travail</string>
     <string name="ai_provider_muse_sub">Avec votre connexion Meta</string>
     <string name="ai_muse_account">Votre Muse</string>
+    <string name="ai_muse_one_chat">Une seule discussion avec Muse</string>
     <string name="ai_muse_none">Ce compte Meta n\'a pas de Muse</string>
     <string name="ai_muse_removed">Visor a été supprimé dans l\'app Muse</string>
     <string name="ai_muse_login_ended">Connectez-vous à Meta pour utiliser votre Muse</string>

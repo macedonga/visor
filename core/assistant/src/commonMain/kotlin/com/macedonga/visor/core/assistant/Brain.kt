@@ -155,6 +155,10 @@ class Deeds {
     @Volatile
     internal var movedTo: String? = null
 
+    /** It moves to a conversation begun with it, not back to an earlier one. */
+    @Volatile
+    internal var anew = false
+
     @Volatile
     internal var closes = false
 
@@ -690,7 +694,7 @@ class Brain(
             turn.audience == Audience.GLASSES, offered,
         )
         // Its own chat holds what the wearer left: the next question starts one, with what was said where it moved to.
-        if (turn.did.movedTo != null) muse.leave(said)
+        if (turn.did.movedTo != null) muse.leave(said, turn.did.anew)
         return said
     }
 
@@ -816,6 +820,7 @@ class Brain(
         }
         if (turn.conversation != null && name == NEW_TOOL) {
             turn.did.movedTo = Uuid.random().toString()
+            turn.did.anew = true
             return ToolResult("a new conversation starts with this question; leave out what was said before it", false)
         }
         if (turn.conversation != null && name == CONTINUE_TOOL) {
@@ -935,6 +940,7 @@ class Brain(
         val found = earlier.firstOrNull { id.length >= LISTED_ID && it.first().conversation.startsWith(id) }
             ?: return ToolResult("no conversation has that id; call without one for the list", true)
         turn.did.movedTo = found.first().conversation
+        turn.did.anew = false
         return ToolResult(
             "this question now goes on with that conversation, in which was said:\n" + found.takeLast(MAX_EXCHANGES).joinToString("\n") {
                 "Wearer: ${it.question.ifBlank { "(spoken question)" }}\nYou: ${it.answer}"

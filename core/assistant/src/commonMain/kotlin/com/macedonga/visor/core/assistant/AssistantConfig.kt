@@ -48,6 +48,8 @@ data class AssistantConfig(
     val chatGpt: String = "",
     // The Muse this phone is paired with, by its name; empty when none.
     val muse: String = "",
+    // Every question to Muse goes into one chat that lasts, not one for each conversation (#272).
+    val museOneChat: Boolean = false,
     // The agent that answers everything for the AGENT provider, by its id, and its name.
     val agent: String = "",
     val agentName: String = "",
@@ -391,7 +393,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putInt("memory_minutes", next.memoryMinutes)
             .putInt("answer_wait_s", next.answerWaitSeconds)
             .putString("chatgpt", next.chatGpt)
-            .putString("muse", next.muse)
+            .putString("muse", next.muse).putBoolean("muse_one_chat", next.museOneChat)
             .putString("agent", next.agent).putString("agentName", next.agentName).putString("beforeAgent", next.beforeAgent?.name)
             .putString("onPhone", next.onPhone).putBoolean("withoutInternet", next.withoutInternet)
             .putString("live_provider", next.liveProvider?.name.orEmpty())
@@ -448,6 +450,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             answerWaitSeconds = prefs.getInt("answer_wait_s", d.answerWaitSeconds),
             chatGpt = prefs.getString("chatgpt", d.chatGpt).orEmpty(),
             muse = prefs.getString("muse", d.muse).orEmpty(),
+            museOneChat = prefs.getBoolean("muse_one_chat", d.museOneChat),
             agent = prefs.getString("agent", d.agent).orEmpty(),
             agentName = prefs.getString("agentName", d.agentName).orEmpty(),
             beforeAgent = prefs.getString("beforeAgent", null)?.let { name -> Provider.entries.firstOrNull { it.name == name } },

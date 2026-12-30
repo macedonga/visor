@@ -682,6 +682,7 @@
     <string name="ai_chatgpt_other_sub">ChatGPT 页面显示错误时，或需要切换账号或工作空间时使用</string>
     <string name="ai_provider_muse_sub">使用你的 Meta 登录</string>
     <string name="ai_muse_account">你的 Muse</string>
+    <string name="ai_muse_one_chat">与 Muse 只用一个对话</string>
     <string name="ai_muse_none">此 Meta 账号没有 Muse</string>
     <string name="ai_muse_removed">Visor 已在 Muse 应用中被移除</string>
     <string name="ai_muse_login_ended">登录 Meta 以使用你的 Muse</string>

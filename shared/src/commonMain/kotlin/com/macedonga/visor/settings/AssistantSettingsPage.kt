@@ -306,6 +306,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                             Icon(VisorIcons.Chevron, null, Modifier.padding(start = 8.dp).size(16.dp), tint = Visor.colors.textTertiary)
                         }
                     },
+                    if (ownMuse && config.muse.isNotEmpty()) row { model.Toggle("muse_one_chat") } else null,
                     // Shown while the browser is out too: a refused page tells Visor nothing.
                     if (plan && config.chatGpt.isEmpty() && registered && signIn !is ChatGptPlan.SignIn.Finishing) row {
                         ValueRow(
@@ -558,7 +559,8 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                     { model.Toggle("low_vision") },
                     if (model.shows("confirm_on_display")) row { model.Toggle("confirm_on_display") } else null,
                     if (model.shows("cards_on_display")) row { model.Toggle("cards_on_display") } else null,
-                    {
+                    // With one chat it only parts the diary: Muse remembers all of it.
+                    if (ownMuse && config.museOneChat) null else row {
                         PillsRow(
                             stringResource(Res.string.ai_memory_window),
                             listOf(5, 10, 20, 30).map { it to stringResource(Res.string.ai_minutes, it) },

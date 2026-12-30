@@ -732,6 +732,7 @@
     <string name="ai_chatgpt_other_sub">Если страница ChatGPT показывает ошибку или нужно сменить аккаунт либо рабочее пространство</string>
     <string name="ai_provider_muse_sub">Через ваш вход в Meta</string>
     <string name="ai_muse_account">Ваш Muse</string>
+    <string name="ai_muse_one_chat">Один чат с Muse</string>
     <string name="ai_muse_none">В этом аккаунте Meta нет Muse</string>
     <string name="ai_muse_removed">Visor удалён в приложении Muse</string>
     <string name="ai_muse_login_ended">Войдите в Meta, чтобы пользоваться своим Muse</string>
