@@ -725,6 +725,8 @@
     <string name="ai_tts_model">Mô hình giọng nói</string>
     <string name="ai_tts_voice_default">Mặc định của dịch vụ</string>
     <string name="ai_tts_voice">Giọng</string>
+    <string name="ai_tts_style">Cách nói</string>
+    <string name="ai_tts_style_hint">Điềm tĩnh, giọng bản xứ</string>
     <string name="ai_section_phrase">Cụm từ đánh thức tùy chỉnh</string>
     <string name="ai_phrase_url">Máy chủ cho cụm từ của bạn</string>
     <string name="ai_phrase_url_sub">Câu hỏi bắt đầu bằng cụm từ đánh thức riêng của bạn sẽ được gửi đến máy chủ tương thích OpenAI này, ví dụ mô hình cục bộ hoặc một tác tử. Nếu để trống, câu hỏi sẽ gửi đến mô hình ở trên.</string>

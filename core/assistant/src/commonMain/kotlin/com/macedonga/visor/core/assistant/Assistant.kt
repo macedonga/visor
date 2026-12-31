@@ -2649,6 +2649,7 @@ class Assistant(
         val voice = voice ?: return null
         val written = l.typedOf.containsKey(interaction) || interaction in l.written
         val ownVoice = !live && !l.sessionTurn && c.tts == TtsPath.GLASSES && !l.foreign && c.speechLanguage.isEmpty()
+        if (!written) openReader(c)
         if (display() || interaction in l.partnerTurns || written || ownVoice) return null
         return Aloud(l, interaction, transcript, recognised, voice, asked, live, onStart)
     }
@@ -2794,31 +2795,106 @@ class Assistant(
         return null
     }
 
+    // Opened with the question, so its answer does not wait for the socket.
+    @Volatile
+    private var readerAhead: RealtimeReader? = null
+
+    /** Opens the Realtime reader while the model still thinks, when the cloud voice is one; closed again if nothing is read with it. */
+    private fun openReader(c: AssistantConfig) {
+        if (c.tts != TtsPath.CLOUD || !isRealtimeSpeech(c)) return
+        val reader = RealtimeReader(c)
+        if (runCatching { reader.open() }.isFailure) return
+        readerAhead?.let { if (it.claim()) it.close() }
+        readerAhead = reader
+        scope.launch {
+            delay(READER_KEPT_MS)
+            if (reader.claim()) reader.close()
+        }
+    }
+
     /** Each of [pieces] as audio, to [out]: in the cloud voice when chosen, and once that fails in the phone's, never silence. */
-    private suspend fun voicePieces(voice: SpeechOut, pieces: Flow<String>, locale: Locale, out: SendChannel<List<OpusPacket>>) {
+    private suspend fun voicePieces(voice: SpeechOut, pieces: Flow<String>, locale: Locale, out: SendChannel<List<OpusPacket>>) = coroutineScope {
         val c = store.config.value
-        val realtime = isRealtimeSpeech(c)
         var cloud = c.tts == TtsPath.CLOUD
+        val reader = if (cloud && isRealtimeSpeech(c)) readerAhead?.takeIf { it.config == c && it.claim() } ?: RealtimeReader(c) else null
+        // Hands the piece read last to the stream, while the next one is read.
+        var handing: Job? = null
         var wait = CLOUD_SPEECH_WAIT_MS
-        pieces.collect { piece ->
-            val text = piece.trim()
-            val said = when {
-                !cloud -> Said.NONE
-                realtime -> realtimeVoice(voice, c, text, wait, out)
-                else -> {
-                    val packets = cloudVoice(voice, c, text, wait)
-                    if (packets == null) {
-                        Said.NONE
-                    } else {
-                        out.send(packets)
-                        Said.WHOLE
+        try {
+            pieces.collect { piece ->
+                val text = piece.trim()
+                var read: Read? = null
+                val said = when {
+                    !cloud -> Said.NONE
+                    reader != null -> {
+                        val before = handing
+                        val ahead = Read().also { read = it }
+                        handing = launch {
+                            before?.join()
+                            ahead.handTo(out)
+                        }
+                        realtimeVoice(voice, reader, text, wait, ahead)
+                    }
+                    else -> {
+                        val packets = cloudVoice(voice, c, text, wait)
+                        if (packets == null) {
+                            Said.NONE
+                        } else {
+                            out.send(packets)
+                            Said.WHOLE
+                        }
                     }
                 }
+                // A piece the cloud voice began is not said again: it stays cut, and the phone has the rest of the answer.
+                if (said != Said.WHOLE) cloud = false
+                if (said == Said.NONE) {
+                    val packets = runCatching { voice.speak(text, locale) }
+                    handing?.join()
+                    out.send(packets.getOrThrow())
+                }
+                // No more than one piece ahead of the one that plays.
+                read?.playing?.join()
+                wait = NEXT_SPEECH_WAIT_MS
             }
-            // A piece the cloud voice began is not said again: it stays cut, and the phone has the rest of the answer.
-            if (said != Said.WHOLE) cloud = false
-            if (said == Said.NONE) out.send(voice.speak(text, locale))
-            wait = NEXT_SPEECH_WAIT_MS
+            handing?.join()
+        } finally {
+            reader?.close()
+        }
+    }
+
+    /** One piece the Realtime reader reads, its audio kept as it comes until the stream is through with the piece before. */
+    private class Read {
+        private val packets = Channel<List<OpusPacket>>(Channel.UNLIMITED)
+        private val taken = CompletableDeferred<Boolean>()
+        var empty = true
+            private set
+
+        /** Done once the stream plays it, or never will. */
+        val playing = Job()
+
+        fun add(batch: List<OpusPacket>) {
+            if (batch.isEmpty()) return
+            empty = false
+            packets.trySend(batch)
+        }
+
+        /** No more of it comes. */
+        fun end() {
+            packets.close()
+        }
+
+        /** Takes it back; false when the stream was already given some of it, or waits for it. */
+        fun drop(): Boolean = taken.complete(false)
+
+        suspend fun handTo(out: SendChannel<List<OpusPacket>>) {
+            if (taken.complete(true)) for (first in packets) {
+                // Together with what else came: a batch of one packet would be filled up with silence.
+                val batch = first.toMutableList()
+                while (true) batch += packets.tryReceive().getOrNull() ?: break
+                out.send(batch)
+                playing.complete()
+            }
+            playing.complete()
         }
     }
 
@@ -2837,33 +2913,25 @@ class Assistant(
         null
     }
 
-    /** [text] read by the Realtime model in the cloud voice, each batch of packets to [out] as it comes. */
-    private suspend fun realtimeVoice(voice: SpeechOut, c: AssistantConfig, text: String, wait: Long, out: SendChannel<List<OpusPacket>>): Said {
-        val encoder = runCatching { voice.encoder(REALTIME_PCM_RATE) }.getOrElse {
-            say("Speech: no Opus encoder (${it.message})")
-            return Said.NONE
-        }
-        var said = Said.NONE
-        // Each batch goes as it is read, and once the stream has taken it, it is said: a piece the service fails
-        // half way is left cut, not said again.
-        suspend fun send(packets: List<OpusPacket>) {
-            if (packets.isEmpty()) return
-            out.send(packets)
-            said = Said.PART
-        }
+    /** [text] read by the Realtime model in the cloud voice, each batch of packets into [read] as it comes. */
+    private suspend fun realtimeVoice(voice: SpeechOut, reader: RealtimeReader, text: String, wait: Long, read: Read): Said {
+        var encoder: OpusEncoder? = null
         try {
-            realtimeSpeech(c, text, wait) { send(encoder.encode(it)) }
-            send(encoder.finish())
-            if (said == Said.PART) said = Said.WHOLE
+            val opus = voice.encoder(REALTIME_PCM_RATE).also { encoder = it }
+            reader.read(text, wait) { read.add(opus.encode(it)) }
+            read.add(opus.finish())
+            return if (read.empty) Said.NONE else Said.WHOLE
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (error: Exception) {
-            val rest = if (said == Said.NONE) "the phone speaks instead" else "the piece is left cut"
-            say("Speech: the service failed (${error.message}); $rest")
+            // What the glasses began to play is left cut; anything else the phone can say whole.
+            val said = if (read.drop() || read.empty) Said.NONE else Said.PART
+            say("Speech: the service failed (${error.message}); ${if (said == Said.NONE) "the phone speaks instead" else "the piece is left cut"}")
+            return said
         } finally {
-            encoder.close()
+            read.end()
+            encoder?.close()
         }
-        return said
     }
 
     /** ev71, ev52 and ev342, with explicit NetEvent types for partner turns and tagged type 0 otherwise. */
@@ -3441,6 +3509,8 @@ class Assistant(
         const val CLOUD_SPEECH_WAIT_MS = 20_000L
         // For a later sentence, with the answer already playing.
         const val NEXT_SPEECH_WAIT_MS = 8_000L
+        // A reader opened with the question is kept this long for its answer, longer than nearly every one takes to begin.
+        const val READER_KEPT_MS = 60_000L
         const val VOICED_POLL_MS = 20L
         // How long one message of audio plays.
         const val MESSAGE_MS = 40L

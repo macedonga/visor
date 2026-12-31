@@ -733,6 +733,8 @@
     <string name="ai_tts_model">음성 모델</string>
     <string name="ai_tts_voice_default">서비스 기본값</string>
     <string name="ai_tts_voice">음성</string>
+    <string name="ai_tts_style">말하는 방식</string>
+    <string name="ai_tts_style_hint">차분하게, 원어민 억양으로</string>
     <string name="ai_section_phrase">사용자 지정 호출어</string>
     <string name="ai_phrase_url">호출어 전용 서버</string>
     <string name="ai_phrase_url_sub">사용자 지정 호출어로 시작하는 질문은 로컬 모델이나 에이전트 같은 이 OpenAI 호환 서버로 전달됩니다. 비워 두면 위 모델로 전달됩니다.</string>

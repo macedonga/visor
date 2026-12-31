@@ -32,6 +32,8 @@ data class AssistantConfig(
     val ttsApiKey: String = "",
     val ttsModel: String = "",
     val ttsVoice: String = "",
+    // How the Realtime reader says the answers, in the wearer's words: accent, pace, how a name sounds (#279).
+    val ttsStyle: String = "",
     // No spoken answer when every tool the model used did what was asked, such as music that now plays.
     val quietAfterActions: Boolean = false,
     // Answers for a wearer who is blind or sees little.
@@ -407,6 +409,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putString("tts_api_key", next.ttsApiKey)
             .putString("tts_model", next.ttsModel)
             .putString("tts_voice", next.ttsVoice)
+            .putString("tts_style", next.ttsStyle)
             .putString("phrase_base_url", next.phraseBaseUrl)
             .putString("phrase_api_key", next.phraseApiKey)
             .putString("phrase_model", next.phraseModel)
@@ -464,6 +467,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
             ttsApiKey = prefs.getString("tts_api_key", d.ttsApiKey).orEmpty(),
             ttsModel = prefs.getString("tts_model", d.ttsModel).orEmpty(),
             ttsVoice = prefs.getString("tts_voice", d.ttsVoice).orEmpty(),
+            ttsStyle = prefs.getString("tts_style", d.ttsStyle).orEmpty(),
             phraseBaseUrl = prefs.getString("phrase_base_url", d.phraseBaseUrl).orEmpty(),
             phraseApiKey = prefs.getString("phrase_api_key", d.phraseApiKey).orEmpty(),
             phraseModel = prefs.getString("phrase_model", d.phraseModel).orEmpty(),

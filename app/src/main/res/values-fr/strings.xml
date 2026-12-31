@@ -747,6 +747,8 @@
     <string name="ai_tts_model">Modèle vocal</string>
     <string name="ai_tts_voice_default">Par défaut du service</string>
     <string name="ai_tts_voice">Voix</string>
+    <string name="ai_tts_style">Manière de parler</string>
+    <string name="ai_tts_style_hint">Calme, sans accent étranger</string>
     <string name="ai_section_phrase">Phrase d\'activation personnalisée</string>
     <string name="ai_phrase_url">Serveur pour votre phrase</string>
     <string name="ai_phrase_url_sub">Les questions qui commencent par votre phrase d\'activation vont vers ce serveur compatible OpenAI, comme un modèle local ou un agent. Si ce champ est vide, elles vont au modèle ci-dessus.</string>

@@ -738,6 +738,8 @@
     <string name="ai_tts_model">Modelo de voz</string>
     <string name="ai_tts_voice_default">La predeterminada del servicio</string>
     <string name="ai_tts_voice">Voz</string>
+    <string name="ai_tts_style">Forma de hablar</string>
+    <string name="ai_tts_style_hint">Con calma, sin acento extranjero</string>
     <string name="ai_tts_try">Probar esta voz</string>
     <string name="ai_tts_sample">Hola. Así sonarán las respuestas.</string>
     <string name="ai_tts_trying">Diciéndolo…</string>

@@ -779,6 +779,8 @@
     <string name="ai_tts_model">Речевая модель</string>
     <string name="ai_tts_voice_default">По умолчанию сервиса</string>
     <string name="ai_tts_voice">Голос</string>
+    <string name="ai_tts_style">Манера речи</string>
+    <string name="ai_tts_style_hint">Спокойно, без акцента</string>
     <string name="ai_section_phrase">Своя фраза активации</string>
     <string name="ai_phrase_url">Сервер для вашей фразы</string>
     <string name="ai_phrase_url_sub">Вопросы, начатые вашей фразой активации, идут на этот OpenAI-совместимый сервер, например локальную модель или агента. Если пусто, отвечает модель выше.</string>

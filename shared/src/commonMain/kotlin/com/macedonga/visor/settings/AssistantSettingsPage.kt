@@ -55,6 +55,7 @@ import com.macedonga.visor.core.assistant.Refusal
 import com.macedonga.visor.core.assistant.SPEECH_LANGUAGES
 import com.macedonga.visor.core.assistant.TtsPath
 import com.macedonga.visor.core.assistant.isLiveModelId
+import com.macedonga.visor.core.assistant.isRealtimeSpeech
 import com.macedonga.visor.core.assistant.listModels
 import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.assistant.speechVoices
@@ -518,6 +519,13 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                             onClick = { sheet = "tts_voice" },
                         )
                     } else null,
+                    if (config.tts == TtsPath.CLOUD && isRealtimeSpeech(config)) row {
+                        ValueRow(
+                            stringResource(Res.string.ai_tts_style),
+                            config.ttsStyle.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.settings_default),
+                            onClick = { sheet = "tts_style" },
+                        )
+                    } else null,
                     if (config.tts == TtsPath.CLOUD && model.previewSpeech != null) row {
                         // A sample sentence on the phone's speaker: no model and no glasses.
                         val sample = stringResource(Res.string.ai_tts_sample)
@@ -736,6 +744,11 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
         "tts_voice" -> VoiceSheet(
             config.ttsBaseUrl, config.ttsApiKey, config.ttsModel, config.ttsVoice,
             onPick = { name -> model.store.update { it.copy(ttsVoice = name) } }, onDismiss = { sheet = null },
+        )
+        "tts_style" -> TextSheet(
+            stringResource(Res.string.ai_tts_style), config.ttsStyle, onSave = { text -> model.store.update { it.copy(ttsStyle = text.trim()) } },
+            onDismiss = { sheet = null }, hint = stringResource(Res.string.ai_tts_style_hint), singleLine = false,
+            filter = { it.take(MAX_STYLE) },
         )
         "model", "lines" -> {
             val lines = sheet == "lines"
@@ -1050,3 +1063,6 @@ private fun AssistantPhase.words(): String? = when (this) {
     AssistantPhase.THINKING -> stringResource(Res.string.ai_phase_thinking)
     AssistantPhase.SPEAKING -> stringResource(Res.string.ai_phase_speaking)
 }
+
+/** The most the speaking style may hold: it goes with every reading. */
+private const val MAX_STYLE = 1_000

@@ -20,7 +20,7 @@ fun AssistantConfigStore.toBackup(includeKeys: Boolean): JSONObject {
         .put("instructions", a.instructions).put("withheld", JSONArray(a.withheld.map { it.name })).put("memoryMinutes", a.memoryMinutes)
         .put("answerWaitSeconds", a.answerWaitSeconds).put("fastFor", JSONArray(a.fastFor.map { it.name }))
         // The speech service's and Live AI's keys stay out unless explicitly encrypted, like the model's.
-        .put("tts", a.tts.name).put("ttsBaseUrl", a.ttsBaseUrl).put("ttsModel", a.ttsModel).put("ttsVoice", a.ttsVoice)
+        .put("tts", a.tts.name).put("ttsBaseUrl", a.ttsBaseUrl).put("ttsModel", a.ttsModel).put("ttsVoice", a.ttsVoice).put("ttsStyle", a.ttsStyle)
         .put("liveProvider", a.liveProvider?.name.orEmpty()).put("liveBaseUrl", a.liveBaseUrl)
         .put("liveModel", a.liveModel).put("liveVoice", a.liveVoice).put("liveWebSearch", a.liveWebSearch)
         .put("liveReadySound", a.liveReadySound)
@@ -67,6 +67,7 @@ fun AssistantConfigStore.restoreBackup(o: JSONObject, encrypted: Boolean) {
             ttsApiKey = if (encrypted && o.has("ttsApiKey")) o.optString("ttsApiKey", it.ttsApiKey) else it.ttsApiKey,
             ttsModel = o.optString("ttsModel", it.ttsModel),
             ttsVoice = o.optString("ttsVoice", it.ttsVoice),
+            ttsStyle = o.optString("ttsStyle", it.ttsStyle),
             phraseBaseUrl = o.optString("phraseBaseUrl", it.phraseBaseUrl),
             phraseApiKey = if (encrypted && o.has("phraseApiKey")) o.optString("phraseApiKey", it.phraseApiKey) else it.phraseApiKey,
             phraseModel = o.optString("phraseModel", it.phraseModel),
