@@ -48,6 +48,9 @@ class HoldIntent @Inject constructor(@ApplicationContext private val context: Co
         return state.pair in _pairs.value && (state.readAt == null || settings.value(HOLD_KEY) == CARRIER)
     }
 
+    /** The app touch and hold is set to, by the name the glasses have for it; [CARRIER_PARTNER] for the broadcast too. */
+    val partner: String? get() = if (on) CARRIER_PARTNER else MUSIC[settings.value(HOLD_KEY)]
+
     /** How far the glasses are with sending the gesture to the phone; [problem] is why they may not. */
     class Step(val working: Boolean = false, val problem: Int? = null)
 
@@ -84,10 +87,12 @@ class HoldIntent @Inject constructor(@ApplicationContext private val context: Co
     companion object {
         const val CARRIER = "4"
         const val CARRIER_PACKAGE = "com.amazon.mp3"
+        const val CARRIER_PARTNER = "amazon_music"
         const val EVENT = "com.macedonga.visor.event.TAP_AND_HOLD"
 
         /** What stands for it where a value of the setting is kept or picked. */
         const val ID = "visor_intent"
+        private val MUSIC = mapOf("3" to "spotify", CARRIER to CARRIER_PARTNER, "5" to "apple_music")
         private const val PAIRS = "pairs"
         private const val FLAGGED = "flagged"
     }

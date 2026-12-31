@@ -125,7 +125,8 @@ class PhoneMedia @Inject constructor(
     /**
      * svc11001, partner_fulfillment_engine: where glasses on Meta's newer music platform send a hold instead of
      * [MT_TRY_LAUNCH]. ReliableMessage {1 request, 2 id, 3 type, 4 message} comes again until it is acknowledged on its
-     * channel. The hold is an input request {3 partner, 5 trigger}; the glasses leave its input source out.
+     * channel. The hold is an input request {3 partner, 5 trigger}; the glasses leave its input source out, and some
+     * leave the partner empty too (#278): then it is the one touch and hold is set to.
      */
     val fulfillment = Responder { message, connection ->
         if (message.info.messageType != MT_RELIABLE || message.info.flags.isClosed) return@Responder
@@ -140,8 +141,9 @@ class PhoneMedia @Inject constructor(
         if (repeated) return@Responder
         val input = if (type == MT_INPUT_REQUEST) runCatching { Wire.parse(f.bytes(4)) }.getOrNull() else null
         val partner = input?.bytes(3)?.decodeToString().orEmpty()
-        val pkg = PARTNERS[partner]
-        if (pkg == null || input?.bytes(5)?.decodeToString() != HELD) return@Responder log.add("Partner request not served: $type $partner".trim())
+        val trigger = input?.bytes(5)?.decodeToString().orEmpty()
+        val pkg = if (trigger == HELD) PARTNERS[partner.ifEmpty { hold.get().partner }] else null
+        if (pkg == null) return@Responder log.add("Partner request not served: $type, app ${partner.ifEmpty { "not named" }}, trigger ${trigger.ifEmpty { "none" }}")
         held(pkg)
     }
 
@@ -349,7 +351,7 @@ class PhoneMedia @Inject constructor(
         private const val BE_MY_EYES = "com.bemyeyes.bemyeyes"
         private const val TAP_AND_HOLD = "EXECUTE_TAP_AND_HOLD"
         private const val HELD = "TAP_AND_HOLD"
-        private val PARTNERS = mapOf("spotify" to SPOTIFY, "amazon_music" to HoldIntent.CARRIER_PACKAGE, "apple_music" to "com.apple.android.music")
+        private val PARTNERS = mapOf("spotify" to SPOTIFY, HoldIntent.CARRIER_PARTNER to HoldIntent.CARRIER_PACKAGE, "apple_music" to "com.apple.android.music")
         private const val CHANNEL = "glasses_requests"
         private const val ACCESS_ID = 9012
         private val LIKE_WORDS = listOf("like", "thumbs", "heart", "favorite", "favourite")
