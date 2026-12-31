@@ -409,7 +409,7 @@ private fun Tile(id: String, model: SettingsViewModel, open: (NavKey) -> Unit, o
             val key = pin.key
             val info = host.settings.catalogue[key]
             val spec = specOf(host.settings, key)
-            val value = host.state.valueOf(key, info)
+            val value = host.state.valueOf(spec, info)
             title = spec.label
             // Without RLDrive, a key with no svc31 field has nowhere to be written.
             val nowhere = info?.writable != true || (info?.viaDrive == true && host.state.unserved)

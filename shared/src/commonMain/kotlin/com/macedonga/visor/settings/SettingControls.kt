@@ -58,6 +58,17 @@ const val OTHER = "Other"
 fun SettingsState.valueOf(key: String, info: SettingInfo?): String? =
     pending[key] ?: stored[key] ?: info?.default?.takeIf { readAt != null || unserved }
 
+/**
+ * [valueOf] for a row. Some settings have no default in the firmware and are not on the glasses until first set
+ * (#256, #282): once read, those that can be written are off or empty, not unread.
+ */
+fun SettingsState.valueOf(spec: SettingSpec, info: SettingInfo?): String? = valueOf(spec.key, info) ?: when {
+    readAt == null && !unserved -> null
+    info?.writable != true || spec.control is Control.ReadOnly -> null
+    info.kind == Kind.BOOL -> "false"
+    else -> ""
+}
+
 /** A unitless range as a share of its span. */
 fun Control.Range.percent(x: Double): String = "${((x - min) / (max - min) * 100).roundToInt()}%"
 
@@ -111,9 +122,7 @@ fun GlassesRow(key: String, overline: String? = null) {
     val info = settings.catalogue[key]
     val spec = specOf(settings, key)
     val writable = info?.writable == true && spec.control !is Control.ReadOnly
-    // Some switches have no default in the firmware and are not on the glasses until first set (#256): off, not unread.
-    val value = state.valueOf(key, info)
-        ?: "false".takeIf { writable && info?.kind == Kind.BOOL && (state.readAt != null || state.unserved) }
+    val value = state.valueOf(spec, info)
     val locked = writable && !host.ready
     val changed = state.changed(key, info)
     // Sent and not yet seen back: a ring turns, and after a while a line says the glasses have not answered.
@@ -284,7 +293,7 @@ fun SettingDetails(id: String, onDismiss: () -> Unit) {
     val state = host.state
     val info = settings.catalogue[key]
     val spec = specOf(settings, key)
-    val value = state.valueOf(key, info)
+    val value = state.valueOf(spec, info)
     val default = info?.default
     val restriction = host.deck.elsewhere(key)?.why
     val canRestore = restriction == null && host.ready && info?.writable == true && spec.control !is Control.ReadOnly && state.changed(key, info)
