@@ -480,7 +480,7 @@ class Assistant(
     private var link: Link? = null
 
     /** A 3p session: its wake check and its turn now; answered and closed are the link's sets. */
-    private class PartnerSession(val id: String, val initialInteraction: String) {
+    private class PartnerSession(val id: String, val initialInteraction: String, val byWakeWord: Boolean) {
         val wake = CompletableDeferred<Boolean>()
         @Volatile var microphoneEnded = false
         @Volatile var interaction = initialInteraction
@@ -525,12 +525,18 @@ class Assistant(
                 delay(PARTNER_JOIN_MS)
                 // The first piece of the first turn can be the wake word heard as a word of the wearer's language
                 // ("хайнета", "примета"): a lone word waits longer for the rest, and is left out once the rest comes.
-                val lone = interaction == session.initialInteraction && words.trim().split(Regex("\\s+")).size == 1
-                if (lone) {
+                val count = words.trim().split(Regex("\\s+")).size
+                val lone = interaction == session.initialInteraction && count == 1
+                // Two words with no wake phrase among them can be it too ("хей мед"), but also a question: they wait less, and stay in.
+                val phrase = lone || (interaction == session.initialInteraction && session.byWakeWord && count == 2 && words == text.trim())
+                if (phrase) {
+                    var left = if (lone) LONE_WORD_WAIT_MS else MISHEARD_WAKE_WAIT_MS
                     var waited = 0L
-                    while (waited < LONE_WORD_WAIT_MS && synchronized(session) { held.size == 1 } && !session.microphoneEnded) {
+                    while (left > 0 && waited < PARTNER_REST_CAP_MS && synchronized(session) { held.size == 1 } && !session.microphoneEnded) {
                         delay(LONE_WORD_POLL_MS)
                         waited += LONE_WORD_POLL_MS
+                        // Once the question is being said, it is waited for: its words come a moment after the speech ends.
+                        left = if (turnEars.talking) maxOf(left, SPEECH_WORDS_MS) else left - LONE_WORD_POLL_MS
                     }
                 }
                 val (question, speechEnd) = synchronized(session) {
@@ -1299,7 +1305,7 @@ class Assistant(
         say("Start interaction ${deep(fields)}")
         val serverAsrContext = fields[18].asStruct()
         if (serverAsrContext[30].asText().startsWith("3p_")) {
-            startPartner(l, m0, id, serverAsrContext[40].asText())
+            startPartner(l, m0, id, serverAsrContext[40].asText(), byWakeWord = fields[3] == WAKE_WORD_INVOCATION)
         } else {
             l.currentPartner?.let(l::end)
             l.currentPartner = null
@@ -1307,7 +1313,7 @@ class Assistant(
     }
 
     /** A 3p session's first turn [interaction]: confirmed to the glasses with ev337 and ev71. */
-    private suspend fun startPartner(l: Link, m0: Int, session: String, interaction: String) {
+    private suspend fun startPartner(l: Link, m0: Int, session: String, interaction: String, byWakeWord: Boolean) {
         if (session.isBlank() || interaction.isBlank() || interaction == session) {
             l.drop(session)
             return say("3p: missing or colliding initInteractionId for session $session; dropped")
@@ -1322,7 +1328,7 @@ class Assistant(
             return say("3p: reused session or interaction ID; dropped")
         }
         l.partnerSessions.values.forEach(l::end)
-        val partner = PartnerSession(session, interaction)
+        val partner = PartnerSession(session, interaction, byWakeWord)
         l.partnerSessions[session] = partner
         l.currentPartner = partner
         l.sessionOf[interaction] = session
@@ -3488,6 +3494,11 @@ class Assistant(
         // How much longer a 3p question that is so far one word (often the wake word misheard) waits for the rest.
         const val LONE_WORD_WAIT_MS = 6_000L
         const val LONE_WORD_POLL_MS = 200L
+        // The same for two words that may be the wake phrase misheard.
+        const val MISHEARD_WAKE_WAIT_MS = 2_500L
+        // From the end of speech to its words, and the most a turn waits in all for the rest.
+        const val SPEECH_WORDS_MS = 2_000L
+        const val PARTNER_REST_CAP_MS = 10_000L
         // ev57 field 11, invocationMethod: 1 for the wake word, 3 for the reply to an answer that asked something, 5 for
         // a question after any other answer.
         val FOLLOW_UP_INVOCATIONS = setOf(3L, 5L)
