@@ -59,6 +59,7 @@ internal const val EV_PREDEFINED_INTENT_REQUEST = 203
 internal const val EV_LIVE_AI_STREAM_INITIATION_ACK = 261
 internal const val EV_LIVE_AI_CLIENT_RECEIVED_FIRST_FRAME = 262
 internal const val EV_SERVER_CONNECTION_STATUS = 263
+internal const val EV_LIVE_AI_STATE_UPDATE = 264
 internal const val EV_MWA_INTERACTION_CREATION_SUCCESS = 265
 internal const val EV_SESSION_MODE_UPDATE_RESPONSE = 289
 internal const val EV_FRAME_KEEP_ALIVE = 302

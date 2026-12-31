@@ -476,6 +476,13 @@ abstract class LiveStream(
     private val closedByGlasses: Boolean
         get() = params?.liveAi == true && closedAt > startedAt && receiver.lastFrameAt < closedAt + 1_000
 
+    // When the glasses paused Live AI and their camera with it, as for a call; 0 while it goes on. They start it again
+    // themselves, and a camera started meanwhile collides with that.
+    @Volatile
+    private var heldAt = 0L
+    @Volatile
+    private var resumedAt = 0L
+
     // The Wi-Fi session while the stream runs on one, with what it took to bring it up.
     @Volatile
     private var wifi: SessionHost? = null
@@ -549,6 +556,20 @@ abstract class LiveStream(
         if (forLiveAi) stop()
     }
 
+    /** The glasses paused Live AI, or go on with it. Only its own camera waits. */
+    fun holdLiveAi(on: Boolean) {
+        if (!forLiveAi || on == heldAt > 0) return
+        val now = currentTimeMillis()
+        if (on) {
+            heldAt = now
+            if (_status.value.phase == LivePhase.RUNNING) _status.value = LiveStatus(LivePhase.CAMERA)
+        } else {
+            heldAt = 0
+            closedAt = 0
+            resumedAt = now
+        }
+    }
+
     // Live AI sees with whatever stream runs. When that one ends, it gets its own.
     @Volatile
     private var liveAiWants = false
@@ -595,6 +616,8 @@ abstract class LiveStream(
         recovering = false
         attempts = 0
         endedBy = null
+        heldAt = 0
+        resumedAt = 0
         startedAt = currentTimeMillis()
         watchdog = scope.launch { watch() }
         // The last Live may still be letting go of the Wi-Fi.
@@ -700,17 +723,23 @@ abstract class LiveStream(
             }
             val now = currentTimeMillis()
             val last = receiver.lastFrameAt
-            if (last > startedAt && _status.value.phase != LivePhase.RUNNING && now - last < 2_000) {
+            if (heldAt > 0) {
+                // The last pictures can still be on their way; later ones are the camera going on.
+                if (last <= heldAt + 2_000) continue
+                holdLiveAi(false)
+            }
+            if (last > startedAt && last > resumedAt && _status.value.phase != LivePhase.RUNNING && now - last < 2_000) {
                 _status.value = LiveStatus(LivePhase.RUNNING)
                 if (_since.value == 0L) _since.value = now
             }
             if (params?.auto == true && _status.value.phase == LivePhase.RUNNING && job?.isActive != true) steer(now)
             if (!wanted || job?.isActive == true) continue
+            if (last < resumedAt && now - resumedAt < LIVE_AI_RESUME_MS) continue
             if (last > startedAt) {
                 recovering = false
                 attempts = 0
             }
-            if (!recovering && last <= startedAt && commandedAt > startedAt && now - commandedAt > NO_VIDEO_MS) {
+            if (!recovering && last <= startedAt && commandedAt > startedAt && now - maxOf(commandedAt, resumedAt) > NO_VIDEO_MS) {
                 say("No video ${NO_VIDEO_MS / 1000} s after the start")
                 return end(failed(LiveProblem.NO_VIDEO))
             }
@@ -1200,6 +1229,7 @@ private const val ANSWER_MS = 5_000L
 private const val MAX_RESTARTS = 5
 // An answer still being spoken holds the end back: 17 s were seen (#257).
 private const val LIVE_AI_END_MS = 45_000L
+private const val LIVE_AI_RESUME_MS = 8_000L
 private const val STOP_SERVICE_DESTROYED = 23L
 private const val PHOTO_WAIT_MS = 8_000L
 

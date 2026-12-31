@@ -34,6 +34,8 @@ class AssistantCamera @Inject constructor(
 
     override fun off() = live.stopLiveAi()
 
+    override fun hold(on: Boolean) = live.holdLiveAi(on)
+
     override val frames: Flow<Boolean> = live.status.map { it.phase == LivePhase.RUNNING }.distinctUntilChanged()
 
     suspend fun act(action: CameraAction): Boolean = when (action) {

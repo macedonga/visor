@@ -153,6 +153,7 @@ internal class IosAssistant(
         camera = object : LiveAiCamera {
             override fun on() = live.startLiveAi()
             override fun off() = live.stopLiveAi()
+            override fun hold(on: Boolean) = live.holdLiveAi(on)
             override val frames: Flow<Boolean> = live.status.map { it.phase == LivePhase.RUNNING }.distinctUntilChanged()
         },
         glassesPhotos = photos,

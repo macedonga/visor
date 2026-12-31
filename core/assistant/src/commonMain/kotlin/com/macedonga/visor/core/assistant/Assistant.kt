@@ -311,6 +311,10 @@ class Assistant(
             camera.off()
         }
 
+        override fun cameraHold(on: Boolean) = camera.hold(on)
+
+        override suspend fun cameraRuns(): Boolean = camera.frames.first()
+
         override val voiceOnly: Boolean get() = liveAiVoiceOnly()
 
         override fun note(text: String) = say(text)
@@ -476,6 +480,7 @@ class Assistant(
 
     /** Live AI, while the glasses run a session with this phone as its server. */
     val liveAiPhase: StateFlow<LiveAiPhase> = liveAi.phase
+    val liveAiPaused: StateFlow<Boolean> = liveAi.paused
 
     private fun spoken(l: Link): Locale =
         chosenLocale() ?: store.config.value.speechLanguage.takeIf { it.isNotEmpty() }?.let(::localeOf) ?: l.locale
@@ -1246,6 +1251,7 @@ class Assistant(
             CustomWakeWord.EV_RESULT -> wakeWord.onResult(runCatching { Thrift.loads(event.body) }.getOrDefault(emptyMap()))
             // ev387 acknowledges a tool call; ev396 is the tool registry sync sent at connect: nothing to answer.
             EV_MCP_REQUEST_ACK, EV_CARBON_CROSS_SURFACE -> Unit
+            EV_LIVE_AI_STATE_UPDATE -> liveAi.onState(runCatching { Thrift.loads(event.body)[2] as? Long }.getOrNull())
             EV_EXTERNAL_TRANSCRIPTION_REQUEST -> externalTranscription(l, event.body)
             EV_MCP_RESPONSE -> glassesReply(l, event.body)
             EV_REMOTE_INTENT_RESPONSE -> handoverReply(l, event.body)
@@ -2159,6 +2165,19 @@ class Assistant(
         } finally {
             setPhase(l, AssistantPhase.LISTENING)
         }
+    }
+
+    /** Ends Live AI from the phone. When the glasses do not, Visor stops listening and closes the camera all the same. */
+    suspend fun stopLiveAi() {
+        val ended = try {
+            endLiveAi()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            say("Live AI: could not ask the glasses to end it: ${e.message}")
+            false
+        }
+        if (!ended) liveAi.end("stopped on the phone")
     }
 
     /**

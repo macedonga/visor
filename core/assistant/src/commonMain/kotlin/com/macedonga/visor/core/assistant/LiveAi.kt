@@ -58,6 +58,12 @@ internal interface LiveAiHost {
     fun cameraOn()
     fun cameraOff()
 
+    /** The glasses paused the session, and their camera with it, or go on. */
+    fun cameraHold(on: Boolean)
+
+    /** Whether pictures come now. */
+    suspend fun cameraRuns(): Boolean
+
     /** The wearer set Live AI to voice only on the glasses. */
     val voiceOnly: Boolean
     fun note(text: String)
@@ -68,7 +74,10 @@ interface LiveAiCamera {
     fun on()
     fun off()
 
-    /** True once frames come. */
+    /** The glasses keep it paused, and start it again themselves. */
+    fun hold(on: Boolean)
+
+    /** Whether frames come, from now on. */
     val frames: Flow<Boolean>
 }
 
@@ -114,8 +123,16 @@ internal class LiveAi(
     private var asked: Asked? = null
     private var answeredAt = 0L
 
+    // A call, or the wearer, pauses the session; the glasses then take up microphone and camera again themselves.
+    private val _paused = MutableStateFlow(false)
+    val paused: StateFlow<Boolean> = _paused.asStateFlow()
+
     private var keepalive: Job? = null
+    @Volatile
     private var heardAudio = false
+    // The interaction whose first picture was acknowledged.
+    @Volatile
+    private var sawFor = ""
     // Whether the wearer was told that Live AI hears them, once a session.
     private var told = false
     // Until when the microphone hears the sound that says so, which is nothing the wearer said.
@@ -151,6 +168,7 @@ internal class LiveAi(
         host.note("Live AI: start interaction $id, use case ${fields[5]}, method ${fields[3]} (${deep(fields)})")
         if (id.isEmpty()) return
         interaction = id
+        resume()
         heardAudio = false
         synchronized(askLock) { told = false }
         deafUntil = 0
@@ -163,6 +181,8 @@ internal class LiveAi(
             delay(20)
         }
         keepAirSession("AsrStartListening", id)
+        // A camera that ran before this, as the Live view's, has no first picture to come. The glasses wait for it.
+        if (!voiceOnly && sawFor != id && host.cameraRuns()) onFirstFrame()
         stopAudioInputs()
         dropQuestion()
         if (host.useLiveModel) {
@@ -214,6 +234,24 @@ internal class LiveAi(
         keepalive = scope.launch { keepAlive() }
     }
 
+    /** LiveAiStateUpdate: where the glasses say the session is. */
+    fun onState(state: Long?) {
+        if (!active) return
+        if (state in PAUSED) {
+            if (_paused.compareAndSet(expect = false, update = true)) {
+                host.note("Live AI: the glasses paused it")
+                host.cameraHold(true)
+            }
+        } else if (state in GOES_ON) resume()
+    }
+
+    private fun resume() {
+        if (!_paused.compareAndSet(expect = true, update = false)) return
+        host.note("Live AI: goes on after the pause")
+        heardAudio = false
+        host.cameraHold(false)
+    }
+
     /** Once the microphone's sound comes in and something listens to it. Both start on their own time. */
     private fun tellReady() {
         synchronized(askLock) {
@@ -231,19 +269,30 @@ internal class LiveAi(
     private fun startEars(locale: Locale): Ears? {
         val id = interaction
         return speech?.ears(
-            locale, onUtterance = ::heard, onProblem = { host.note("Live AI: $it") }, keepAudio = host.wantAudio(), onDeaf = { deaf(id) },
+            locale, onUtterance = ::heard, onProblem = { host.note("Live AI: $it") }, keepAudio = host.wantAudio(), onDeaf = { deaf(id, locale) },
         )?.also {
             ears = it
             it.start()
             tellReady()
         } ?: null.also {
             host.note("Live AI: no speech recogniser was given")
-            deaf(id)
+            deaf(id, locale)
         }
     }
 
     /** Nothing hears the wearer in [session] any more: they are told, and it ends rather than keep the camera on for nobody. */
-    private fun deaf(session: String) {
+    private fun deaf(session: String, locale: Locale) {
+        // A call takes the phone's recogniser too. It gets another start when the session goes on.
+        if (paused.value) {
+            val failed = ears
+            scope.launch {
+                paused.first { !it }
+                if (!active || interaction != session || ears !== failed) return@launch
+                failed?.stop()
+                startEars(locale)
+            }
+            return
+        }
         synchronized(askLock) { told = true }
         scope.launch {
             withTimeoutOrNull(START_MS) { _phase.first { it != LiveAiPhase.STARTING } }
@@ -321,7 +370,9 @@ internal class LiveAi(
 
     /** The camera's first frame, acknowledged as the video payload. */
     fun onFirstFrame() {
-        if (active && interaction.isNotEmpty()) scope.launch { firstPayload(PAYLOAD_VIDEO) }
+        if (!active || interaction.isEmpty()) return
+        sawFor = interaction
+        scope.launch { firstPayload(PAYLOAD_VIDEO) }
     }
 
     private suspend fun firstPayload(type: Int) {
@@ -335,7 +386,7 @@ internal class LiveAi(
         )
         host.note("Live AI: acknowledged the first ${if (type == PAYLOAD_AUDIO) "audio" else "video"}")
         if (type == PAYLOAD_AUDIO && active && interaction == id) {
-            _phase.value = LiveAiPhase.LISTENING
+            _phase.compareAndSet(LiveAiPhase.STARTING, LiveAiPhase.LISTENING)
             tellReady()
         }
     }
@@ -441,6 +492,7 @@ internal class LiveAi(
         if (!active) return
         host.note("Live AI: ended ($why)")
         synchronized(askLock) { _phase.value = LiveAiPhase.OFF }
+        _paused.value = false
         keepalive?.cancel()
         keepalive = null
         stopAudioInputs()
@@ -453,6 +505,10 @@ internal class LiveAi(
     private companion object {
         /** isLiveAiVoiceOnly in StartInteraction. */
         const val VOICE_ONLY = 22
+        // LiveAiStateUpdate: 1 running, 2 paused, 3 resumed, 4 paused by the system, 5 by a text read out, 6 by another
+        // interaction, 7 stopped.
+        val PAUSED = setOf(2L, 4L, 5L, 6L)
+        val GOES_ON = setOf(1L, 3L)
         const val PAYLOAD_AUDIO = 1
         const val PAYLOAD_VIDEO = 2
         const val KEEPALIVE_MS = 5_000L
