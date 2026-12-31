@@ -41,6 +41,8 @@ class GlassesEars(
     private val onConfidence: (Float) -> Unit = {},
     /** Keep the decoded 16 kHz audio for [wav], even if the phone cannot run speech recognition. */
     private val keepAudio: Boolean = false,
+    /** No more words will come, though the stream goes on. */
+    private val onDeaf: () -> Unit = {},
 ) : Ears {
     private val main = Handler(Looper.getMainLooper())
 
@@ -62,7 +64,10 @@ class GlassesEars(
     @Volatile
     private var recognizing = false
     private var usingOnDevice = false
-    private var reconnected = false
+    // Recognisers that failed in a row, when the last one started, and whether the on-device one failed too often.
+    private var failures = 0
+    private var listeningSince = 0L
+    private var avoidOnDevice = false
     @Volatile
     private var closed = false
 
@@ -89,6 +94,7 @@ class GlassesEars(
         val canRecognize = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             SpeechRecognizer.isRecognitionAvailable(context) &&
             context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!canRecognize) onDeaf()
         if (!canRecognize && !keepAudio) {
             when {
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> onProblem("hearing the glasses needs Android 13 or newer")
@@ -191,7 +197,7 @@ class GlassesEars(
         tag = SpeechModels.pick(locale)
         val (read, write) = ParcelFileDescriptor.createPipe().also { pipe = it }
         // On the phone if it holds the language, else the phone's usual recogniser.
-        val onDevice = tag !in notOnDevice && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        val onDevice = !avoidOnDevice && tag !in notOnDevice && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
         val r = recognizer ?: (
             if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
             ).also {
@@ -208,6 +214,7 @@ class GlassesEars(
             putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
             if (onPartial != null) putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         }
+        listeningSince = SystemClock.elapsedRealtime()
         r.startListening(intent)
         val out = FileOutputStream(write.fileDescriptor)
         // The writer of the last pipe would race this one for the queue.
@@ -234,7 +241,11 @@ class GlassesEars(
     }
 
     /** Recognition failed for good: with the audio kept for the model, only the recogniser goes (#196). */
-    private fun giveUp() = if (keepAudio) stopRecognizing() else close()
+    private fun giveUp() {
+        val deaf = accepting && recognizing
+        if (keepAudio) stopRecognizing() else close()
+        if (deaf) onDeaf()
+    }
 
     /** The recogniser goes and the audio stays, as on a phone without recognition: [finish] closes the rest. */
     private fun stopRecognizing() {
@@ -335,16 +346,24 @@ class GlassesEars(
             // gets the recording, so only the recogniser stops.
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && keepAudio) {
                 onProblem("speech recognition for $tag was refused (no microphone in the background); the audio goes to the model")
-                main.post { stopRecognizing() }
+                main.post { giveUp() }
                 return
             }
             // Silence ends a session and the next one listens on; anything else stops listening for good.
             if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) return ended()
-            // The recognition service dropped its connection: once, a fresh recogniser picks up where it was.
-            if (error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED && !reconnected) {
-                reconnected = true
-                main.post { relisten(fresh = true) }
-                return
+            if (error !in LASTING && accepting) {
+                if (SystemClock.elapsedRealtime() - listeningSince > STEADY_MS) failures = 0
+                if (failures < RETRY_MS.size) {
+                    // The service dropped its connection, or was still busy with the question before (#275): a fresh
+                    // recogniser picks up where it was, and at last the phone's usual one.
+                    val wait = RETRY_MS[failures++]
+                    avoidOnDevice = usingOnDevice && failures == RETRY_MS.size
+                    onProblem("speech recognition error $error for $tag; trying again")
+                    // What is said meanwhile stays in the queue for it.
+                    writer?.interrupt()
+                    main.postDelayed({ relisten(fresh = true) }, wait)
+                    return
+                }
             }
             onProblem(when (error) {
                 SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "the phone has no speech recognition for $tag; stopped listening"
@@ -381,6 +400,13 @@ class GlassesEars(
         const val RATE = 16_000
         const val RESTARTS = 5
         const val RESTART_WINDOW_MS = 5_000L
+        val RETRY_MS = longArrayOf(200, 800, 1_500)
+        // A recogniser that went on this long worked.
+        const val STEADY_MS = 10_000L
+        // What another try does not change.
+        val LASTING = setOf(
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
+        )
         const val PRE_ROLL_MS = 500L
         const val MAX_UTTERANCE_MS = 15_000L
         const val MAX_RECORDED_SAMPLES = 30 * RATE

@@ -22,7 +22,8 @@ interface SpeechIn {
     /**
      * Ears for one microphone stream, in [locale]. Each utterance goes to [onUtterance] with when it began and ended
      * on the glasses' audio clock; [onDone] once the stream has ended and its words are out. With [keepAudio] the PCM
-     * is kept for [Ears.wav], even where the phone cannot recognise speech.
+     * is kept for [Ears.wav], even where the phone cannot recognise speech. [onDeaf] when no more words will come
+     * though the stream goes on.
      */
     fun ears(
         locale: Locale,
@@ -30,6 +31,7 @@ interface SpeechIn {
         onProblem: (String) -> Unit,
         onDone: () -> Unit = {},
         keepAudio: Boolean = false,
+        onDeaf: () -> Unit = {},
     ): Ears
 
     /** Fetches what recognising [locale] needs, ahead of the first question; asked once per language. */

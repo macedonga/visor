@@ -267,6 +267,16 @@ class Assistant(
             return words.isNotEmpty() && stops.any { words.replace(plain(it), "").isEmpty() }
         }
 
+        // The model has a tool for it in any words; these need none.
+        override fun saysEnd(text: String): Boolean {
+            val words = plain(withoutWakeWord(text))
+            val rest = words.replace(LIVE_AI_SAID, "")
+            val ends = LIVE_AI_ENDS + STOP_WORDS.getValue("en") + STOP_WORDS[link?.let(::spoken)?.toLanguageTag()?.substringBefore('-')].orEmpty()
+            return rest != words && ends.any { plain(it) == rest }
+        }
+
+        override suspend fun endSession(): Boolean = endLiveAi()
+
         override fun wantAudio(): Boolean = this@Assistant.wantAudio()
 
         override val useLiveModel: Boolean
@@ -276,7 +286,11 @@ class Assistant(
             startLiveModelSession(locale, onFailed)
 
         override suspend fun sayLiveModelLost() {
-            link?.let { sayLiveModelLost(it) }
+            link?.let { sayInLiveAi(it, LIVE_MODEL_LOST) }
+        }
+
+        override suspend fun sayDeaf() {
+            link?.let { sayInLiveAi(it, LIVE_AI_DEAF) }
         }
 
         override fun ready(): Int {
@@ -1264,6 +1278,9 @@ class Assistant(
             l.currentPartner?.let(l::end)
             l.currentPartner = null
             voiceNotes.makeWay()
+            // The question that started it: its recogniser would be in the way of Live AI's.
+            ears?.stop()
+            ears = null
             liveAi.onStartInteraction(fields, spoken(l))
             return
         }
@@ -2112,7 +2129,7 @@ class Assistant(
         val aloud = aloud(l, sub, initialQuestion, question.takeIf { audio != null }.orEmpty(), started, live = true)
         val reply = try {
             brain.answer(initialQuestion, spoken(l), pastOf(sub, image == null), image, liveAiNote(), glasses = liveToolbox(), audio = audio, fallbackQuestion = question, did = did,
-                say = aloud?.let { it::say })
+                endLive = ::endLiveAi, say = aloud?.let { it::say })
         } catch (error: Exception) {
             if (!currentCoroutineContext().isActive) {
                 aloud?.cancel()
@@ -2144,14 +2161,30 @@ class Assistant(
         }
     }
 
-    private suspend fun sayLiveModelLost(l: Link) {
-        val text = LIVE_MODEL_LOST[spoken(l).toLanguageTag().substringBefore('-')] ?: LIVE_MODEL_LOST.getValue("en")
+    /**
+     * Live AI ends at the wearer's word: an ev60 for its own interaction, which the glasses take for a normal end. False
+     * when they did not end it.
+     */
+    private suspend fun endLiveAi(): Boolean {
+        val l = link ?: return false
+        val m0 = l.m0 ?: return false
+        val id = liveAi.interaction.ifEmpty { return false }
+        say("Live AI: asking the glasses to end it")
+        l.mux.send(m0, netEvent(EV_MWA_VOICE_INTERACTION_COMPLETE, interactionComplete(id, "", streamed = true)), messageType = MT_NET_EVENT)
+        val ended = withTimeoutOrNull(LIVE_AI_END_WAIT_MS) { liveAi.phase.first { it == LiveAiPhase.OFF } } != null
+        if (!ended) say("Live AI: the glasses did not end it")
+        return ended
+    }
+
+    /** One of Visor's own [lines] by language, said in the Live AI session. */
+    private suspend fun sayInLiveAi(l: Link, lines: Map<String, String>) {
+        val text = lines[spoken(l).toLanguageTag().substringBefore('-')] ?: lines.getValue("en")
         try {
             val id = Uuid.random().toString()
             l.voiced = id
             deliver(l, id, "", text, live = true)
         } catch (error: Exception) {
-            say("Live AI: could not say that the live model is gone: ${error.message}")
+            say("Live AI: could not say what went wrong: ${error.message}")
         } finally {
             setPhase(l, AssistantPhase.LISTENING)
         }
@@ -2203,7 +2236,7 @@ class Assistant(
                 LIVE_AI_NO_CAMERA + if (liveAiDetailed()) LIVE_AI_DETAILED else LIVE_AI_BRIEF
             else -> liveAiNote()
         }
-        val toolset = brain.liveTools(locale, note, glasses = liveToolbox(), hasCamera = hasCamera, capturePhoto = capturePhoto)
+        val toolset = brain.liveTools(locale, note, glasses = liveToolbox(), hasCamera = hasCamera, capturePhoto = capturePhoto, endLive = ::endLiveAi)
         val session = LiveModelSession(scope, c, locale, toolset, LiveAudioPlayout(), frameGrabber, onSessionFailed = { onFailed() })
         // Nothing holds a session whose start failed or was cancelled, so it must close here or Gemini keeps resuming it.
         try {
@@ -3447,6 +3480,40 @@ class Assistant(
             "id" to "Koneksi terputus. Tanyakan lagi atau mulai ulang Live AI.",
             "th" to "การเชื่อมต่อหลุด ลองถามอีกครั้งหรือเริ่ม Live AI ใหม่",
         )
+        val LIVE_AI_DEAF = mapOf(
+            "en" to "I can no longer hear you. Please start Live AI again.",
+            "it" to "Non riesco più a sentirti. Riavvia Live AI.",
+            "es" to "Ya no puedo oírte. Vuelve a iniciar Live AI.",
+            "fr" to "Je ne vous entends plus. Relancez Live AI.",
+            "de" to "Ich kann dich nicht mehr hören. Starte Live AI bitte neu.",
+            "pt" to "Não consigo mais ouvir você. Inicie o Live AI de novo.",
+            "nl" to "Ik kan je niet meer horen. Start Live AI opnieuw.",
+            "tr" to "Artık sizi duyamıyorum. Live AI'ı yeniden başlatın.",
+            "hi" to "मैं अब आपको सुन नहीं पा रहा हूँ। Live AI फिर से शुरू कीजिए।",
+            "ja" to "音声が聞き取れなくなりました。Live AIをもう一度起動してください。",
+            "ko" to "더 이상 말씀이 들리지 않습니다. Live AI를 다시 시작하세요.",
+            "zh" to "我听不到你说话了。请重新启动 Live AI。",
+            "vi" to "Tôi không còn nghe thấy bạn nữa. Hãy khởi động lại Live AI.",
+            "ru" to "Я вас больше не слышу. Запустите Live AI ещё раз.",
+            "uk" to "Я вас більше не чую. Запустіть Live AI ще раз.",
+            "pl" to "Już cię nie słyszę. Uruchom Live AI jeszcze raz.",
+            "cs" to "Už vás neslyším. Spusťte Live AI znovu.",
+            "ro" to "Nu te mai aud. Pornește din nou Live AI.",
+            "hu" to "Már nem hallak. Indítsd újra a Live AI-t.",
+            "el" to "Δεν σας ακούω πια. Ξεκινήστε πάλι το Live AI.",
+            "sv" to "Jag hör dig inte längre. Starta Live AI igen.",
+            "da" to "Jeg kan ikke høre dig længere. Start Live AI igen.",
+            "nb" to "Jeg hører deg ikke lenger. Start Live AI på nytt.",
+            "fi" to "En kuule sinua enää. Käynnistä Live AI uudelleen.",
+            "he" to "אני כבר לא שומע אותך. יש להפעיל שוב את Live AI.",
+            "ar" to "لم أعد أسمعك. أعد تشغيل Live AI.",
+            "id" to "Saya tidak bisa mendengar Anda lagi. Mulai ulang Live AI.",
+            "th" to "ไม่ได้ยินเสียงคุณแล้ว โปรดเริ่ม Live AI อีกครั้ง",
+        )
+        // Live AI's name as [plain] leaves it, and what ends it besides the stop words.
+        const val LIVE_AI_SAID = "liveai"
+        val LIVE_AI_ENDS = listOf("end", "end the", "stop the", "close", "exit", "quit", "finish", "turn off")
+        const val LIVE_AI_END_WAIT_MS = 4_000L
         const val FACTORY_PROCESSING_S = 20L
         const val DELIVERY_MS = 4_000L
         const val HOLD_ON_MS = 3_000L

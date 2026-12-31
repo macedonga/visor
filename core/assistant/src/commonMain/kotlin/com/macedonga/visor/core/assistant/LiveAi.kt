@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -29,6 +30,12 @@ internal interface LiveAiHost {
     /** Whether [text] only tells the assistant to be quiet, in the language heard. */
     fun saysStop(text: String): Boolean
 
+    /** Whether [text] only asks for the end of Live AI. */
+    fun saysEnd(text: String): Boolean
+
+    /** Has the glasses end the session; false when they did not. */
+    suspend fun endSession(): Boolean
+
     /** Whether turns send the recorded microphone audio straight to the model. */
     fun wantAudio(): Boolean
 
@@ -40,6 +47,9 @@ internal interface LiveAiHost {
 
     /** Says to the wearer that the live model went for good. */
     suspend fun sayLiveModelLost()
+
+    /** Says to the wearer that nothing hears them any more. */
+    suspend fun sayDeaf()
 
     /** Live AI hears the wearer now, for the first time in this session. The milliseconds of sound this plays, 0 for none. */
     fun ready(): Int
@@ -218,12 +228,31 @@ internal class LiveAi(
     private fun isSpeech(samples: ShortArray): Boolean =
         samples.isNotEmpty() && samples.sumOf { it.toLong() * it } / samples.size > SPEECH_LEVEL.toLong() * SPEECH_LEVEL
 
-    private fun startEars(locale: Locale): Ears? =
-        speech?.ears(locale, onUtterance = ::heard, onProblem = { host.note("Live AI: $it") }, keepAudio = host.wantAudio())?.also {
+    private fun startEars(locale: Locale): Ears? {
+        val id = interaction
+        return speech?.ears(
+            locale, onUtterance = ::heard, onProblem = { host.note("Live AI: $it") }, keepAudio = host.wantAudio(), onDeaf = { deaf(id) },
+        )?.also {
             ears = it
             it.start()
             tellReady()
-        } ?: null.also { host.note("Live AI: no speech recogniser was given") }
+        } ?: null.also {
+            host.note("Live AI: no speech recogniser was given")
+            deaf(id)
+        }
+    }
+
+    /** Nothing hears the wearer in [session] any more: they are told, and it ends rather than keep the camera on for nobody. */
+    private fun deaf(session: String) {
+        synchronized(askLock) { told = true }
+        scope.launch {
+            withTimeoutOrNull(START_MS) { _phase.first { it != LiveAiPhase.STARTING } }
+            if (!active || interaction != session) return@launch
+            host.sayDeaf()
+            delay(LAST_WORDS_MS)
+            if (active && interaction == session) host.endSession()
+        }
+    }
 
     private fun fallbackToEars(locale: Locale, why: String) {
         if (!active || ears != null) return
@@ -322,6 +351,12 @@ internal class LiveAi(
     private fun heard(text: String, startMs: Long, endMs: Long): Unit = synchronized(askLock) {
         if (!active) return
         host.note("Live AI: heard ${text.length} characters ($startMs to $endMs ms)")
+        if (host.saysEnd(text)) {
+            dropQuestion()
+            _phase.value = LiveAiPhase.LISTENING
+            scope.launch { host.endSession() }
+            return
+        }
         val last = asked
         // Only what answers can be told to stop; otherwise it may be music, which the model stops.
         if ((last != null || currentTimeMillis() - answeredAt < STOP_LATE_MS) && host.saysStop(text)) {
@@ -422,6 +457,9 @@ internal class LiveAi(
         const val PAYLOAD_VIDEO = 2
         const val KEEPALIVE_MS = 5_000L
         const val AIR_SESSION_MS = 20_000
+        // The most a session takes to start, and the glasses' own buffer after the last words were sent.
+        const val START_MS = 5_000L
+        const val LAST_WORDS_MS = 500L
         const val MAX_EARLY_CHUNKS = 400
         const val RECENT_CHUNKS = 15
         const val ECHO_MS = 250

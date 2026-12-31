@@ -210,6 +210,8 @@ private class Turn(
     val locale: Locale,
     val until: Long? = null,
     val live: Boolean = false,
+    /** Ends the Live AI session; null outside one. */
+    val endLive: (suspend () -> Boolean)? = null,
     /** What is said of the answer while it is written; null when it is said once whole. */
     val draft: Draft? = null,
 ) {
@@ -349,6 +351,7 @@ class Brain(
      * Should a model refuse [audio], [fallbackQuestion] answers instead and the model is marked as unable to take audio.
      * [say] gets the answer piece by piece while it is written, once it is sure to be the answer, and tells whether more
      * is wanted; with it goes whether the model heard [audio]. The reply still has all of the answer.
+     * [endLive] offers the tool that ends Live AI.
      * Throws on any failure; [did] then still says what the tools did.
      */
     suspend fun answer(
@@ -369,6 +372,7 @@ class Brain(
         quiet: Boolean = false,
         conversation: String? = null,
         budgetMs: Long? = null,
+        endLive: (suspend () -> Boolean)? = null,
         say: ((piece: String, heardAudio: Boolean) -> Boolean)? = null,
     ): Reply = withContext(Dispatchers.IO) {
         val until = budgetMs?.let { Turn.clock() + it }
@@ -390,7 +394,7 @@ class Brain(
         }
         val c = (if (byPhrase) config().phraseConfig?.also(::cleared) else null) ?: ready()
         suspend fun by(c: AssistantConfig, wav: ByteArray?, say: ((String, Boolean) -> Boolean)?) = answerBy(
-            c, question, locale, past, image, note, audience, glasses, canEnd, capturePhoto, cameraAction, wav, fallbackQuestion, did, quiet, conversation, until, say,
+            c, question, locale, past, image, note, audience, glasses, canEnd, capturePhoto, cameraAction, wav, fallbackQuestion, did, quiet, conversation, until, endLive, say,
         )
         val spare = spare(c) ?: return@withContext by(c, audio, say)
         // The phone's model takes no sound: it needs the words.
@@ -424,7 +428,7 @@ class Brain(
     private suspend fun answerBy(
         c: AssistantConfig, question: String, locale: Locale, past: List<Exchange>, image: ByteArray?, note: String, audience: Audience, glasses: GlassesToolbox?,
         canEnd: Boolean, capturePhoto: (suspend () -> ByteArray?)?, cameraAction: (suspend (CameraAction) -> Boolean)?, audio: ByteArray?, fallbackQuestion: String,
-        did: Deeds, quiet: Boolean, conversation: String?, until: Long?, say: ((piece: String, heardAudio: Boolean) -> Boolean)?,
+        did: Deeds, quiet: Boolean, conversation: String?, until: Long?, endLive: (suspend () -> Boolean)?, say: ((piece: String, heardAudio: Boolean) -> Boolean)?,
     ): Reply {
         if (c.provider == Provider.AGENT) return askAgent(c, question.ifBlank { fallbackQuestion }, past, image, audience, locale, did, until)
         // The tools never stand in the way of an answer: without them the model still answers.
@@ -439,7 +443,7 @@ class Brain(
         var usedAudio = false
         val draft = say?.let { Draft { piece -> it(piece, usedAudio) } }
         val turn = Turn(box, image, glasses?.described(), canEnd, capturePhoto, cameraAction, if (own) emptyList() else appTools.tools(), audience, did, quiet && c.provider != Provider.MUSE && !own, conversation.takeIf { !own },
-            question.ifBlank { fallbackQuestion }, locale, until, draft = draft)
+            question.ifBlank { fallbackQuestion }, locale, until, endLive = endLive, draft = draft)
         val lasting = (if (c.provider == Provider.MUSE) museGuide(audience, locale, canEnd) else if (own) phoneModelPrompt(c, audience, locale) else (if (audience == Audience.PHONE) PHONE_PROMPT else SYSTEM_PROMPT) +
             (if (audience == Audience.GLASSES) " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." else "") +
             memoryPrompt() +
@@ -549,6 +553,7 @@ class Brain(
         hasCamera: Boolean = false,
         capturePhoto: (suspend () -> ByteArray?)? = null,
         cameraAction: (suspend (CameraAction) -> Boolean)? = null,
+        endLive: (suspend () -> Boolean)? = null,
     ): LiveToolset = withContext(Dispatchers.IO) {
         val c = config()
         val box = try {
@@ -560,7 +565,7 @@ class Brain(
         }
         val apps = appTools.tools()
         val described = glasses?.described()
-        val seed = Turn(box, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps, locale = locale, live = true)
+        val seed = Turn(box, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps, locale = locale, live = true, endLive = endLive)
         val allSpecs = specs(c, seed)
         val system = SYSTEM_PROMPT +
             " The glasses are set to ${locale.getDisplayLanguage(ENGLISH)}." +
@@ -584,7 +589,7 @@ class Brain(
         LiveToolset(system, openAi, gemini) { rawName, input, latestFrame, did ->
             withContext(Dispatchers.IO) {
                 val name = rawName.removePrefix("$NAMESPACE.").removePrefix("${NAMESPACE}__")
-                val turn = Turn(box, photo = latestFrame, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps, did = did, locale = locale, live = true)
+                val turn = Turn(box, photo = latestFrame, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps, did = did, locale = locale, live = true, endLive = endLive)
                 turn.appNames.putAll(seed.appNames)
                 val out = runTool(name, input, turn)
                 LiveToolOutcome(out, if (name == PHOTO_TOOL && !out.isError) turn.photo else null)
@@ -818,6 +823,10 @@ class Brain(
             turn.did.closes = input.optBoolean("close")
             return ToolResult("the glasses stop listening after your answer", false)
         }
+        if (turn.endLive != null && name == END_LIVE_TOOL) {
+            return if (turn.endLive.invoke()) ToolResult("Live AI has ended", false)
+            else ToolResult("the glasses did not end Live AI; the wearer has to end it on the glasses", true)
+        }
         if (turn.conversation != null && name == NEW_TOOL) {
             turn.did.movedTo = Uuid.random().toString()
             turn.did.anew = true
@@ -974,6 +983,7 @@ class Brain(
         add(Triple("remember", REMEMBER_HELP, schema("fact", FACT_HELP)))
         add(Triple("forget", FORGET_HELP, schema("id", "The fact's id.")))
         if (turn.canEnd) add(Triple(END_TOOL, END_HELP, optional("close", "boolean", CLOSE_HELP)))
+        if (turn.endLive != null) add(Triple(END_LIVE_TOOL, END_LIVE_HELP, NO_INPUT))
         if (turn.conversation != null) {
             add(Triple(NEW_TOOL, NEW_HELP, NO_INPUT))
             add(Triple(CONTINUE_TOOL, CONTINUE_HELP, optional("id", "string", "The conversation's id, from the list.")))
@@ -1860,6 +1870,9 @@ class Brain(
             "done: they say no, that's all, thanks, stop or goodbye, or they turn down what you offered. The glasses then " +
             "stop listening after this answer. Still answer, in a few words."
         const val CLOSE_HELP = "True when they ask to end or close the conversation itself, so that their next question starts a new one."
+        const val END_LIVE_TOOL = "end_live_ai"
+        const val END_LIVE_HELP = "End this Live AI session: the glasses close their camera and microphone at once. Only when the wearer asks to " +
+            "stop, end or close Live AI itself, not when they thank you, say goodbye or want you to be quiet."
         const val NEW_TOOL = "new_conversation"
         const val NEW_HELP = "Start a new conversation with this question. Call this when the wearer asks for a new conversation, " +
             "a new topic or to start over, not whenever the subject changes. Then answer what else they asked, or say in a few " +
