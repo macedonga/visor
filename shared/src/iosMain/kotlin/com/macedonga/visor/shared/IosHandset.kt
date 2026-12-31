@@ -10,6 +10,7 @@ import com.macedonga.visor.core.assistant.isPhoneNumber
 import com.macedonga.visor.core.assistant.soundsLike
 import com.macedonga.visor.core.assistant.Reminders
 import com.macedonga.visor.core.media.PhoneAudio
+import com.macedonga.visor.core.settings.GlassesContact
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.res.confirm_call_title
 import com.macedonga.visor.res.confirm_text_title
@@ -400,29 +401,52 @@ internal class IosHandset(override val reminders: Reminders, override val datebo
     }
 }
 
-/** One of a contact's numbers. [kind] is mobile, home, work, the contact's own label, or other. */
-private class ContactNumber(val contact: String, val name: String, val number: String, val kind: String) {
+/** One of a contact's numbers. [kind] is mobile, home, work, the contact's own label, or other; [said] the label in the phone's language. */
+internal class ContactNumber(val contact: String, val name: String, val number: String, val kind: String, val said: String = "") {
     /** "Anna Rossi, mobile", as the model says it. */
     val label: String get() = if (kind.isEmpty()) name else "$name, $kind"
 }
 
 /** The one number a request names, or the words for the model when there is none or several. */
-private sealed interface Pick {
+internal sealed interface Pick {
     class One(val number: ContactNumber) : Pick
 
     /** Nothing to dial or text: [ask] when the wearer only has to choose. */
     class Not(val text: String, val ask: Boolean) : Pick
 }
 
-/** Finds the number the wearer means by a contact's name, as Android's ContactFinder. */
-private class IosContacts {
+/** The iPhone's contacts: the number the wearer means by a name, as Android's ContactFinder, and the book for the glasses. */
+internal class IosContacts {
     private val store = CNContactStore()
+
+    // 4 is iOS 18's limited access: some contacts, which is a yes.
+    val allowed: Boolean
+        get() = CNContactStore.authorizationStatusForEntityType(CNEntityType.CNEntityTypeContacts).let { it == CNAuthorizationStatusAuthorized || it.toInt() == 4 }
+
+    /** Everyone with a number the glasses can dial; null when Visor may not read them, or could not. */
+    fun book(): List<GlassesContact>? {
+        if (!allowed) return null
+        return read()?.mapNotNull { contact ->
+            val name = nameOf(contact).ifBlank { return@mapNotNull null }
+            val numbers = numbersOf(contact).mapNotNull { n -> dialable(n.number)?.let { GlassesContact.Number(typeOf(n.kind), n.said.ifBlank { "phone" }, it) } }.distinctBy { it.number }
+            if (numbers.isEmpty()) null
+            else GlassesContact(contact.identifier, name, numbers, nicknames = listOfNotNull(contact.nickname.trim().ifEmpty { null }))
+        }
+    }
+
+    // The digits, after a plus if it starts with one: a pause and what follows it stay out, and so does a service code.
+    private fun dialable(written: String): String? {
+        val main = written.takeWhile { it != ',' && it != ';' }
+        if ('*' in main || '#' in main) return null
+        val digits = main.mapNotNull { it.digitToIntOrNull() }.joinToString("").ifEmpty { return null }
+        return if ('+' in main.takeWhile { !it.isDigit() }) "+$digits" else digits
+    }
+
+    private fun typeOf(kind: String) = when (kind) { "work" -> 0; "home" -> 1; MOBILE -> 2; else -> 3 }
 
     fun pick(who: String, kind: String): Pick {
         if (isPhoneNumber(who)) return Pick.One(ContactNumber("", who, who.filter { it.isDigit() || it == '+' }, ""))
-        val status = CNContactStore.authorizationStatusForEntityType(CNEntityType.CNEntityTypeContacts)
-        // 4 is iOS 18's limited access: some contacts, which is a yes.
-        if (status != CNAuthorizationStatusAuthorized && status.toInt() != 4) return Pick.Not(NO_CONTACTS, false)
+        if (!allowed) return Pick.Not(NO_CONTACTS, false)
         val found = runCatching { byName(who).ifEmpty { byNickname(who) } }.getOrDefault(emptyList()).ifEmpty {
             val heard = runCatching { bySound(who) }.getOrNull()
             if (heard == null || heard.found.isEmpty()) {
@@ -465,15 +489,17 @@ private class IosContacts {
     private fun bySound(who: String): Heard<CNContact> =
         heardAs(who, all().filter { it.phoneNumbers.isNotEmpty() }) { listOf(nameOf(it), "${it.phoneticGivenName} ${it.phoneticFamilyName}") }
 
-    private fun all(): List<CNContact> {
+    private fun all(): List<CNContact> = read().orEmpty()
+
+    /** Every contact; null when iOS stopped before the end. */
+    private fun read(): List<CNContact>? {
         val all = mutableListOf<CNContact>()
-        store.enumerateContactsWithFetchRequest(CNContactFetchRequest(keysToFetch = keys), null) { contact, _ -> if (contact != null) all += contact }
-        return all
+        return all.takeIf { store.enumerateContactsWithFetchRequest(CNContactFetchRequest(keysToFetch = keys), null) { contact, _ -> if (contact != null) all += contact } }
     }
 
     private fun numbersOf(contact: CNContact): List<ContactNumber> = contact.phoneNumbers.mapNotNull { it as? CNLabeledValue }.mapNotNull { labeled ->
         val number = (labeled.value as? CNPhoneNumber)?.stringValue?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-        ContactNumber(contact.identifier, nameOf(contact), number, kindOf(labeled.label))
+        ContactNumber(contact.identifier, nameOf(contact), number, kindOf(labeled.label), labeled.label?.let { CNLabeledValue.localizedStringForLabel(it) }.orEmpty())
     }
 
     private fun nameOf(contact: CNContact) = CNContactFormatter.stringFromContact(contact, CNContactFormatterStyle.CNContactFormatterStyleFullName).orEmpty()

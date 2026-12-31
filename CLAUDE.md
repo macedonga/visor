@@ -22,8 +22,8 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
   the picture, its recorder, its sockets, its H.264 encoder and its zips (`AndroidLiveStream`, `IosLiveStream`,
   `LiveOutputs`, `RtmpLink`, `AvcTranscoder`, `ConfigFiles`). The Motion Photo, the frame match and the sensor logs
   are common, each phone developing a capture with its own pictures (`Develop.kt`, `StillDevelop.kt`).
-- `core/settings`: glasses settings over svc31 and RLDrive (svc33), the catalogue `settings_ui.json`, contacts.
-  Multiplatform, with the phone's contacts and app permissions still in `jvmMain`.
+- `core/settings`: glasses settings over svc31 and RLDrive (svc33), the catalogue `settings_ui.json`, the copy
+  of the phone's contacts (`ContactSync`), from which the glasses call by name on their own. Multiplatform, each phone reading its own address book.
 - `core/assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model. Multiplatform: the
   assistant, the brain, the diary, the voice notes (svc201) and the MCP servers in common code; Android's speech, voice and Opus in
   `androidMain`. An answer in the phone's or the cloud's voice is said piece by piece (`Sentences.kt`) while it is written (`Writing.kt`).

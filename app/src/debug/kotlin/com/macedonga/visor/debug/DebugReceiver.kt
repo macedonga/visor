@@ -368,7 +368,7 @@ class DebugReceiver : BroadcastReceiver() {
                 val c = GlassesContact(
                     id = intent.getStringExtra("id").orEmpty(),
                     name = intent.getStringExtra("name").orEmpty(),
-                    numbers = if (number.isEmpty()) emptyList() else listOf(GlassesContact.Number(2, "39", "", number)),
+                    numbers = if (number.isEmpty()) emptyList() else listOf(GlassesContact.Number(2, "", number)),
                 )
                 val ns = contactsNamespace(intent.getStringExtra("ns") ?: "native")
                 val after = settings.readNamespace(ns, listOf(contactObject(c))) ?: return@answerLater "no answer from the glasses; ${c.name} may not be in $ns"

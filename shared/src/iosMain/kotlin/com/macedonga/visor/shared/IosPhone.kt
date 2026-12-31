@@ -46,6 +46,7 @@ import com.macedonga.visor.core.media.GlassesConfig
 import com.macedonga.visor.settings.ConfigFlags
 import com.macedonga.visor.settings.PhoneBackup
 import com.macedonga.visor.settings.FlagsModel
+import platform.Contacts.CNContactStoreDidChangeNotification
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSString
@@ -57,6 +58,7 @@ import platform.Foundation.countryCode
 import platform.Foundation.currentLocale
 import platform.Foundation.dataWithContentsOfURL
 import platform.Foundation.languageCode
+import com.macedonga.visor.core.settings.ContactSync
 import com.macedonga.visor.core.settings.GlassesSettings
 import com.macedonga.visor.core.settings.RlDriveResponder
 import com.macedonga.visor.core.settings.SVC_RLDRIVE
@@ -143,6 +145,7 @@ import kotlinx.coroutines.withContext
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.CoreBluetooth.CBManagerStatePoweredOn
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationProtectedDataDidBecomeAvailable
 import platform.UIKit.UIDevice
 import platform.posix.uname
@@ -183,6 +186,8 @@ class IosPhone(appVersion: String) : Phone {
     )
     private val connection = GlassesConnection(store, hosts)
     private val glassesSettings = GlassesSettings(connection, drive)
+    private val contacts = IosContacts()
+    private val contactSync = ContactSync(connection, glassesSettings, log::add) { contacts.book() }
     override val settings: SettingsBook = glassesSettings
     private val imports = ImportLibrary()
     private val gallery = IosLibrary(scope, imports::folder)
@@ -321,6 +326,12 @@ class IosPhone(appVersion: String) : Phone {
             Bluetooth.ancs.filterNotNull().distinctUntilChanged().collect { shared ->
                 log.add(if (shared) "iOS shares this iPhone's notifications with the glasses" else "iOS keeps this iPhone's notifications from the glasses: Share System Notifications is off")
             }
+        }
+        contactSync.start(scope)
+        NSNotificationCenter.defaultCenter.addObserverForName(CNContactStoreDidChangeNotification, null, NSOperationQueue.mainQueue) { _ -> contactSync.changed() }
+        // iOS does not say when the person allows contacts, but Visor turns active again after its question.
+        NSNotificationCenter.defaultCenter.addObserverForName(UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue) { _ ->
+            if (contactSync.refused && contacts.allowed) contactSync.changed()
         }
         // A stop from the import's questions also stops a Live that is still finding its network.
         importer.onStop = { if (liveStream.status.value.phase != LivePhase.IDLE && !liveStream.running.value) liveStream.stop() }

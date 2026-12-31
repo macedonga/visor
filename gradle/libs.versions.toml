@@ -40,9 +40,6 @@ orgJson = "20260719"
 # No code of Visor's: the OpenTelemetry of the Kotlin plugin's Swift export worker, raised to a fixed one.
 opentelemetry = "1.67.0"
 
-# :core:settings only: the glasses' contact objects are FlexBuffers maps, as the Meta app writes them.
-flatbuffers = "25.2.10"
-
 # :core:assistant only: the MCP servers' HTTP, cancellable mid-request and readable as an event stream.
 okhttp = "5.5.0"
 litertlm = "0.20.1"
@@ -120,7 +117,6 @@ kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 org-json = { module = "org.json:json", version.ref = "orgJson" }
-flatbuffers-java = { module = "com.google.flatbuffers:flatbuffers-java", version.ref = "flatbuffers" }
 filament-android = { module = "com.google.android.filament:filament-android", version.ref = "filament" }
 gltfio-android = { module = "com.google.android.filament:gltfio-android", version.ref = "filament" }
 zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstdJni" }
