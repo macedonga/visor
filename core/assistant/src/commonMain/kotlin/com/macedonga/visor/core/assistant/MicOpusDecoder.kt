@@ -109,8 +109,8 @@ internal class MicPacket(val opus: ByteArray, val ms: Long?)
  * Cuts the microphone's chunks into Opus packets. Chunks carry repeated records of either
  * `[u32 LE len][u32 LE ms][u32 BE opus len][u32 BE range][opus]` (a follow-up or Live AI) or `[u32 BE len][opus]`
  * (a plain question, with no time: each packet's own length is counted). A bare record can also be
- * `[u32 BE len][u32 range][opus]`, len counting both. Audio-only glasses group their packets:
- * `[u32 LE len][u32 LE ms][5 bytes]`, then `[u32 LE opus len][opus]` up to len (#80), or
+ * `[u32 BE len][u32 range][opus]`, len counting both, or on 2024 firmware only the Opus (#288). Audio-only glasses
+ * group their packets: `[u32 LE len][u32 LE ms][5 bytes]`, then `[u32 LE opus len][opus]` up to len (#80), or
  * `[u32 LE len][u32 LE ms][1 byte][u32 BE rest]`, then `[u32 BE opus len][u32 BE range][opus]` up to len (#201). A record
  * cut at a chunk's end goes on in the next one, and after bytes that are no record the next record is looked for.
  */
@@ -124,6 +124,8 @@ internal class MicRecords {
     private var bareProbes = 0
     private var lastConfig = NO_CONFIG
     private var lastRangedConfig = NO_CONFIG
+    // The bare records' length leaves out the range word before their Opus.
+    private var rangeApart = false
 
     /** At the stream's end: the first bytes that were of no known record, or of one that never went on. */
     fun takeOdd(): ByteArray? = (odd ?: rest.takeIf { it.isNotEmpty() }).also { odd = null }
@@ -167,7 +169,7 @@ internal class MicRecords {
         if (left < 4) return CUT
         // A little-endian length read big-endian is far larger than any record, so this tells the two apart.
         val bare = b.be32At(at)
-        if (bare in 1..MAX_RECORD) return if (bare <= left - 4) at + 4 + bare else CUT
+        if (bare in 1..MAX_RECORD) return bareEnd(b, at + 4 + bare).let { if (it <= b.size) it else CUT }
         if (left >= TIMED_HEAD && b.be32At(at + 8) in 1..left - TIMED_HEAD) return at + TIMED_HEAD + b.be32At(at + 8)
         val len = b.le32At(at)
         return when {
@@ -176,6 +178,13 @@ internal class MicRecords {
             group(b, at) != null -> at + 4 + len
             else -> BAD
         }
+    }
+
+    /** Where a bare record ends whose length says [end]: there, or a range word later when only there the next one starts. */
+    private fun bareEnd(b: ByteArray, end: Int): Int {
+        fun next(at: Int) = b.size - at >= 4 && b.be32At(at) in 1..MAX_RECORD
+        if (next(end)) rangeApart = false else if (next(end + RANGE) || end + RANGE == b.size) rangeApart = true
+        return if (rangeApart) end + RANGE else end
     }
 
     private fun isBare(b: ByteArray, at: Int): Boolean = b.size - at >= 5 && b.be32At(at) in 1..minOf(MAX_RECORD, b.size - at - 4)
@@ -232,7 +241,8 @@ internal class MicRecords {
 
     private fun read(b: ByteArray, at: Int, end: Int, out: MutableList<MicPacket>) {
         if (isBare(b, at)) {
-            out += MicPacket(bareOpus(b.copyOfRange(at + 4, end)), null)
+            val apart = end - at > 4 + b.be32At(at)
+            out += MicPacket(if (apart) b.copyOfRange(at + 4 + RANGE, end) else bareOpus(b.copyOfRange(at + 4, end)), null)
             return
         }
         var ms = b.le32At(at + 4).toLong() and 0xFFFFFFFFL

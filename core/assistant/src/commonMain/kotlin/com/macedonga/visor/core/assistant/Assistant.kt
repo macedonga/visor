@@ -512,6 +512,9 @@ class Assistant(
     private val phoneLocale: Locale
         get() = systemLocale()?.takeIf { it.language.isNotEmpty() } ?: localeOf("en-US")
 
+    /** The glasses' release, such as 131; null until they said it. */
+    private val release: Int? get() = connection.state.value.info?.wearablesRelease?.substringBefore('.')?.toIntOrNull()
+
     private fun chosenLocale(): Locale? = glassesVoice()?.takeIf { it.startsWith("3p_") }?.removePrefix("3p_")?.substringBefore('.')
         ?.replace('_', '-')?.let(::localeOf)?.takeIf { it.language.isNotEmpty() }
 
@@ -717,8 +720,8 @@ class Assistant(
         val foreign: Boolean get() = glassesVoice()?.startsWith("3p_") == true
         // The end of the microphone's current stream as the phone hears it.
         @Volatile var recognitionDone = CompletableDeferred<Unit>()
-        // ev57's field 30, MobileConfig assistant_on_sn.simplify_mwa_message_forwarding. Off (the factory value),
-        // the glasses act on a VARM the moment it lands and end the turn there.
+        // ev57's field 30, MobileConfig assistant_on_sn.simplify_mwa_message_forwarding. Off (the factory value), and on
+        // firmware older than the field (#288), the glasses act on a VARM the moment it lands and end the turn there.
         @Volatile var simplified = true
         // Segmented messages being put back together, by id: their type, size and bytes so far.
         val segments = ConcurrentHashMap<String, Triple<Int, Int, ByteArrayOutputStream>>()
@@ -1569,7 +1572,7 @@ class Assistant(
             }
         }
         m[8].asText().takeIf { it.isNotBlank() && !l.streamIds.containsKey(interaction) }?.let { l.streamIds[interaction] = it }
-        l.simplified = m[30] != false
+        l.simplified = m[30] as? Boolean ?: ((release ?: 0) >= SIMPLIFIED_SINCE)
         // The glasses' own understanding of the request, e.g. IN:REPLY_MESSAGE, and its slots: fields 23 and 26, or the
         // OnDeviceIntent {1 name, 4 slots} that Meta's schema puts in 55 and in understanding.nluResult, with 23 and 26 flags.
         val nlu = m[55].asStruct().ifEmpty { m[2].asStruct()[2].asStruct()[2].asStruct() }
@@ -1901,7 +1904,7 @@ class Assistant(
      * it; true says only that it was sent, so whether a call starts shows on the phone.
      */
     suspend fun dial(number: String): Boolean {
-        val release = connection.state.value.info?.wearablesRelease?.substringBefore('.')?.toIntOrNull() ?: return false
+        val release = release ?: return false
         val l = link ?: return false
         val m0 = l.m0 ?: return false
         if (release < DIALS_SINCE) return false
@@ -3609,6 +3612,8 @@ class Assistant(
         const val HEARD_WAIT_MS = 8_000L
         // Glasses that never close their microphone time out on a longer wait (#170).
         const val MIC_END_WAIT_MS = 4_000L
+        // This release no longer has the flag of field 30.
+        const val SIMPLIFIED_SINCE = 131
         // The longest direct audio question while the glasses keep the microphone open.
         const val MIC_OPEN_CAP_MS = 12_000L
         const val QUIET_POLL_MS = 250L
