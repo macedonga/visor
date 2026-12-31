@@ -156,7 +156,7 @@ fun StatusPill(
     bandCharging: Boolean = false,
     // Meta AI, the other app the glasses take as their owner, is on this phone.
     metaAi: Boolean = false,
-    onRemoveMetaAi: () -> Unit = {},
+    onRemoveMetaAi: (() -> Unit)? = null,
 ) {
     when {
         !allowed -> return ActionPill(stringResource(Res.string.home_allow_bluetooth), onAllow, modifier)
@@ -640,7 +640,7 @@ fun Places(
 
 /** A refused key; with the Meta AI app installed, the likely cause, its sheet offers to remove it, then set up again. */
 @Composable
-private fun RefusedPill(metaAi: Boolean, onRemoveMetaAi: () -> Unit, onChangeOwner: () -> Unit, modifier: Modifier) {
+private fun RefusedPill(metaAi: Boolean, onRemoveMetaAi: (() -> Unit)?, onChangeOwner: () -> Unit, modifier: Modifier) {
     // Closed again whenever Meta AI comes or goes, so a reinstall never opens it by itself.
     var explaining by remember(metaAi) { mutableStateOf(false) }
     if (!metaAi) return RefusedCapsule(stringResource(Res.string.key_refused_set_up_again), onChangeOwner, modifier)
@@ -649,7 +649,7 @@ private fun RefusedPill(metaAi: Boolean, onRemoveMetaAi: () -> Unit, onChangeOwn
         VisorSheet({ explaining = false }) {
             SheetTitle(stringResource(Res.string.key_refused_meta_ai_title), stringResource(Res.string.key_refused_meta_ai_text))
             Column(Modifier.padding(horizontal = SIDE), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WidePill(stringResource(Res.string.key_refused_uninstall_meta_ai), onRemoveMetaAi, Modifier.fillMaxWidth())
+                if (onRemoveMetaAi != null) WidePill(stringResource(Res.string.key_refused_uninstall_meta_ai), onRemoveMetaAi, Modifier.fillMaxWidth())
                 WidePill(stringResource(Res.string.key_refused_set_up_again), {
                     explaining = false
                     onChangeOwner()

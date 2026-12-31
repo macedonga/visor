@@ -60,8 +60,8 @@ targetTemplates:
         CADisableMinimumFrameDurationOnPhone: true
         UIBackgroundModes: [bluetooth-central]
         UILaunchScreen: {}
-        # The apps the assistant opens (IosPhoneActions.kt).
-        LSApplicationQueriesSchemes: [maps, music, podcasts, sms, shortcuts, itms-apps, spotify, youtube, comgooglemaps, waze, googlegmail, whatsapp, tg, instagram]
+        # The apps the assistant opens (IosPhoneActions.kt), and the Meta AI app, which takes the glasses back (HomeHost.ios.kt).
+        LSApplicationQueriesSchemes: [maps, music, podcasts, sms, shortcuts, itms-apps, spotify, youtube, comgooglemaps, waze, googlegmail, whatsapp, tg, instagram, fb-viewapp]
         # The link in a computer's code.
         CFBundleURLTypes:
           - CFBundleURLName: com.macedonga.visor.link

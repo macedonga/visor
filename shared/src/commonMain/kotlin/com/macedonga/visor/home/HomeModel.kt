@@ -109,7 +109,8 @@ class HomeHost(
     val onAllow: () -> Unit = {},
     /** Meta AI, the other app the glasses take as their owner, is on this phone. */
     val metaAi: Boolean = false,
-    val onRemoveMetaAi: () -> Unit = {},
+    /** Opens the page that uninstalls it; null where the phone has none. */
+    val onRemoveMetaAi: (() -> Unit)? = null,
     /** Runs an import once the phone allows one. */
     val gate: (() -> Unit) -> Unit = { it() },
     /** The Display's tools. */

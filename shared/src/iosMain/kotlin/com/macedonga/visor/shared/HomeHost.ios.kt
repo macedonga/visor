@@ -20,16 +20,23 @@ import platform.UIKit.UIApplicationOpenSettingsURLString
 @Composable
 fun rememberHomeHost(shelf: (@Composable (Modifier) -> Unit)? = null): HomeHost {
     var allowed by remember { mutableStateOf(bluetoothAllowed()) }
+    var metaAi by remember { mutableStateOf(metaAiInstalled()) }
     LifecycleResumeEffect(Unit) {
         allowed = bluetoothAllowed()
+        metaAi = metaAiInstalled()
         onPauseOrDispose { }
     }
     return HomeHost(
         allowed = allowed,
         onAllow = { NSURL.URLWithString(UIApplicationOpenSettingsURLString)?.let { UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null) } },
+        metaAi = metaAi,
         shelf = shelf,
     )
 }
+
+// The address the Meta AI app has registered since it was Meta View. Info.plist has to name it too.
+private fun metaAiInstalled(): Boolean =
+    NSURL.URLWithString("fb-viewapp://")?.let { UIApplication.sharedApplication.canOpenURL(it) } == true
 
 private fun bluetoothAllowed(): Boolean =
     CBManager.authorization != CBManagerAuthorizationDenied && CBManager.authorization != CBManagerAuthorizationRestricted
