@@ -331,8 +331,8 @@ class Phone(
         } != null
     }
 
-    // The glasses may say a number their own way: "5" for "5.0".
-    private fun same(a: String?, b: String): Boolean = a == b || (a?.toDoubleOrNull()?.let { it == b.toDoubleOrNull() } ?: false)
+    // The glasses may say a number their own way: "5" for "5.0". A text they do not hold is empty.
+    private fun same(a: String?, b: String): Boolean = a.orEmpty() == b || (a?.toDoubleOrNull()?.let { it == b.toDoubleOrNull() } ?: false)
 
     // A call that fails here fails because the link is going: the next connection reads everything again.
     private suspend fun quietly(work: suspend () -> Unit) {

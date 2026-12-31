@@ -364,7 +364,9 @@ class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveR
         // An svc31 write the settings service took and did not apply goes once more straight into the store.
         val retry = kept.filter { key -> catalogue[key]?.viaDrive == false && retried.add(key, Unit) }.associateWith { pending.getValue(it) }
         _state.update {
-            more(it.copy(stored = stored, pending = it.pending - settled.keys - kept.toSet(), kept = it.kept + kept))
+            // A value that moved after all is no longer the old one.
+            val moved = it.kept.filter { key -> key in read && stored[key] != it.stored[key] }.toSet()
+            more(it.copy(stored = stored, pending = it.pending - settled.keys - kept.toSet(), kept = it.kept - moved + kept))
         }
         retry.forEach { (key, want) -> writeDrive(key, want) }
         return stored
@@ -467,9 +469,9 @@ class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveR
     }
 }
 
-/** True when the stored text [have] means the same as [want]. RLDrive keeps every value as text. */
+/** True when the stored text [have] means the same as [want]. RLDrive keeps every value as text; a text not there is empty. */
 fun same(kind: Kind?, have: String?, want: String): Boolean = when {
-    have == null -> false
+    have == null -> kind == Kind.STR && want.isEmpty()
     kind == Kind.BOOL -> asBool(have) == asBool(want)
     kind == Kind.INT -> have.trim().toLongOrNull() == want.trim().toLongOrNull()
     kind == Kind.FLOAT -> have.trim().toDoubleOrNull() == want.trim().toDoubleOrNull()

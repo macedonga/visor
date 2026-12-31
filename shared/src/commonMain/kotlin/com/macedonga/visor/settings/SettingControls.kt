@@ -78,7 +78,7 @@ val Control.Range.share: Boolean get() = unit.isEmpty() && min >= 0 && max > min
 /** Set on the glasses to something other than the default. */
 fun SettingsState.changed(key: String, info: SettingInfo?): Boolean {
     val have = stored[key] ?: return false
-    val default = info?.default ?: return true
+    val default = info?.default ?: return have.isNotEmpty()
     return !same(info.kind, have, default)
 }
 
