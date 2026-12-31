@@ -111,6 +111,7 @@ tools and the glasses' settings. No Meta account, no Meta AI app, no developer r
 - **Phone:** Android 12 or later, or an iPhone with iOS 17 or later.
 - **Meta account**, for setup. Log in with a password or an email code. Passkeys do not work.
 - **For the assistant:** an API key from your model's provider, your ChatGPT plan, or your Muse. A model on the phone needs none of them: on Android, Gemma 4 is a 2.5 GB download for 64-bit phones with 8 GB of memory, and on an iPhone it is Apple Intelligence.
+- **For experimental voice-only Live AI:** under **Settings → Meta AI → Live AI**, pick **OpenAI**, turn on **Use ChatGPT instead of an API key** and sign in to Codex separately. This needs Codex voice access and is not part of OpenAI's supported sign-in flow for third-party apps. Turn the switch off to return to the API key.
 - **For Visor for your computer:** Windows, macOS or Linux, on the same Wi-Fi as the phone.
 
 ## Install
@@ -159,6 +160,7 @@ Visor has no server of its own, no analytics and no crash reporting. It connects
 | Meta (`ar.graph.meta.com`, `graph.facebook.com`, `i.instagram.com`) | When you link a Facebook, Instagram or Threads account to the glasses | That account's tokens and ids, which Visor hands to the glasses |
 | Your model provider | When you ask the assistant | Your question, with your own API key, ChatGPT plan or Muse |
 | OpenAI (`auth.openai.com`) | When you sign in with ChatGPT | The sign-in, and the tokens that let your plan pay for answers |
+| OpenAI (`chatgpt.com` and its voice servers) | During a Codex Live AI call | Microphone audio from the glasses and your instructions, without camera images or tool results |
 | Muse (`hatch.metaaivm.com`, `api.meta.ai`, `hatch-api.meta.ai`) | When Muse is your provider | The questions, their photos and audio, what the tools answered, and your Meta login, which opens your Muse |
 | Your agents (the servers you name, `api.manus.ai` for Manus, `chatgpt.com` for a ChatGPT dot) | When a question goes to one, and while Visor listens for its messages | Your questions, their photos, and the sign-in you gave it |
 | Hugging Face (`huggingface.co`) | When you download the model for answers without internet | The download. Your questions to that model stay on the phone |

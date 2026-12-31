@@ -7,6 +7,9 @@ internal interface LiveSession {
     /** Opens the session and waits for its handshake. Throws when none comes. */
     suspend fun start()
 
+    /** Audio heard while connecting, before new microphone packets can overtake it. */
+    fun prime(buffered: List<ShortArray>, clipped: Boolean) = buffered.forEach(::hearPcm16k)
+
     /** 16 kHz mono PCM from the glasses' microphone. */
     fun hearPcm16k(samples: ShortArray)
     fun close()

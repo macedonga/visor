@@ -68,6 +68,9 @@ data class AssistantConfig(
     val liveBaseUrl: String = "https://api.openai.com/v1",
     val liveModel: String = "",
     val liveVoice: String = "",
+    // A device-local sign-in, never an API key or a field of an assistant backup.
+    val liveCodex: Boolean = false,
+    val codexLogin: String = "",
     // Apart from [webSearch]: a live model can refuse the search its service sells apart, and the session with it (#242).
     val liveWebSearch: Boolean = false,
     /** A short sound in the glasses once Live AI hears the wearer (#258). */
@@ -115,12 +118,14 @@ data class AssistantConfig(
         else -> p.api
     }
 
-    val effectiveLiveModel: String get() = liveModel.ifBlank { liveProvider?.liveDefaultModel.orEmpty() }
+    val useCodex: Boolean get() = liveProvider == Provider.OPENAI && liveCodex
+
+    val effectiveLiveModel: String get() = if (useCodex) CODEX_MODEL else liveModel.ifBlank { liveProvider?.liveDefaultModel.orEmpty() }
 
     val effectiveLiveVoice: String get() = liveVoice.ifBlank { liveProvider?.liveDefaultVoice.orEmpty() }
 
     /** A live audio-to-audio model is chosen and ready to open a session. */
-    val hasLiveModel: Boolean get() = when (liveProvider) {
+    val hasLiveModel: Boolean get() = if (useCodex) codexLogin.isNotEmpty() else when (liveProvider) {
         null -> false
         Provider.OPENAI_COMPATIBLE -> effectiveLiveApi.isNotBlank() && effectiveLiveModel.isNotBlank()
         else -> effectiveLiveKey.isNotBlank() && effectiveLiveModel.isNotBlank()
@@ -141,7 +146,7 @@ private fun serviceAt(provider: Provider, url: String): AiService =
 val AssistantConfig.service: AiService get() = if (provider == Provider.AGENT) AiService("agent $agent", agentName) else serviceAt(provider, baseUrl)
 
 /** Where Live AI's audio and camera go, when it has a provider of its own. */
-val AssistantConfig.liveService: AiService? get() = liveProvider?.let { serviceAt(it, effectiveLiveApi) }
+val AssistantConfig.liveService: AiService? get() = if (useCodex) CODEX_VOICE else liveProvider?.let { serviceAt(it, effectiveLiveApi) }
 
 /** Every service set up to get questions, each once. What stays on the phone is none. */
 val AssistantConfig.services: List<AiService> get() = listOfNotNull(
@@ -168,10 +173,17 @@ val SPEECH_LANGUAGES = listOf(
 /** The waits offered: 20 is the glasses' own; their watchdog ends a turn still processing at 60. */
 val ANSWER_WAITS = listOf(20, 30, 45, 55)
 
-class AssistantConfigStore(private val prefs: Prefs) {
+class AssistantConfigStore(private val prefs: Prefs, platform: CodexPlatform? = null) {
 
     private val _config = MutableStateFlow(load())
     val config: StateFlow<AssistantConfig> = _config.asStateFlow()
+    val codex = platform?.let { CodexAccount(this, it) }
+
+    // Only the account changes the login ID. An unrelated settings edit must not bring a sign-in back.
+    internal fun codexLogin(id: String) {
+        prefs.edit().putString("codex_voice_login", id).apply()
+        _config.update { it.copy(codexLogin = id) }
+    }
 
     private val _sessionVoices = MutableStateFlow(prefs.getStringSet(SESSION_VOICES, null).orEmpty().toSet())
     /** Voices the glasses spoke session turns in, where the phone speaks. */
@@ -429,11 +441,12 @@ class AssistantConfigStore(private val prefs: Prefs) {
             .putString("live_base_url", next.liveBaseUrl)
             .putString("live_model", next.liveModel)
             .putString("live_voice", next.liveVoice)
+            .putBoolean("live_codex", next.liveCodex)
             .putBoolean("live_web_search", next.liveWebSearch)
             .putBoolean("live_ready_sound", next.liveReadySound)
             .putBoolean("live_voice_only_look", next.liveVoiceOnlyLook)
             .apply()
-        _config.value = next
+        _config.update { if (next.codexLogin == it.codexLogin) next else next.copy(codexLogin = it.codexLogin) }
     }
 
     private fun load(): AssistantConfig {
@@ -491,6 +504,8 @@ class AssistantConfigStore(private val prefs: Prefs) {
             liveBaseUrl = liveBaseUrl,
             liveModel = prefs.getString("live_model", d.liveModel).orEmpty(),
             liveVoice = prefs.getString("live_voice", d.liveVoice).orEmpty(),
+            liveCodex = prefs.getBoolean("live_codex", false),
+            codexLogin = prefs.getString("codex_voice_login", null).orEmpty(),
             // One switch was for both before.
             liveWebSearch = prefs.getBoolean("live_web_search", prefs.getBoolean("web_search", d.liveWebSearch)),
             liveReadySound = prefs.getBoolean("live_ready_sound", d.liveReadySound),

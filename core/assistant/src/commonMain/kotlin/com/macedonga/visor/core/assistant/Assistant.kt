@@ -269,14 +269,18 @@ class Assistant(
 
         override fun wantAudio(): Boolean = this@Assistant.wantAudio()
 
-        override val useLiveModel: Boolean
-            get() = store.config.value.let { it.hasLiveModel && it.liveService?.let(store::allows) == true }
+        override fun route(): LiveRoute {
+            val c = store.config.value
+            val available = c.hasLiveModel && c.liveService?.let(store::allows) == true
+            return LiveRoute(
+                voiceOnly = c.useCodex || liveAiVoiceOnly(),
+                exclusive = c.useCodex,
+                open = if (!available) null else { locale, failed -> startLiveModelSession(c, locale, failed) },
+            )
+        }
 
-        override suspend fun openLiveSession(locale: Locale, onFailed: () -> Unit): LiveSession? =
-            startLiveModelSession(locale, onFailed)
-
-        override suspend fun sayLiveModelLost() {
-            link?.let { sayLiveModelLost(it) }
+        override suspend fun sayLiveModelLost(ending: String?, error: Exception?) {
+            link?.let { sayLiveModelLost(it, ending, error) }
         }
 
         override fun ready(): Int {
@@ -296,8 +300,6 @@ class Assistant(
         override fun cameraOff() {
             camera.off()
         }
-
-        override val voiceOnly: Boolean get() = liveAiVoiceOnly()
 
         override fun note(text: String) = say(text)
     }, display)
@@ -569,6 +571,28 @@ class Assistant(
         @Volatile var sessionTurn = false
         // The interaction the microphone is open for, and each request's session when the two differ.
         @Volatile var listening: String? = null
+
+        // The stream header can arrive either side of START_INTERACTION, even after a call failed.
+        val liveInputs: MutableSet<String> = concurrentSet()
+
+        fun reserveLiveInput(id: String) {
+            fun reserve(key: String) {
+                if (key.isEmpty() || !liveInputs.add(key)) return
+                drop(key)
+                early.remove(key)
+            }
+            reserve(id)
+            val previous = listening ?: return
+            if (_microphone.value?.interaction == previous) {
+                reserve(previous)
+                early.keys.filter { sessionOf[it] == previous }.forEach(::reserve)
+            }
+            listening = null
+            ears?.stop()
+            ears = null
+            micEnded?.complete(Unit)
+            micEnded = null
+        }
         val sessionOf = ConcurrentHashMap<String, String>()
         // A session's first turn, by the session's id: the glasses play an answer only under the turn's own id (#265).
         val firstTurns = ConcurrentHashMap<String, String>()
@@ -961,6 +985,7 @@ class Assistant(
         ears = null
         _hears.value = false
         _microphone.value = null
+        started = null
         link = null
     }
 
@@ -1087,19 +1112,24 @@ class Assistant(
                 val header = Wire.parse(payload)
                 val stream = header.bytes(1).decodeToString()
                 val interaction = header.bytes(2).decodeToString()
+                val live = liveAi.active || interaction in l.liveInputs
+                if (live) l.reserveLiveInput(interaction)
                 _microphone.value = OpenMicrophone(
                     Uuid.random().toString(), interaction,
-                    if (liveAi.active) MicrophoneStart.LIVE_AI else started?.takeIf { it.first == interaction }?.second,
+                    if (live) MicrophoneStart.LIVE_AI else started?.takeIf { it.first == interaction }?.second,
                 )
                 // Short ids are real: Orca sends "2" (#145).
                 if (stream.isNotBlank()) {
                     l.streamIds[interaction] = stream
                     l.latestStream = stream
                 }
-                if (liveAi.active) liveAi.onMicHeader(hex(payload)) else listen(l, interaction)
+                if (!live) listen(l, interaction) else if (liveAi.active) liveAi.onMicHeader(hex(payload))
             }
-            // The microphone: Live AI's, or one turn's, which the server may have to recognise itself.
-            MT_STREAM_AUDIO, 0 -> if (liveAi.active) liveAi.onMic(payload) else ears?.hear(payload)
+            // A failed call's trailing packets never go to the ordinary assistant.
+            MT_STREAM_AUDIO, 0 -> when {
+                liveAi.active || _microphone.value?.start == MicrophoneStart.LIVE_AI -> liveAi.onMic(payload)
+                l.listening != null -> ears?.hear(payload)
+            }
             MT_STREAM_END -> {
                 _hears.value = false
                 _microphone.value = null
@@ -1174,6 +1204,7 @@ class Assistant(
                 if (fields[2] == MODE_LIVE_AI) {
                     l.partnerSessions.values.forEach(l::end)
                     l.currentPartner = null
+                    l.reserveLiveInput(id)
                     liveAi.onModeLiveAi(id, fields)
                     return
                 }
@@ -1258,6 +1289,7 @@ class Assistant(
             l.currentPartner?.let(l::end)
             l.currentPartner = null
             voiceNotes.makeWay()
+            l.reserveLiveInput(fields[1].asText())
             liveAi.onStartInteraction(fields, spoken(l))
             return
         }
@@ -2138,12 +2170,19 @@ class Assistant(
         }
     }
 
-    private suspend fun sayLiveModelLost(l: Link) {
-        val text = LIVE_MODEL_LOST[spoken(l).toLanguageTag().substringBefore('-')] ?: LIVE_MODEL_LOST.getValue("en")
+    private suspend fun sayLiveModelLost(l: Link, ending: String?, error: Exception?) {
+        if (ending != null && (ending !in l.liveInputs || started?.first != ending)) return
+        val language = spoken(l).language
+        val text = when {
+            ending != null && store.config.value.codexLogin.isEmpty() -> codexSignInPrompt(language)
+            ending != null && !store.allows(CODEX_VOICE) -> fallback(spoken(l), NotAllowed(CODEX_VOICE))
+            else -> excuse(language, error)
+        } ?: LIVE_MODEL_LOST[language] ?: LIVE_MODEL_LOST.getValue("en")
+        val id = ending ?: Uuid.random().toString()
         try {
-            val id = Uuid.random().toString()
             l.voiced = id
-            deliver(l, id, "", text, live = true)
+            if (ending == null) deliver(l, id, "", text, live = true)
+            else speakOnGlasses(l, id, "", text, listen = false)
         } catch (error: Exception) {
             say("Live AI: could not say that the live model is gone: ${error.message}")
         } finally {
@@ -2155,8 +2194,13 @@ class Assistant(
      * The chosen Live model, or the provider's own default when that one is refused: each has a quota of its own (#264).
      * One that never answers is not followed by a second wait.
      */
-    private suspend fun startLiveModelSession(locale: Locale, onFailed: () -> Unit): LiveSession? {
-        val base = store.config.value
+    private suspend fun startLiveModelSession(base: AssistantConfig, locale: Locale, onFailed: () -> Unit): LiveSession? {
+        if (base.useCodex) {
+            val instructions = "You are the voice of Visor on smart glasses. Speak ${locale.getDisplayLanguage(ENGLISH)} or the wearer's language. " +
+                "Answer directly. This is voice only: no camera, tools or web access. Do not claim to see or do things." +
+                (if (liveAiDetailed()) " Give detailed spoken answers." else LIVE_AI_BRIEF) + " " + base.instructions
+            return CodexLive(scope, checkNotNull(store.codex), base.codexLogin, instructions, LiveAudioPlayout(), onFailed).open()
+        }
         val onDemandCamera = liveAi.voiceOnly && base.vision && base.liveVoiceOnlyLook && base.liveProvider != Provider.GROK
         val c = if (liveAi.voiceOnly) base.copy(vision = false) else base
         return try {
@@ -2198,15 +2242,18 @@ class Assistant(
             else -> liveAiNote()
         }
         val toolset = brain.liveTools(locale, note, glasses = liveToolbox(), hasCamera = hasCamera, capturePhoto = capturePhoto)
-        val session = LiveModelSession(scope, c, locale, toolset, LiveAudioPlayout(), frameGrabber, onSessionFailed = { onFailed() })
-        // Nothing holds a session whose start failed or was cancelled, so it must close here or Gemini keeps resuming it.
+        return LiveModelSession(scope, c, locale, toolset, LiveAudioPlayout(), frameGrabber, onSessionFailed = { onFailed() }).open()
+    }
+
+    private suspend fun LiveSession.open(): LiveSession {
+        // Nothing holds a session whose start failed or was cancelled.
         try {
-            session.start()
+            start()
         } catch (e: Throwable) {
-            session.close()
+            close()
             throw e
         }
-        return session
+        return this
     }
 
     /**

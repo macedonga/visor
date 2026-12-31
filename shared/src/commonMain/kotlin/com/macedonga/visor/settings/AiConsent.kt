@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.core.assistant.AiService
 import com.macedonga.visor.core.assistant.AssistantConfigStore
+import com.macedonga.visor.core.assistant.CODEX_VOICE
 import com.macedonga.visor.core.assistant.services
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.res.*
@@ -36,9 +37,13 @@ fun AiConsentAsk(store: AssistantConfigStore) {
 fun AiConsentSheet(service: AiService, onAnswer: (Boolean) -> Unit) {
     VisorSheet({ onAnswer(false) }) {
         SheetBody {
-            SheetTitle(stringResource(Res.string.ai_consent_title, service.name), stringResource(Res.string.ai_consent_text, service.name))
+            val voice = service == CODEX_VOICE
+            SheetTitle(
+                stringResource(Res.string.ai_consent_title, service.name),
+                if (voice) stringResource(Res.string.ai_codex_voice_sub) else stringResource(Res.string.ai_consent_text, service.name),
+            )
             Column(Modifier.padding(horizontal = SIDE).padding(bottom = 12.dp)) {
-                for (what in listOf(Res.string.ai_consent_words, Res.string.ai_consent_photo, Res.string.ai_consent_memory, Res.string.ai_consent_tools)) {
+                if (!voice) for (what in listOf(Res.string.ai_consent_words, Res.string.ai_consent_photo, Res.string.ai_consent_memory, Res.string.ai_consent_tools)) {
                     Text("•  " + stringResource(what), style = Visor.type.body, color = Visor.colors.textPrimary, modifier = Modifier.padding(bottom = 8.dp))
                 }
                 Text(

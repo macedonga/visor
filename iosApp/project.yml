@@ -34,6 +34,8 @@ targetTemplates:
         buildPhase: resources
       - path: ../core/assistant/src/commonMain/resources/com/macedonga/visor/core/assistant/varm_template.bin
         buildPhase: resources
+      - path: ../core/assistant/src/commonMain/resources/com/macedonga/visor/core/assistant/codex_live.html
+        buildPhase: resources
     info:
       properties:
         CFBundleDisplayName: Visor

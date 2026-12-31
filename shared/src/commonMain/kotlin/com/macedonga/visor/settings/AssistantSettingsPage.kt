@@ -46,6 +46,8 @@ import com.macedonga.visor.core.assistant.AssistantConfig
 import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.CHATGPT_USAGE
 import com.macedonga.visor.core.assistant.ChatGptPlan
+import com.macedonga.visor.core.assistant.CODEX_VOICE
+import com.macedonga.visor.core.assistant.CodexAccount
 import com.macedonga.visor.core.assistant.ModelInfo
 import com.macedonga.visor.core.assistant.ModelRefused
 import com.macedonga.visor.core.assistant.ModelsError
@@ -67,6 +69,7 @@ import com.macedonga.visor.metaai.LocalAssistantPhone
 import com.macedonga.visor.ui.VisorIcons
 import com.macedonga.visor.ui.nowMillis
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -186,9 +189,9 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
     }
 
     var liveCheck by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
-    LaunchedEffect(config.liveProvider, config.liveSameProvider, config.liveApiKey, config.liveBaseUrl, lanAllowed, consent) {
+    LaunchedEffect(config.liveProvider, config.useCodex, config.liveSameProvider, config.liveApiKey, config.liveBaseUrl, lanAllowed, consent) {
         val p = config.liveProvider
-        if (p == null || config.liveSameProvider || config.liveService?.let(model.store::allows) != true ||
+        if (p == null || config.useCodex || config.liveSameProvider || config.liveService?.let(model.store::allows) != true ||
             (p != Provider.OPENAI_COMPATIBLE && config.liveApiKey.isBlank()) ||
             (p == Provider.OPENAI_COMPATIBLE && config.liveBaseUrl.isBlank())
         ) {
@@ -212,25 +215,15 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
     var sheet by remember { mutableStateOf<String?>(null) }
 
     // Sign in with ChatGPT: the page opens once; back in Visor the plan's first use is said once.
-    val signIn by model.chatGpt.signIn.collectAsStateWithLifecycle()
+    val signIn = rememberSignIn(model.chatGpt.signIn, model.chatGpt::pageOpened, model.chatGpt::leftBrowser)
     val registered by model.chatGpt.registered.collectAsStateWithLifecycle()
     val limited by model.chatGpt.limited.collectAsStateWithLifecycle()
     val notShared by model.chatGpt.notShared.collectAsStateWithLifecycle()
     val noteShown by model.chatGpt.noteShown.collectAsStateWithLifecycle()
-    var opened by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(signIn) {
-        val s = signIn
-        if (s is ChatGptPlan.SignIn.Waiting && s.url != opened) {
-            opened = s.url
-            model.chatGpt.pageOpened(s.url)
-            phone.browse(s.url)
-        }
-    }
-    // Back from the browser without signing in: the row stops waiting.
-    LifecycleResumeEffect(Unit) {
-        model.chatGpt.leftBrowser()
-        onPauseOrDispose { }
-    }
+    val codex = model.store.codex?.takeIf { config.liveProvider == Provider.OPENAI }
+    val voiceLogin = if (codex != null && config.useCodex) {
+        rememberSignIn(codex.signIn, codex::pageOpened, codex::leftBrowser)
+    } else null
     val plan = config.provider == Provider.CHATGPT
     LaunchedEffect(plan, config.chatGpt, noteShown) {
         if (plan && config.chatGpt.isNotEmpty() && !noteShown) sheet = "plan_note"
@@ -381,7 +374,15 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                     if (liveProvider == Provider.OPENAI_COMPATIBLE && !config.liveSameProvider) row {
                         ValueRow(stringResource(Res.string.ai_base_url), config.liveBaseUrl, onClick = { sheet = "live_url" })
                     } else null,
-                    if (liveProvider != null && !config.liveSameProvider) row {
+                    if (codex != null) row {
+                        ToggleRow(stringResource(Res.string.ai_codex_voice), config.useCodex, { on ->
+                            if (!on) codex.cancel()
+                            model.store.update { it.copy(liveCodex = on) }
+                        }, sub = stringResource(Res.string.ai_codex_voice_sub))
+                    } else null,
+                    if (codex != null && voiceLogin != null) row {
+                        CodexRow(codex, config.codexLogin.isNotEmpty(), voiceLogin)
+                    } else if (liveProvider != null && !config.liveSameProvider) row {
                         val (sub, problem) = keyWords(liveCheck)
                         val why = (liveCheck as? KeyCheck.Refused)?.why ?: (liveCheck as? KeyCheck.Failed)?.why
                         val fix = why?.let { fixFor(it, liveProvider) { sheet = "live_model" } }
@@ -395,14 +396,14 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                             Icon(VisorIcons.Chevron, null, Modifier.padding(start = 8.dp).size(16.dp), tint = Visor.colors.textTertiary)
                         }
                     } else null,
-                    if (liveProvider != null) row {
+                    if (liveProvider != null && !config.useCodex) row {
                         ValueRow(
                             stringResource(Res.string.ai_model),
                             modelWords(config.effectiveLiveModel.removePrefix("models/")).ifEmpty { stringResource(Res.string.settings_not_set) },
                             onClick = { sheet = "live_model" },
                         )
                     } else null,
-                    if (liveProvider != null) row {
+                    if (liveProvider != null && !config.useCodex) row {
                         ValueRow(
                             stringResource(Res.string.ai_tts_voice),
                             config.liveVoice.ifEmpty {
@@ -412,18 +413,18 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                             onClick = { sheet = "live_voice" },
                         )
                     } else null,
-                    if (liveProvider in Provider.liveSearchers) row {
+                    if (!config.useCodex && liveProvider in Provider.liveSearchers) row {
                         ToggleRow(stringResource(Res.string.ai_web), config.liveWebSearch, { on -> model.store.update { it.copy(liveWebSearch = on) } })
                     } else null,
                     row { ToggleRow(stringResource(Res.string.ai_live_sound), config.liveReadySound, { on -> model.store.update { it.copy(liveReadySound = on) } }) },
-                    if (config.vision && liveProvider != Provider.GROK) row {
+                    if (!config.useCodex && config.vision && liveProvider != Provider.GROK) row {
                         ToggleRow(
                             stringResource(Res.string.ai_live_voice_only_look),
                             config.liveVoiceOnlyLook,
                             { on -> model.store.update { it.copy(liveVoiceOnlyLook = on) } },
                         )
                     } else null,
-                    config.liveService?.takeIf { !config.liveSameProvider && config.hasLiveModel }?.let { live -> row { ConsentRow(model.store, live) } },
+                    config.liveService?.takeIf { (config.useCodex || !config.liveSameProvider) && config.hasLiveModel }?.let { live -> row { ConsentRow(model.store, live) } },
                 )
             }
         }
@@ -770,7 +771,10 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
                     Triple(p as Provider?, providerName(p), detail)
                 },
             config.liveProvider,
-            onPick = model.store::switchLiveProvider,
+            onPick = { provider ->
+                if (provider != Provider.OPENAI) codex?.cancel()
+                model.store.switchLiveProvider(provider)
+            },
             onDismiss = { sheet = null },
         )
         "live_url" -> TextSheet(
@@ -888,6 +892,60 @@ private fun providerDetail(p: Provider): String? = when (p) {
     else -> null
 }
 
+/** Observe the account outside its lazy row so scrolling doesn't reopen the browser. */
+@Composable
+private fun rememberSignIn(
+    flow: StateFlow<ChatGptPlan.SignIn>, pageOpened: (String) -> Unit, leftBrowser: () -> Unit,
+): ChatGptPlan.SignIn {
+    val phone = LocalAssistantPhone.current
+    val signIn by flow.collectAsStateWithLifecycle()
+    var opened by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(signIn) {
+        val s = signIn
+        if (s is ChatGptPlan.SignIn.Waiting && s.url != opened) {
+            opened = s.url
+            pageOpened(s.url)
+            phone.browse(s.url)
+        }
+    }
+    LifecycleResumeEffect(flow) {
+        leftBrowser()
+        onPauseOrDispose { }
+    }
+    return signIn
+}
+
+@Composable
+private fun ChatGptPlan.SignIn.Failed.problem(notEligible: StringResource): String = when (why) {
+    ChatGptPlan.Why.DECLINED -> stringResource(Res.string.ai_chatgpt_declined)
+    ChatGptPlan.Why.NOT_ELIGIBLE -> stringResource(notEligible)
+    ChatGptPlan.Why.EXPIRED -> stringResource(Res.string.ai_chatgpt_expired)
+    ChatGptPlan.Why.OTHER -> stringResource(Res.string.ai_chatgpt_failed, words)
+}
+
+@Composable
+private fun CodexRow(account: CodexAccount, signedIn: Boolean, state: ChatGptPlan.SignIn) {
+    val busy = state is ChatGptPlan.SignIn.Waiting || state is ChatGptPlan.SignIn.Finishing
+    val failed = state as? ChatGptPlan.SignIn.Failed
+    val action = when {
+        busy -> Res.string.cancel
+        signedIn -> Res.string.mcp_sign_out
+        failed != null -> Res.string.mcp_sign_in_again
+        else -> Res.string.mcp_sign_in
+    }
+    ValueRow(
+        CODEX_VOICE.name, stringResource(action),
+        onClick = when {
+            busy -> account::cancel
+            signedIn -> account::signOut
+            else -> account::start
+        },
+        busy = state is ChatGptPlan.SignIn.Finishing,
+        sub = if (state is ChatGptPlan.SignIn.Waiting) stringResource(Res.string.mcp_finish_in_browser) else null,
+        problem = failed?.problem(Res.string.ai_codex_unavailable),
+    )
+}
+
 /**
  * The ChatGPT account: Continue with ChatGPT while signed out, with how the sign-in goes; signed in, the account,
  * that answers use its plan, and a reached limit.
@@ -915,14 +973,7 @@ private fun ChatGptRow(
     RowFrame(
         title, onClick = null, busy = signIn is ChatGptPlan.SignIn.Finishing,
         sub = if (signIn is ChatGptPlan.SignIn.Waiting) stringResource(Res.string.mcp_finish_in_browser) else null,
-        problem = failed?.let {
-            when (it.why) {
-                ChatGptPlan.Why.DECLINED -> stringResource(Res.string.ai_chatgpt_declined)
-                ChatGptPlan.Why.NOT_ELIGIBLE -> stringResource(Res.string.ai_chatgpt_not_eligible)
-                ChatGptPlan.Why.EXPIRED -> stringResource(Res.string.ai_chatgpt_expired)
-                ChatGptPlan.Why.OTHER -> stringResource(Res.string.ai_chatgpt_failed, it.words)
-            }
-        },
+        problem = failed?.problem(Res.string.ai_chatgpt_not_eligible),
     ) {
         // Tapped again while the browser is out, it starts over: a closed tab is not a dead end.
         ActionPill(stringResource(Res.string.ai_chatgpt_continue), onStart, Modifier.padding(start = 12.dp), enabled = signIn !is ChatGptPlan.SignIn.Finishing)

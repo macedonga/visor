@@ -739,6 +739,9 @@
     <string name="ai_same_model">Same model</string>
     <string name="ai_live_same_sub">Speech recognition and the model above</string>
     <string name="ai_live_audio_sub">Live audio model</string>
+    <string name="ai_codex_voice">Use ChatGPT instead of an API key</string>
+    <string name="ai_codex_voice_sub">Experimental. Sign in separately to Codex to use your ChatGPT plan. During Live AI, Visor sends OpenAI the glasses\' microphone audio and your instructions. No camera or tools.</string>
+    <string name="ai_codex_unavailable">Codex voice is not available for this account.</string>
     <string name="ai_section_answers">How it answers</string>
     <string name="ai_voice">Voice</string>
     <string name="ai_voice_glasses">The glasses\' own</string>

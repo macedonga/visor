@@ -30,6 +30,7 @@ import com.macedonga.visor.core.assistant.Diary
 import com.macedonga.visor.core.assistant.File
 import com.macedonga.visor.core.assistant.GlassesPhotos
 import com.macedonga.visor.core.assistant.Hearing
+import com.macedonga.visor.core.assistant.IosCodexPlatform
 import com.macedonga.visor.core.assistant.LiveAiCamera
 import com.macedonga.visor.core.assistant.PhoneHearing
 import com.macedonga.visor.core.assistant.PhoneStart
@@ -107,7 +108,7 @@ internal class IosAssistant(
     computers: () -> String = { "" },
 ) : PhoneAssistant {
     private val shutter = Shutter(connection)
-    override val store = AssistantConfigStore(UserDefaultsPrefs("assistant"))
+    override val store = AssistantConfigStore(UserDefaultsPrefs("assistant"), IosCodexPlatform)
     internal val chatGpt = ChatGptPlan(UserDefaultsPrefs("chatgpt_plan"), store)
     private val muse = MuseAccount(UserDefaultsPrefs("muse"), store, museLogin)
     override val hub = McpHub(McpStore(UserDefaultsPrefs("mcp")), version)
@@ -231,11 +232,14 @@ internal class IosAssistant(
 
     init {
         // An answer that came to Visor's listener closes the page it came from.
-        scope.launch {
-            var waiting = false
-            chatGpt.signIn.collect { s ->
-                if (waiting && s !is ChatGptPlan.SignIn.Waiting) withContext(Dispatchers.Main) { InAppBrowser.close() }
-                waiting = s is ChatGptPlan.SignIn.Waiting
+        for (flow in listOfNotNull(chatGpt.signIn, store.codex?.signIn)) {
+            scope.launch(Dispatchers.Main.immediate) {
+                var waiting: String? = null
+                flow.collect { state ->
+                    val url = (state as? ChatGptPlan.SignIn.Waiting)?.url
+                    if (waiting != url) waiting?.let { InAppBrowser.closePage(it) }
+                    waiting = url
+                }
             }
         }
         scope.launch {

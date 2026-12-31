@@ -767,6 +767,9 @@
     <string name="ai_same_model">Та же модель</string>
     <string name="ai_live_same_sub">Распознавание речи и модель выше</string>
     <string name="ai_live_audio_sub">Голосовая модель реального времени</string>
+    <string name="ai_codex_voice">Использовать ChatGPT вместо ключа API</string>
+    <string name="ai_codex_voice_sub">Экспериментальная функция. Войдите в Codex отдельно, чтобы использовать свой план ChatGPT. Во время сеанса Live AI Visor отправляет в OpenAI звук с микрофона очков и ваши инструкции. Камера и инструменты недоступны.</string>
+    <string name="ai_codex_unavailable">Голосовой режим Codex недоступен для этого аккаунта.</string>
     <string name="ai_section_answers">Как отвечает</string>
     <string name="ai_voice">Голос</string>
     <string name="ai_voice_glasses">Голос очков</string>

@@ -14,6 +14,7 @@ import platform.darwin.NSObject
  */
 internal object InAppBrowser {
     private var page: SFSafariViewController? = null
+    private var pageUrl: String? = null
     private var session: ASWebAuthenticationSession? = null
     private val anchor = Anchor()
 
@@ -25,6 +26,7 @@ internal object InAppBrowser {
         close()
         val view = SFSafariViewController(uRL = link)
         page = view
+        pageUrl = url
         top.presentViewController(view, animated = true, completion = null)
     }
 
@@ -43,6 +45,10 @@ internal object InAppBrowser {
         if (!sheet.start()) session = null
     }
 
+    fun closePage(url: String) {
+        if (url == pageUrl) close()
+    }
+
     /** Closes what is open, once the answer came another way. */
     fun close() {
         session?.let {
@@ -51,6 +57,7 @@ internal object InAppBrowser {
         }
         page?.let {
             page = null
+            pageUrl = null
             if (it.presentingViewController != null) it.dismissViewControllerAnimated(true, completion = null)
         }
     }

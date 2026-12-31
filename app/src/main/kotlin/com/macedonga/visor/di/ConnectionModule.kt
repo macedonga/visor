@@ -262,7 +262,8 @@ object ConnectionModule {
 
     @Provides
     @Singleton
-    fun assistantConfig(@ApplicationContext context: Context): AssistantConfigStore = AssistantConfigStore(context)
+    fun assistantConfig(@ApplicationContext context: Context): AssistantConfigStore =
+        AssistantConfigStore(context, KeystoreSealer(alias = "visor.codex.voice"))
 
     @Provides
     @Singleton

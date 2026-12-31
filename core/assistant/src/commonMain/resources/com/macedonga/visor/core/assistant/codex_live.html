@@ -1,0 +1,132 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<script>
+'use strict';
+// A local WebRTC peer. No getUserMedia: the phone supplies and takes mono PCM.
+const host = window.visor || window.webkit.messageHandlers.visor;
+const post = message => host.postMessage(message);
+let pc, events, audio, microphone, next = 0;
+function failed() { post('failed'); }
+// Only the playing batch and its successor. A stopped clock grants no more credit.
+const sources = new Set();
+let requested = false;
+function askMic() {
+    if (requested || sources.size >= 2 || audio.state !== 'running') return;
+    requested = true;
+    post('mic');
+}
+function audioChanged() {
+    if (audio.state !== 'running') return failed();
+    askMic();
+}
+function hear({pcm, fast, until}) {
+    if (!requested) return;
+    requested = false;
+    if (audio.state !== 'running' || Date.now() >= until) return askMic();
+    const bytes = atob(pcm);
+    const samples = audio.createBuffer(1, bytes.length / 2, 16000);
+    const channel = samples.getChannelData(0);
+    for (let i = 0; i < channel.length; i++) {
+        channel[i] = (bytes.charCodeAt(2*i) | (bytes.charCodeAt(2*i+1) << 8)) << 16 >> 16;
+        channel[i] /= 32768;
+    }
+    const source = audio.createBufferSource();
+    source.buffer = samples;
+    source.connect(microphone);
+    source.playbackRate.value = fast ? 1.15 : 1;
+    source.onended = () => {
+        sources.delete(source);
+        askMic();
+    };
+    if (next <= audio.currentTime) next = audio.currentTime + 0.025;
+    source.start(next);
+    next += samples.duration / source.playbackRate.value;
+    sources.add(source);
+    askMic();
+}
+
+// WebRTC keeps playing silence between turns. End the glasses' audio stream during quiet gaps.
+let remote, processor, player, tail = 0, interrupted = false;
+function listen(track) {
+    track.onended = failed;
+    const stream = new MediaStream([track]);
+    // Chromium won't feed a remote track into Web Audio without a media element.
+    player = new Audio();
+    player.muted = true;
+    player.srcObject = stream;
+    player.play().catch(failed);
+    remote = audio.createMediaStreamSource(stream);
+    processor = audio.createScriptProcessor(2048, 1, 1);
+    const pcm = new Int16Array(processor.bufferSize);
+    const bytes = new Uint8Array(pcm.buffer);
+    processor.onaudioprocess = event => {
+        const samples = event.inputBuffer.getChannelData(0);
+        let peak = 0;
+        for (let i = 0; i < samples.length; i++) {
+            pcm[i] = Math.max(-32768, Math.min(32767, samples[i] * 32768));
+            peak = Math.max(peak, Math.abs(pcm[i]));
+        }
+        // Drain late packets up to the quiet gap or the next assistant turn.
+        if (interrupted) {
+            if (peak <= 48) interrupted = false;
+            return;
+        }
+        if (peak > 48) tail = 7;
+        if (tail === 0) return;
+        post('pcm:' + btoa(String.fromCharCode(...bytes)));
+        if (--tail === 0) post('quiet');
+    };
+    remote.connect(processor);
+    // The processor's output is always silent. Only the glasses play the voice.
+    processor.connect(audio.destination);
+}
+
+function receive(message) {
+    if (message.type === 'mic') hear(message);
+    else if (message.type === 'answer') pc.setRemoteDescription(message).catch(failed);
+}
+function end() {
+    if (events?.readyState === 'open') events.send('{"type":"session.close"}');
+    if (player) player.srcObject = null;
+    pc?.close();
+    audio?.close();
+}
+async function start() {
+    pc = new RTCPeerConnection({iceServers: []});
+    audio = new AudioContext();
+    microphone = audio.createMediaStreamDestination();
+    pc.addTrack(microphone.stream.getAudioTracks()[0], microphone.stream);
+    pc.ontrack = e => listen(e.track);
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') failed(); };
+    events = pc.createDataChannel('oai-events');
+    events.onopen = () => audio.resume().then(() => {
+        post('rate:' + audio.sampleRate);
+        audio.onstatechange = audioChanged;
+        askMic();
+    }, failed);
+    events.onclose = failed;
+    events.onerror = failed;
+    events.onmessage = e => {
+        const {type, turn, item} = JSON.parse(e.data);
+        if (type === 'session.started') post('started');
+        else if (type === 'session.closed' || type === 'error') failed();
+        else if (type === 'turn.interrupted' || type === 'turn.created' && turn?.role === 'user' && tail > 0) {
+            tail = 0;
+            interrupted = true;
+            post('cut');
+        } else if (type === 'turn.created' && turn?.role === 'assistant') interrupted = false;
+        else if (type === 'delegation.created' && item.target === 'client') {
+            events.send(JSON.stringify({type: 'delegation.context.append', delegation_item_id: item.id,
+                content: [{type: 'input_text', text: 'No tools or camera are available. Answer directly if possible, otherwise say so.'}]}));
+        }
+    };
+    await pc.setLocalDescription(await pc.createOffer());
+    if (pc.iceGatheringState !== 'complete') await new Promise(resolve => {
+        pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') resolve(); };
+        setTimeout(resolve, 1200);
+    });
+    post('offer:' + pc.localDescription.sdp);
+}
+start().catch(failed);
+</script>

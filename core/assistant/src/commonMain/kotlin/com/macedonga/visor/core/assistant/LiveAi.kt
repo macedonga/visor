@@ -15,6 +15,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** Chosen before the microphone opens. An exclusive call cannot fall back to another provider. */
+internal class LiveRoute(
+    val voiceOnly: Boolean,
+    val exclusive: Boolean,
+    val open: (suspend (Locale, () -> Unit) -> LiveSession?)?,
+)
+
 /** What Live AI needs from the assistant around it. */
 internal interface LiveAiHost {
     /** A NetEvent on the message channel. */
@@ -32,14 +39,10 @@ internal interface LiveAiHost {
     /** Whether turns send the recorded microphone audio straight to the model. */
     fun wantAudio(): Boolean
 
-    /** True when Live AI is configured to connect to a live audio-to-audio model. */
-    val useLiveModel: Boolean
+    fun route(): LiveRoute
 
-    /** Opens and shakes hands with the configured live audio model, or throws / returns null if unavailable. */
-    suspend fun openLiveSession(locale: Locale, onFailed: () -> Unit): LiveSession?
-
-    /** Says to the wearer that the live model went for good. */
-    suspend fun sayLiveModelLost()
+    /** If [ending] is set, end that interaction on the glasses rather than continuing with the main model. */
+    suspend fun sayLiveModelLost(ending: String?, error: Exception?)
 
     /** Live AI hears the wearer now, for the first time in this session. The milliseconds of sound this plays, 0 for none. */
     fun ready(): Int
@@ -48,8 +51,6 @@ internal interface LiveAiHost {
     fun cameraOn()
     fun cameraOff()
 
-    /** The wearer set Live AI to voice only on the glasses. */
-    val voiceOnly: Boolean
     fun note(text: String)
 }
 
@@ -92,6 +93,8 @@ internal class LiveAi(
     @Volatile var voiceOnly = false
         private set
 
+    private var pendingRoute: LiveRoute? = null
+    private var clipped = false
     private var ears: Ears? = null
     private var micDecoder: MicOpusDecoder? = null
     @Volatile private var liveSession: LiveSession? = null
@@ -122,7 +125,9 @@ internal class LiveAi(
         if (active && session == sessionId) return
         sessionId = session
         _phase.value = LiveAiPhase.STARTING
-        openCamera(host.voiceOnly)
+        val route = host.route()
+        pendingRoute = route
+        openCamera(route.voiceOnly)
     }
 
     private fun openCamera(voiceOnly: Boolean) {
@@ -146,62 +151,57 @@ internal class LiveAi(
         deafUntil = 0
         micChunks = 0
         _phase.value = LiveAiPhase.STARTING
+        val route = pendingRoute ?: host.route()
+        pendingRoute = null
+        stopAudioInputs()
+        dropQuestion()
+        fun failed(why: String, error: Exception? = null, dropped: Boolean = false) {
+            if (!active || interaction != id) return
+            if (route.exclusive) end(why) else fallbackToEars(locale, why)
+            if (route.exclusive || dropped) scope.launch { host.sayLiveModelLost(id.takeIf { route.exclusive }, error) }
+        }
+        val open = route.open
+        if (route.exclusive && open == null) return failed("Codex voice needs a sign-in and permission in Visor")
         // Some sessions start without the ev289 that opens it; an open one stays as it is.
-        openCamera(host.voiceOnly || fields[VOICE_ONLY] == true)
+        openCamera(route.voiceOnly || fields[VOICE_ONLY] == true)
         for ((event, body) in serverHello(id)) {
             host.event(event, body)
             delay(20)
         }
         keepAirSession("AsrStartListening", id)
-        stopAudioInputs()
-        dropQuestion()
-        if (host.useLiveModel) {
-            val decoder = runCatching { MicOpusDecoder(checkNotNull(speech) { "none was given" }.opusDecoder()) { host.note("Live AI: $it") } }.getOrElse {
-                host.note("Live AI: no Opus decoder (${it.message}); falling back to speech recognition")
-                startEars(locale)
-                keepalive?.cancel()
-                keepalive = scope.launch { keepAlive() }
-                return
-            }
-            micDecoder = decoder
-            startingLive = true
-            liveStartJob = scope.launch {
-                val opened = try {
-                    host.openLiveSession(locale) {
-                        scope.launch {
-                            if (!active || interaction != id) return@launch
-                            fallbackToEars(locale, "live audio connection dropped")
-                            host.sayLiveModelLost()
-                        }
-                    }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    if (active && interaction == id) fallbackToEars(locale, "could not start live model (${e.message})")
-                    return@launch
-                }
-                if (!active || interaction != id) {
-                    opened?.close()
-                    return@launch
-                }
-                if (opened == null) {
-                    fallbackToEars(locale, "no live model ready")
-                    return@launch
-                }
-                val buffered = synchronized(earlyPcm) {
-                    liveSession = opened
-                    startingLive = false
-                    earlyPcm.toList().also { earlyPcm.clear() }
-                }
-                buffered.forEach(opened::hearPcm16k)
-                // Someone who already talks needs no sign to start.
-                if (buffered.takeLast(RECENT_CHUNKS).any(::isSpeech)) synchronized(askLock) { told = true } else tellReady()
-            }
-        } else {
-            startEars(locale)
-        }
+        if (!active || interaction != id) return
         keepalive?.cancel()
         keepalive = scope.launch { keepAlive() }
+        if (open == null) {
+            startEars(locale)
+            return
+        }
+        micDecoder = runCatching { MicOpusDecoder(checkNotNull(speech) { "none was given" }.opusDecoder()) { host.note("Live AI: $it") } }.getOrElse {
+            return failed("no Opus decoder (${it.message})")
+        }
+        startingLive = true
+        liveStartJob = scope.launch {
+            val opened = try {
+                open(locale) { scope.launch { failed("live audio connection dropped", dropped = true) } }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@launch failed("could not start live model (${e.message})", e)
+            } ?: return@launch failed("no live model ready")
+            val talking = synchronized(earlyPcm) {
+                if (!active || interaction != id || !startingLive) {
+                    opened.close()
+                    return@launch
+                }
+                val talking = earlyPcm.takeLast(RECENT_CHUNKS).any(::isSpeech)
+                opened.prime(earlyPcm, clipped)
+                earlyPcm.clear()
+                liveSession = opened
+                startingLive = false
+                talking
+            }
+            if (talking) synchronized(askLock) { told = true } else tellReady()
+        }
     }
 
     /** Once the microphone's sound comes in and something listens to it. Both start on their own time. */
@@ -243,13 +243,15 @@ internal class LiveAi(
     private fun stopAudioInputs() {
         liveStartJob?.cancel()
         liveStartJob = null
-        startingLive = false
-        liveSession?.close()
-        liveSession = null
+        synchronized(earlyPcm) {
+            startingLive = false
+            earlyPcm.clear()
+            clipped = false
+            liveSession.also { liveSession = null }
+        }?.close()
         micDecoder?.reportOdd()
         micDecoder?.close()
         micDecoder = null
-        synchronized(earlyPcm) { earlyPcm.clear() }
         ears?.stop()
         ears = null
     }
@@ -273,15 +275,15 @@ internal class LiveAi(
                 val session = liveSession
                 if (session != null) {
                     session.hearPcm16k(samples)
-                } else if (startingLive) {
-                    synchronized(earlyPcm) {
-                        val live = liveSession
-                        if (live != null) {
-                            live.hearPcm16k(samples)
-                        } else if (startingLive) {
-                            if (earlyPcm.size >= MAX_EARLY_CHUNKS) earlyPcm.removeFirst()
-                            earlyPcm.addLast(samples)
+                } else synchronized(earlyPcm) {
+                    val live = liveSession
+                    if (live != null) live.hearPcm16k(samples)
+                    else if (startingLive) {
+                        if (earlyPcm.size >= MAX_EARLY_CHUNKS) {
+                            clipped = true
+                            earlyPcm.removeFirst()
                         }
+                        earlyPcm.addLast(samples)
                     }
                 }
             }
@@ -410,6 +412,7 @@ internal class LiveAi(
         keepalive = null
         stopAudioInputs()
         dropQuestion()
+        pendingRoute = null
         interaction = ""
         sessionId = ""
         host.cameraOff()
