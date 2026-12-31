@@ -24,6 +24,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -117,15 +118,20 @@ import platform.darwin.NSObject
 import platform.darwin.dispatch_get_main_queue
 
 /**
- * The iPhone's own things for the model, in words it reads back to the wearer, as Android's PhoneLine: calls through
- * the Phone app, which asks before it dials; texts in Messages' own sheet, which the wearer sends; the iPhone's ring,
- * place, battery, calendar and the weather.
+ * The iPhone's own things for the model, in words it reads back to the wearer, as Android's PhoneLine: calls the
+ * glasses [dial], or else through the Phone app, which asks before it dials; texts in Messages' own sheet, which the
+ * wearer sends; the iPhone's ring, place, battery, calendar and the weather.
  */
-internal class IosHandset(override val reminders: Reminders, override val datebook: IosDatebook, private val log: (String) -> Unit) : Handset {
+internal class IosHandset(
+    override val reminders: Reminders,
+    override val datebook: IosDatebook,
+    private val dial: suspend (number: String) -> Boolean,
+    private val log: (String) -> Unit,
+) : Handset {
     private val contacts = IosContacts()
     private val ringer = IosRinger()
     private val network = NetworkWatch()
-    private val calls = CXCallObserver()
+    private val observer = CXCallObserver()
 
     /** Made once with the assistant, it lives as long as the app; this lets go of what it watches, should it end. */
     fun close() {
@@ -136,14 +142,21 @@ internal class IosHandset(override val reminders: Reminders, override val datebo
     override fun offers(tool: String): Boolean = tool !in setOf("recent_calls", "messages", "notifications", "reply_message")
 
     override suspend fun call(who: String, kind: String, whatsApp: Boolean): HandsetDone {
-        if (calls.calls.any { (it as? CXCall)?.hasEnded == false }) return HandsetDone("A call is already under way on the phone.", failed = true)
+        if (observer.calls.any { (it as? CXCall)?.hasEnded == false }) return HandsetDone("A call is already under way on the phone.", failed = true)
         val number = when (val pick = contacts.pick(who, kind)) {
             is Pick.Not -> return HandsetDone(pick.text, failed = !pick.ask, asked = pick.ask)
             is Pick.One -> pick.number
         }
-        val dial = number.number.filter { it.isDigit() || it == '+' }
+        val digits = number.number.filter { it.isDigit() || it == '+' }
+        if (!whatsApp && dial(digits)) {
+            if (withTimeoutOrNull(DIAL_MS) { calls().first { it } } == true) {
+                log("Phone: the glasses are calling ${number.label}")
+                return HandsetDone("Calling ${number.label}. Say only that, in a few words.", subject = number.name)
+            }
+            log("Phone: the glasses did not start the call to ${number.label}")
+        }
         // WhatsApp opens on the chat, where the wearer starts the call.
-        val link = if (whatsApp) "https://wa.me/${dial.filter { it.isDigit() }}" else "tel:$dial"
+        val link = if (whatsApp) "https://wa.me/${digits.filter { it.isDigit() }}" else "tel:$digits"
         val opened = openOrNotice(link, getString(Res.string.confirm_call_title, number.name.ifEmpty { number.number }), number.number, CALL_ID)
         log("Phone: ${if (opened == Opened.APP || opened == Opened.NOTICE) "calling" else "could not call"} ${number.label}${if (whatsApp) " on WhatsApp" else ""}")
         return when (opened) {
@@ -375,6 +388,8 @@ internal class IosHandset(override val reminders: Reminders, override val datebo
         const val CALL_ID = "call"
         const val TEXT_ID = "text"
         const val RING_ID = "ring"
+        // For the call to show on the phone: the glasses may have to open their phone app first.
+        const val DIAL_MS = 6_000L
         const val FIX_MS = 8_000L
         const val FRESH_S = 60.0
         const val RECENT_S = 30 * 60.0

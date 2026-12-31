@@ -1868,6 +1868,19 @@ class Assistant(
     }
 
     /**
+     * Asks the glasses to call [number] over hands-free, as they do for a contact they know. False when they cannot take
+     * it; true says only that it was sent, so whether a call starts shows on the phone.
+     */
+    suspend fun dial(number: String): Boolean {
+        val release = connection.state.value.info?.wearablesRelease?.substringBefore('.')?.toIntOrNull() ?: return false
+        val l = link ?: return false
+        val m0 = l.m0 ?: return false
+        if (release < DIALS_SINCE) return false
+        val request = Wire.fieldString(1, number) + Wire.fieldString(2, l.voiced)
+        return runCatching { l.mux.send(m0, request, messageType = MT_NATIVE_CALL_REQUEST) }.isSuccess
+    }
+
+    /**
      * A device intent the glasses understood, handed back as ev380 {1 requestId, 2 interactionId, 3 intent}, the intent
      * as they sent it. True when they ran it and the wearer hears it done; false leaves the turn to the model.
      */

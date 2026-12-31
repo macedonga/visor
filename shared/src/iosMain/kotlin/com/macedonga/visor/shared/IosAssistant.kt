@@ -144,7 +144,7 @@ internal class IosAssistant(
 
     val assistant = Assistant(
         connection, speech = PhoneHearing(), voice = PhoneVoice(),
-        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, muse, IosHandset(reminders, datebook, phoneNotes::tryEmit), computers, IosTaskNotices(scope), agents, onPhone),
+        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, muse, IosHandset(reminders, datebook, ::dial, phoneNotes::tryEmit), computers, IosTaskNotices(scope), agents, onPhone),
         store = store,
         diary = diary,
         liveSession = live.wifiSession,
@@ -176,6 +176,7 @@ internal class IosAssistant(
         pressTime = PressHold,
     )
 
+    private suspend fun dial(number: String): Boolean = assistant.dial(number)
 
     init {
         assistant.takeFilesFrom(airship)

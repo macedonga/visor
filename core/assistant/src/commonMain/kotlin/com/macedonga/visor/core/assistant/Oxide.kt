@@ -30,6 +30,11 @@ internal const val MT_MMAI_ENABLED = 1036
 internal const val MT_ASSISTANT_READY = 1037
 internal const val MT_LIVE_MODE_AIR_RESOURCES_UNAVAILABLE = 1038
 internal const val MT_LIVE_MODE_AIR_RESOURCES_AVAILABLE = 1039
+// NativeCallRequest {1 number, 2 interaction}: the glasses dial over hands-free, and answer nothing.
+internal const val MT_NATIVE_CALL_REQUEST = 1041
+
+/** The firmware release from which the glasses know [MT_NATIVE_CALL_REQUEST]. */
+internal const val DIALS_SINCE = 131
 internal const val MT_INIT_STREAM_REQUEST = 5000
 internal const val MT_INIT_STREAM_RESPONSE = 5001
 internal const val MT_STREAM_HEADER = 5002
