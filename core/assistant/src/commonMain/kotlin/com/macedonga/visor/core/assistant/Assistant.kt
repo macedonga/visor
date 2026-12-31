@@ -370,8 +370,9 @@ class Assistant(
                 if ((l.foreign || micInteraction !in l.answered) && !isWakeWordOnly(text.trim())) words += text
                 scope.launch {
                     val interaction = l.partnerInteraction(micInteraction)
+                    val open = l.sessionVoice?.takeIf(store::keepsOpen)
                     // In a session left to the server no ev57 comes, and the wait can outlast the time the glasses give a follow-up.
-                    if (interaction !in l.partnerTurns && !l.leftToServer(interaction)) delay(OWN_RECOGNITION_GRACE_MS)
+                    if (interaction !in l.partnerTurns && !l.leftToServer(interaction) && open == null) delay(OWN_RECOGNITION_GRACE_MS)
                     if (interaction in l.closed) {
                         if (l.leftToServer(interaction)) say("Heard ${text.length} characters after the glasses closed the session: not answered")
                         return@launch
@@ -395,13 +396,19 @@ class Assistant(
                         // transcript comes only after their stream ends, so wait for that, and never answer the wake word.
                         else -> {
                             if (isWakeWordOnly(text.trim())) return@launch
-                            if (interaction !in l.partnerTurns) {
+                            when {
+                                interaction in l.partnerTurns -> Unit
+                                open != null -> untilQuiet(words, turnEars)
+                                withTimeoutOrNull(MIC_END_WAIT_MS) { ended.await() } != null -> settle(l, interaction, words, heard)
                                 // Glasses that leave every question to the server keep the microphone open (#170): no transcript of theirs is coming.
-                                if (withTimeoutOrNull(MIC_END_WAIT_MS) { ended.await() } != null) settle(l, interaction, words, heard)
-                                else say("The glasses kept their microphone open: answering without waiting for it")
+                                else -> {
+                                    say("The glasses kept their microphone open: answering without waiting for it")
+                                    l.leftOpen = l.sessionVoice
+                                }
                             }
                             if (link !== l || interaction in l.closed || interaction in l.lines) return@launch
                             val turn = l.claimFirst(interaction) ?: return@launch
+                            if (open != null) say("In $open the glasses leave questions to the phone: not waiting for theirs")
                             l.fresh.add(turn)
                             val question = asked().ifEmpty { text }
                             val audio = if (wantAudio()) turnEars.wav() else null
@@ -473,6 +480,19 @@ class Assistant(
             while (interaction !in l.claimed && (quiet < SETTLE_MS || !heard.isCompleted)) {
                 delay(QUIET_POLL_MS)
                 quiet = if (words.size == known) quiet + QUIET_POLL_MS else 0L
+                known = words.size
+            }
+        }
+    }
+
+    /** The rest of a question the wearer paused in: over once nothing more was said for [SETTLE_MS], at most [MIC_END_WAIT_MS]. */
+    private suspend fun untilQuiet(words: List<String>, ears: Ears) {
+        withTimeoutOrNull(MIC_END_WAIT_MS) {
+            var known = words.size
+            var quiet = 0L
+            while (quiet < SETTLE_MS) {
+                delay(QUIET_POLL_MS)
+                quiet = if (words.size == known && !ears.talking) quiet + QUIET_POLL_MS else 0L
                 known = words.size
             }
         }
@@ -592,6 +612,9 @@ class Assistant(
     private inner class Link(val mux: DataXConnection, val answers: Boolean = true) {
         // Whether the current turn is a session (SCI) one, which only plays streamed answers.
         @Volatile var sessionTurn = false
+        // That session's voice, and the voice of one that kept its microphone open past the question.
+        @Volatile var sessionVoice: String? = null
+        @Volatile var leftOpen: String? = null
         // The interaction the microphone is open for, and each request's session when the two differ.
         @Volatile var listening: String? = null
         val sessionOf = ConcurrentHashMap<String, String>()
@@ -1229,6 +1252,9 @@ class Assistant(
                         if (it == session.id || (interaction == session.interaction && fields[2] != REMOTE_SUCCESS)) l.end(session)
                     }
                 }
+                // Only now is it sure that no ev57 came: some glasses send it seconds after the question, with its photo (#234).
+                l.leftOpen?.let { store.keepOpen(it, true) }
+                l.leftOpen = null
                 say("Remote interaction complete ${deep(fields)}")
                 liveAi.end("the glasses completed the interaction")
             }
@@ -1310,6 +1336,7 @@ class Assistant(
         // On a voice's session turns the glasses never speak the phone's text, so the phone speaks; a plain turn undoes it.
         // Field 4 names the voice, or is a boolean on newer firmware, which names it in 18.4 (#260).
         val named = fields[4].asText().ifEmpty { fields[18].asStruct()[4].asText().takeIf { VOICE_ID.matches(it) }.orEmpty() }
+        l.sessionVoice = named.takeIf { l.sessionTurn && it.isNotEmpty() }
         named.takeIf { it.isNotEmpty() && !it.startsWith("3p_") }?.let { voice ->
             val marked = voice in store.sessionVoices.value
             if (l.sessionTurn && !marked) {
@@ -1504,6 +1531,8 @@ class Assistant(
         }
         val transcript = m[2].asStruct()[1].asStruct()[1].asText()
         if (interaction.isEmpty()) return
+        l.leftOpen = null
+        l.sessionVoice?.let { store.keepOpen(it, false) }
         // The glasses can send an early guess mid-press, then the final words once the microphone closes: while it
         // is open, the newest ev57 is kept, already claimed, and acted on once it ends. Not a
         // follow-up's, nor a partner voice's: there the glasses keep the microphone open past the question.

@@ -187,6 +187,17 @@ class AssistantConfigStore(private val prefs: Prefs) {
         prefs.edit().putStringSet(SESSION_VOICES, _sessionVoices.value).apply()
     }
 
+    private val openVoices = MutableStateFlow(prefs.getStringSet(OPEN_VOICES, null).orEmpty().toSet())
+
+    /** Whether the glasses' last session in [voice] kept the microphone open and sent no question of their own (#287). */
+    fun keepsOpen(voice: String): Boolean = voice in openVoices.value
+
+    fun keepOpen(voice: String, open: Boolean) {
+        if (keepsOpen(voice) == open) return
+        openVoices.update { if (open) it + voice else it - voice }
+        prefs.edit().putStringSet(OPEN_VOICES, openVoices.value).apply()
+    }
+
     /** The [Fields] found for an address and model, kept until either changes. */
     fun fields(key: String): Fields? = runCatching {
         JSONObject(prefs.getString(FIELDS, null) ?: return null).optJSONObject(key)
@@ -501,6 +512,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
     private companion object {
         const val FIELDS = "server_fields"
         const val SESSION_VOICES = "session_voices"
+        const val OPEN_VOICES = "open_voices"
         const val NO_SEARCH = "no_search"
         const val NO_AUDIO = "no_audio"
         const val NO_FAST = "no_fast"
