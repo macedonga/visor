@@ -246,6 +246,7 @@
     <string name="live_notification_on_air">В эфире</string>
     <string name="live_notification_watching">Просмотр</string>
     <string name="live_stop">Остановить</string>
+    <string name="live_stopping">Остановка…</string>
     <string name="live_settings_title">Вид с камеры</string>
     <string name="live_settings_quality">Качество</string>
     <string name="live_settings_resolution">Разрешение</string>

@@ -233,6 +233,7 @@
     <string name="live_notification_on_air">On air</string>
     <string name="live_notification_watching">Watching</string>
     <string name="live_stop">Stop</string>
+    <string name="live_stopping">Stopping…</string>
     <string name="live_settings_title">Live view</string>
     <string name="live_settings_quality">Quality</string>
     <string name="live_settings_resolution">Resolution</string>

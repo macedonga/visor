@@ -225,6 +225,7 @@
     <string name="live_notification_on_air">방송 중</string>
     <string name="live_notification_watching">시청 중</string>
     <string name="live_stop">중지</string>
+    <string name="live_stopping">중지하는 중…</string>
     <string name="live_settings_title">라이브 뷰</string>
     <string name="live_settings_quality">화질</string>
     <string name="live_settings_resolution">해상도</string>

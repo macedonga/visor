@@ -178,8 +178,8 @@ class GlassesService : Service() {
         running = true
         _holding.value = true
         if (intent?.action == ACTION_STOP_LIVE) {
-            // Live AI goes on with a camera of its own, unless that is what is stopped.
-            if (live.forLiveAi) live.stop() else live.leave()
+            log.add("Live: Stop was pressed in the notification")
+            if (live.forLiveAi) endLiveAi() else live.leave()
             return START_STICKY
         }
         if (intent?.action == ACTION_DISCONNECT) {
@@ -374,29 +374,58 @@ class GlassesService : Service() {
     private sealed interface Shown
 
     /** What the Live is doing, for the notification. */
-    private data class LiveNow(@StringRes val label: Int, val since: Long, val badge: String) : Shown
+    private data class LiveNow(
+        @StringRes val label: Int, val since: Long, val badge: String, val liveAi: Boolean = false, val stopping: Boolean = false,
+    ) : Shown
 
-    private fun liveNow() = combine(live.status, live.since, live.outputs.recording, live.outputs.broadcast.state) { status, since, recording, broadcast ->
+    private val endingLiveAi = MutableStateFlow(false)
+
+    /** The whole session: without its camera Live AI would go on blind. */
+    private fun endLiveAi() {
+        if (!endingLiveAi.compareAndSet(expect = false, update = true)) return
+        scope.launch {
+            try {
+                assistant.stopLiveAi()
+                if (live.forLiveAi) live.stop()
+            } finally {
+                endingLiveAi.value = false
+            }
+        }
+    }
+
+    private fun liveAiLabel() = combine(assistant.liveAiPaused, endingLiveAi) { paused, ending ->
+        when {
+            ending -> R.string.live_stopping
+            paused -> R.string.cf_now_paused
+            else -> R.string.meta_ai_listening
+        }
+    }
+
+    private fun liveNow() = combine(
+        live.status, live.since, live.outputs.recording, live.outputs.broadcast.state, liveAiLabel(),
+    ) { status, since, recording, broadcast, liveAiLabel ->
         when {
             status.phase == LivePhase.IDLE || status.phase == LivePhase.FAILED -> null
             recording != null -> LiveNow(R.string.live_notification_recording, recording.since, getString(R.string.live_rec))
             broadcast.phase == BroadcastPhase.LIVE -> LiveNow(R.string.live_notification_on_air, broadcast.since, getString(R.string.live_on_air))
+            live.forLiveAi -> LiveNow(liveAiLabel, since, getString(R.string.meta_ai_live_ai), liveAi = true, stopping = liveAiLabel == R.string.live_stopping)
             else -> LiveNow(R.string.live_notification_watching, since, getString(R.string.live_badge))
         }
     }.distinctUntilChanged()
 
     /** While the Live runs: what it is doing, how long for, a way back to it and one to stop it. On Android 16 a Live Update. */
     private fun liveNotification(now: LiveNow): Notification {
-        val open = Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_LIVE)
+        val page = if (now.liveAi) MainActivity.OPEN_META_AI else MainActivity.OPEN_LIVE
+        val open = Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, page)
         val stop = PendingIntent.getService(this, 1, Intent(this, GlassesService::class.java).setAction(ACTION_STOP_LIVE), PendingIntent.FLAG_IMMUTABLE)
         val builder = Notification.Builder(this, LIVE_CHANNEL_ID)
-            .setContentTitle(getString(R.string.live_notification_title))
+            .setContentTitle(getString(if (now.liveAi) R.string.meta_ai_live_ai else R.string.live_notification_title))
             .setContentText(getString(now.label))
             .setSmallIcon(R.drawable.ic_stat_visor)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_STATUS)
             .setContentIntent(PendingIntent.getActivity(this, 4, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-            .addAction(Notification.Action.Builder(null, getString(R.string.live_stop), stop).build())
+        if (!now.stopping) builder.addAction(Notification.Action.Builder(null, getString(R.string.live_stop), stop).build())
         if (now.since > 0) builder.setWhen(now.since).setShowWhen(true).setUsesChronometer(true)
         if (Build.VERSION.SDK_INT >= 36) {
             builder.setShortCriticalText(now.badge)

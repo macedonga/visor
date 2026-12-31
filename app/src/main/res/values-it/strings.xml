@@ -232,6 +232,7 @@
     <string name="live_notification_on_air">In onda</string>
     <string name="live_notification_watching">In visione</string>
     <string name="live_stop">Ferma</string>
+    <string name="live_stopping">Interruzione…</string>
     <string name="live_settings_title">Visione live</string>
     <string name="live_settings_quality">Qualità</string>
     <string name="live_settings_resolution">Risoluzione</string>

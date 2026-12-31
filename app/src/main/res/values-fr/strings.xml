@@ -232,6 +232,7 @@
     <string name="live_notification_on_air">En diffusion</string>
     <string name="live_notification_watching">Visionnage</string>
     <string name="live_stop">Arrêter</string>
+    <string name="live_stopping">Arrêt…</string>
     <string name="live_settings_title">Vue en direct</string>
     <string name="live_settings_quality">Qualité</string>
     <string name="live_settings_resolution">Résolution</string>

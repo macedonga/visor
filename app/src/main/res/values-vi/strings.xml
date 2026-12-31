@@ -224,6 +224,7 @@
     <string name="live_notification_on_air">Đang phát</string>
     <string name="live_notification_watching">Đang xem</string>
     <string name="live_stop">Dừng</string>
+    <string name="live_stopping">Đang dừng…</string>
     <string name="live_settings_title">Xem trực tiếp</string>
     <string name="live_settings_quality">Chất lượng</string>
     <string name="live_settings_resolution">Độ phân giải</string>
