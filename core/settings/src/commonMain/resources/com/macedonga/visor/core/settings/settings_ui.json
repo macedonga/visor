@@ -107,6 +107,10 @@
 {
 "key":"action_button_assistant_custom_prompt_long_press",
 "label":"Long press prompt",
+"label_fr":"Requête d'appui long sur le bouton",
+"label_it":"Prompt della pressione prolungata",
+"label_zh":"长按提示语",
+"label_ru":"Запрос при удержании кнопки",
 "note":"Text Meta AI gets when a long press of the action button runs your custom prompt.",
 "group":"Glasses",
 "invert":false,"confidence":"low",
@@ -14785,6 +14789,10 @@
 {
 "key":"tap_and_hold_assistant_custom_prompt",
 "label":"Tap and hold prompt",
+"label_fr":"Requête d'appui long",
+"label_it":"Prompt del tocco prolungato",
+"label_zh":"点按并长按提示语",
+"label_ru":"Запрос при касании с удержанием",
 "note":"Prompt the assistant uses for the tap and hold action.",
 "group":"Touch and gestures",
 "invert":false,"confidence":"low",

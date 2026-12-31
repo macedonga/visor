@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.core.connection.isDisplayProduct
 import com.macedonga.visor.core.settings.SettingsBook
 import com.macedonga.visor.core.settings.SettingsState
@@ -23,11 +25,12 @@ fun TopicPage(topic: Topic, own: LazyListScope.() -> Unit = {}) {
     val deck = LocalSettingsDeck.current
     val known = deck.settings.specs.keys
     val product = rememberProduct(deck)
+    val state by deck.settings.state.collectAsStateWithLifecycle()
     SettingsPage(stringResource(topic.title)) {
         own()
         for ((i, section) in topic.sections.withIndex()) {
             // Rows the Meta app keeps for other glasses are left to Advanced.
-            val keys = section.second.filter { it in known && specOf(deck.settings, it).let { spec -> spec.offeredOn(product) && !deck.unshown(spec) } }
+            val keys = section.second.filter { it in known && state.inUse(it, deck.settings) && specOf(deck.settings, it).let { spec -> spec.offeredOn(product) && !deck.unshown(spec) } }
             if (keys.isEmpty()) continue
             item(key = "section-$i") {
                 Column {
@@ -90,7 +93,7 @@ fun glassesWords(topic: Topic, settings: SettingsBook, state: SettingsState): St
 /** [base] as a topic row's summary: with how many of its settings are changed, a capital first unless [keepCase]. */
 @Composable
 fun topicSummary(topic: Topic, base: String, settings: SettingsBook, state: SettingsState, keepCase: Boolean = false): String {
-    val changed = topic.keys.count { state.changed(it, settings.catalogue[it]) }
+    val changed = topic.keys.count { state.inUse(it, settings) && state.changed(it, settings.catalogue[it]) }
     val words = if (changed > 0) listOf(base, pluralStringResource(Res.plurals.sum_changed, changed, changed)).filter { it.isNotEmpty() }.joinToString(" · ") else base
     return if (keepCase) words else capitalFirst(words)
 }

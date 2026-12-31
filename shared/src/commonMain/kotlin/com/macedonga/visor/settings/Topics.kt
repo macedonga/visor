@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.macedonga.visor.core.settings.SettingsBook
+import com.macedonga.visor.core.settings.SettingsState
 import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.ui.VisorIcons
@@ -35,10 +37,10 @@ enum class Topic(val title: StringResource, val icon: ImageVector, val sections:
         listOf(
             Res.string.section_capture_button to listOf(
                 "capture_button_short_long_press", "capture_mode", "assignable_action_button_short_press_mapping", "assignable_action_button_long_press_mapping",
-                "action_button_assistant_custom_prompt",
+                "action_button_assistant_custom_prompt", "action_button_assistant_custom_prompt_long_press",
             ),
             Res.string.section_touchpad to listOf(
-                "captouch_enabled", "tap_and_hold_mapping", "quick_actions", "sg_captouch_invert_swipe_direction_horizontal",
+                "captouch_enabled", "tap_and_hold_mapping", "tap_and_hold_assistant_custom_prompt", "quick_actions", "sg_captouch_invert_swipe_direction_horizontal",
                 "sg_captouch_invert_swipe_direction_vertical", "wake_handedness", "spotify_tap_enabled",
             ),
         ),
@@ -100,6 +102,18 @@ enum class Topic(val title: StringResource, val icon: ImageVector, val sections:
         fun of(key: String): Topic? = entries.firstOrNull { key in it.keys }
     }
 }
+
+// Each prompt with the presses that can ask it, and the action of theirs that does.
+private val PROMPTS = mapOf(
+    "action_button_assistant_custom_prompt" to
+        listOf("assignable_action_button_short_press_mapping" to "6", "assignable_action_button_long_press_mapping" to "6"),
+    "action_button_assistant_custom_prompt_long_press" to listOf("assignable_action_button_long_press_mapping" to "6"),
+    "tap_and_hold_assistant_custom_prompt" to listOf("tap_and_hold_mapping" to "10"),
+)
+
+/** Whether [key] has a use as the glasses are set: a prompt is on its topic only while a press is set to ask it (#282). */
+fun SettingsState.inUse(key: String, settings: SettingsBook): Boolean =
+    PROMPTS[key]?.any { (press, asks) -> valueOf(press, settings.catalogue[press])?.trim() == asks } ?: true
 
 /** Groups the firmware keeps for glasses with a display; they matter only to a model that has one. */
 val DISPLAY_GROUPS = setOf("Display", "Neural band gestures")

@@ -424,7 +424,7 @@ private fun Tile(id: String, model: SettingsViewModel, open: (NavKey) -> Unit, o
             on = if (spec.control == Control.Toggle) value?.let { asBool(it) != spec.invert } else null
             state = value?.let { spec.words(it) } ?: stringResource(if (host.state.unserved) R.string.settings_not_set else R.string.settings_not_read)
             // A slider, number or text opens the page that holds its editor.
-            val place = Topic.of(key)?.takeIf { spec.offeredOn(host.product) }?.let(::placeOf) ?: SettingsGroupKey(spec.group)
+            val place = Topic.of(key)?.takeIf { spec.offeredOn(host.product) && host.state.inUse(key, host.settings) }?.let(::placeOf) ?: SettingsGroupKey(spec.group)
             act = {
                 if (on != null) {
                     if (!host.settings.write(key, boolWire(info, !on != spec.invert))) host.notice.show(refused)
