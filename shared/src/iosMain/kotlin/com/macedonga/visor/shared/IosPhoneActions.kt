@@ -18,17 +18,21 @@ import kotlin.coroutines.resume
 import kotlin.io.encoding.Base64
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.otherAudioPlaying
 import platform.Foundation.NSCharacterSet
 import platform.Foundation.NSDate
 import platform.Foundation.NSHTTPURLResponse
@@ -67,16 +71,17 @@ import platform.darwin.NSObject
 
 /**
  * What the iPhone does for the wearer's phone tools, as Android's PhoneActions: the route in Maps, and music opened in
- * its app. With Visor on screen the app opens at once; with Visor in the background it waits in a notice.
+ * its app. With Visor on screen the app opens at once; with Visor in the background it waits in a notice. iOS lets no
+ * app touch another's player, so the glasses [press] its keys, as their touchpad does.
  */
-internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
+internal class IosPhoneActions(private val press: suspend (MediaControl) -> Boolean, private val log: (String) -> Unit) : Phone {
     private val prefs = NSUserDefaults.standardUserDefaults
 
     init {
         notices.install()
     }
 
-    override fun offers(tool: String): Boolean = tool == "directions" || tool == "play_media" || tool == "open_app"
+    override fun offers(tool: String): Boolean = tool in setOf("directions", "play_media", "open_app", "media_control")
 
     override val mapApps: List<String> = MapApp.entries.map { it.label }
 
@@ -100,6 +105,10 @@ internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
     override suspend fun play(query: String, app: String): PhoneDone {
         val pick = if (app.isNotEmpty()) MusicApp.named(app) else (prefs.stringForKey(LAST)?.let { MusicApp.named(it) } ?: MusicApp.MUSIC)
         if (pick == null) return PhoneDone("", "there is no app called $app on the phone")
+        // Nothing named to play: what was paused goes on, without the app having to open.
+        if (query.isEmpty() && resume()) {
+            return PhoneDone("", note = if (app.isEmpty()) "" else "It is the app that played last, which may not be ${pick.label}.")
+        }
         log("Phone: playing a search of ${query.length} characters in ${pick.label}")
         // Spotify opens a track by its uri, found with the wearer's own Spotify keys when there are some.
         if (pick == MusicApp.SPOTIFY && query.isNotEmpty() && spotify.ready) spotify.trackFor(query, log)?.let { track ->
@@ -148,8 +157,24 @@ internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
         Opened.NO_NOTICES -> PhoneDone(app, "Visor may not post notifications, and it cannot open $app from the background")
     }
 
-    // The glasses' own touch controls play, pause and skip.
-    override suspend fun control(control: MediaControl): PhoneDone = PhoneDone("", "the glasses' touchpad controls the music")
+    override suspend fun control(control: MediaControl): PhoneDone = when {
+        control == MediaControl.RESUME -> PhoneDone("", if (resume()) null else "nothing on the phone started to play")
+        press(control) -> PhoneDone("").also { log("Phone: the glasses pressed ${control.name.lowercase()}") }
+        else -> PhoneDone("", "these glasses control the music only from their touchpad")
+    }
+
+    /** Whether an app's sound plays, now or soon after the glasses pressed play. iOS does not say which app's. */
+    private suspend fun resume(): Boolean {
+        val session = AVAudioSession.sharedInstance()
+        if (session.otherAudioPlaying) return true
+        if (!press(MediaControl.RESUME)) return false
+        val plays = withTimeoutOrNull(RESUME_MS) {
+            while (!session.otherAudioPlaying) delay(200)
+            true
+        } == true
+        log("Phone: the glasses pressed play, and ${if (plays) "the music goes on" else "nothing started"}")
+        return plays
+    }
 
     override fun nowPlaying(): NowPlaying = NowPlaying(unknown = "the music app on the phone shows it")
 
@@ -161,6 +186,7 @@ internal class IosPhoneActions(private val log: (String) -> Unit) : Phone {
         const val DIRECTIONS_ID = "directions"
         const val PLAY_ID = "play"
         const val OPEN_ID = "open"
+        const val RESUME_MS = 4_000L
     }
 }
 

@@ -1913,6 +1913,20 @@ class Assistant(
     }
 
     /**
+     * Has the glasses press [control]'s key on the phone's player, as a tap on their touchpad does. False when they
+     * cannot; true says only that it was sent, so whether music plays shows on the phone.
+     */
+    suspend fun press(control: MediaControl): Boolean {
+        val release = release ?: return false
+        val l = link ?: return false
+        val m0 = l.m0 ?: return false
+        val (operation, since) = control.operation
+        if (release < since) return false
+        val command = Wire.fieldVarint(1, operation) + Wire.fieldString(2, Uuid.random().toString())
+        return runCatching { l.mux.send(m0, command, messageType = MT_MEDIA_CONTROL) }.isSuccess
+    }
+
+    /**
      * A device intent the glasses understood, handed back as ev380 {1 requestId, 2 interactionId, 3 intent}, the intent
      * as they sent it. True when they ran it and the wearer hears it done; false leaves the turn to the model.
      */

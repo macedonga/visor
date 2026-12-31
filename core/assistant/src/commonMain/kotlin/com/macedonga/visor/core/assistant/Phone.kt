@@ -124,6 +124,7 @@ internal class PhoneTools(private val phone: Phone) {
                         it.tapToOpen -> "Nothing is playing yet$why. ${it.app} needs a tap: a notification on the phone opens it on the search."
                         it.opened -> "Nothing is playing yet$why. ${it.app} is open on the phone on the search; the wearer picks the song there."
                         it.playing.isNotEmpty() -> "Playing in ${it.app}: ${it.playing}."
+                        it.app.isEmpty() -> "What the phone played last goes on."
                         else -> "Playing in ${it.app}."
                     }
                 } to ToolAction(

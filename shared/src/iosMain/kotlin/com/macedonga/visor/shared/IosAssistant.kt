@@ -31,6 +31,7 @@ import com.macedonga.visor.core.assistant.File
 import com.macedonga.visor.core.assistant.GlassesPhotos
 import com.macedonga.visor.core.assistant.Hearing
 import com.macedonga.visor.core.assistant.LiveAiCamera
+import com.macedonga.visor.core.assistant.MediaControl
 import com.macedonga.visor.core.assistant.PhoneHearing
 import com.macedonga.visor.core.assistant.PhoneStart
 import com.macedonga.visor.core.assistant.PhoneVoice
@@ -141,10 +142,11 @@ internal class IosAssistant(
     private val phoneNotes = MutableSharedFlow<String>(extraBufferCapacity = 32)
     private val reminders = remindersOnIphone(scope, phoneNotes::tryEmit)
     private val datebook = IosDatebook(phoneNotes::tryEmit)
+    private val phoneActions = IosPhoneActions(::press, phoneNotes::tryEmit)
 
     val assistant = Assistant(
         connection, speech = PhoneHearing(), voice = PhoneVoice(),
-        brain = Brain(store, diary, hub, IosPhoneActions(phoneNotes::tryEmit), tools, chatGpt, muse, IosHandset(reminders, datebook, ::dial, phoneNotes::tryEmit), computers, IosTaskNotices(scope), agents, onPhone),
+        brain = Brain(store, diary, hub, phoneActions, tools, chatGpt, muse, IosHandset(reminders, datebook, ::dial, phoneNotes::tryEmit), computers, IosTaskNotices(scope), agents, onPhone),
         store = store,
         diary = diary,
         liveSession = live.wifiSession,
@@ -163,7 +165,7 @@ internal class IosAssistant(
         followUps = { asBool(settings.value("assistant_follow_up_enabled")) },
         hearing = hearing,
         processingTimeoutS = { glassesConfig.answerWaitS },
-        phone = null,
+        phone = phoneActions,
         display = { isDisplayBuild(connection.state.value.info?.build) },
         cameraAction = ::act,
         apps = voices,
@@ -177,6 +179,8 @@ internal class IosAssistant(
     )
 
     private suspend fun dial(number: String): Boolean = assistant.dial(number)
+
+    private suspend fun press(control: MediaControl): Boolean = assistant.press(control)
 
     init {
         assistant.takeFilesFrom(airship)

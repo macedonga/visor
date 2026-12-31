@@ -35,6 +35,18 @@ internal const val MT_NATIVE_CALL_REQUEST = 1041
 
 /** The firmware release from which the glasses know [MT_NATIVE_CALL_REQUEST]. */
 internal const val DIALS_SINCE = 131
+// MediaControlCommand {1 operation, 2 a uuid of the command}: the glasses press the key on the phone's player, and answer nothing.
+internal const val MT_MEDIA_CONTROL = 1120
+
+/** [MT_MEDIA_CONTROL]'s operation for each control, and the firmware release from which the glasses know it. */
+internal val MediaControl.operation: Pair<Long, Int>
+    get() = when (this) {
+        MediaControl.PAUSE, MediaControl.STOP -> 1L to 130
+        MediaControl.RESUME -> 2L to 130
+        MediaControl.NEXT -> 5L to 130
+        MediaControl.PREVIOUS -> 6L to 130
+        MediaControl.RESTART -> 14L to 131
+    }
 internal const val MT_INIT_STREAM_REQUEST = 5000
 internal const val MT_INIT_STREAM_RESPONSE = 5001
 internal const val MT_STREAM_HEADER = 5002
