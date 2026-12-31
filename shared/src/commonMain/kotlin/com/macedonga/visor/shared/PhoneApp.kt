@@ -378,7 +378,7 @@ fun PhoneApp(phone: Phone, host: PhoneHost, mark: Boolean = true, onDemo: (() ->
                 val loginFailed = stringResource(Res.string.onboard_login_failed)
                 val notice = remember { PageNotice() }
                 LaunchedEffect(loginFailed) {
-                    phone.loginEnd.drop(1).collect { if (it == LoginState.FAILED && setup == null) notice.show(loginFailed) }
+                    phone.loginEnd.drop(1).collect { if ((it == LoginState.FAILED || it == LoginState.REFUSED) && setup == null) notice.show(loginFailed) }
                 }
                 NoticePill(notice, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp))
                 // What an import asks of the person, over whatever is open.
@@ -548,7 +548,7 @@ private fun Setup(phone: Phone, host: PhoneHost, ask: SetupAsk, onDemo: (() -> U
         model,
         // Meta's page opens when the model has its address; the phone asks for Bluetooth by itself.
         SetupHost(
-            onLogin = {}, onRestore = phone.backup?.let { { restoring = true } }, onEventLog = { reading = true }, onPhoneSettings = host.openSettings,
+            onLogin = {}, metaAiStore = "https://apps.apple.com/app/id1558240027", onRestore = phone.backup?.let { { restoring = true } }, onEventLog = { reading = true }, onPhoneSettings = host.openSettings,
             bandPage = { modifier, done ->
                 val status by model.status.collectAsState()
                 val target = (status as? ProvisionStatus.Done)?.target

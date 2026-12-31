@@ -39,10 +39,9 @@ private fun exchangeCode(code: String): String {
     if (token.isEmpty() || userId.isEmpty()) {
         // A refusal comes as a problem document: title, status, detail. Say what it said.
         val problem = listOf("title", "status", "detail").mapNotNull { key -> payload.text(key)?.let { "$key=$it" } }
-        throw TokenError(
-            if (problem.isNotEmpty()) "token-exchange refused the code: ${problem.joinToString(", ")}"
-            else "token-exchange returned no access_token/user_id pair; keys: ${payload.sortedKeys()}",
-        )
+        if (problem.isEmpty()) throw TokenError("token-exchange returned no access_token/user_id pair; keys: ${payload.sortedKeys()}")
+        val refusal = "token-exchange refused the code: ${problem.joinToString(", ")}"
+        throw if (payload.text("status") == "500") CodeRefused(refusal) else TokenError(refusal)
     }
     return token
 }

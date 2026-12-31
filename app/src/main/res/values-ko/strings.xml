@@ -967,6 +967,7 @@
     <string name="onboard_login_failed">로그인에 실패했습니다.</string>
     <string name="login_accounts_center">계정 센터</string>
     <string name="login_facebook_help">Facebook으로 만든 Meta 계정인가요? %1$s에서 비밀번호를 추가한 다음 Facebook을 삭제하세요. 두 계정의 연결이 해제됩니다.</string>
+    <string name="login_first_steps_help">%1$s 앱에서 같은 계정으로 로그인하고, 안경은 페어링하지 말고 초기 설정을 마치세요. 그런 다음 여기에서 다시 로그인하세요.</string>
     <string name="onboard_login_other">다른 계정 사용</string>
     <string name="onboard_login_log">오류 내용 보기</string>
     <string name="native_login_stuck">이 단계를 불러오지 못했습니다. 뒤로 가서 다시 시도하세요.</string>

@@ -24,7 +24,8 @@ data class NearbyPair(
     val bonded: Boolean,
 )
 
-enum class LoginState { LOGGED_OUT, WORKING, LOGGED_IN, FAILED }
+/** [REFUSED]: Meta took the login and then not its code, as with an account not yet set up in the Meta AI app. */
+enum class LoginState { LOGGED_OUT, WORKING, LOGGED_IN, FAILED, REFUSED }
 
 /** Why the phone and the glasses did not bond. */
 /** [UNANSWERED]: the phone asked the person to pair and got no answer. [FORGOTTEN]: the iPhone keeps a pairing the glasses dropped. */
@@ -124,6 +125,8 @@ class SetupHost(
     val onAsk: (Ask) -> Unit = {},
     /** Opens Meta's login page. */
     val onLogin: () -> Unit,
+    /** The Meta AI app in this phone's store. */
+    val metaAiStore: String,
     /** Brings a backup in, where the phone can. */
     val onRestore: (() -> Unit)? = null,
     val onEventLog: (() -> Unit)? = null,

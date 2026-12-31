@@ -11,6 +11,7 @@ import com.macedonga.visor.core.identity.bloks.BloksHost
 import com.macedonga.visor.core.identity.bloks.BloksSession
 import com.macedonga.visor.core.identity.pyUrlencode
 import com.macedonga.visor.core.identity.token.AuthorizeRequest
+import com.macedonga.visor.core.identity.token.CodeRefused
 import com.macedonga.visor.core.identity.token.SessionEnded
 import com.macedonga.visor.core.identity.token.Token
 import com.macedonga.visor.core.identity.token.withToken
@@ -47,6 +48,7 @@ class MetaLogin @Inject constructor(
         data object Working : Status
         data object LoggedIn : Status
         data object Failed : Status
+        data object Refused : Status
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -160,7 +162,7 @@ class MetaLogin @Inject constructor(
                 Status.LoggedIn
             } catch (error: Exception) {
                 log.add("Login failed: ${error.message}")
-                Status.Failed
+                if (error is CodeRefused) Status.Refused else Status.Failed
             }
         }
     }

@@ -1031,6 +1031,7 @@
     <string name="onboard_login_failed">Не удалось войти.</string>
     <string name="login_accounts_center">Центр аккаунтов</string>
     <string name="login_facebook_help">Аккаунт Meta создан через Facebook? Откройте %1$s, добавьте пароль, а затем удалите оттуда Facebook. Аккаунты больше не будут связаны.</string>
+    <string name="login_first_steps_help">Войдите в приложение %1$s с тем же аккаунтом и пройдите первые шаги, не выполняя сопряжение очков. Затем снова войдите здесь.</string>
     <string name="onboard_login_other">Использовать другой аккаунт</string>
     <string name="onboard_login_log">Посмотреть, что произошло</string>
     <string name="native_login_stuck">Этот шаг не загрузился. Вернитесь назад и попробуйте снова.</string>

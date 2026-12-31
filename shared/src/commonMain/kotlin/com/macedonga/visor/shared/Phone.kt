@@ -116,7 +116,7 @@ interface Phone {
     val loginRedirect: String
     fun finishLogin(code: String)
 
-    /** The login being finished: [LoginState.WORKING], [LoginState.FAILED] once Meta refused it, else null. */
+    /** The login being finished: [LoginState.WORKING], [LoginState.FAILED] or [LoginState.REFUSED] once it did not work, else null. */
     val loginEnd: StateFlow<LoginState?> get() = MutableStateFlow(null)
     fun logOut()
 

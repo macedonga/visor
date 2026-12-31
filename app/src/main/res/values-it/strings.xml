@@ -987,6 +987,7 @@
     <string name="onboard_login_failed">L\'accesso non è riuscito.</string>
     <string name="login_accounts_center">Centro gestione account</string>
     <string name="login_facebook_help">Hai creato l\'account Meta con Facebook? Aggiungi una password nel %1$s, poi rimuovi Facebook da lì. Così i due account non sono più collegati.</string>
+    <string name="login_first_steps_help">Nell\'app %1$s, accedi con lo stesso account e completa i primi passaggi, senza accoppiare gli occhiali. Poi accedi di nuovo qui.</string>
     <string name="onboard_login_other">Usa un altro account</string>
     <string name="onboard_login_log">Vedi cosa è successo</string>
     <string name="native_login_stuck">Questo passaggio non si è caricato. Torna indietro e riprova.</string>

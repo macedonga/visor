@@ -3,6 +3,7 @@
 package com.macedonga.visor.shared
 
 import com.macedonga.visor.core.assistant.LiveAiPhase
+import com.macedonga.visor.core.identity.token.CodeRefused
 import com.macedonga.visor.core.identity.token.TokenError
 import com.macedonga.visor.setup.LoginState
 import kotlin.uuid.Uuid
@@ -440,7 +441,11 @@ class IosPhone(appVersion: String) : Phone {
             // Meta's page still knows the account it refused, and would send it back without asking who logs in.
             if (refusal is TokenError && !refusal.unreachable) forgetMetaPage()
             loggedIn.value = login.hasCachedLogin
-            loginEnd.value = if (refusal == null) null else LoginState.FAILED
+            loginEnd.value = when (refusal) {
+                null -> null
+                is CodeRefused -> LoginState.REFUSED
+                else -> LoginState.FAILED
+            }
         }
     }
 

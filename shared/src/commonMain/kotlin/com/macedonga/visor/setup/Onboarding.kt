@@ -90,6 +90,7 @@ import com.macedonga.visor.res.*
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.res.login_accounts_center
 import com.macedonga.visor.res.login_facebook_help
+import com.macedonga.visor.res.login_first_steps_help
 import com.macedonga.visor.settings.CARD_RADIUS
 import com.macedonga.visor.settings.ConfirmSheet
 import com.macedonga.visor.settings.Hairline
@@ -239,7 +240,7 @@ fun OnboardingScreen(
             when (shown) {
                 Page.WELCOME -> WelcomePage(welcome, frame, before = { if (withMark) stage.intro.awaitLetGo() }, onBegin = { model.next() }, onRestore = host.onRestore, onDemo = host.onDemo)
                 Page.ACCESS -> AccessPage(model, host, frame)
-                Page.LOGIN -> LoginPage(model, host.onLogin, host.onEventLog, frame)
+                Page.LOGIN -> LoginPage(model, host, frame)
                 Page.PAIRING -> PairingPage(model, host, story.clock, frame)
                 Page.LINKING -> LinkingPage(model, host, status, onDone, frame)
                 Page.BAND -> host.bandPage?.invoke(frame, onDone)
@@ -441,7 +442,8 @@ private fun AccessRow(ask: Ask, current: Boolean, onClick: () -> Unit) {
 
 /** The Meta login, on Meta's own page; back here it goes on by itself. */
 @Composable
-private fun LoginPage(model: SetupModel, onLogin: () -> Unit, onEventLog: (() -> Unit)?, modifier: Modifier) {
+private fun LoginPage(model: SetupModel, host: SetupHost, modifier: Modifier) {
+    val onEventLog = host.onEventLog
     val status by model.login.collectAsStateWithLifecycle()
     LaunchedEffect(status, model.loginOpened) {
         if (model.loginOpened && status == LoginState.LOGGED_IN) {
@@ -453,19 +455,24 @@ private fun LoginPage(model: SetupModel, onLogin: () -> Unit, onEventLog: (() ->
     val open = {
         model.loginOpened = true
         model.beginLogin()
-        onLogin()
+        host.onLogin()
     }
     Column(modifier) {
         Text(stringResource(Res.string.onboard_login_title), style = Visor.type.title, color = Visor.colors.textPrimary, modifier = Modifier.asHeading())
         val line = when (status) {
             LoginState.LOGGED_IN -> stringResource(Res.string.onboard_login_done)
-            LoginState.FAILED -> stringResource(Res.string.onboard_login_failed)
+            LoginState.FAILED, LoginState.REFUSED -> stringResource(Res.string.onboard_login_failed)
             LoginState.WORKING, LoginState.LOGGED_OUT -> null
         }
         if (line != null) Text(line, style = Visor.type.body, color = Visor.colors.textPrimary, modifier = Modifier.padding(top = 20.dp))
         // One that Meta's page did not finish comes back logged out, with no reason.
-        val undone = status == LoginState.FAILED || (model.loginOpened && status == LoginState.LOGGED_OUT)
-        AnimatedVisibility(undone) { FacebookAccountHelp(Modifier.padding(top = 12.dp)) }
+        val unfinished = model.loginOpened && status == LoginState.LOGGED_OUT
+        val undone = unfinished || status == LoginState.FAILED || status == LoginState.REFUSED
+        // Meta sends an account made with Facebook through a page that refuses Visor (#236). This is the way around it.
+        AnimatedVisibility(unfinished) {
+            LoginHelp(Res.string.login_facebook_help, stringResource(Res.string.login_accounts_center), ACCOUNTS_CENTER)
+        }
+        AnimatedVisibility(status == LoginState.REFUSED) { LoginHelp(Res.string.login_first_steps_help, "Meta AI", host.metaAiStore) }
         Spacer(Modifier.weight(1f))
         if (status == LoginState.LOGGED_IN) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -489,19 +496,18 @@ private fun LoginPage(model: SetupModel, onLogin: () -> Unit, onEventLog: (() ->
     }
 }
 
-/** Meta sends an account made with Facebook through a page that refuses Visor (#236). This is the way around it. */
+/** What to do about a login that did not work, with [place] in it as a link to [url]. */
 @Composable
-private fun FacebookAccountHelp(modifier: Modifier) {
-    val place = stringResource(Res.string.login_accounts_center)
-    val words = stringResource(Res.string.login_facebook_help, place)
+private fun LoginHelp(help: StringResource, place: String, url: String) {
+    val words = stringResource(help, place)
     val at = words.indexOf(place)
     val text = buildAnnotatedString {
         append(words)
         if (at >= 0) {
-            addLink(LinkAnnotation.Url(ACCOUNTS_CENTER, TextLinkStyles(SpanStyle(color = Visor.colors.textPrimary, textDecoration = TextDecoration.Underline))), at, at + place.length)
+            addLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = Visor.colors.textPrimary, textDecoration = TextDecoration.Underline))), at, at + place.length)
         }
     }
-    Text(text, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = modifier)
+    Text(text, style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(top = 12.dp))
 }
 
 private const val ACCOUNTS_CENTER = "https://accountscenter.meta.com/"

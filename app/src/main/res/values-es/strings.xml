@@ -944,6 +944,7 @@
     <string name="onboard_login_failed">El inicio de sesión no funcionó.</string>
     <string name="login_accounts_center">Centro de cuentas</string>
     <string name="login_facebook_help">¿Creaste tu cuenta de Meta con Facebook? Añádele una contraseña en el %1$s y luego quita Facebook de ahí. Esto desvincula las dos cuentas.</string>
+    <string name="login_first_steps_help">En la app %1$s, inicia sesión con la misma cuenta y completa los primeros pasos, sin emparejar las gafas. Luego vuelve a iniciar sesión aquí.</string>
     <string name="onboard_login_other">Usar otra cuenta</string>
     <string name="onboard_login_log">Ver qué ha pasado</string>
     <string name="native_login_stuck">Este paso no cargó. Vuelve atrás e inténtalo de nuevo.</string>

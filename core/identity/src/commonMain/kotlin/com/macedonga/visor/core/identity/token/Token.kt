@@ -7,6 +7,9 @@ import kotlinx.serialization.json.intOrNull
 /** [unreachable]: Meta was not reached at all, so the login itself may well be fine. */
 open class TokenError(message: String, val unreachable: Boolean = false) : Exception(message)
 
+/** Meta accepted the login and answered its own code with a 500: seen with accounts that never finished the Meta AI app's first steps (#267). */
+class CodeRefused(message: String) : TokenError(message)
+
 class Token(val value: String) {
     /** Never the value. This ends up in logs. */
     override fun toString(): String = "Token(hidden)"

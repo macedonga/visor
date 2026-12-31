@@ -293,6 +293,7 @@ private fun loginState(status: MetaLogin.Status): LoginState = when (status) {
     MetaLogin.Status.Working -> LoginState.WORKING
     MetaLogin.Status.LoggedIn -> LoginState.LOGGED_IN
     MetaLogin.Status.Failed -> LoginState.FAILED
+    MetaLogin.Status.Refused -> LoginState.REFUSED
 }
 
 private fun provisionStatus(status: Provisioner.Status): ProvisionStatus = when (status) {
@@ -362,6 +363,7 @@ fun OnboardingRoute(
                 if (wanted.isEmpty()) openListenerPage(context) else launcher.launch(wanted)
             },
             onLogin = onLogin,
+            metaAiStore = "https://play.google.com/store/apps/details?id=com.facebook.stella",
             onRestore = onRestore,
             onEventLog = onEventLog,
             onDemo = onDemo,

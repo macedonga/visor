@@ -951,6 +951,7 @@
     <string name="onboard_login_failed">登录失败。</string>
     <string name="login_accounts_center">账户中心</string>
     <string name="login_facebook_help">Meta 账户是用 Facebook 创建的？请在%1$s中为它添加密码，然后从中移除 Facebook。这会解除两个账户的关联。</string>
+    <string name="login_first_steps_help">在 %1$s 应用中登录同一账户并完成初始步骤，不要配对眼镜。然后在此重新登录。</string>
     <string name="onboard_login_other">使用其他账号</string>
     <string name="onboard_login_log">查看发生了什么</string>
     <string name="native_login_stuck">此步骤未能加载。请返回后重试。</string>
