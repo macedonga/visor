@@ -8,6 +8,12 @@ import com.macedonga.visor.connection.LinkOutcome
 import com.macedonga.visor.connection.AccountLinker
 import com.macedonga.visor.settings.Accounts
 import com.macedonga.visor.computers.ComputerDoor
+import com.macedonga.visor.kit.protocol.Scope
+import com.macedonga.visor.programs.DoorState
+import com.macedonga.visor.programs.NetworkClients
+import com.macedonga.visor.programs.ProgramDoor
+import com.macedonga.visor.programs.ProgramsModel
+import com.macedonga.visor.programs.SCOPES
 import com.macedonga.visor.core.link.LinkCode
 import com.macedonga.visor.core.link.Peer
 import com.macedonga.visor.settings.BackupOpened
@@ -96,7 +102,7 @@ import org.jetbrains.compose.resources.StringResource
  * [scene] picks what it holds: "setup", "nearby", "owning", "away", or the home's pair, on "home" or on the page another scene names,
  * or with an import of its media asking for this phone's "network" or to "join" the glasses' own, or on the camera "live".
  * The band scenes ("band", "bandpair", "bandstep") and "display", the home with its cards, make the pair a Display.
- * On "computers" two computers are linked, one of them connected.
+ * On "computers" two computers are linked, one of them connected; on "programs" two programs may use the glasses.
  * The gallery is over [library] when one is given, else over the demo's photos.
  * [DEMO] is the home for a look around: computers linked, no backups or bug reports, no update to look for.
  */
@@ -221,6 +227,7 @@ class FakePhone(val scene: String, library: CaptureLibrary? = null) : Phone {
     override val live: PhoneLive? = if (here) FakeLive(glasses, running = scene == "live" || scene == "livesettings") else null
     override val mirror: PhoneMirror? = if (here) FakeMirror() else null
     override val computers: ComputerDoor = FakeComputers(scene == "computers" || demo)
+    override val programs: ProgramsModel = FakePrograms(scene == "programs")
     override val nearby = MutableStateFlow(if (scene == "nearby" || scene == "owning") found else emptyList())
     override val loggedIn = MutableStateFlow(scene != "setup")
     override val setup = MutableStateFlow(if (scene == "owning") SetupProgress(ProvisionStep.PRESS_BUTTON) else null)
@@ -302,6 +309,23 @@ private class FakeComputers(linked: Boolean) : ComputerDoor {
     }
     override fun stopWaiting() = Unit
     override fun unlink(id: String) = computers.update { all -> all.filter { it.id != id } }
+}
+
+/** The door for programs of a phone made of nothing: with [open], two programs that may use the glasses. */
+private class FakePrograms(open: Boolean) : ProgramsModel {
+    override val clients = NetworkClients(memoryPrefs()).apply {
+        if (open) {
+            setLan(true)
+            setOn(true)
+            add("Workshop panel", setOf(Scope.STATE, Scope.CAMERA, Scope.BAND), null, emptyList())
+            add("Home automation", setOf(Scope.STATE, Scope.SETTINGS), null, emptyList())
+        }
+    }
+    override val door = MutableStateFlow(DoorState.OPEN)
+    override val scopes = SCOPES - setOf(Scope.MICROPHONE, Scope.NOTIFY, Scope.RAW)
+    override val local = false
+    override val webhooks = false
+    override fun address() = "192.168.1.24:${ProgramDoor.PORT}"
 }
 
 /** An import of two photos, stopped at what it asks the person. */

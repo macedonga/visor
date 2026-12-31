@@ -14,6 +14,7 @@ import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.identity.BundleCredentials
 import com.macedonga.visor.core.identity.IdentityBundle
 import com.macedonga.visor.core.identity.IdentityStore
+import com.macedonga.visor.programs.NetworkClients
 import com.macedonga.visor.core.identity.token.WebLoginSource
 import com.macedonga.visor.core.media.BroadcastCodec
 import com.macedonga.visor.core.media.LiveOverlay
@@ -57,7 +58,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
-/** What a backup carries besides the glasses: the assistant, the Live, the toolkit's keys and the Meta login. */
+/** What a backup carries besides the glasses: the assistant, the Live, the toolkit's keys, the Meta login and the programs. */
 internal class BackupParts(
     val assistant: AssistantConfigStore,
     val chatGpt: ChatGptPlan,
@@ -66,6 +67,7 @@ internal class BackupParts(
     val live: PhoneLive,
     val toolkit: IosToolkitStore,
     val login: WebLoginSource,
+    val programs: NetworkClients,
     /** The Meta login came back. */
     val onLogin: () -> Unit,
 )
@@ -166,6 +168,7 @@ internal class IosBackups(
         })
         parts.toolkit.exportState()?.let { put("toolkit", it) }
         parts.chatGpt.exportState()?.let { put("chatGptPlan", element(it)) }
+        parts.programs.toBackup()?.let { put("networkClients", Json.parseToJsonElement(it)) }
     }
 
     override suspend fun save(to: BackupPlace, passphrase: CharArray?) {
@@ -322,6 +325,8 @@ internal class IosBackups(
             runCatching { parts.toolkit.importState(t) }.onFailure { log("Backup: skipped the toolkit's keys, they do not read: ${it.message}") }
         }
         (creds["chatGptPlan"] as? JsonObject)?.let { parts.chatGpt.importState(JSONObject(it.toString())) }
+        // One switch here is Android's two.
+        (creds["networkClients"] as? JsonObject)?.let { parts.programs.restoreBackup(it.toString(), lanOnly = true) }
         if (parsed.isNotEmpty()) onPairs(before == null || before != runCatching { store.chosen() }.getOrNull())
         log("Backup: restored credentials (${parsed.size} pairs)")
         return parsed.size

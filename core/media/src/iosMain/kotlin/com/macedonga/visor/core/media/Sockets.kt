@@ -132,7 +132,12 @@ fun touchLocalNetwork(host: String) {
 }
 
 /** This phone's IPv4 address on Wi-Fi (en0), or null when Wi-Fi has none. */
-fun wifiAddress(): String? = memScoped {
+fun wifiAddress(): String? = addressOn("en0")
+
+/** This phone's IPv4 address for the devices around it: on Wi-Fi, or on the hotspot it shares (bridge100). */
+fun lanAddress(): String? = wifiAddress() ?: addressOn("bridge100")
+
+private fun addressOn(name: String): String? = memScoped {
     val list = alloc<CPointerVar<ifaddrs>>()
     if (getifaddrs(list.ptr) != 0) return null
     try {
@@ -140,7 +145,7 @@ fun wifiAddress(): String? = memScoped {
         while (at != null) {
             val entry = at.pointed
             val address = entry.ifa_addr
-            if (address != null && address.pointed.sa_family.toInt() == AF_INET && entry.ifa_name?.toKString() == "en0") {
+            if (address != null && address.pointed.sa_family.toInt() == AF_INET && entry.ifa_name?.toKString() == name) {
                 // Network byte order: the first number is the low byte.
                 val a = address.reinterpret<sockaddr_in>().pointed.sin_addr.s_addr
                 return "${a and 0xFFu}.${(a shr 8) and 0xFFu}.${(a shr 16) and 0xFFu}.${a shr 24}"

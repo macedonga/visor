@@ -96,6 +96,12 @@ class WifiLadder(
     fun silentWay(serial: String): Boolean = defaults.boolForKey(LOCAL_REACHED) &&
         (defaults.stringForKey(LAST + serial) != null || (accessory != null && defaults.boolForKey(HOTSPOT_WORKED + serial)))
 
+    // Where the glasses are on the network they host for an import.
+    @Volatile private var host: String? = null
+
+    /** Whether [address] is this phone's on the network the glasses host, where only they are. */
+    fun onGlasses(address: String): Boolean = host?.substringBeforeLast('.') == address.substringBeforeLast('.')
+
     /** Whether this copy can join the glasses' own network with nobody's help. */
     val joinsGlasses: Boolean get() = accessory != null
 
@@ -222,6 +228,7 @@ class WifiLadder(
             } ?: throw WifiUnavailable("the glasses did not answer", ImportProblem.Kind.GLASSES_DID_NOT_JOIN)
             if (!info.ok) throw WifiUnavailable("the glasses could not host a network (${info.statusName})", ImportProblem.Kind.GLASSES_DID_NOT_JOIN)
             val address = checkNotNull(info.address)
+            host = address
             say("The glasses host ${info.ssid} at $address:${info.port}")
 
             val was = wifiAddress()
@@ -306,6 +313,7 @@ class WifiLadder(
 
         override suspend fun leave() {
             _ask.value = null
+            host = null
             // Closed here only when no session took it.
             socket?.close()
             val message = when {

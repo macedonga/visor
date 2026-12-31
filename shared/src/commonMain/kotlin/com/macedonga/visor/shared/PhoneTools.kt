@@ -96,7 +96,8 @@ class GlassesTools(
     private val heard = Captions(connection)
     private val pages = PhoneHearing(hearing, settings, connection.state, connection.pair, kept("features."), scope)
 
-    override val prompter: PrompterModel = PhonePrompter(kept("teleprompter."), Teleprompter(connection), connection.state)
+    val teleprompter = Teleprompter(connection)
+    override val prompter: PrompterModel = PhonePrompter(kept("teleprompter."), teleprompter, connection.state)
     override val captions: CaptionsModel =
         PhoneCaptions(KeptCaptionsChoice(kept("captions.")), heard, connection.state, packs, SavedTranscripts(heard, transcripts), scope)
     override val gestures: GesturesModel = PhoneGestures()

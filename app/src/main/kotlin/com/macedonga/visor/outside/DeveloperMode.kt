@@ -23,6 +23,7 @@ import com.macedonga.visor.core.media.Kept
 import com.macedonga.visor.core.media.MediaImport
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.log.EventLog
+import com.macedonga.visor.programs.NetworkClients
 import com.macedonga.visor.outside.DeveloperIntents as I
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext

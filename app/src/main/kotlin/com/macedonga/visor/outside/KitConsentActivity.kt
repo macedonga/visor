@@ -16,6 +16,7 @@ import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.design.VisorTheme
 import com.macedonga.visor.kit.protocol.KitProtocol
 import com.macedonga.visor.kit.protocol.Scope
+import com.macedonga.visor.programs.SCOPES
 import com.macedonga.visor.settings.SIDE
 import com.macedonga.visor.settings.SheetAnswers
 import com.macedonga.visor.settings.SheetBody
@@ -44,7 +45,7 @@ class KitConsentActivity : ComponentActivity() {
         }
         answer(app)
         // A scope this Visor does not know cannot be granted: the result shows the app does not hold it.
-        val asked = intent.getStringArrayExtra(KitProtocol.EXTRA_SCOPES).orEmpty().map(::Scope).filter { it in KNOWN }
+        val asked = intent.getStringArrayExtra(KitProtocol.EXTRA_SCOPES).orEmpty().map(::Scope).filter { it in SCOPES }
         val missing = asked.toSet() - grants.scopesOf(app)
         if (missing.isEmpty()) return finish()
 
@@ -55,7 +56,7 @@ class KitConsentActivity : ComponentActivity() {
                 VisorSheet(onDismiss = ::finish) {
                     SheetTitle(stringResource(R.string.kit_consent_title, label))
                     SheetBody {
-                        for (scope in KNOWN.filter { it in missing }) {
+                        for (scope in SCOPES.filter { it in missing }) {
                             Text(
                                 stringResource(SCOPE_TEXT.getValue(scope)),
                                 style = Visor.type.body,
@@ -94,28 +95,7 @@ class KitConsentActivity : ComponentActivity() {
         setResult(RESULT_OK, Intent().putExtra(KitProtocol.EXTRA_SCOPES, held))
     }
 
-    companion object {
-        /** The scopes this Visor grants, in the order the screen lists them. */
-        val KNOWN = listOf(Scope.STATE, Scope.PAIRS, Scope.INPUTS, Scope.MOTION, Scope.MICROPHONE, Scope.CAMERA, Scope.BAND, Scope.DISPLAY, Scope.VOICE, Scope.ASSISTANT, Scope.NOTIFY, Scope.SETTINGS, Scope.CONVERSATIONS, Scope.LISTENING, Scope.RAW)
-
-        val SCOPE_NAME = mapOf(
-            Scope.STATE to R.string.kit_scope_name_state,
-            Scope.PAIRS to R.string.kit_scope_name_pairs,
-            Scope.INPUTS to R.string.kit_scope_name_inputs,
-            Scope.MOTION to R.string.kit_scope_name_motion,
-            Scope.MICROPHONE to R.string.kit_scope_name_microphone,
-            Scope.CAMERA to R.string.kit_scope_name_camera,
-            Scope.BAND to R.string.kit_scope_name_band,
-            Scope.DISPLAY to R.string.kit_scope_name_display,
-            Scope.VOICE to R.string.kit_scope_name_voice,
-            Scope.ASSISTANT to R.string.kit_scope_name_assistant,
-            Scope.NOTIFY to R.string.kit_scope_name_notify,
-            Scope.SETTINGS to R.string.kit_scope_name_settings,
-            Scope.CONVERSATIONS to R.string.kit_scope_name_conversations,
-            Scope.LISTENING to R.string.kit_scope_name_listening,
-            Scope.RAW to R.string.kit_scope_name_raw,
-        )
-
+    private companion object {
         val SCOPE_TEXT = mapOf(
             Scope.STATE to R.string.kit_scope_state,
             Scope.PAIRS to R.string.kit_scope_pairs,

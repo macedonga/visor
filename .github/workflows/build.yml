@@ -180,7 +180,7 @@ jobs:
           for scene in gallery viewer editor; do shot "$scene" -fake "$scene"; done
           for scene in band bandpair bandstep; do shot "$scene" -fake "$scene"; done
           for scene in meta-ai memories live-session assistant integrations integration agents agent on-phone wake-word; do shot "$scene" -fake "$scene"; done
-          shot computers -fake computers
+          for scene in computers programs; do shot "$scene" -fake "$scene"; done
           shot home-it -fake home -AppleLanguages '(it)'
           # The largest of the accessibility text sizes.
           large="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL"

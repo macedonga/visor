@@ -5,9 +5,6 @@ package com.macedonga.visor.shared
 import com.macedonga.visor.computers.ComputerDoor
 import com.macedonga.visor.computers.Computers
 import com.macedonga.visor.computers.Glancer
-import com.macedonga.visor.computers.GlassesAnswers
-import com.macedonga.visor.computers.LiveAnswers
-import com.macedonga.visor.computers.SettingsAnswers
 import com.macedonga.visor.computers.ToolOffers
 import com.macedonga.visor.computers.homeStates
 import com.macedonga.visor.computers.settingsTopics
@@ -25,21 +22,13 @@ import com.macedonga.visor.core.link.Peer
 import com.macedonga.visor.core.link.PhoneReport
 import com.macedonga.visor.core.link.SettingsTopics
 import com.macedonga.visor.core.link.StoreDir
-import com.macedonga.visor.core.media.LiveSettings
 import com.macedonga.visor.core.media.LiveStream
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.GlassesSettings
 import com.macedonga.visor.home.SeenBook
-import com.macedonga.visor.kit.protocol.Feeds
-import com.macedonga.visor.kit.protocol.Hello
 import com.macedonga.visor.kit.protocol.KitInternal
-import com.macedonga.visor.kit.protocol.Methods
-import com.macedonga.visor.kit.protocol.Scope
-import com.macedonga.visor.kit.protocol.Topics
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
-import com.macedonga.visor.kit.server.Gate
-import com.macedonga.visor.kit.server.Routes
 import com.macedonga.visor.log.LogBook
 import com.macedonga.visor.settings.Topic
 import com.macedonga.visor.stage.StagePose
@@ -82,10 +71,9 @@ import platform.UIKit.UIDevice
 internal class IosComputers(
     private val connection: GlassesConnection,
     private val settings: GlassesSettings,
-    glasses: GlassesAnswers,
+    dispatcher: Dispatcher,
     live: LiveStream,
-    liveSettings: () -> LiveSettings,
-    val tools: ToolOffers,
+    private val tools: ToolOffers,
     library: Library,
     private val seen: SeenBook,
     importing: StateFlow<Boolean>,
@@ -108,56 +96,6 @@ internal class IosComputers(
         }.distinctUntilChanged(),
         connection.state, importing, seen, connection.pair, scope,
     )
-
-    private val camera = LiveAnswers(live, liveSettings, log::add)
-    private val answers = SettingsAnswers(connection, settings)
-
-    private val gate = object : Gate {
-        override fun admit(uid: Int): Caller? = null
-
-        // Visor on a linked computer: the person linked it by its code, so it asks for nothing more.
-        override fun granted(caller: Caller): Set<Scope> = if (caller.uid == Computers.UID) Computers.SCOPES else emptySet()
-
-        override fun grants(): Map<String, Set<Scope>> = emptyMap()
-
-        override fun setGranted(packageName: String, scopes: Set<Scope>): Boolean = false
-
-        override fun greeted(caller: Caller, hello: Hello) {
-            log.add("VDK: ${caller.packageName} connected with VDK ${hello.kit}, protocol ${hello.protocol}")
-        }
-    }
-
-    // What a linked computer asks for, in the bodies Android's routes use.
-    private val routes = Routes().apply {
-        answer(Methods.GLASSES_STATUS) { _, _ -> glasses.status(glasses.known()) }
-        stream(Topics.GLASSES_STATUS) { _, _ -> glasses.statusChanges() }
-        answer(Methods.GLASSES_PAIRS) { _, _ -> glasses.pairsNow() }
-        stream(Topics.GLASSES_PAIRS) { _, _ -> glasses.pairChanges() }
-        answer(Methods.GLASSES_SELECT) { _, selection -> glasses.select(selection.serial) }
-
-        answer(Methods.CAMERA_PHOTO) { caller, request -> glasses.photo(caller, request.import) }
-        answer(Methods.CAMERA_VIDEO_START) { _, request -> glasses.videoStart(request.kind) }
-        answer(Methods.CAMERA_VIDEO_STOP) { _, _ -> glasses.videoStop() }
-        feed(Feeds.CAMERA_LIVE) { caller, config -> camera.watch(caller, config) }
-        answer(Methods.CAMERA_LIVE_PHOTO) { caller, _ -> camera.photo(caller) }
-
-        answer(Methods.CAPTURES_LIST) { caller, _ -> glasses.captures(caller) }
-        answer(Methods.CAPTURES_IMPORT) { caller, request -> glasses.import(caller, request.id) }
-        stream(Topics.CAPTURES_AVAILABLE) { caller, _ -> glasses.available(caller) }
-        stream(Topics.CAPTURES_PROGRESS) { _, _ -> glasses.progress() }
-        stream(Topics.CAPTURES_IMPORTED) { caller, _ -> glasses.imported(caller) }
-        stream(Topics.CAPTURES_FAILED) { _, _ -> glasses.failures() }
-
-        stream(Topics.ASSISTANT_TOOLS) { caller, offer -> tools.offer(caller.packageName, offer.tools, caller.uid == Computers.UID) }
-        answer(Methods.ASSISTANT_TOOLS_ANSWER) { caller, answer -> tools.answer(caller.packageName, answer) }
-
-        answer(Methods.SETTINGS_LIST) { _, query -> answers.list(query) }
-        answer(Methods.SETTINGS_GET) { _, request -> answers.get(request.key) }
-        answer(Methods.SETTINGS_SET) { _, write -> answers.set(write.key, write.value) }
-        stream(Topics.SETTINGS_CHANGES) { _, query -> answers.changes(query) }
-    }
-
-    private val dispatcher = Dispatcher(version, gate, routes, log::add)
 
     private val server = LinkServer(
         store, dispatcher, { Caller(Computers.UID, it.name, network = true) }, library,

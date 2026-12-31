@@ -101,7 +101,7 @@ tools and the glasses' settings. No Meta account, no Meta AI app, no developer r
 | To | Do this |
 |---|---|
 | **Use an app** | It asks for what it needs the first time, on Visor's consent screen. **Settings, Apps** lists every app, program and web app with access, and takes any of it back. |
-| **Connect a program or an AI agent** | In **Settings, Apps**, turn on **Let programs connect** and add the program, with its own token. Agents get the glasses over MCP. With Visor for your computer, they can use [its API](https://visor.macedonga.com/developers/docs/desktop/) on the computer instead. |
+| **Connect a program or an AI agent** | In **Settings, Apps** (on an iPhone, **Settings, Programs and agents**), turn on **Let programs connect** and add the program, with its own token. Agents get the glasses over MCP. With Visor for your computer, they can use [its API](https://visor.macedonga.com/developers/docs/desktop/) on the computer instead. |
 | **Build your own** | For Android, Python, TypeScript, or a web app on the Display: start with the [getting started guide](https://visor.macedonga.com/developers/docs/getting-started/). `visor fake` stands in for the glasses while you build. |
 | **Automate** | Automation apps such as Tasker take photos and videos and hear about new captures through [Developer mode](https://visor.macedonga.com/developers/docs/developer-mode/)'s intents. On a computer, Visor's own automations do it. |
 
@@ -190,6 +190,7 @@ Everything else stays between the phone, the glasses and your computer.
 - **The assistant is as good as your model.** Visor sends it the question, the recent conversation and, when you ask about what you see, the photo the glasses take. In a partner language, questions about what you see need a model with tool calls and images.
 - **The model on the phone is a small one.** It answers general questions, reads what you look at, calls, texts and sets reminders. It cannot search the web, and it does not use your connected services. On an iPhone it only talks.
 - **Partner-language camera commands** take a photo, record a video or hyperlapse, and stop recording. Photos need "Voice photos" on.
+- **An iPhone lets programs in while Visor is on its screen.** iOS pauses Visor a while after you leave it, and programs connect again when you are back.
 - **A computer goes through the phone.** It reaches the glasses only while the phone does, on the same Wi-Fi. To take its access back, unlink it on the phone under Settings, Computers.
 
 ## Build from source

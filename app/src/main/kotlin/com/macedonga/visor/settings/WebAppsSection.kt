@@ -41,8 +41,10 @@ import com.macedonga.visor.connection.WebApp
 import com.macedonga.visor.connection.WebAppBluetooth
 import com.macedonga.visor.connection.WebAppTools
 import com.macedonga.visor.kit.protocol.Scope
-import com.macedonga.visor.outside.KitConsentActivity
 import com.macedonga.visor.outside.KitWebApps
+import com.macedonga.visor.programs.SCOPES
+import com.macedonga.visor.programs.scopeName
+import com.macedonga.visor.programs.scopeNames
 import com.macedonga.visor.connection.WebApps
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.media.ConfigBusy
@@ -224,7 +226,7 @@ fun WebAppsSection(model: WebAppsModel = hiltViewModel()) {
             val origin = WebAppBluetooth.originOf(app.url)
             val held = origin?.let { access[it] }.orEmpty()
             val summary = when {
-                held.isNotEmpty() -> stringResource(R.string.webapps_summary_visor, scopeList(held))
+                held.isNotEmpty() -> stringResource(R.string.webapps_summary_visor, scopeNames(held))
                 origin != null && origin in scanning -> stringResource(R.string.webapps_summary_bluetooth)
                 else -> null
             }
@@ -376,9 +378,9 @@ private fun AppSheet(app: WebApp, model: WebAppsModel, ready: Boolean, onRemove:
             )
             SectionLabel(stringResource(R.string.webapps_access))
             // Raw DataX stays with Developer mode's own clients.
-            for (s in KitConsentActivity.KNOWN - Scope.RAW) {
+            for (s in SCOPES - Scope.RAW) {
                 ToggleRow(
-                    KitConsentActivity.SCOPE_NAME[s]?.let { stringResource(it) } ?: s.id, s in scopes,
+                    scopeName(s), s in scopes,
                     { scopes = if (it) scopes + s else scopes - s },
                     locked = saving,
                 )
@@ -403,7 +405,3 @@ private fun AppSheet(app: WebApp, model: WebAppsModel, ready: Boolean, onRemove:
         )
     }
 }
-
-@Composable
-private fun scopeList(scopes: Set<Scope>): String =
-    scopes.map { scope -> KitConsentActivity.SCOPE_NAME[scope]?.let { stringResource(it) } ?: scope.id }.joinToString(", ")

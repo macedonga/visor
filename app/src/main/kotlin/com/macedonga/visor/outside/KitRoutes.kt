@@ -5,40 +5,26 @@ package com.macedonga.visor.outside
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.macedonga.visor.band.BandErrand
 import com.macedonga.visor.band.BandLink
-import com.macedonga.visor.band.BandState
 import com.macedonga.visor.band.Bands
 import com.macedonga.visor.computers.GlassesAnswers
 import com.macedonga.visor.computers.PairShelf
-import com.macedonga.visor.computers.kitInput
 import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.core.connection.GlassesConnection
-import com.macedonga.visor.core.connection.PrompterLook
-import com.macedonga.visor.core.connection.PrompterPhase
-import com.macedonga.visor.core.connection.SVC_STATUS
 import com.macedonga.visor.core.connection.Shutter
 import com.macedonga.visor.core.connection.Teleprompter
-import com.macedonga.visor.core.connection.decodeInputs
-import com.macedonga.visor.core.connection.isDeviceStateType
 import com.macedonga.visor.core.connection.isDisplayBuild
-import com.macedonga.visor.core.connection.isDisplayProduct
-import com.macedonga.visor.core.connection.productId
 import com.macedonga.visor.core.media.Kept
 import com.macedonga.visor.core.media.LiveStream
 import com.macedonga.visor.core.media.MediaImport
-import com.macedonga.visor.core.protocol.Band
 import com.macedonga.visor.core.protocol.Dat
 import com.macedonga.visor.core.protocol.ServiceId
-import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.dat.BriefingCards
 import com.macedonga.visor.dat.ToolkitSession
 import com.macedonga.visor.home.LastSeen
 import com.macedonga.visor.kit.KitException
-import com.macedonga.visor.kit.protocol.BandStatus
 import com.macedonga.visor.kit.protocol.CardClick
 import com.macedonga.visor.kit.protocol.ErrorCode
-import com.macedonga.visor.kit.protocol.Feeds
 import com.macedonga.visor.kit.protocol.Finger
 import com.macedonga.visor.kit.protocol.Gesture
 import com.macedonga.visor.kit.protocol.GestureAction
@@ -46,39 +32,27 @@ import com.macedonga.visor.kit.protocol.GlassesInput
 import com.macedonga.visor.kit.protocol.InputAction
 import com.macedonga.visor.kit.protocol.InputSource
 import com.macedonga.visor.kit.protocol.KitInternal
-import com.macedonga.visor.kit.protocol.Link
 import com.macedonga.visor.kit.protocol.Methods
-import com.macedonga.visor.kit.protocol.MotionRequest
-import com.macedonga.visor.kit.protocol.MotionSample
-import com.macedonga.visor.kit.protocol.MotionSource
-import com.macedonga.visor.kit.protocol.Quaternion
 import com.macedonga.visor.kit.protocol.RawMessage
-import com.macedonga.visor.kit.protocol.SpeakRequest
 import com.macedonga.visor.kit.protocol.Topics
-import com.macedonga.visor.kit.protocol.Vector3
 import com.macedonga.visor.kit.protocol.problem
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Routes
-import com.macedonga.visor.link.DesktopDoor
 import com.macedonga.visor.pairs.Looks
 import com.macedonga.visor.pairs.Pairs
+import com.macedonga.visor.programs.BandAnswers
+import com.macedonga.visor.programs.Conversations
+import com.macedonga.visor.programs.GlassesMotion
+import com.macedonga.visor.programs.PhoneAnswers
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the VDK's methods and topics do in Visor: each one is a thing Visor already does for its own screens. */
@@ -102,7 +76,7 @@ class KitRoutes @Inject constructor(
     private val kitLive: KitLive,
     private val transcripts: KitTranscripts,
     private val settings: KitSettings,
-    private val conversations: KitConversations,
+    private val conversations: Conversations,
     private val toolkit: ToolkitSession,
     private val motion: GlassesMotion,
     private val briefing: BriefingCards,
@@ -139,95 +113,33 @@ class KitRoutes @Inject constructor(
         }
     }
 
+    // The Display forwards the gestures of a band it keeps through a toolkit session, which needs no toolkit app.
+    private val answers = PhoneAnswers(
+        connection, live, lastSeen, glasses, kitLive, settings,
+        BandAnswers(connection, band, bands) { app -> toolkit.inputs(app).filter { it.source == Dat.INPUT_EMG }.map(::kitGesture) },
+        teleprompter, motion, conversations, voices, tools,
+    )
+
     fun routes(): Routes = Routes().apply {
-        answer(Methods.GLASSES_STATUS) { _, _ -> glasses.status(glasses.known()) }
-        stream(Topics.GLASSES_STATUS) { _, _ -> glasses.statusChanges() }
-        answer(Methods.GLASSES_PAIRS) { _, _ -> glasses.pairsNow() }
-        stream(Topics.GLASSES_PAIRS) { _, _ -> glasses.pairChanges() }
-        answer(Methods.GLASSES_SELECT) { _, selection -> glasses.select(selection.serial) }
-        // Over Wi-Fi while the Live runs, over Bluetooth otherwise. On a Display the touchpad and the band come through
-        // a toolkit session instead, which needs no toolkit app: the Display does not push their gestures on svc28.
+        answers.into(this)
+        // On a Display the touchpad and the band come through a toolkit session, which needs no toolkit app: the Display
+        // does not push their gestures on svc28.
         stream(Topics.GLASSES_INPUTS) { caller, request ->
-            val pushed = merge(connection.serviceData, live.wifiData)
-                .filter { it.serviceId == SVC_STATUS && isDeviceStateType(it.messageType) }
-                .transform { push ->
-                    val display = isDisplayBuild(connection.state.value.info?.build)
-                    runCatching { decodeInputs(push.messageType, push.payload, display) }.getOrDefault(emptyList()).forEach { emit(kitInput(it)) }
-                }
             val wanted = request.sources
             val session = isDisplayBuild(connection.state.value.info?.build) &&
                 (wanted == null || InputSource.TOUCHPAD in wanted || InputSource.BAND in wanted)
             // While a layout shows, the toolkit app's navigation gives the swipes as nav, so the session's go.
             val gestures = toolkit.inputs(caller.packageName).mapNotNull(::sessionInput)
                 .filter { !(toolkit.navigating && it.action in NAV_ACTIONS) }
-            (if (session) merge(pushed, gestures, toolkit.navigation(request.keepBack).mapNotNull(::navigationInput)) else pushed)
+            (if (session) merge(answers.inputs(), gestures, toolkit.navigation(request.keepBack).mapNotNull(::navigationInput)) else answers.inputs())
                 .filter { wanted?.contains(it.source) ?: true }
         }
-
-        answer(Methods.CAMERA_PHOTO) { caller, request -> glasses.photo(caller, request.import) }
-        answer(Methods.CAMERA_VIDEO_START) { _, request -> glasses.videoStart(request.kind) }
-        answer(Methods.CAMERA_VIDEO_STOP) { _, _ -> glasses.videoStop() }
-
-        feed(Feeds.CAMERA_LIVE) { caller, config -> kitLive.watch(caller, config) }
-        answer(Methods.CAMERA_LIVE_PHOTO) { caller, _ -> kitLive.photo(caller) }
-
-        answer(Methods.CAPTURES_LIST) { caller, _ -> glasses.captures(caller) }
-        answer(Methods.CAPTURES_IMPORT) { caller, request -> glasses.import(caller, request.id) }
-        stream(Topics.CAPTURES_AVAILABLE) { caller, _ -> glasses.available(caller) }
-        stream(Topics.CAPTURES_PROGRESS) { _, _ -> glasses.progress() }
-        stream(Topics.CAPTURES_IMPORTED) { caller, _ -> glasses.imported(caller) }
-        stream(Topics.CAPTURES_FAILED) { _, _ -> glasses.failures() }
-
-        answer(Methods.BAND_STATUS) { _, _ -> bandStatus(band.state.value) }
-        // The Display reports the band it holds in its device state, so that changes the answer too.
-        stream(Topics.BAND_STATUS) { _, _ ->
-            combine(connection.pair, bands.all, band.state, connection.state, band.shared) { _, _, state, _, _ -> bandStatus(state) }.distinctUntilChanged()
-        }
-        stream(Topics.BAND_GESTURES) { caller, _ -> gestures(caller.packageName) }
-        stream(Topics.BAND_MOTION) { _, request ->
-            requireBand()
-            if (!band.shared.value) throw notShared()
-            if (request.rateHz !in MotionRequest.RATES) {
-                throw KitException(ErrorCode.INVALID_PARAMS, "The band is read at ${MotionRequest.RATES.joinToString()} Hz.")
-            }
-            bandMotion(request.rateHz)
-        }
-        answer(Methods.BAND_BUZZ) { _, request ->
-            requireBand()
-            when (band.vibrate(request.durationMs.toLong(), request.strength)) {
-                BandErrand.DONE, BandErrand.NOT_CHANGED -> Unit
-                BandErrand.NO_ANSWER -> throw KitException(ErrorCode.NOT_CONNECTED, "The band did not come up in time.")
-                BandErrand.REFUSED -> throw KitException(ErrorCode.REFUSED, "The band refused the buzz.")
-            }
-        }
-
-        answer(Methods.DISPLAY_PROMPTER_SHOW) { _, request ->
-            requireDisplay()
-            val style = request.style
-            teleprompter.show(request.text, PrompterLook(style.sizeSp, style.speed, style.paged, style.followVoice))
-            val now = withTimeoutOrNull(ANSWER_MS) { teleprompter.state.first { it.phase != PrompterPhase.STARTING } }
-                ?: throw KitException(ErrorCode.TIMEOUT, "The Display did not open the teleprompter.")
-            now.refusal?.let { throw KitException(ErrorCode.REFUSED, "The Display refused the teleprompter (code $it).") }
-        }
-        answer(Methods.DISPLAY_PROMPTER_CLOSE) { _, _ ->
-            requireDisplay()
-            teleprompter.close()
-        }
-
-        stream(Topics.VOICE_REQUESTS) { caller, offer -> voices.offer(caller.packageName, offer.phrases) }
         stream(Topics.VOICE_TRANSCRIPTS) { caller, request -> transcripts.transcripts(caller, request) }
-        // Motion comes from the glasses' data collection daemon, with nothing on their screen; layouts from Meta's
-        // toolkit app, through a toolkit session of Visor's own.
-        stream(Topics.GLASSES_MOTION) { _, request ->
-            if (request.rateHz !in MotionRequest.RATES) {
-                throw KitException(ErrorCode.INVALID_PARAMS, "The glasses sample at ${MotionRequest.RATES.joinToString()} Hz.")
-            }
-            motion.samples(request.rateHz)
-        }
-        answer(Methods.DISPLAY_LAYOUT_SHOW) { caller, layout -> requireDisplay(); toolkit.show(caller.packageName, layout) }
+        // Layouts come from Meta's toolkit app, through a toolkit session of Visor's own.
+        answer(Methods.DISPLAY_LAYOUT_SHOW) { caller, layout -> answers.requireDisplay(); toolkit.show(caller.packageName, layout) }
         answer(Methods.DISPLAY_LAYOUT_CLOSE) { caller, _ -> toolkit.close(caller.packageName) }
         answer(Methods.DISPLAY_CARDS_SET) { caller, card ->
-            requireDisplay()
+            answers.requireDisplay()
             card.problem()?.let { throw KitException(ErrorCode.INVALID_PARAMS, it) }
             briefing.set(caller.packageName, card.id, card.name, card.icon.id, card.layout, card.detail)
         }
@@ -238,27 +150,8 @@ class KitRoutes @Inject constructor(
         }
         stream(Topics.DISPLAY_LAYOUT_STATE) { caller, _ -> toolkit.state(caller.packageName) }
         stream(Topics.DISPLAY_VIDEO) { caller, _ -> toolkit.video(caller.packageName) }
-        answer(Methods.VOICE_REPLY) { caller, reply -> voices.reply(caller.packageName, reply) }
-        answer(Methods.VOICE_SPEAK) { _, request ->
-            val text = request.text.trim()
-            if (text.isEmpty() || text.length > SpeakRequest.MAX_LENGTH) {
-                throw KitException(ErrorCode.INVALID_PARAMS, "The text must hold 1 to ${SpeakRequest.MAX_LENGTH} characters.")
-            }
-            glasses.ready()
-            motion.say(text)
-        }
-        stream(Topics.ASSISTANT_TOOLS) { caller, offer -> tools.offer(caller.packageName, offer.tools, caller.uid == DesktopDoor.UID) }
-        answer(Methods.ASSISTANT_TOOLS_ANSWER) { caller, answer -> tools.answer(caller.packageName, answer) }
-        answer(Methods.ASSISTANT_HISTORY) { _, query -> conversations.history(query) }
-        stream(Topics.ASSISTANT_TURNS) { _, _ -> conversations.turns() }
-        stream(Topics.ASSISTANT_LISTENING) { _, _ -> conversations.listening() }
         answer(Methods.NOTIFY_POST) { caller, notice -> notices.post(caller.packageName, notice) }
         answer(Methods.NOTIFY_REMOVE) { caller, removal -> notices.remove(caller.packageName, removal.id) }
-        answer(Methods.SETTINGS_LIST) { _, query -> settings.list(query) }
-        answer(Methods.SETTINGS_GET) { _, request -> settings.get(request.key) }
-        answer(Methods.SETTINGS_SET) { _, write -> settings.set(write.key, write.value) }
-        stream(Topics.SETTINGS_CHANGES) { _, query -> settings.changes(query) }
-
         answer(Methods.RAW_SEND) { _, send ->
             requireRaw(send.service)
             glasses.ready()
@@ -282,123 +175,6 @@ class KitRoutes @Inject constructor(
         if (!developer.on.value) throw KitException(ErrorCode.UNSUPPORTED, "Raw access needs Developer mode on in Visor.")
         if (service in KEPT_SERVICES) throw KitException(ErrorCode.REFUSED, "Visor keeps service $service to itself.")
     }
-
-    private fun paired(): Boolean = bands.forGlasses(connection.pair.value) != null
-
-    private fun requireBand() {
-        if (paired()) return
-        if (connection.state.value.device?.bandBattery != null) {
-            throw KitException(ErrorCode.UNSUPPORTED, "Only the Display holds this Neural Band. Set it up in Visor's band settings.", reason = "not_set_up")
-        }
-        throw KitException(ErrorCode.UNSUPPORTED, "No Neural Band is paired with these glasses.")
-    }
-
-    private fun requireDisplay() {
-        val product = productId(connection.state.value.info?.build) ?: lastSeen.product.value
-        if (product != null && !isDisplayProduct(product)) throw KitException(ErrorCode.UNSUPPORTED, "These glasses have no display.")
-        if (connection.state.value.link != LinkState.READY) throw KitException(ErrorCode.NOT_CONNECTED, "The glasses are not connected.")
-    }
-
-    /** The band Visor holds, or else the one the Display reports it holds, with the battery it reports. */
-    private fun bandStatus(state: BandState): BandStatus {
-        val held = paired()
-        val device = connection.state.value.device
-        if (!held && device?.bandBattery == null) return BandStatus(paired = false, link = Link.DISCONNECTED)
-        return BandStatus(
-            paired = true,
-            link = if (!held) {
-                Link.DISCONNECTED
-            } else {
-                when (state.link) {
-                    LinkState.READY -> Link.CONNECTED
-                    LinkState.DISCONNECTED, LinkState.LOST -> Link.DISCONNECTED
-                    else -> Link.CONNECTING
-                }
-            },
-            battery = state.battery.takeIf { held } ?: device?.bandBattery,
-            charging = state.charging.takeIf { held } ?: device?.bandCharging,
-            leftHanded = state.leftHanded.takeIf { held },
-            borrowed = held && state.gestures,
-            held = held,
-            shared = held && band.shared.value,
-        )
-    }
-
-    /**
-     * The band's gestures while collected. A shared band gives them straight from its link, which the phone holds
-     * anyway. Otherwise the band stays on the Display and its gestures come forwarded through a toolkit session, which
-     * needs no toolkit app. A change of sharing moves the collection over.
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun gestures(app: String): Flow<Gesture> = band.shared.flatMapLatest { shared ->
-        if (shared && paired()) {
-            flow {
-                band.startLesson()
-                try {
-                    emitAll(band.gestures.map(::bandGesture))
-                } finally {
-                    band.endLesson()
-                }
-            }
-        } else {
-            flow {
-                // Any band the Display holds will do: the session needs none of the band's keys.
-                if (!paired() && connection.state.value.device?.bandBattery == null) {
-                    throw KitException(ErrorCode.UNSUPPORTED, "No Neural Band is paired with these glasses.")
-                }
-                emitAll(toolkit.inputs(app).filter { it.source == Dat.INPUT_EMG }.map(::kitGesture))
-            }
-        }
-    }
-
-    /**
-     * The band's IMU while collected, at [rateHz]: the band sends each sensor on its own, so each sample carries the
-     * newest reading of each, and one goes out per 1/[rateHz] s at most. The time is when the phone got it: the band's
-     * own timestamps are in a unit not pinned down yet.
-     */
-    private fun bandMotion(rateHz: Int): Flow<MotionSample> = flow {
-        band.startMotion()
-        try {
-            // Sharing that stops, by the person or on its own, ends the stream rather than leaving it silent.
-            val stopped = band.shared.filter { !it }.map<Boolean, MotionSample> { throw notShared() }
-            var accel: Vector3? = null
-            var gyro: Vector3? = null
-            var mag: Vector3? = null
-            var quat: Quaternion? = null
-            var sentAt: Long? = null
-            val gapNs = 1_000_000_000L / rateHz
-            merge(stopped, band.motion.transform { m ->
-                val v = m.values
-                when (m.type) {
-                    Band.IMU_ACCEL -> accel = Vector3(v[0], v[1], v[2])
-                    Band.IMU_GYRO -> gyro = Vector3(v[0], v[1], v[2])
-                    Band.IMU_MAG -> mag = Vector3(v[0], v[1], v[2])
-                    Band.IMU_QUAT -> quat = Quaternion(v[0], v[1], v[2], v[3])
-                }
-                val now = System.nanoTime()
-                val last = sentAt
-                if (last != null && now - last < gapNs) return@transform
-                sentAt = now
-                emit(MotionSample(now, accel, gyro, mag, quat, MotionSource.BAND))
-            }).collect { emit(it) }
-        } finally {
-            band.endMotion()
-        }
-    }
-
-    private fun notShared() = KitException(
-        ErrorCode.UNSUPPORTED,
-        "The band's motion needs the band shared with the phone: in Visor, Settings > Neural Band > Share with the phone.",
-        reason = "not_shared",
-    )
-
-    // A gesture as the band sent it: the finger, its own event and what it made of it (Band.Gesture's codes).
-    private fun bandGesture(g: Band.Gesture) = Gesture(
-        finger = BAND_FINGERS[g.finger] ?: Finger("unknown"),
-        action = BAND_ACTIONS[g.action] ?: GestureAction.UNKNOWN,
-        derived = BAND_DERIVED[g.derived],
-        time = System.currentTimeMillis(),
-    )
 
     // A touchpad or band gesture forwarded by a toolkit session, as DAT names them.
     private fun sessionInput(input: Dat.SessionInput): GlassesInput? = GlassesInput(
@@ -455,9 +231,7 @@ class KitRoutes @Inject constructor(
         // AirShield, 79 constellation), and firmware updates (29).
         val KEPT_SERVICES = setOf(ServiceId.IDENTITY.value, 54, 79, 29)
         const val READ_MS = 3_000L
-        const val ANSWER_MS = 8_000L
 
-        // EmgImu$GestureEvent's action and derived action, as Band.Gesture documents them.
         val SESSION_INPUTS = mapOf(
             1 to InputAction.TAP, 2 to InputAction.DOUBLE_TAP, 3 to InputAction.TRIPLE_TAP, 4 to InputAction.TAP_HOLD,
             5 to InputAction.NAV_UP, 6 to InputAction.NAV_DOWN, 7 to InputAction.NAV_LEFT, 8 to InputAction.NAV_RIGHT,
@@ -465,15 +239,6 @@ class KitRoutes @Inject constructor(
         val NAV_ACTIONS = setOf(InputAction.NAV_UP, InputAction.NAV_DOWN, InputAction.NAV_LEFT, InputAction.NAV_RIGHT)
         val NAV_DIRECTIONS = mapOf(1 to InputAction.NAV_UP, 2 to InputAction.NAV_DOWN, 3 to InputAction.NAV_LEFT, 4 to InputAction.NAV_RIGHT)
         val DRAG_ACTIONS = mapOf(1 to InputAction.DRAG_START, 2 to InputAction.DRAG_MOVE, 3 to InputAction.DRAG_END)
-        val BAND_FINGERS = mapOf(1 to Finger.THUMB, 2 to Finger.INDEX, 3 to Finger.MIDDLE)
-        val BAND_ACTIONS = mapOf(
-            1 to GestureAction.PRESS, 2 to GestureAction.RELEASE, 3 to GestureAction.TAP, 4 to GestureAction.DOUBLE_TAP,
-            5 to GestureAction.CLICK, 6 to GestureAction.UP, 7 to GestureAction.DOWN, 8 to GestureAction.LEFT, 9 to GestureAction.RIGHT,
-        )
-        val BAND_DERIVED = mapOf(
-            1 to GestureAction.TAP, 2 to GestureAction.DOUBLE_TAP, 3 to GestureAction.HOLD, 4 to GestureAction.RELEASE,
-            5 to GestureAction.UP, 6 to GestureAction.DOWN, 7 to GestureAction.LEFT, 8 to GestureAction.RIGHT,
-        )
         val SESSION_GESTURES = mapOf(
             1 to GestureAction.TAP, 2 to GestureAction.DOUBLE_TAP, 3 to GestureAction("triple_tap"), 4 to GestureAction.HOLD,
             5 to GestureAction.UP, 6 to GestureAction.DOWN, 7 to GestureAction.LEFT, 8 to GestureAction.RIGHT,

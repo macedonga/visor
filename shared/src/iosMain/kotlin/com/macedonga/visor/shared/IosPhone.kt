@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalForeignApi::class)
+@file:OptIn(ExperimentalForeignApi::class, KitInternal::class)
 
 package com.macedonga.visor.shared
 
@@ -43,6 +43,7 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.Image
 import com.macedonga.visor.core.media.DiskFile
 import com.macedonga.visor.core.media.GlassesConfig
+import com.macedonga.visor.core.media.lanAddress
 import com.macedonga.visor.settings.ConfigFlags
 import com.macedonga.visor.settings.PhoneBackup
 import com.macedonga.visor.settings.FlagsModel
@@ -70,7 +71,19 @@ import com.macedonga.visor.home.SeenMemory
 import com.macedonga.visor.computers.ComputerDoor
 import com.macedonga.visor.computers.GlassesAnswers
 import com.macedonga.visor.computers.PairShelf
+import com.macedonga.visor.computers.LiveAnswers
+import com.macedonga.visor.computers.SettingsAnswers
 import com.macedonga.visor.computers.ToolOffers
+import com.macedonga.visor.core.assistant.UserDefaultsPrefs
+import com.macedonga.visor.core.connection.isDisplayBuild
+import com.macedonga.visor.kit.protocol.KitInternal
+import com.macedonga.visor.programs.BandAnswers
+import com.macedonga.visor.programs.Conversations
+import com.macedonga.visor.programs.GlassesMotion
+import com.macedonga.visor.programs.NetworkClients
+import com.macedonga.visor.programs.PhoneAnswers
+import com.macedonga.visor.programs.ProgramVoices
+import com.macedonga.visor.programs.ProgramsModel
 import com.macedonga.visor.core.connection.Shutter
 import com.macedonga.visor.pairs.KnownPair
 import kotlinx.coroutines.flow.SharingStarted
@@ -212,10 +225,11 @@ class IosPhone(appVersion: String) : Phone {
         NSBundle.mainBundle.pathForResource("mobileconfig_notes", "json")?.let { NSString.stringWithContentsOfFile(it, NSUTF8StringEncoding, null) }
     }
     override val mirror: PhoneMirror = IosMirror(Screencast(connection, config, liveStream), log::add, scope)
-    // The tools linked computers offer the assistant: this iPhone holds no VDK apps.
+    // The tools linked computers and programs offer the assistant, and the questions programs answer.
     private val offers = ToolOffers { it }
+    private val voices = ProgramVoices { it }
     private val heyMeta: IosAssistant =
-        IosAssistant(connection, glassesSettings, hearing, airship, liveStream, config, start, appVersion, scope, MetaAiLogin({ login.hasCachedLogin }) { login.metaAiToken() }, offers) { door.note() }
+        IosAssistant(connection, glassesSettings, hearing, airship, liveStream, config, start, appVersion, scope, MetaAiLogin({ login.hasCachedLogin }) { login.metaAiToken() }, voices, offers) { door.note() }
     override val assistant: PhoneAssistant = heyMeta
     override val live: PhoneLive = IosLive(liveStream, liveOutputs, connection, importer.importing, heyMeta.assistant, scope)
 
@@ -242,7 +256,8 @@ class IosPhone(appVersion: String) : Phone {
         SeenMemory(CoroutineScope(SupervisorJob() + Dispatchers.Main), connection.state, connection.pair, seenKept, glassesSettings)
     }
 
-    private val door: IosComputers by lazy {
+    private val networkClients = NetworkClients(UserDefaultsPrefs("programs"))
+    private val host: IosPrograms by lazy {
         val glasses = GlassesAnswers(
             connection, Shutter(connection), importer.engine, liveStream, seenMemory,
             object : PairShelf {
@@ -252,8 +267,21 @@ class IosPhone(appVersion: String) : Phone {
             },
             looks, bands, { gallery.kept.value[it] }, ::connect,
         )
+        val answers = PhoneAnswers(
+            connection, liveStream, seenMemory, glasses, LiveAnswers(liveStream, { live.settings.value }, log::add), SettingsAnswers(connection, glassesSettings),
+            // The gestures of a band the Display keeps come only through a toolkit session, which this iPhone has not.
+            BandAnswers(connection, bandLink, bands, forwarded = null),
+            glassesTools.teleprompter, GlassesMotion(connection, log), Conversations(heyMeta.diary, heyMeta.assistant), voices, offers,
+        )
+        IosPrograms(
+            answers, { isDisplayBuild(connection.state.value.info?.build) }, networkClients,
+            { lanAddress()?.takeUnless(importer.ladder::onGlasses) }, log, appVersion, scope,
+        )
+    }
+    override val programs: ProgramsModel get() = host
+    private val door: IosComputers by lazy {
         IosComputers(
-            connection, glassesSettings, glasses, liveStream, { live.settings.value }, offers, ComputerLibrary(gallery, imports, importer.engine),
+            connection, glassesSettings, host.dispatcher, liveStream, offers, ComputerLibrary(gallery, imports, importer.engine),
             seenMemory, importer.importing, pairs.map { it.isNotEmpty() }, log, appVersion, scope,
         )
     }
@@ -300,7 +328,7 @@ class IosPhone(appVersion: String) : Phone {
     @OptIn(ExperimentalNativeApi::class)
     override val updates: UpdateModel = if (appStoreBuild) NoUpdates else IphoneUpdates(appVersion, looks = !Platform.isDebugBinary, scope)
     override val bugReports: BugReports = IosBugReports(importer.engine, importer.shelf)
-    private val backupParts = BackupParts(heyMeta.store, heyMeta.chatGpt, heyMeta.hub.store, heyMeta.agents.store, live, toolkit, login) { loggedIn.value = login.hasCachedLogin }
+    private val backupParts = BackupParts(heyMeta.store, heyMeta.chatGpt, heyMeta.hub.store, heyMeta.agents.store, live, toolkit, login, networkClients) { loggedIn.value = login.hasCachedLogin }
     override val backup: PhoneBackup = IosBackups(connection, glassesSettings, store, bands, updates, glassesTools.languages, backupParts, DefaultsKept("backup."), scope, log::add) { changed ->
         pairs.value = stored()
         // A restored pair this iPhone has met reconnects with its key; one from another phone waits to be linked.
@@ -311,6 +339,7 @@ class IosPhone(appVersion: String) : Phone {
     init {
         scope.keepInBackground(connection, log)
         door.start()
+        host.start()
         heyMeta.assistant.takeTimersFrom(timers)
         bringFocusBack(scope, connection.state, hearing, Interruptions(scope, heyMeta.assistant, calls()), start = glassesTools.hearing::startFocus, log = log::add)
         scope.feed(log, connection, quiet = emptySet(), notes = listOf("Settings: " to glassesSettings.notes, "Media: " to importer.notes, "Live: " to liveStream.notes, "Timers: " to timers.notes) + heyMeta.notes)

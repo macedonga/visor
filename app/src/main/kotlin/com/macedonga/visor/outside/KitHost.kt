@@ -17,6 +17,9 @@ import com.macedonga.visor.kit.server.McpAdapter
 import com.macedonga.visor.kit.server.ShellServer
 import com.macedonga.visor.link.DesktopDoor
 import com.macedonga.visor.log.EventLog
+import com.macedonga.visor.programs.DoorState
+import com.macedonga.visor.programs.NetworkClients
+import com.macedonga.visor.programs.ProgramDoor
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.IOException
 import javax.inject.Inject
@@ -24,6 +27,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -38,7 +43,7 @@ class KitHost @Inject constructor(
     private val grants: KitGrants,
     routes: KitRoutes,
     private val clients: NetworkClients,
-    private val network: KitNetwork,
+    private val network: ProgramDoor,
     private val webhooks: KitWebhooks,
     private val webApps: KitWebApps,
     private val log: EventLog,
@@ -90,18 +95,15 @@ class KitHost @Inject constructor(
             combine(grants.all, clients.all, webApps.grants) { _, _, _ -> }.collect { dispatcher.recheck() }
         }
         scope.launch(Dispatchers.IO) {
-            combine(clients.on, clients.lan) { on, lan -> on to lan }.collect { (on, lan) ->
-                if (on) openNetwork(lan) else network.stop()
+            combine(clients.on, clients.lan) { on, lan -> on to lan }.collectLatest { (on, lan) ->
+                if (!on) return@collectLatest network.close()
+                network.open(dispatcher, mcp, lan)
+                // The app that holds the port may let it go.
+                while (network.state.value == DoorState.TAKEN) {
+                    delay(REOPEN_MS)
+                    network.open(dispatcher, mcp, lan)
+                }
             }
-        }
-    }
-
-    private fun openNetwork(lan: Boolean) {
-        try {
-            network.start(dispatcher, mcp, lan)
-        } catch (e: Exception) {
-            // Ktor reports a taken port in its own exception types.
-            log.add("Kit: the network door did not open: $e")
         }
     }
 
@@ -111,6 +113,10 @@ class KitHost @Inject constructor(
         } catch (e: IOException) {
             log.add("VDK: the adb socket is taken by another process: ${e.message}")
         }
+    }
+
+    private companion object {
+        const val REOPEN_MS = 20_000L
     }
 }
 

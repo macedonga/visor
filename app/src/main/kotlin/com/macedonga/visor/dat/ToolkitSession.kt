@@ -62,7 +62,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * it and closes a little after the last one leaves; the wearer ends it by going back on the glasses. Every session
  * forwards the wearer's band and touchpad gestures: with no layout to show, one without the toolkit app does, so the
  * screen stays as it was and the band stays on the Display. Motion does not use it:
- * [com.macedonga.visor.outside.GlassesMotion] reads the glasses' sensors with nothing on their screen.
+ * [com.macedonga.visor.programs.GlassesMotion] reads the glasses' sensors with nothing on their screen.
  */
 @Singleton
 class ToolkitSession @Inject constructor(

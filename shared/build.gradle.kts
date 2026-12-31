@@ -38,6 +38,9 @@ kotlin {
         implementation(project(":core:media"))
         // The door for Visor on a computer, and the Computers page over it.
         implementation(project(":core:link"))
+        // The door for programs on the local network.
+        implementation(libs.ktor.server.cio)
+        implementation(libs.ktor.server.websockets)
         implementation(libs.compose.runtime)
         implementation(libs.compose.ui)
         implementation(libs.compose.foundation)

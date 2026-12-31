@@ -19,7 +19,7 @@
     <string name="computers_torch">Đèn</string>
     <string name="computers_camera_denied">Visor cần camera để đọc mã.</string>
     <string name="computers_network_denied">Visor cần mạng nội bộ để kết nối với máy tính.</string>
-    <string name="computers_port_taken">Một ứng dụng khác trên điện thoại đang dùng cổng 7334.</string>
+    <string name="computers_port_taken">Một ứng dụng khác trên điện thoại đang dùng cổng %1$s.</string>
     <string name="search_words_computers">computer,desktop,pc,mac,windows,linux,laptop,qr,code,link,máy tính,mã,kết nối,liên kết</string>
     <!-- What iOS shows when it asks for the camera and the local network. -->
     <string name="computers_camera_why">Để đọc mã mà máy tính hiển thị khi bạn kết nối.</string>

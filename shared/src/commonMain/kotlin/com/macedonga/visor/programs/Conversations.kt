@@ -1,6 +1,6 @@
 @file:OptIn(KitInternal::class)
 
-package com.macedonga.visor.outside
+package com.macedonga.visor.programs
 
 import com.macedonga.visor.core.assistant.Assistant
 import com.macedonga.visor.core.assistant.Diary
@@ -8,6 +8,7 @@ import com.macedonga.visor.core.assistant.LiveAiPhase
 import com.macedonga.visor.core.assistant.MicrophoneStart
 import com.macedonga.visor.core.assistant.OpenMicrophone
 import com.macedonga.visor.core.assistant.TurnRecord
+import com.macedonga.visor.core.protocol.currentTimeMillis
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.AssistantTurn
 import com.macedonga.visor.kit.protocol.ErrorCode
@@ -17,8 +18,6 @@ import com.macedonga.visor.kit.protocol.Listening
 import com.macedonga.visor.kit.protocol.ListeningStart
 import com.macedonga.visor.kit.protocol.ToolUse
 import com.macedonga.visor.kit.protocol.TurnSource
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -26,9 +25,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
 import com.macedonga.visor.core.assistant.TurnSource as DiarySource
 
-/** The assistant's turns for VDK apps, from the diary Visor keeps on the phone; never the wearer's voice notes. */
-@Singleton
-class KitConversations @Inject constructor(private val diary: Diary, private val assistant: Assistant) {
+/** The assistant's turns for programs and VDK apps, from the diary Visor keeps on the phone; never the wearer's voice notes. */
+class Conversations(private val diary: Diary, private val assistant: Assistant) {
     fun history(query: HistoryQuery): List<AssistantTurn> {
         if (query.limit !in 1..HistoryQuery.MAX_LIMIT) {
             throw KitException(ErrorCode.INVALID_PARAMS, "The limit must be 1 to ${HistoryQuery.MAX_LIMIT}.")
@@ -66,9 +64,9 @@ class KitConversations @Inject constructor(private val diary: Diary, private val
             mic?.takeUnless { it.start == MicrophoneStart.LIVE_AI && phase == LiveAiPhase.OFF }
         }.collect { now ->
             if (now?.id == open?.id) return@collect
-            open?.let { emit(Listening(it.id, open = false, it.start, System.currentTimeMillis())) }
+            open?.let { emit(Listening(it.id, open = false, it.start, currentTimeMillis())) }
             open = now?.let {
-                val time = System.currentTimeMillis()
+                val time = currentTimeMillis()
                 Listening(it.id, open = true, kitStart(it), time).also { opened -> emit(opened) }
             }
         }

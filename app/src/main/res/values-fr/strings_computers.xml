@@ -19,7 +19,7 @@
     <string name="computers_torch">Lampe</string>
     <string name="computers_camera_denied">Visor a besoin de l\'appareil photo pour lire le code.</string>
     <string name="computers_network_denied">Visor a besoin du réseau local pour joindre l\'ordinateur.</string>
-    <string name="computers_port_taken">Une autre application sur le téléphone utilise le port 7334.</string>
+    <string name="computers_port_taken">Une autre application sur le téléphone utilise le port %1$s.</string>
     <string name="search_words_computers">ordinateur,bureau,desktop,pc,mac,windows,linux,portable,qr,code,associer,lier</string>
     <!-- Ce qu'iOS affiche lorsqu'il demande l'appareil photo et le réseau local. -->
     <string name="computers_camera_why">Pour lire le code affiché par votre ordinateur lors de son association.</string>

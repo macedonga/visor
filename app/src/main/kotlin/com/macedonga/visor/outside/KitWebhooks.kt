@@ -8,6 +8,8 @@ import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
 import com.macedonga.visor.kit.server.JsonRpcSession
 import com.macedonga.visor.log.EventLog
+import com.macedonga.visor.programs.NetworkClient
+import com.macedonga.visor.programs.NetworkClients
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL

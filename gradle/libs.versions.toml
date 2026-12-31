@@ -48,7 +48,7 @@ litertlm = "0.20.1"
 # ../visor-kit sits next to this repo, settings.gradle.kts builds it from source instead.
 visorKit = "0.2.0"
 
-# :app only: the kit's network door, a WebSocket and HTTP server on the phone.
+# :shared only: the kit's network door, a WebSocket and HTTP server on the phone.
 ktor = "3.6.0"
 
 # :app only: Custom Tabs, for MCP sign-ins and the Meta login's links.

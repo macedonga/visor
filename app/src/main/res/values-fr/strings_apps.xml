@@ -21,7 +21,7 @@
     <string name="apps_display">Sur le Display</string>
     <string name="apps_developers">Développeurs</string>
     <string name="apps_build">Développer pour vos lunettes</string>
-    <string name="apps_sheet_none">Elle ne peut rien faire pour l\'instant.</string>
+    <string name="apps_sheet_none">Aucun accès pour l\'instant.</string>
     <string name="apps_done">Terminé</string>
     <string name="search_words_apps">vdk,développeurs,mode développeur,kit,réseau,mcp,agents,programmes,autorisations,permissions,accès,jeton,token</string>
 </resources>

@@ -68,6 +68,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -845,16 +846,19 @@ fun UndoPill(text: String?, onUndo: () -> Unit, modifier: Modifier = Modifier) {
  */
 internal val openSheets = mutableIntStateOf(0)
 
-/** The bottom sheet every settings page uses. It opens whole, so its answers at the foot are in view. */
+/**
+ * The bottom sheet every settings page uses. It opens whole, so its answers at the foot are in view. While [held] only
+ * those close it: a swipe, a tap beside it and the way back do nothing.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VisorSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
-    VisorSheet(onDismiss, rememberModalBottomSheetState(skipPartiallyExpanded = true), content)
+fun VisorSheet(onDismiss: () -> Unit, held: Boolean = false, content: @Composable ColumnScope.() -> Unit) =
+    VisorSheet(onDismiss, rememberModalBottomSheetState(skipPartiallyExpanded = true), held, content)
 
 /** The same sheet with its [state] in the caller's hands, to slide it away before it goes. */
 @ExperimentalMaterial3Api
 @Composable
-fun VisorSheet(onDismiss: () -> Unit, state: SheetState, content: @Composable ColumnScope.() -> Unit) {
+fun VisorSheet(onDismiss: () -> Unit, state: SheetState, held: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     DisposableEffect(Unit) {
         openSheets.intValue++
         onDispose { openSheets.intValue-- }
@@ -864,7 +868,11 @@ fun VisorSheet(onDismiss: () -> Unit, state: SheetState, content: @Composable Co
         sheetState = state,
         containerColor = Visor.colors.surface,
         shape = RoundedCornerShape(topStart = SHEET_RADIUS, topEnd = SHEET_RADIUS),
-        dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(50)).background(Visor.colors.control)) },
+        sheetGesturesEnabled = !held,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !held, shouldDismissOnClickOutside = !held),
+        dragHandle = {
+            Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(50)).background(if (held) Color.Transparent else Visor.colors.control))
+        },
     ) {
         CompositionLocalProvider(LocalOnSheet provides true) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(bottom = 20.dp), content = content)

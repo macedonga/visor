@@ -6,6 +6,7 @@ import com.macedonga.visor.AdvancedKey
 import com.macedonga.visor.AppsKey
 import com.macedonga.visor.BackupKey
 import com.macedonga.visor.ComputersKey
+import com.macedonga.visor.ProgramsKey
 import com.macedonga.visor.DeviceKey
 import com.macedonga.visor.EventLogKey
 import com.macedonga.visor.FlagsKey
@@ -36,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.media.ImportAlone
 import com.macedonga.visor.res.*
+import com.macedonga.visor.programs.ProgramsModel
 import com.macedonga.visor.res.Res
 import com.macedonga.visor.settings.LocalSettingsDeck
 import com.macedonga.visor.settings.PhoneBackup
@@ -62,7 +64,7 @@ import org.jetbrains.compose.resources.StringResource
 @Composable
 fun PhoneSettings(
     version: String, language: String, onLanguage: (() -> Unit)?, open: (PlaceKey) -> Unit, has: (PlaceKey) -> Boolean, onChangeOwner: (String?) -> Unit, newer: String? = null,
-    alone: ImportAlone? = null, backup: PhoneBackup? = null, dateWords: (Long) -> String = { "" },
+    alone: ImportAlone? = null, backup: PhoneBackup? = null, programs: ProgramsModel? = null, dateWords: (Long) -> String = { "" },
 ) = SettingsSheet({ open(GlassesKey) }, onChangeOwner) { query, taken ->
     val deck = LocalSettingsDeck.current
     val settings = deck.settings
@@ -86,6 +88,7 @@ fun PhoneSettings(
                     Column(Modifier.padding(top = 18.dp)) {
                         NavRow(VisorIcons.Glasses, stringResource(Res.string.glasses_title), null, onClick = { open(GlassesKey) })
                         if (has(ComputersKey)) NavRow(VisorIcons.Computer, stringResource(Res.string.computers_title), null, onClick = { open(ComputersKey) })
+                        if (has(ProgramsKey)) NavRow(VisorIcons.Apps, stringResource(Res.string.settings_kit_network), programs?.let { letIn(it) }, onClick = { open(ProgramsKey) })
                     }
                 }
                 if (has(SwitchesKey)) item(key = "switches") {
@@ -144,6 +147,14 @@ fun PhoneSettings(
     rows
 }
 
+/** How many programs the open door lets in, as Android's Apps row says it. */
+@Composable
+private fun letIn(programs: ProgramsModel): String? {
+    val on by programs.clients.on.collectAsStateWithLifecycle()
+    val all by programs.clients.all.collectAsStateWithLifecycle()
+    return if (on && all.isNotEmpty()) pluralStringResource(Res.plurals.apps_programs_count, all.size, all.size) else null
+}
+
 /** The pages search can find by name or by the comma-separated words they hold: Android's list, where this phone has the page. */
 @Composable
 private fun pageHits(product: Int?, shown: (Topic) -> Boolean, placed: (Topic) -> PlaceKey?, has: (PlaceKey) -> Boolean): List<Triple<String, StringResource?, PlaceKey>> =
@@ -154,6 +165,7 @@ private fun pageHits(product: Int?, shown: (Topic) -> Boolean, placed: (Topic) -
         Triple(stringResource(Res.string.glasses_title), Res.string.search_words_glasses, GlassesKey),
         Triple(stringResource(Res.string.apps_title), Res.string.search_words_apps, AppsKey),
         Triple(stringResource(Res.string.computers_title), Res.string.search_words_computers, ComputersKey),
+        Triple(stringResource(Res.string.settings_kit_network), Res.string.search_words_apps, ProgramsKey),
         Triple(stringResource(Res.string.advanced_title), Res.string.search_words_advanced, AdvancedKey),
         Triple(stringResource(Res.string.backup_title), Res.string.search_words_backup, BackupKey()),
         Triple(stringResource(Res.string.about_title), Res.string.search_words_about, AboutKey),

@@ -18,7 +18,7 @@
     <string name="apps_display">Trên Display</string>
     <string name="apps_developers">Nhà phát triển</string>
     <string name="apps_build">Xây dựng cho kính của bạn</string>
-    <string name="apps_sheet_none">Hiện có thể chưa làm được gì.</string>
+    <string name="apps_sheet_none">Hiện không thể làm gì.</string>
     <string name="apps_done">Xong</string>
     <string name="search_words_apps">vdk,nhà phát triển,chế độ nhà phát triển,bộ công cụ,mạng,mcp,agent,chương trình,quyền,truy cập,token</string>
 </resources>

@@ -30,6 +30,7 @@ internal val CREDITS = listOf(
     "Inter" to "SIL OFL 1.1",
     "Compose Multiplatform" to "Apache 2.0",
     "Kotlin, kotlinx" to "Apache 2.0",
+    "Ktor" to "Apache 2.0",
     "Skia" to "BSD 3-Clause",
 )
 

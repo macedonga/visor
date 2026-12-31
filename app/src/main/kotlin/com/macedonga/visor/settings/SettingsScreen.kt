@@ -148,8 +148,7 @@ import com.macedonga.visor.notify.NotifyApps
 import com.macedonga.visor.notify.NotifyChoice
 import com.macedonga.visor.outside.DeveloperMode
 import com.macedonga.visor.outside.KitGrants
-import com.macedonga.visor.outside.KitNetwork
-import com.macedonga.visor.outside.NetworkClients
+import com.macedonga.visor.outside.KitPrograms
 import com.macedonga.visor.stage.Choreography
 import com.macedonga.visor.stage.HOME_STRIP_SCALE
 import com.macedonga.visor.stage.LocalStage
@@ -198,8 +197,7 @@ class SettingsViewModel @Inject constructor(
     val bandModel: BandModel,
     val developer: DeveloperMode,
     val kitGrants: KitGrants,
-    val networkClients: NetworkClients,
-    val kitNetwork: KitNetwork,
+    val programs: KitPrograms,
     val media: MediaImport,
     val webApps: WebApps,
 ) : ViewModel()

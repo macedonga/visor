@@ -19,7 +19,7 @@
     <string name="computers_torch">Luz</string>
     <string name="computers_camera_denied">Visor necesita la cámara para leer el código.</string>
     <string name="computers_network_denied">Visor necesita la red local para llegar al ordenador.</string>
-    <string name="computers_port_taken">Otra app del móvil usa el puerto 7334.</string>
+    <string name="computers_port_taken">Otra app del móvil usa el puerto %1$s.</string>
     <string name="search_words_computers">computer,desktop,pc,mac,windows,linux,laptop,qr,code,link,ordenador,código,vincular</string>
     <!-- What iOS shows when it asks for the camera and the local network. -->
     <string name="computers_camera_why">Para leer el código que muestra tu ordenador al vincularlo.</string>

@@ -20,8 +20,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import platform.Foundation.timeIntervalSince1970
-import com.macedonga.visor.core.assistant.AppAnswer
-import com.macedonga.visor.core.assistant.AppClaim
 import com.macedonga.visor.core.assistant.AppTools
 import com.macedonga.visor.core.assistant.AppVoices
 import com.macedonga.visor.core.assistant.Assistant
@@ -104,7 +102,9 @@ internal class IosAssistant(
     version: String,
     scope: CoroutineScope,
     museLogin: MetaAiLogin,
-    /** The tools linked computers offer, and what the model is told of the computers while none can be asked. */
+    /** The questions programs answer. */
+    voices: AppVoices,
+    /** The tools linked computers and programs offer, and what the model is told of the computers while none can be asked. */
     tools: AppTools = AppTools { emptyList() },
     computers: () -> String = { "" },
 ) : PhoneAssistant {
@@ -128,7 +128,7 @@ internal class IosAssistant(
         nw_path_monitor_start(monitor)
     }
 
-    private val diary = Diary(File(appFiles() + "/assistant"), File(appFiles() + "/assistant_turns.json"), File(appFiles() + "/assistant_photos"))
+    internal val diary = Diary(File(appFiles() + "/assistant"), File(appFiles() + "/assistant_turns.json"), File(appFiles() + "/assistant_photos"))
 
     /** The photos the glasses take for questions, on svc53. */
     val photos = GlassesPhotos()
@@ -166,10 +166,7 @@ internal class IosAssistant(
         phone = null,
         display = { isDisplayBuild(connection.state.value.info?.build) },
         cameraAction = ::act,
-        apps = object : AppVoices {
-            override fun claim(question: String): AppClaim? = null
-            override suspend fun answer(claim: AppClaim, id: String, question: String, intent: String, budgetMs: Long): AppAnswer? = null
-        },
+        apps = voices,
         speechPrefs = UserDefaultsPrefs("speech"),
         appLocale = { localeOf((NSBundle.mainBundle.preferredLocalizations.firstOrNull() as? String) ?: "en") },
         lanBlocked = { false },

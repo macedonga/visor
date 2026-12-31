@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.core.design.Visor
+import com.macedonga.visor.core.link.Link
 import com.macedonga.visor.core.link.LinkCode
 import com.macedonga.visor.core.link.Peer
 import com.macedonga.visor.res.Res
@@ -216,10 +217,11 @@ fun ComputersPage(model: ComputersPageModel, onLink: () -> Unit, onAccept: (Link
                 quiet = !empty,
             )
         }
-        val trouble = problem ?: Res.string.computers_port_taken.takeIf { blocked }
+        val trouble: (@Composable () -> String)? = problem?.let { { stringResource(it) } }
+            ?: if (blocked) ({ stringResource(Res.string.computers_port_taken, Link.PORT.toString()) }) else null
         when {
-            trouble != null && empty -> item(key = "problem") { Under(stringResource(trouble), Visor.colors.signal) }
-            trouble != null -> item(key = "problem") { Footnote(stringResource(trouble), Visor.colors.signal) }
+            trouble != null && empty -> item(key = "problem") { Under(trouble(), Visor.colors.signal) }
+            trouble != null -> item(key = "problem") { Footnote(trouble(), Visor.colors.signal) }
             empty && !waiting -> item(key = "get") { Under(stringResource(Res.string.computers_get)) }
         }
     }

@@ -40,7 +40,8 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
 - `desktop`: Visor for Windows, macOS and Linux (Compose Multiplatform). A client of the phone, which keeps the glasses.
 - `shared`: the screens both phones show, written once in Compose (the stage, the rows, the home, the setup, the
   settings' pages, the gallery, the band, the Live), each over a model interface or, for the settings, a deck the app provides at its root.
-  The band's link, pairing, lease and Visor's manifest for the pair are common code too (`band/`). The places the screens lead to (`Places.kt`) are one
+  The band's link, pairing, lease and Visor's manifest for the pair are common code too (`band/`), and so is the door for programs on the local network
+  with what both phones answer there (`programs/`): Android's `outside/` adds the apps on the phone, the Display's layouts and cards, notifications and raw access. The places the screens lead to (`Places.kt`) are one
   set: Android's back stack holds them as its keys, the iPhone's as a list. On an iPhone it is also the app's framework, `VisorCore`:
   `IosPhone` over the multiplatform modules, the CoreBluetooth links to the glasses and the band, and the pair drawn with Metal. Its words are the Android app's string files.
 - `iosApp`: the Swift shell that hosts the shared Compose screens. Its Xcode project is generated from `project.yml`.
@@ -107,7 +108,7 @@ Xcode's build runs `:shared:embedAndSignAppleFrameworkForXcode` for `VisorCore`.
 there on a made-up phone (`-fake home`, `setup`, `nearby`, `owning`, `away`, `settings`, `topic`, `glasses`, `switches`, `advanced`, `log`, `requests`, `about`, `accounts`,
 `network`, `join`, `live`, `livesettings`, `mirror`, `wifi`, `access`, `flags`, `backup`, `hearing-topic`, `display`, `prompter`, `captions`, `gestures`, `focus`, `correction`, `hearing`, `language`, `login`, `login-steps`, `update`,
 `gallery`, `viewer`, `editor`, `band`, `bandpair`, `bandstep`, `meta-ai`, `memories`,
-`live-session`, `assistant`, `integrations`, `integration`, `agents`, `agent`, `on-phone`, `wake-word`, `computers`) and keeps pictures as the artifact `iphone-screens-<sha>`.
+`live-session`, `assistant`, `integrations`, `integration`, `agents`, `agent`, `on-phone`, `wake-word`, `computers`, `programs`) and keeps pictures as the artifact `iphone-screens-<sha>`.
 
 Desktop: `./gradlew :desktop:run`, with `--args="--fake"` for a phone made of nothing. `:desktop:packageExe`
 (`packageDmg`, `packageDeb`, `packageRpm`) builds an unsigned installer on the system it is for. After a change to the link that is

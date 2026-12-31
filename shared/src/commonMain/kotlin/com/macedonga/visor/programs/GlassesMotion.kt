@@ -1,10 +1,11 @@
 @file:OptIn(KitInternal::class)
 
-package com.macedonga.visor.outside
+package com.macedonga.visor.programs
 
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.SVC_STATUS
 import com.macedonga.visor.core.connection.SnApp
+import com.macedonga.visor.core.protocol.Monitor
 import com.macedonga.visor.core.protocol.Wire
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.kit.KitException
@@ -14,11 +15,9 @@ import com.macedonga.visor.kit.protocol.MotionSample
 import com.macedonga.visor.kit.protocol.MotionSource
 import com.macedonga.visor.kit.protocol.Quaternion
 import com.macedonga.visor.kit.protocol.Vector3
-import com.macedonga.visor.log.EventLog
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import javax.inject.Inject
-import javax.inject.Singleton
+import com.macedonga.visor.log.LogBook
+import kotlin.concurrent.Volatile
+import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,11 +47,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Ray-Ban Meta (Gen 2), which sends no magnetometer, 2026-11-09.
  * The same daemon speaks text in the glasses' voice, unasked: [say].
  */
-@Singleton
-class GlassesMotion @Inject constructor(
-    private val connection: GlassesConnection,
-    private val log: EventLog,
-) {
+class GlassesMotion(private val connection: GlassesConnection, private val log: LogBook) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val gate = Mutex()
     private val samples = MutableSharedFlow<MotionSample>(extraBufferCapacity = 1024)
@@ -236,8 +231,11 @@ class GlassesMotion @Inject constructor(
         private var lastMs = 0L
         private var steps = 0
 
-        @Synchronized
-        fun update(timeMs: Long, a: Vector3, g: Vector3, m: Vector3?): Quaternion {
+        private val monitor = Monitor()
+
+        fun update(timeMs: Long, a: Vector3, g: Vector3, m: Vector3?): Quaternion = monitor.locked { step(timeMs, a, g, m) }
+
+        private fun step(timeMs: Long, a: Vector3, g: Vector3, m: Vector3?): Quaternion {
             val gap = lastMs == 0L || timeMs <= lastMs || timeMs - lastMs > MAX_STEP_MS
             val dt = if (gap) 0.0 else (timeMs - lastMs) / 1000.0
             lastMs = timeMs
@@ -267,7 +265,7 @@ class GlassesMotion @Inject constructor(
             x += dx * dt
             y += dy * dt
             z += dz * dt
-            val n = Math.sqrt(w * w + x * x + y * y + z * z)
+            val n = sqrt(w * w + x * x + y * y + z * z)
             w /= n
             x /= n
             y /= n
@@ -298,7 +296,7 @@ class GlassesMotion @Inject constructor(
             // The magnetic field in the earth frame, kept horizontal toward north and vertical.
             val hx = 2 * mx * (0.5 - y * y - z * z) + 2 * my * (x * y - w * z) + 2 * mz * (x * z + w * y)
             val hy = 2 * mx * (x * y + w * z) + 2 * my * (0.5 - x * x - z * z) + 2 * mz * (y * z - w * x)
-            val bx = Math.sqrt(hx * hx + hy * hy)
+            val bx = sqrt(hx * hx + hy * hy)
             val bz = 2 * mx * (x * z - w * y) + 2 * my * (y * z + w * x) + 2 * mz * (0.5 - x * x - y * y)
             val f1 = 2 * (x * z - w * y) - ax
             val f2 = 2 * (w * x + y * z) - ay
@@ -316,11 +314,11 @@ class GlassesMotion @Inject constructor(
         }
 
         private fun normalized(s: DoubleArray): DoubleArray {
-            val n = Math.sqrt(s.sumOf { it * it })
+            val n = sqrt(s.sumOf { it * it })
             return if (n == 0.0) s else DoubleArray(4) { s[it] / n }
         }
 
-        private fun norm(a: Double, b: Double, c: Double) = Math.sqrt(a * a + b * b + c * c)
+        private fun norm(a: Double, b: Double, c: Double) = sqrt(a * a + b * b + c * c)
 
         private companion object {
             const val BETA = 0.1
@@ -345,8 +343,9 @@ class GlassesMotion @Inject constructor(
         return out
     }
 
-    private fun doubles(data: ByteArray): DoubleArray =
-        ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).let { b -> DoubleArray(data.size / 8) { b.double } }
+    private fun doubles(data: ByteArray): DoubleArray = DoubleArray(data.size / 8) { i ->
+        Double.fromBits((7 downTo 0).fold(0L) { bits, at -> (bits shl 8) or (data[i * 8 + at].toLong() and 0xFF) })
+    }
 
     private companion object {
         const val SERVICE = 1027

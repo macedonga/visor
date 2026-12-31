@@ -53,6 +53,7 @@ import com.macedonga.visor.core.connection.Captions
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.identity.token.metaAiToken
 import com.macedonga.visor.metaai.ChatGptWeb
+import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.login.MetaLogin
 import com.macedonga.visor.core.connection.GlassesWifi
 import com.macedonga.visor.core.connection.RealSessionHostFactory
@@ -98,6 +99,11 @@ import com.macedonga.visor.phone.ReminderNotices
 import com.macedonga.visor.phone.TaskNotices
 import com.macedonga.visor.outside.KitTools
 import com.macedonga.visor.outside.KitVoices
+import com.macedonga.visor.outside.lanAddress
+import com.macedonga.visor.programs.Conversations
+import com.macedonga.visor.programs.GlassesMotion
+import com.macedonga.visor.programs.NetworkClients
+import com.macedonga.visor.programs.ProgramDoor
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -337,6 +343,22 @@ object ConnectionModule {
         cameraAction = camera::act,
         apps = kitVoices,
     ).also { it.takeTimersFrom(timers) }
+
+    @Provides
+    @Singleton
+    fun conversations(diary: Diary, assistant: Assistant): Conversations = Conversations(diary, assistant)
+
+    @Provides
+    @Singleton
+    fun glassesMotion(connection: GlassesConnection, log: EventLog): GlassesMotion = GlassesMotion(connection, log)
+
+    @Provides
+    @Singleton
+    fun networkClients(@ApplicationContext context: Context): NetworkClients = NetworkClients(context.getSharedPreferences("kit_network", Context.MODE_PRIVATE))
+
+    @Provides
+    @Singleton
+    fun programDoor(@ApplicationContext context: Context, clients: NetworkClients, log: EventLog): ProgramDoor = ProgramDoor(clients, { lanAddress(context) }, log::add)
 
     @Provides
     @Singleton

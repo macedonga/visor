@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.content.res.Resources
 import com.macedonga.visor.core.assistant.AppAnswer
 import com.macedonga.visor.core.assistant.AppClaim
-import com.macedonga.visor.core.assistant.AppVoices
 import com.macedonga.visor.computers.ToolOffers
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.isDisplayBuild
@@ -22,50 +21,31 @@ import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.KitJson
 import com.macedonga.visor.kit.protocol.Notice
 import com.macedonga.visor.kit.protocol.Scope
-import com.macedonga.visor.kit.protocol.VoiceReply
 import com.macedonga.visor.kit.protocol.VoiceRequest
 import com.macedonga.visor.kit.server.Phrases
 import com.macedonga.visor.notify.GlassesNotification
+import com.macedonga.visor.programs.ProgramVoices
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.channels.SendChannel
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The questions VDK apps answer: each app's phrases while it listens, and the answers it gives. An app that is not
- * running is started for a phrase its activity declares ([VoiceLaunch]), as DAT's voice invocations start one.
+ * The questions VDK apps answer. An app that is not running is started for a phrase its activity declares
+ * ([VoiceLaunch]), as DAT's voice invocations start one.
  */
 @Singleton
 class KitVoices @Inject constructor(
     @ApplicationContext private val context: Context,
     private val grants: KitGrants,
-) : AppVoices {
-    private class Offer(val app: String, val label: String, val phrases: List<String>, val requests: SendChannel<VoiceRequest>) {
-        val words = phrases.map(Phrases::words)
-    }
-
+) : ProgramVoices(grants::labelOf) {
     /** An activity that declares phrases, in an app granted the voice scope. */
     private class Declared(val app: String, val label: String, val activity: ComponentName, val phrases: List<String>) {
         val words = phrases.map(Phrases::words)
     }
 
-    private class Waiting(val app: String, val reply: CompletableDeferred<AppAnswer>)
-
-    /** The [AppClaim.key]: the offer that matched, and its phrase that did. */
-    private class Claimed(val offer: Offer, val phrase: String)
-
     /** The [AppClaim.key] of a question that starts an app. */
     private class Launch(val declared: Declared, val phrase: String)
-
-    private val offers = CopyOnWriteArrayList<Offer>()
-    private val waiting = ConcurrentHashMap<String, Waiting>()
 
     // Read again at most every 30 seconds: claim runs for every question and must stay quick.
     @Volatile
@@ -74,28 +54,11 @@ class KitVoices @Inject constructor(
     @Volatile
     private var declaredAt = 0L
 
-    /** [app]'s questions for as long as it collects them. */
-    fun offer(app: String, phrases: List<String>): Flow<VoiceRequest> = channelFlow {
-        val offer = Offer(app, grants.labelOf(app), phrases, channel)
-        if (offer.words.all { it.isEmpty() }) throw KitException(ErrorCode.INVALID_PARAMS, "No phrase has a word in it.")
-        offers += offer
-        awaitClose { offers -= offer }
-    }
-
-    fun reply(app: String, reply: VoiceReply) {
-        val question = waiting[reply.request]?.takeIf { it.app == app } ?: throw expired("question", reply.request)
-        question.reply.complete(AppAnswer(reply.text, reply.listen))
-    }
-
     override fun claim(question: String): AppClaim? {
+        super.claim(question)?.let { return it }
         val words = Phrases.words(question)
-        val running = offers.mapNotNull { o -> Phrases.best(words, o.words)?.let { o to it } }.maxByOrNull { (o, i) -> o.words[i].size }
-        if (running != null) {
-            val (offer, phrase) = running
-            return AppClaim(offer.label, Claimed(offer, offer.phrases[phrase]))
-        }
         // An app that listens now answers its own phrases; the declared ones start an app that does not.
-        val listening = offers.map { it.app }.toSet()
+        val listening = listening()
         val (launch, phrase) = declared().filter { it.app !in listening }
             .mapNotNull { d -> Phrases.best(words, d.words)?.let { d to it } }
             .maxByOrNull { (d, i) -> d.words[i].size } ?: return null
@@ -103,21 +66,8 @@ class KitVoices @Inject constructor(
     }
 
     override suspend fun answer(claim: AppClaim, id: String, question: String, intent: String, budgetMs: Long): AppAnswer? {
-        val key = claim.key
-        val app = if (key is Launch) key.declared.app else (key as Claimed).offer.app
-        val reply = CompletableDeferred<AppAnswer>()
-        waiting[id] = Waiting(app, reply)
-        try {
-            val sent = when (key) {
-                is Launch -> start(key.declared.activity, VoiceRequest(id, question, key.phrase, intent.ifEmpty { null }))
-                is Claimed -> key.offer.requests.trySend(VoiceRequest(id, question, key.phrase, intent.ifEmpty { null })).isSuccess
-                else -> false
-            }
-            if (!sent) return null
-            return withTimeoutOrNull(budgetMs) { reply.await() }
-        } finally {
-            waiting.remove(id)
-        }
+        val key = claim.key as? Launch ?: return super.answer(claim, id, question, intent, budgetMs)
+        return await(key.declared.app, id, budgetMs) { start(key.declared.activity, VoiceRequest(id, question, key.phrase, intent.ifEmpty { null })) }
     }
 
     // Visor's companion device association lets it start an activity from the background.
@@ -202,6 +152,3 @@ class KitNotices @Inject constructor(private val connection: GlassesConnection, 
 
     private fun keyOf(app: String, id: String) = "kit:$app:$id"
 }
-
-private fun expired(what: String, id: String) =
-    KitException(ErrorCode.INVALID_PARAMS, "No $what $id is waiting: it was answered, or the glasses gave up on it.", reason = "expired")

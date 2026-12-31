@@ -14,6 +14,7 @@ import com.macedonga.visor.core.settings.SettingsBook
 import com.macedonga.visor.home.SeenKept
 import com.macedonga.visor.home.SeenMemory
 import com.macedonga.visor.computers.ComputerDoor
+import com.macedonga.visor.programs.ProgramsModel
 import com.macedonga.visor.media.PhoneMirror
 import com.macedonga.visor.media.PhoneMedia
 import com.macedonga.visor.core.connection.GlassesState
@@ -77,6 +78,9 @@ interface Phone {
 
     /** The door for Visor on a computer. */
     val computers: ComputerDoor? get() = null
+
+    /** The door for programs and agents, where it has a page of its own. */
+    val programs: ProgramsModel? get() = null
 
     /** The glasses' photos and videos, where this phone brings them. */
     val media: PhoneMedia? get() = null

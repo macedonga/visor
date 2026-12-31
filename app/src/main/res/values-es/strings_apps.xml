@@ -21,7 +21,7 @@
     <string name="apps_display">En la Display</string>
     <string name="apps_developers">Desarrolladores</string>
     <string name="apps_build">Crea para tus gafas</string>
-    <string name="apps_sheet_none">Puede que ahora no haga nada.</string>
+    <string name="apps_sheet_none">Ahora no puede hacer nada.</string>
     <string name="apps_done">Hecho</string>
     <string name="search_words_apps">vdk,desarrolladores,modo desarrollador,kit,red,mcp,agentes,programas,permisos,acceso,token,developers,network</string>
 </resources>

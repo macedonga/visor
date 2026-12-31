@@ -100,8 +100,8 @@ import com.macedonga.visor.login.MetaLogin
 import com.macedonga.visor.notify.GlassesNotification
 import com.macedonga.visor.notify.PhoneContacts
 import com.macedonga.visor.outside.DeveloperMode
-import com.macedonga.visor.outside.GlassesMotion
-import com.macedonga.visor.outside.NetworkClients
+import com.macedonga.visor.programs.GlassesMotion
+import com.macedonga.visor.programs.NetworkClients
 import com.macedonga.visor.pairs.KnownPair
 import com.macedonga.visor.pairs.Looks
 import com.macedonga.visor.pairs.Pairs

@@ -66,6 +66,10 @@ data object AssistantSettingsKey : PlaceKey
 @Serializable
 data object MemoriesKey : PlaceKey
 
+/** The programs and agents that reach the glasses over the local network, where they have a page of their own. */
+@Serializable
+data object ProgramsKey : PlaceKey
+
 @Serializable
 data object IntegrationsKey : PlaceKey
 

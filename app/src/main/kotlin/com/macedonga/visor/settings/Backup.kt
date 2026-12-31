@@ -32,7 +32,6 @@ import com.macedonga.visor.core.settings.same
 import com.macedonga.visor.dat.ToolkitStore
 import com.macedonga.visor.gallery.AutoImport
 import com.macedonga.visor.gallery.ImportChoice
-import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.language.LanguageInstaller
 import com.macedonga.visor.language.VOICE_KEY
 import com.macedonga.visor.log.EventLog
@@ -41,8 +40,7 @@ import com.macedonga.visor.notify.NotifyApps
 import com.macedonga.visor.notify.NotifyChoice
 import com.macedonga.visor.outside.DeveloperMode
 import com.macedonga.visor.outside.HoldIntent
-import com.macedonga.visor.outside.NetworkClient
-import com.macedonga.visor.outside.NetworkClients
+import com.macedonga.visor.programs.NetworkClients
 import com.macedonga.visor.pairs.Pairs
 import com.macedonga.visor.phone.SpotifySearch
 import com.macedonga.visor.phone.YouTubeMusicSearch
@@ -221,27 +219,7 @@ class Backups @Inject constructor(
                 .put("tokenRequired", developer.tokenRequired.value),
         )
 
-        val clients = networkClients.all.value
-        if (networkClients.on.value || networkClients.lan.value || clients.isNotEmpty()) {
-            val clientList = JSONArray()
-            for (c in clients) {
-                clientList.put(
-                    JSONObject()
-                        .put("name", c.name)
-                        .put("hash", c.tokenHash)
-                        .put("scopes", JSONArray(c.scopes.map { it.id }))
-                        .put("webhook", c.webhook ?: "")
-                        .put("topics", JSONArray(c.topics)),
-                )
-            }
-            creds.put(
-                "networkClients",
-                JSONObject()
-                    .put("on", networkClients.on.value)
-                    .put("lan", networkClients.lan.value)
-                    .put("clients", clientList),
-            )
-        }
+        networkClients.toBackup()?.let { creds.put("networkClients", JSONObject(it)) }
 
         return creds
     }
@@ -469,20 +447,7 @@ class Backups @Inject constructor(
             if (d.has("on")) developer.set(d.optBoolean("on"))
         }
 
-        creds.optJSONObject("networkClients")?.let { n ->
-            val clients = mutableListOf<NetworkClient>()
-            n.optJSONArray("clients")?.let { list ->
-                for (i in 0 until list.length()) {
-                    val c = list.optJSONObject(i) ?: continue
-                    val name = c.optString("name").takeIf { it.isNotBlank() } ?: continue
-                    val hash = c.optString("hash").takeIf { it.isNotBlank() } ?: continue
-                    val scopes = c.optJSONArray("scopes")?.strings()?.mapTo(LinkedHashSet(), ::Scope).orEmpty()
-                    val topics = c.optJSONArray("topics")?.strings().orEmpty()
-                    clients += NetworkClient(name, scopes, hash, c.optString("webhook").ifEmpty { null }, topics)
-                }
-            }
-            networkClients.restore(n.optBoolean("on"), n.optBoolean("lan"), clients)
-        }
+        creds.optJSONObject("networkClients")?.let { networkClients.restoreBackup(it.toString()) }
 
         log.add("Backup: restored credentials (${parsedBundles.size} pairs)")
         parsedBundles.size to activeChanged
