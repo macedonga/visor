@@ -1193,7 +1193,11 @@
     <string name="ww_failed_title">Les lunettes ne l\'ont pas accepté</string>
     <string name="ww_failed_body">Réessayez avec les lunettes sur le nez, dans un endroit calme.</string>
     <string name="ww_no_link">Activez d\'abord « Répondre avec votre modèle ».</string>
-    <string name="ww_turn_off">Désactiver</string>
+    <string name="ww_delete_title">Supprimer « %1$s » ?</string>
+    <string name="ww_delete_unknown">Supprimer votre mot d\'activation ?</string>
+    <string name="ww_deleting">Suppression de votre mot d\'activation…</string>
+    <string name="ww_deleted">Mot d\'activation supprimé</string>
+    <string name="ww_delete_failed">Impossible de supprimer votre mot d\'activation</string>
     <string name="feature_gc">Conversations de groupe</string>
     <string name="feature_gc_about">Discutez avec quelques personnes à proximité portant des lunettes Meta, de lunettes à lunettes. Sans la clé de Meta, le groupe n\'est pas chiffré : toute personne proche disposant de l\'équipement adapté peut écouter.</string>
     <string name="feature_gc_use">Dites « Hey Meta, lance une conversation de groupe ». Les autres disent « Hey Meta, rejoins la conversation de groupe ».</string>

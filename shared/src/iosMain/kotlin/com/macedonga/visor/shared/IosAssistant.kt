@@ -58,13 +58,13 @@ import com.macedonga.visor.core.settings.asBool
 import com.macedonga.visor.metaai.MetaAiDiary
 import com.macedonga.visor.settings.AssistantSettings
 import com.macedonga.visor.settings.ConfigAssistantSettings
-import com.macedonga.visor.settings.CWW_KEY
 import com.macedonga.visor.settings.LIVE_AI_WITH_MUSE
 import com.macedonga.visor.settings.MUSE_KEY
 import com.macedonga.visor.settings.WAKE_WORD_ENROLLED
 import com.macedonga.visor.settings.WAKE_WORD_PREFS
 import com.macedonga.visor.settings.WakeWordEnrolment
 import com.macedonga.visor.settings.keepHeyMeta
+import com.macedonga.visor.settings.keepMuseWithWakeWord
 import com.macedonga.visor.settings.WakeWordModel
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
@@ -207,15 +207,7 @@ internal class IosAssistant(
             scope, connection, settings, store, UserDefaultsPrefs("hey_meta"),
             flag = { glassesConfig.state.value.values[it] }, note = { heyNotes.tryEmit(it) },
         )
-        // With a custom phrase on the glasses, hatch_enabled goes on after each read: newer firmware wakes on the phrase only with it.
-        scope.launch {
-            settings.state.map { it.readAt }.distinctUntilChanged().collect { readAt ->
-                if (readAt == null || settings.value(CWW_KEY)?.let { asBool(it) } != true) return@collect
-                val state = settings.state.value
-                if (MUSE_KEY in state.pending || MUSE_KEY in state.kept || settings.value(MUSE_KEY)?.let { asBool(it) } == true) return@collect
-                if (settings.writeQuietly(MUSE_KEY, "true")) wakeNotes.tryEmit("turning on the glasses' Muse switch, which newer firmware wants for it. With it on, the glasses leave notifications to the phone's voice")
-            }
-        }
+        keepMuseWithWakeWord(scope, settings, prefs = ::wakePrefs, note = { wakeNotes.tryEmit(it) })
     }
 
     /** [keep] with what is [wanted], each time that changes or the glasses connect, once the link has settled. */

@@ -13,6 +13,12 @@ sealed interface WakeStep {
 
     /** [why] is the glasses' own words when they gave any, else [fallback]. */
     data class Failed(val why: String?, val fallback: StringResource) : WakeStep
+
+    data object Deleting : WakeStep
+    data object Deleted : WakeStep
+
+    /** [why] as in [Failed]. */
+    data class NotDeleted(val why: String?, val fallback: StringResource) : WakeStep
 }
 
 /** A custom wake word enrolled on the glasses: the phrase, three takes on their microphone, their answer. Each visit starts over. */
@@ -26,7 +32,8 @@ interface WakeWordModel {
     val level: StateFlow<Float>
     val phase: StateFlow<AssistantPhase>
 
-    fun turnOff()
+    /** Deletes the phrase from the glasses, page or no page: its switch alone comes back on at their next start. */
+    fun delete()
     fun enter()
 
     /** Leaving mid-enrolment closes the session, so the glasses wake on the phrase again. */

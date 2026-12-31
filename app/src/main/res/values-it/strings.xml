@@ -1193,7 +1193,11 @@
     <string name="ww_failed_title">Gli occhiali non l\'hanno accettata</string>
     <string name="ww_failed_body">Riprova con gli occhiali indossati, in un posto silenzioso.</string>
     <string name="ww_no_link">Prima attiva “Rispondi con il tuo modello”.</string>
-    <string name="ww_turn_off">Disattiva</string>
+    <string name="ww_delete_title">Eliminare “%1$s”?</string>
+    <string name="ww_delete_unknown">Eliminare la tua parola di attivazione?</string>
+    <string name="ww_deleting">Elimino la tua parola di attivazione…</string>
+    <string name="ww_deleted">Parola di attivazione eliminata</string>
+    <string name="ww_delete_failed">Impossibile eliminare la tua parola di attivazione</string>
     <string name="feature_gc">Conversazioni di gruppo</string>
     <string name="feature_gc_about">Parla con poche persone vicine che indossano occhiali Meta, da occhiali a occhiali. Senza la chiave di Meta il gruppo non è cifrato: chiunque vicino con l\'attrezzatura giusta può ascoltare.</string>
     <string name="feature_gc_use">Di\' “Hey Meta, avvia una conversazione di gruppo”. Gli altri dicono “Hey Meta, unisciti alla conversazione di gruppo”.</string>

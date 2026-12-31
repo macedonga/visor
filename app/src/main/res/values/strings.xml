@@ -1200,7 +1200,11 @@
     <string name="ww_failed_title">The glasses did not take it</string>
     <string name="ww_failed_body">Try again with the glasses on, in a quiet place.</string>
     <string name="ww_no_link">Turn on “Answer with your model” first.</string>
-    <string name="ww_turn_off">Turn off</string>
+    <string name="ww_delete_title">Delete “%1$s”?</string>
+    <string name="ww_delete_unknown">Delete your wake word?</string>
+    <string name="ww_deleting">Deleting your wake word…</string>
+    <string name="ww_deleted">Wake word deleted</string>
+    <string name="ww_delete_failed">Could not delete your wake word</string>
     <string name="feature_gc">Group conversations</string>
     <string name="feature_gc_about">Talk with a few people nearby who wear Meta glasses, glasses to glasses. Without Meta\'s key the group is not encrypted: anyone nearby with the right equipment can listen.</string>
     <string name="feature_gc_use">Say “Hey Meta, start a group conversation”. The others say “Hey Meta, join the group conversation”.</string>

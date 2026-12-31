@@ -20,9 +20,7 @@ import com.macedonga.visor.core.assistant.muse.MuseAccount
 import com.macedonga.visor.core.assistant.previewSpeech as speakPreview
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.settings.GlassesSettings
-import com.macedonga.visor.core.settings.asBool
 import com.macedonga.visor.features.featureSection
-import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.metaai.WithAssistantPhone
 import com.macedonga.visor.pairs.pairPrefs
 import com.macedonga.visor.phone.PhoneDatebook
@@ -30,8 +28,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -130,18 +126,6 @@ fun keepCustomWakePhrase(scope: CoroutineScope, context: Context, connection: Gl
     scope.launch {
         connection.pair.collect { serial ->
             assistant.customWakePhrase = pairPrefs(context, WAKE_WORD_PREFS, serial).getString(WAKE_WORD_ENROLLED, null)
-        }
-    }
-}
-
-/** With a custom phrase on the glasses, turns hatch_enabled on after each read: newer firmware wakes on the phrase only with it. */
-fun keepMuseWithWakeWord(scope: CoroutineScope, settings: GlassesSettings, log: EventLog) {
-    scope.launch {
-        settings.state.map { it.readAt }.distinctUntilChanged().collect { readAt ->
-            if (readAt == null || settings.value(CWW_KEY)?.let { asBool(it) } != true) return@collect
-            val state = settings.state.value
-            if (MUSE_KEY in state.pending || MUSE_KEY in state.kept || settings.value(MUSE_KEY)?.let { asBool(it) } == true) return@collect
-            if (settings.writeQuietly(MUSE_KEY, "true")) log.add("Custom wake word: turning on the glasses' Muse switch, which newer firmware wants for it. With it on, the glasses leave notifications to the phone's voice")
         }
     }
 }

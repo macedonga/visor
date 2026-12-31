@@ -1241,7 +1241,11 @@
     <string name="ww_failed_title">Очки не приняли фразу</string>
     <string name="ww_failed_body">Попробуйте ещё раз, надев очки, в тихом месте.</string>
     <string name="ww_no_link">Сначала включите «Отвечать вашей моделью».</string>
-    <string name="ww_turn_off">Выключить</string>
+    <string name="ww_delete_title">Удалить «%1$s»?</string>
+    <string name="ww_delete_unknown">Удалить вашу фразу активации?</string>
+    <string name="ww_deleting">Удаляется ваша фраза активации…</string>
+    <string name="ww_deleted">Фраза активации удалена</string>
+    <string name="ww_delete_failed">Не удалось удалить фразу активации</string>
     <string name="feature_gc">Групповые разговоры</string>
     <string name="feature_gc_about">Общайтесь с несколькими людьми рядом, которые носят очки Meta, напрямую от очков к очкам. Без ключа Meta группа не шифруется: любой поблизости с нужным оборудованием может слушать.</string>
     <string name="feature_gc_use">Скажите «Hey Meta, начни групповой разговор». Остальные говорят «Hey Meta, присоединись к групповому разговору».</string>

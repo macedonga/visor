@@ -1152,7 +1152,11 @@
     <string name="ww_failed_title">Kính không nhận từ này</string>
     <string name="ww_failed_body">Thử lại khi đang đeo kính, ở nơi yên tĩnh.</string>
     <string name="ww_no_link">Hãy bật “Trả lời bằng mô hình của bạn” trước.</string>
-    <string name="ww_turn_off">Tắt</string>
+    <string name="ww_delete_title">Xóa “%1$s”?</string>
+    <string name="ww_delete_unknown">Xóa từ đánh thức của bạn?</string>
+    <string name="ww_deleting">Đang xóa từ đánh thức của bạn…</string>
+    <string name="ww_deleted">Đã xóa từ đánh thức</string>
+    <string name="ww_delete_failed">Không thể xóa từ đánh thức của bạn</string>
     <string name="feature_gc">Trò chuyện nhóm</string>
     <string name="feature_gc_about">Trò chuyện với vài người ở gần cũng đeo kính Meta, từ kính sang kính. Nếu không có khóa của Meta, nhóm không được mã hóa: bất kỳ ai ở gần có thiết bị phù hợp đều có thể nghe được.</string>
     <string name="feature_gc_use">Nói “Hey Meta, bắt đầu cuộc trò chuyện nhóm”. Những người khác nói “Hey Meta, tham gia cuộc trò chuyện nhóm”.</string>

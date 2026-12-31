@@ -1149,7 +1149,11 @@
     <string name="ww_failed_title">眼镜未能录入该唤醒词</string>
     <string name="ww_failed_body">请戴上眼镜，在安静的地方重试。</string>
     <string name="ww_no_link">请先开启“用你的模型回答”。</string>
-    <string name="ww_turn_off">关闭</string>
+    <string name="ww_delete_title">删除“%1$s”？</string>
+    <string name="ww_delete_unknown">删除你的唤醒词？</string>
+    <string name="ww_deleting">正在删除你的唤醒词…</string>
+    <string name="ww_deleted">唤醒词已删除</string>
+    <string name="ww_delete_failed">无法删除你的唤醒词</string>
     <string name="feature_gc">群组对话</string>
     <string name="feature_gc_about">与附近同样佩戴 Meta 眼镜的几个人进行眼镜对眼镜的交流。没有 Meta 密钥时群组不会加密：附近任何拥有合适设备的人都能收听。</string>
     <string name="feature_gc_use">说出“嘿 Meta，开始群组对话”。其他人则说“嘿 Meta，加入群组对话”。</string>

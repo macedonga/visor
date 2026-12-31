@@ -1171,7 +1171,11 @@
     <string name="ww_failed_title">안경에 등록되지 않았습니다</string>
     <string name="ww_failed_body">조용한 곳에서 안경을 착용하고 다시 시도하세요.</string>
     <string name="ww_no_link">먼저 “내 모델로 답변”을 켜세요.</string>
-    <string name="ww_turn_off">끄기</string>
+    <string name="ww_delete_title">“%1$s”을(를) 삭제할까요?</string>
+    <string name="ww_delete_unknown">호출어를 삭제할까요?</string>
+    <string name="ww_deleting">호출어 삭제 중…</string>
+    <string name="ww_deleted">호출어를 삭제했습니다</string>
+    <string name="ww_delete_failed">호출어를 삭제하지 못했습니다</string>
     <string name="feature_gc">그룹 대화</string>
     <string name="feature_gc_about">근처에 Meta 안경을 쓴 사람들과 안경 간 직접 대화합니다. Meta 키가 없으면 암호화되지 않아 근처의 다른 장비로 감청될 수 있습니다.</string>
     <string name="feature_gc_use">“Hey Meta, start a group conversation”이라고 말하면 다른 사람들은 “Hey Meta, join the group conversation”으로 참여합니다.</string>

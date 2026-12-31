@@ -41,6 +41,10 @@ class CustomWakeWord internal constructor(
     @Volatile
     private var answer: CompletableDeferred<WakeWordResult>? = null
 
+    // The glasses' answers are to a deletion, not an enrolment.
+    @Volatile
+    private var clearing = false
+
     // Set when the glasses' own stream brought next to no audio in this session.
     @Volatile
     private var starved = false
@@ -152,15 +156,25 @@ class CustomWakeWord internal constructor(
     suspend fun enroll(phrase: String, clips: List<ByteArray>): WakeWordResult? {
         val id = Uuid.random().toString()
         val waiting = CompletableDeferred<WakeWordResult>()
+        clearing = false
         answer = waiting
         if (!send(EV_BATCH_ENROLLMENT, ThriftWriter().str(1, phrase).listOfBinaries(2, clips).str(3, id).done())) return null
         note("sent \"$phrase\" with ${clips.size} recordings (${clips.sumOf { it.size }} bytes)")
         return withTimeoutOrNull(ENROLL_MS) { waiting.await() }
     }
 
-    /** Delete the enrolled phrase, as the Meta app does: an empty utterance under a new id. The glasses answer with a result. */
-    suspend fun clear(): Boolean =
-        send(EV_UTTERANCE, ThriftWriter().i32(1, 0).i32(2, 1).str(3, "").str(4, ByteArray(0)).str(5, Uuid.random().toString()).done())
+    /**
+     * Delete the enrolled phrase, as the Meta app does: an empty utterance under a new id. The glasses put their own wake
+     * word back, delete the recording and turn the setting off; their answer, or null without one.
+     */
+    suspend fun clear(): WakeWordResult? {
+        val waiting = CompletableDeferred<WakeWordResult>()
+        clearing = true
+        answer = waiting
+        val id = Uuid.random().toString()
+        if (!send(EV_UTTERANCE, ThriftWriter().i32(1, 0).i32(2, 1).str(3, "").str(4, ByteArray(0)).str(5, id).done())) return null
+        return withTimeoutOrNull(CLEAR_MS) { waiting.await() }
+    }
 
     /** Close the session; false when the close could not go out. */
     suspend fun end(session: String): Boolean =
@@ -174,6 +188,11 @@ class CustomWakeWord internal constructor(
             transcript = fields[4].asText(),
             enrollmentId = fields[5].asText(),
         )
+        if (clearing) {
+            note(if (result.success) "deleted from the glasses" else "not deleted: ${result.error}")
+            answer?.complete(result)
+            return
+        }
         note("${if (result.success) "enrolled \"${result.wakeword}\"" else "refused: ${result.error}"} (heard ${result.transcript.length} characters)")
         answer?.complete(result)
         _results.tryEmit(result)
@@ -200,6 +219,7 @@ class CustomWakeWord internal constructor(
         private const val EV_CAPTURE_CONTROL = 394
         // The Meta app waits 60 s; these glasses answered after 61.
         private const val ENROLL_MS = 180_000L
+        private const val CLEAR_MS = 90_000L
     }
 }
 

@@ -426,7 +426,7 @@ class DebugReceiver : BroadcastReceiver() {
                 }
             }
             // Delete the enrolled custom wake word from the glasses.
-            "CWW_CLEAR" -> answerLater { if (assistant.wakeWord.clear()) "sent; the glasses answer with a result in the log" else "not sent" }
+            "CWW_CLEAR" -> answerLater { assistant.wakeWord.clear()?.toString() ?: "no answer" }
             // Hearing correction: --es do correction (start, waited for) | stop | state.
             "HEARING" -> answerLater {
                 when (intent.getStringExtra("do") ?: "state") {

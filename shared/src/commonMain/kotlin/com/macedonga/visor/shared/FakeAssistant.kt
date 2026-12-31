@@ -229,13 +229,15 @@ private class FakeMetaAi(override val glasses: StateFlow<GlassesState>, store: A
 }
 
 private class FakeWakeWord(override val phase: StateFlow<AssistantPhase>) : WakeWordModel {
-    override val enrolled = MutableStateFlow<String?>(null)
+    override val enrolled = MutableStateFlow<String?>("Hey Nova")
     override val step = MutableStateFlow<WakeStep>(WakeStep.Phrase)
     override val phrase = MutableStateFlow("Hey Nova")
     override val level = MutableStateFlow(0f)
 
-    override fun turnOff() {
+    override fun delete() {
         enrolled.value = null
+        phrase.value = ""
+        step.value = WakeStep.Deleted
     }
 
     override fun enter() {

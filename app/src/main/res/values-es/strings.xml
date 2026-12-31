@@ -1150,7 +1150,11 @@
     <string name="ww_failed_title">Las gafas no la aceptaron</string>
     <string name="ww_failed_body">Inténtalo de nuevo con las gafas puestas, en un sitio tranquilo.</string>
     <string name="ww_no_link">Activa primero «Responder con tu modelo».</string>
-    <string name="ww_turn_off">Desactivar</string>
+    <string name="ww_delete_title">¿Eliminar «%1$s»?</string>
+    <string name="ww_delete_unknown">¿Eliminar tu palabra de activación?</string>
+    <string name="ww_deleting">Eliminando tu palabra de activación…</string>
+    <string name="ww_deleted">Palabra de activación eliminada</string>
+    <string name="ww_delete_failed">No se pudo eliminar tu palabra de activación</string>
     <string name="feature_gc">Conversaciones en grupo</string>
     <string name="feature_gc_about">Habla con unas pocas personas cercanas que lleven gafas Meta, de gafas a gafas. Sin la clave de Meta el grupo no está cifrado: cualquiera cerca con el equipo adecuado puede escuchar.</string>
     <string name="feature_gc_use">Di «Hey Meta, empieza una conversación en grupo». Los demás dicen «Hey Meta, únete a la conversación en grupo».</string>

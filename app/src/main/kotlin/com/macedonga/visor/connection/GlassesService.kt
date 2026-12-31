@@ -53,8 +53,10 @@ import com.macedonga.visor.notify.PhoneContacts
 import com.macedonga.visor.outside.DeveloperMode
 import com.macedonga.visor.outside.Glimpse
 import com.macedonga.visor.outside.Outside
+import com.macedonga.visor.pairs.pairPrefs
 import com.macedonga.visor.settings.KeepOnGlasses
 import com.macedonga.visor.settings.PhoneSteady
+import com.macedonga.visor.settings.WAKE_WORD_PREFS
 import com.macedonga.visor.settings.keepCustomWakePhrase
 import com.macedonga.visor.settings.keepHeyMeta
 import com.macedonga.visor.settings.keepMuseWithWakeWord
@@ -228,7 +230,7 @@ class GlassesService : Service() {
             keepAssistantConfig(scope, connection, glassesConfig, glassesSettings, assistantConfig, hold, log)
             developer.keep(scope)
             keepCameraInLine(scope, glassesSettings, assistantConfig, log)
-            keepMuseWithWakeWord(scope, glassesSettings, log)
+            keepMuseWithWakeWord(scope, glassesSettings, prefs = { pairPrefs(this, WAKE_WORD_PREFS, it) }, note = { log.add("Custom wake word: $it") })
             keepHeyMeta(
                 scope, connection, glassesSettings, assistantConfig, getSharedPreferences("hey_meta", MODE_PRIVATE),
                 flag = { glassesConfig.state.value.values[it] }, note = { log.add("Hey Meta: $it") },
