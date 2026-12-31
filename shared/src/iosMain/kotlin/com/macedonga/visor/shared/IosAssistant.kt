@@ -8,6 +8,8 @@ import com.macedonga.visor.core.assistant.muse.MetaAiLogin
 import com.macedonga.visor.core.connection.Shutter
 import com.macedonga.visor.core.connection.VideoKind
 import com.macedonga.visor.core.media.GlassesConfig
+import com.macedonga.visor.core.media.answerWaitS
+import com.macedonga.visor.core.media.keepAnswerWait
 import com.macedonga.visor.core.media.keepPhotoSwitch
 import com.macedonga.visor.core.media.keepSwitch
 import com.macedonga.visor.core.media.takesPhotos
@@ -135,6 +137,7 @@ internal class IosAssistant(
     private val heyNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val photoNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val museNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val waitNotes = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val phoneNotes = MutableSharedFlow<String>(extraBufferCapacity = 32)
     private val reminders = remindersOnIphone(scope, phoneNotes::tryEmit)
     private val datebook = IosDatebook(phoneNotes::tryEmit)
@@ -158,7 +161,7 @@ internal class IosAssistant(
         liveAiVoiceOnly = { asBool(settings.value("live_ai_voice_only")) },
         followUps = { asBool(settings.value("assistant_follow_up_enabled")) },
         hearing = hearing,
-        processingTimeoutS = { (glassesConfig.state.value.values[PROCESSING_TIMEOUT] as? Number)?.toLong() },
+        processingTimeoutS = { glassesConfig.answerWaitS },
         phone = null,
         display = { isDisplayBuild(connection.state.value.info?.build) },
         cameraAction = ::act,
@@ -180,16 +183,10 @@ internal class IosAssistant(
         assistant.takeFilesFrom(airship)
         // Voice photos need the glasses' demo switch on, as Android's developer mode keeps it: each time the glasses
         // connect, once the link has settled, and each time the switch under Meta AI changes.
-        scope.launch {
-            var upAt = 0L
-            val ready = connection.state.map { it.link == LinkState.READY }.distinctUntilChanged()
-                .onEach { if (it) upAt = nowMs() }
-            val photos = store.config.map { it.voicePhotos }.distinctUntilChanged()
-            combine(ready, photos) { ready, photos -> photos.takeIf { ready } }.collectLatest { on ->
-                on ?: return@collectLatest
-                delay(upAt + SETTLE_MS - nowMs())
-                glassesConfig.keepPhotoSwitch(on) { photoNotes.tryEmit(it) }
-            }
+        keepOnGlasses(scope, store.config.map { it.voicePhotos }) { on -> glassesConfig.keepPhotoSwitch(on) { photoNotes.tryEmit(it) } }
+        // Untold, they give up after 20 s, and Visor with them (#281).
+        keepOnGlasses(scope, store.config.map { c -> c.answerWaitSeconds.toLong().takeIf { c.enabled } }) { seconds ->
+            glassesConfig.keepAnswerWait(seconds) { waitNotes.tryEmit(it) }
         }
         // Muse, which a custom phrase turns on, stops Live AI unless this is on. The glasses read it as they start.
         scope.launch {
@@ -217,6 +214,20 @@ internal class IosAssistant(
                 val state = settings.state.value
                 if (MUSE_KEY in state.pending || MUSE_KEY in state.kept || settings.value(MUSE_KEY)?.let { asBool(it) } == true) return@collect
                 if (settings.writeQuietly(MUSE_KEY, "true")) wakeNotes.tryEmit("turning on the glasses' Muse switch, which newer firmware wants for it. With it on, the glasses leave notifications to the phone's voice")
+            }
+        }
+    }
+
+    /** [keep] with what is [wanted], each time that changes or the glasses connect, once the link has settled. */
+    private fun <T : Any> keepOnGlasses(scope: CoroutineScope, wanted: Flow<T?>, keep: suspend (T) -> Unit) {
+        scope.launch {
+            var upAt = 0L
+            val ready = connection.state.map { it.link == LinkState.READY }.distinctUntilChanged()
+                .onEach { if (it) upAt = nowMs() }
+            combine(ready, wanted.distinctUntilChanged()) { up, value -> value.takeIf { up } }.collectLatest { value ->
+                value ?: return@collectLatest
+                delay(upAt + SETTLE_MS - nowMs())
+                keep(value)
             }
         }
     }
@@ -249,7 +260,7 @@ internal class IosAssistant(
 
     /** What the assistant says, for the event log. */
     val notes: List<Pair<String, Flow<String>>> =
-        listOf("Assistant: " to assistant.notes, "ChatGPT: " to chatGpt.notes, "Muse: " to muse.notes, "Tools: " to hub.notes, "Custom wake word: " to wakeNotes, "Hey Meta: " to heyNotes, "Voice photos: " to photoNotes, "Live AI: " to museNotes, "" to phoneNotes)
+        listOf("Assistant: " to assistant.notes, "ChatGPT: " to chatGpt.notes, "Muse: " to muse.notes, "Tools: " to hub.notes, "Custom wake word: " to wakeNotes, "Hey Meta: " to heyNotes, "Voice photos: " to photoNotes, "Assistant: " to waitNotes, "Live AI: " to museNotes, "" to phoneNotes)
 
     /** A photo or video asked by voice, as Android's AssistantCamera takes it. */
     private suspend fun act(action: CameraAction): Boolean = when (action) {
@@ -282,7 +293,6 @@ internal class IosAssistant(
 }
 
 private const val PACE = "meta_ai.speech_cps"
-private const val PROCESSING_TIMEOUT = "assistant_on_sn.default_processing_timeout_s"
 private const val SETTLE_MS = 20_000L
 
 private fun nowMs(): Long = (platform.Foundation.NSDate().timeIntervalSince1970 * 1000).toLong()

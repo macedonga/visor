@@ -26,10 +26,28 @@ suspend fun GlassesConfig.keepSwitch(name: String, on: Boolean, doing: String, n
     val now = state.first { it.busy == null }
     if (name !in now.params || (now.values[name] == true) == on) return
     note(doing)
-    apply(mapOf(name to on))
-    withTimeoutOrNull(WRITE_MS) { state.first { s -> s.busy == null && s.values[name] == on } }
+    putAndWait(name, on, note)
+}
+
+/** The glasses wait [seconds] for an answer before they speak an error of their own, on those that can be told; 20 from the factory. */
+suspend fun GlassesConfig.keepAnswerWait(seconds: Long, note: (String) -> Unit) {
+    if (!readOnce(READ_MS) { note("reading the glasses' configuration once") }) return
+    val now = state.first { it.busy == null }
+    if (ANSWER_WAIT !in now.params || answerWaitS == seconds) return
+    note("letting the glasses wait $seconds s for an answer, not ${answerWaitS ?: "their own time"}")
+    putAndWait(ANSWER_WAIT, seconds, note)
+}
+
+/** How long the glasses wait for an answer, as last read or written; null when not known. */
+val GlassesConfig.answerWaitS: Long? get() = (state.value.values[ANSWER_WAIT] as? Number)?.toLong()
+
+private suspend fun GlassesConfig.putAndWait(name: String, value: Any, note: (String) -> Unit) {
+    apply(mapOf(name to value))
+    withTimeoutOrNull(WRITE_MS) { state.first { s -> s.busy == null && s.values[name] == value } }
         ?: note("the glasses did not take the change: ${state.value.note?.why.orEmpty()}")
 }
+
+private const val ANSWER_WAIT = "assistant_on_sn.default_processing_timeout_s"
 
 private const val READ_MS = 5 * 60_000L
 private const val WRITE_MS = 2 * 60_000L
