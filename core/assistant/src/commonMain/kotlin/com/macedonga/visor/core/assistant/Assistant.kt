@@ -3176,13 +3176,13 @@ class Assistant(
         netEvent(EV_TTS_END_INFO, ThriftWriter().i64(1, currentTimeMillis()).i64(2, mono).i64(3, 7000).str(4, id).done())
 
     /**
-     * ev15 TtsRequest {1 text, 2 id, 8 source}: a line the glasses leave to the server's voice, such as a notification
-     * with Muse on. Left without one for about 20 s they say it themselves, so a line that cannot go soon is theirs.
+     * ev15 TtsRequest {1 text, 2 id, 4 their voice, 8 source}: a line the glasses leave to the server's voice, such as a
+     * notification with Muse on. Left without one for about 20 s they say it themselves, so a line that cannot go soon is theirs.
      */
     private suspend fun speakLine(l: Link, body: ByteArray) {
         val f = runCatching { Thrift.loads(body) }.getOrNull() ?: return say("An unreadable TtsRequest, ${body.size} bytes")
-        // Names and messages come in braces.
-        val text = f[1].asText().filter { it != '{' && it != '}' }.trim()
+        val pieces = linePieces(f[1].asText())
+        val text = pieces.joinToString(" ") { it.first }
         val id = f[2].asText()
         // The log never holds the words: they are someone's message.
         val line = "a line of ${text.length} characters (${f[8].asText().take(40).ifEmpty { "no source" }})"
@@ -3194,9 +3194,28 @@ class Assistant(
         val busy = { liveAi.active || (l.voiced != id && _phase.value.let { it == AssistantPhase.THINKING || it == AssistantPhase.SPEAKING }) }
         if (busy()) return say("The glasses asked for $line during a turn; left to them")
         val asked = monoNanos()
+        // In the language of the glasses' voice, as in "en_GB.1", whatever the wearer speaks; a message in its own.
+        val theirs = localeOf(f[4].asText().removePrefix("3p_").substringBefore('.').replace('_', '-')).takeIf { it.language.isNotEmpty() } ?: l.glassesLocale
         // The phone's own voice: a notification goes to no speech service.
         val packets = try {
-            withTimeoutOrNull(LINE_VOICE_MS) { voice.speak(text, voice.languageOf(text, spoken(l))) }
+            withTimeoutOrNull(LINE_VOICE_MS) {
+                val said = mutableListOf<Pair<String, Locale>>()
+                for ((words, quoted) in pieces) {
+                    val language = if (quoted) voice.languageOf(words, theirs) else theirs
+                    val last = said.lastOrNull()
+                    if (last?.second?.language == language.language) said[said.lastIndex] = "${last.first} $words" to last.second else said += words to language
+                }
+                said.flatMap { (words, language) ->
+                    try {
+                        voice.speak(words, language)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // The phone may have no voice for the message's language.
+                        if (language === theirs) throw e else voice.speak(words, theirs)
+                    }
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -3657,6 +3676,32 @@ private val DEVICE_INTENTS = setOf(
 /** The text of [name] in the glasses' slot map (field 26): each slot is a list of {1 name, 4 text, 5 start, 6 end}. */
 internal fun slot(slots: Any?, name: String): String =
     ((slots as? Map<*, *>)?.get(name) as? List<*>)?.firstOrNull().asStruct()[4].asText().trim()
+
+private val QUOTED = Regex("\\{([^}]*)\\}")
+private val VOICE_MARK = Regex("<@\\w+>")
+
+/** A line of the glasses cut at its braces, which hold a name or a message: each piece, and whether it was in them. */
+private fun linePieces(line: String): List<Pair<String, Boolean>> {
+    // A mark is for their own voice, as in "instagram<@GENERIC>".
+    val text = line.replace(VOICE_MARK, "")
+    val pieces = mutableListOf<Pair<String, Boolean>>()
+    var from = 0
+    for (m in QUOTED.findAll(text)) {
+        pieces += text.substring(from, m.range.first) to false
+        pieces += m.groupValues[1] to true
+        from = m.range.last + 1
+    }
+    pieces += text.substring(from) to false
+    // What has nothing to say on its own, such as the colon between a name and a message, ends the piece before it.
+    return pieces.fold(emptyList()) { all, (words, quoted) ->
+        val last = all.lastOrNull()
+        when {
+            words.any { it.isLetterOrDigit() } -> all + (words.trim() to quoted)
+            last == null -> all
+            else -> all.dropLast(1) + ((last.first + words.trimEnd()) to last.second)
+        }
+    }
+}
 
 /** 1026 is either the bare locale string or `{1: locale}`. */
 private fun parseLocale(payload: ByteArray): Locale {
