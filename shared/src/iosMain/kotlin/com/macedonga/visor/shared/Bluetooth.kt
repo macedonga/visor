@@ -207,7 +207,10 @@ internal object Bluetooth {
             if (answer.dropped || (error != null && !linked(peripheral))) {
                 throw TransportConnectException(ConnectFailure.NO_ANSWER, "the link went while the PSM was read" + error?.let { ": ${it.localizedDescription}" }.orEmpty())
             }
-            if (error == null || answer.value != null) return PsmFound(answer.value?.let(::psmOf), null)
+            if (error == null || answer.value != null) {
+                LeHold.note("the PSM characteristic reads ${answer.value?.toHexString() ?: "nothing"}")
+                return PsmFound(answer.value?.let(::psmOf), null)
+            }
             if (again == READ_AGAIN) {
                 LeHold.note("the PSM read failed ${again + 1} times (${error.localizedDescription}); opening the PSM known")
                 return PsmFound(null, error.takeIf { it.refusal() })
