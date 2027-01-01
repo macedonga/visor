@@ -577,6 +577,7 @@
     <string name="section_capture_button">拍摄按钮</string>
     <string name="section_touchpad">触控板</string>
     <string name="section_video">视频</string>
+    <string name="recording_length">显示屏录制时长</string>
     <string name="section_picture">图片</string>
     <string name="section_audio">音频</string>
     <string name="section_location">位置</string>

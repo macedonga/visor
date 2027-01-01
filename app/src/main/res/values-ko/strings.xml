@@ -581,6 +581,7 @@
     <string name="section_capture_button">촬영 버튼</string>
     <string name="section_touchpad">터치패드</string>
     <string name="section_video">동영상</string>
+    <string name="recording_length">디스플레이 녹화 길이</string>
     <string name="section_picture">사진</string>
     <string name="section_audio">오디오</string>
     <string name="section_location">위치</string>

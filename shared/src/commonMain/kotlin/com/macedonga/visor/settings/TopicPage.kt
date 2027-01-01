@@ -36,7 +36,12 @@ fun TopicPage(topic: Topic, own: LazyListScope.() -> Unit = {}) {
                 Column {
                     val heading = section.first
                     if (heading != null) SectionLabel(stringResource(heading))
-                    Rows(keys) { GlassesRow(it) }
+                    Rows(
+                        *keys.flatMap { key ->
+                            val recording = deck.recordingLength.takeIf { key == VIDEO_LENGTH && isDisplayProduct(product) }
+                            listOfNotNull(row { GlassesRow(key) }, recording?.let { row { RecordingLengthRow(it) } })
+                        }.toTypedArray(),
+                    )
                 }
             }
         }
@@ -80,7 +85,7 @@ fun glassesWords(topic: Topic, settings: SettingsBook, state: SettingsState): St
             stringResource(Res.string.sum_wear_detection).takeIf { isOn("wear_detection_enabled") == true },
             stringResource(Res.string.sum_battery_saver).takeIf { isOn("battery_saver_mode_enabled") == true },
         ).joinToString(" · ")
-        Topic.CAMERA -> listOfNotNull(shown("resolution_and_framerate"), shown("video_duration_ms")).joinToString(" · ")
+        Topic.CAMERA -> listOfNotNull(shown("resolution_and_framerate"), shown(VIDEO_LENGTH)).joinToString(" · ")
         Topic.PRIVACY -> when (isOn("location_global_enabled")) {
             true -> stringResource(Res.string.sum_location_on)
             false -> stringResource(Res.string.sum_location_off)

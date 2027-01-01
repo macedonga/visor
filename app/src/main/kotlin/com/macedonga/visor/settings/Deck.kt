@@ -21,6 +21,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import com.macedonga.visor.R
 import com.macedonga.visor.core.connection.GlassesConnection
+import com.macedonga.visor.core.media.RecordingLength
 import com.macedonga.visor.core.settings.Control
 import com.macedonga.visor.core.settings.GlassesSettings
 import com.macedonga.visor.features.Feature
@@ -43,6 +44,7 @@ class PageModel @Inject constructor(
     val toggles: VisorToggles,
     val lastSeen: LastSeen,
     val hold: HoldIntent,
+    val recordingLength: RecordingLength,
 ) : ViewModel()
 
 /** The shared settings pages over this phone's services, with what only Android has: voices, locales, apps, its own switches. */
@@ -74,6 +76,7 @@ fun rememberSettingsDeck(model: PageModel = hiltViewModel()): SettingsDeck {
                 chosen = model.hold.pairs, choose = model.hold::set, more = { HoldIntentRow(model.hold) },
             ),
             otherDetails = { id, onDismiss -> OtherDetails(id, model.toggles, onDismiss) },
+            recordingLength = model.recordingLength,
         )
     }
 }

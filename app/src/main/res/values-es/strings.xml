@@ -588,6 +588,7 @@
     <string name="section_capture_button">Botón de captura</string>
     <string name="section_touchpad">Panel táctil</string>
     <string name="section_video">Vídeo</string>
+    <string name="recording_length">Duración de la grabación de pantalla</string>
     <string name="section_picture">Imagen</string>
     <string name="section_audio">Audio</string>
     <string name="section_location">Ubicación</string>

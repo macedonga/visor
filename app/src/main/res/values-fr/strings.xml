@@ -591,6 +591,7 @@
     <string name="section_capture_button">Bouton de capture</string>
     <string name="section_touchpad">Pavé tactile</string>
     <string name="section_video">Vidéo</string>
+    <string name="recording_length">Durée de l\'enregistrement d\'écran</string>
     <string name="section_picture">Image</string>
     <string name="section_audio">Audio</string>
     <string name="section_location">Position</string>

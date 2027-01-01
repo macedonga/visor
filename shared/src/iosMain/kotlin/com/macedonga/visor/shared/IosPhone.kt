@@ -118,6 +118,7 @@ import com.macedonga.visor.core.media.IosLiveStream
 import com.macedonga.visor.core.media.LivePhase
 import com.macedonga.visor.core.media.LiveOutputs
 import com.macedonga.visor.core.media.OpenSocket
+import com.macedonga.visor.core.media.RecordingLength
 import com.macedonga.visor.core.media.Screencast
 import com.macedonga.visor.media.PhoneMirror
 import com.macedonga.visor.core.media.StreamReceiver
@@ -224,6 +225,7 @@ class IosPhone(appVersion: String) : Phone {
     override val flags: FlagsModel = ConfigFlags(config, scope) {
         NSBundle.mainBundle.pathForResource("mobileconfig_notes", "json")?.let { NSString.stringWithContentsOfFile(it, NSUTF8StringEncoding, null) }
     }
+    override val recordingLength = RecordingLength(config, connection.pair, scope)
     override val mirror: PhoneMirror = IosMirror(Screencast(connection, config, liveStream), log::add, scope)
     // The tools linked computers and programs offer the assistant, and the questions programs answer.
     private val offers = ToolOffers { it }

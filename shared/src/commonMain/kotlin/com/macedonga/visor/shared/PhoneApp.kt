@@ -353,6 +353,7 @@ fun PhoneApp(phone: Phone, host: PhoneHost, mark: Boolean = true, onDemo: (() ->
                 unshown = { it.key in ANDROID_CARRIED || it.control is Control.App || it.control is Control.PhoneList },
                 editor = { spec, value, enabled, write -> CommonEditor(spec, phone.settings, value, enabled, write) },
                 phoneOptions = { if (it == Control.Locale) remember { host.localeOptions(thisPhone) } else emptyList() },
+                recordingLength = phone.recordingLength,
             )
         }
         CompositionLocalProvider(

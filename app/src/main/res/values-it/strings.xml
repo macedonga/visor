@@ -591,6 +591,7 @@
     <string name="section_capture_button">Pulsante di acquisizione</string>
     <string name="section_touchpad">Touchpad</string>
     <string name="section_video">Video</string>
+    <string name="recording_length">Durata della registrazione del display</string>
     <string name="section_picture">Immagine</string>
     <string name="section_audio">Audio</string>
     <string name="section_location">Posizione</string>

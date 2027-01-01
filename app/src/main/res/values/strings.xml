@@ -594,6 +594,7 @@
     <string name="section_capture_button">Capture button</string>
     <string name="section_touchpad">Touchpad</string>
     <string name="section_video">Video</string>
+    <string name="recording_length">Display recording length</string>
     <string name="section_picture">Picture</string>
     <string name="section_audio">Audio</string>
     <string name="section_location">Location</string>

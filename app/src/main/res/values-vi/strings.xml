@@ -576,6 +576,7 @@
     <string name="section_capture_button">Nút chụp</string>
     <string name="section_touchpad">Bàn cảm ứng</string>
     <string name="section_video">Video</string>
+    <string name="recording_length">Thời lượng ghi màn hình</string>
     <string name="section_picture">Hình ảnh</string>
     <string name="section_audio">Âm thanh</string>
     <string name="section_location">Vị trí</string>

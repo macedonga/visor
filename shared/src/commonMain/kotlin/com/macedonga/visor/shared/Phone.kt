@@ -19,6 +19,7 @@ import com.macedonga.visor.media.PhoneMirror
 import com.macedonga.visor.media.PhoneMedia
 import com.macedonga.visor.core.connection.GlassesState
 import com.macedonga.visor.core.identity.provision.ProvisionStep
+import com.macedonga.visor.core.media.RecordingLength
 import kotlinx.coroutines.flow.StateFlow
 import com.macedonga.visor.update.UpdateModel
 
@@ -58,6 +59,8 @@ interface Phone {
     val wifiNetworks: WifiNetworks
     /** The glasses' MobileConfig, where this phone reads it. */
     val flags: FlagsModel? get() = null
+    /** How long a Display recording runs, where this phone can set it. */
+    val recordingLength: RecordingLength? get() = null
     /** Visor's settings and the pair's, out to a file and back. */
     val backup: PhoneBackup? get() = null
     val bugReports: BugReports? get() = null

@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.core.connection.GlassesState
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.design.lookOf
+import com.macedonga.visor.core.media.RecordingLength
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.Control
 import com.macedonga.visor.core.settings.SettingsBook
@@ -80,6 +81,8 @@ class SettingsDeck(
     val otherDetails: @Composable (id: String, onDismiss: () -> Unit) -> Unit = { _, _ -> },
     /** An action of the phone's own that a setting of the glasses can also stand for. */
     val ownOption: OwnOption? = null,
+    /** How long a Display recording runs, which the glasses keep in their configuration and not with their settings. */
+    val recordingLength: RecordingLength? = null,
 )
 
 /**

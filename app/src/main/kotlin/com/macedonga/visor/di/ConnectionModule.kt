@@ -73,6 +73,7 @@ import com.macedonga.visor.core.media.LiveOutputs
 import com.macedonga.visor.core.media.LiveSettingsStore
 import com.macedonga.visor.core.media.LiveStream
 import com.macedonga.visor.core.media.MediaImport
+import com.macedonga.visor.core.media.RecordingLength
 import com.macedonga.visor.core.media.Screencast
 import com.macedonga.visor.core.media.StreamReceiver
 import com.macedonga.visor.core.protocol.SVC_AIRSHIP
@@ -112,6 +113,9 @@ import dagger.hilt.components.SingletonComponent
 import java.io.File
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** Where the connection is assembled. */
 @Module
@@ -413,6 +417,11 @@ object ConnectionModule {
         airship: AirshipReceiver,
         media: MediaImport,
     ): GlassesConfig = GlassesConfig(File(context.filesDir, "mobileconfig"), connection, airship, media)
+
+    @Provides
+    @Singleton
+    fun recordingLength(config: GlassesConfig, connection: GlassesConnection): RecordingLength =
+        RecordingLength(config, connection.pair, CoroutineScope(SupervisorJob() + Dispatchers.Default))
 
     @Provides
     @Singleton

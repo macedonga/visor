@@ -615,6 +615,7 @@
     <string name="section_capture_button">Кнопка съёмки</string>
     <string name="section_touchpad">Сенсорная панель</string>
     <string name="section_video">Видео</string>
+    <string name="recording_length">Длительность записи дисплея</string>
     <string name="section_picture">Изображение</string>
     <string name="section_audio">Звук</string>
     <string name="section_location">Местоположение</string>
