@@ -73,10 +73,11 @@ httpcomponents = "4.5.14"
 guava = "33.7.2-jre"
 
 
-# minSdk 31: every Bluetooth path needs BLUETOOTH_CONNECT and BLUETOOTH_SCAN.
+# minSdk 30 (Android 11 backport): Bluetooth uses the legacy BLUETOOTH/BLUETOOTH_ADMIN install-time
+# permissions plus ACCESS_FINE_LOCATION for BLE scans; BLUETOOTH_CONNECT/SCAN apply from API 31.
 compileSdk = "37"
 targetSdk = "37"
-minSdk = "31"
+minSdk = "30"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
