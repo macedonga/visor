@@ -11,6 +11,7 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import java.io.File
 import java.io.FileDescriptor
+import java.io.RandomAccessFile
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -49,7 +50,8 @@ internal fun landscapeCrop(bitmap: Bitmap): Bitmap {
 
 /** The Orientation tag of the first Exif block in [file], whatever holds it (HEIF item, JPEG APP1), or 1. */
 private fun exifOrientation(file: File): Int {
-    val data = file.inputStream().use { it.readNBytes(minOf(file.length(), EXIF_SEARCH_BYTES).toInt()) }
+    // Not InputStream.readNBytes: Android has it from 13 (#297).
+    val data = RandomAccessFile(file, "r").use { ByteArray(minOf(it.length(), EXIF_SEARCH_BYTES).toInt()).also(it::readFully) }
     val at = indexOf(data, EXIF_HEADER).takeIf { it >= 0 } ?: return ExifInterface.ORIENTATION_NORMAL
     val tiff = at + EXIF_HEADER.size
     if (tiff + 8 > data.size) return ExifInterface.ORIENTATION_NORMAL
