@@ -38,7 +38,8 @@ class ReminderNotices @Inject constructor(@ApplicationContext private val contex
         // Rings while the phone dozes, up to an hour late, and stays when the permission for exact alarms is taken away.
         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, rough)
         try {
-            if (alarms.canScheduleExactAlarms()) {
+            // canScheduleExactAlarms is API 31; on Android 11 exact alarms need no grant.
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, exact)
                 return
             }
