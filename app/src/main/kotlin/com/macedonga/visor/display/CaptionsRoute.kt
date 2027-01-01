@@ -34,19 +34,21 @@ class CaptionsChoices @Inject constructor(@ApplicationContext context: Context) 
             runCatching { CaptionsMode.valueOf(prefs.getString(MODE, null).orEmpty()) }.getOrDefault(CaptionsMode.CAPTIONS),
             prefs.getString(SELF, null) ?: "en",
             prefs.getString(OTHER, null) ?: "es",
+            prefs.getBoolean(SPEAK, true),
         ),
     )
     override val choice: StateFlow<CaptionsChoice> = _choice.asStateFlow()
 
     override fun choose(choice: CaptionsChoice) {
         _choice.value = choice
-        prefs.edit().putString(MODE, choice.mode.name).putString(SELF, choice.self).putString(OTHER, choice.other).apply()
+        prefs.edit().putString(MODE, choice.mode.name).putString(SELF, choice.self).putString(OTHER, choice.other).putBoolean(SPEAK, choice.speakAloud).apply()
     }
 
     private companion object {
         const val MODE = "mode"
         const val SELF = "self"
         const val OTHER = "other"
+        const val SPEAK = "speak_aloud"
     }
 }
 
@@ -89,7 +91,7 @@ class CaptionsPageModel @Inject constructor(
     packs: CaptionPacks,
     transcripts: CaptionTranscripts,
 ) : ViewModel() {
-    val page: CaptionsModel = PhoneCaptions(choices, captions, connection.state, packs, transcripts, viewModelScope)
+    val page: CaptionsModel = PhoneCaptions(choices, captions, connection.state, packs, transcripts, viewModelScope, speakAloudSupported = true)
 }
 
 @Composable

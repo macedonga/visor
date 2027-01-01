@@ -34,7 +34,7 @@ class ShelfModel @Inject constructor(
 
 /** The shared cards over what Android's teleprompter, captions, band and mirror hold now. */
 @Composable
-fun DisplayShelf(onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, model: ShelfModel = hiltViewModel()) {
+fun DisplayShelf(onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, display: Boolean = true, model: ShelfModel = hiltViewModel()) {
     val text by model.script.text.collectAsStateWithLifecycle()
     val prompter by model.prompter.state.collectAsStateWithLifecycle()
     val band by model.band.state.collectAsStateWithLifecycle()
@@ -55,5 +55,6 @@ fun DisplayShelf(onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, m
         mirror = if (mirror.phase == ScreencastPhase.LIVE) stringResource(R.string.mirror_live) else stringResource(R.string.sum_off),
         onOpen = onOpen,
         modifier = modifier,
+        display = display,
     )
 }
