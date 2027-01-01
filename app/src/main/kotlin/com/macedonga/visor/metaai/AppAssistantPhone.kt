@@ -134,9 +134,15 @@ class AppAssistantPhone(private val context: Context) : AssistantPhone {
 
     @Composable
     override fun exactAlarms(): Access {
-        val allowed by rememberOnResume { context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() }
+        // Exact alarms need no grant before Android 12, and the settings page does not exist there.
+        val allowed by rememberOnResume {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+        }
         return Access(allowed) {
-            runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null))) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching {
+                context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null)))
+            }
         }
     }
 
