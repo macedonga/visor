@@ -232,7 +232,7 @@ class PhoneMessages @Inject constructor(
         val thread = request.bytes(3).decodeToString()
         val to = request.repeatedBytes(7).map { it.decodeToString() }.filter { it.isNotBlank() }.ifEmpty { addressesOf(thread) }
         // A conversation with its notification up answers through the Messages app, as RCS when it is one. A chat only does that.
-        val viaApp = text.isNotBlank() && (chat || replies.has(thread))
+        val viaApp = text.isNotBlank() && (chat || replies.has(thread) || replies.isChat(thread))
         val id = requests.start("${if (viaApp) "messages" else "sms"}://send/${to.joinToString(",").ifEmpty { thread }}", RequestSource.SMS)
         val error = when {
             viaApp -> replies.reply(context, thread, text)

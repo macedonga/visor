@@ -17,10 +17,21 @@ class TextReplies @Inject constructor() {
     private val byThread = ConcurrentHashMap<String, Pair<String, Notification.Action>>()
     // A reply sent and not yet seen taken: the app updates or removes its notification when it takes one.
     private val awaiting = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+    // Chats of other apps the glasses got as phone messages, newest last.
+    private val chats = LinkedHashSet<String>()
 
     fun put(thread: String, key: String, action: Notification.Action) {
         byThread[thread] = key to action
     }
+
+    /** [thread] is a chat of another app, though the glasses take it for a phone message (#296). */
+    fun chat(thread: String) = synchronized(chats) {
+        chats.remove(thread)
+        chats.add(thread)
+        if (chats.size > MAX_CHATS) chats.remove(chats.first())
+    }
+
+    fun isChat(thread: String) = synchronized(chats) { thread in chats }
 
     /** The notification [key] is gone, and its reply with it. */
     fun remove(key: String) {
@@ -58,5 +69,9 @@ class TextReplies @Inject constructor() {
         val fill = Intent()
         RemoteInput.addResultsToIntent(inputs, fill, results)
         return runCatching { action.actionIntent.send(context, 0, fill) }.exceptionOrNull()?.let { it.message ?: it.toString() }
+    }
+
+    private companion object {
+        const val MAX_CHATS = 300
     }
 }

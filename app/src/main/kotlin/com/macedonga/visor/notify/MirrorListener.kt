@@ -18,6 +18,7 @@ import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
+import android.util.Base64
 import com.macedonga.visor.core.assistant.Assistant
 import com.macedonga.visor.core.assistant.AssistantPhase
 import com.macedonga.visor.core.assistant.ChatLine
@@ -28,8 +29,10 @@ import com.macedonga.visor.core.assistant.PhoneChat
 import com.macedonga.visor.core.assistant.PhoneNotice
 import com.macedonga.visor.core.connection.GlassesConnection
 import com.macedonga.visor.core.connection.isDisplayBuild
+import com.macedonga.visor.core.protocol.Wire
 import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.GlassesSettings
+import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.phone.ReminderNotices
 import com.macedonga.visor.phone.TaskNotices
 import com.macedonga.visor.ui.allows
@@ -74,6 +77,9 @@ class MirrorListener : NotificationListenerService(), Messaging {
     @Inject
     lateinit var recent: RecentChats
 
+    @Inject
+    lateinit var log: EventLog
+
     // The newest conversation sent to the glasses that its app lets answer.
     @Volatile private var announced: Conversation? = null
 
@@ -87,6 +93,12 @@ class MirrorListener : NotificationListenerService(), Messaging {
 
     // The last message of each conversation already sent, so an update that repeats it is not sent again.
     private val sentAt = LinkedHashMap<String, Long>()
+
+    // The words of the last one without a time of its own, whose app may post it again a moment later.
+    private val sentText = LinkedHashMap<String, String>()
+
+    // Said once in the log.
+    private var standInSaid = false
 
     // One thread, in order, off the main one: the state above is only touched there.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -147,9 +159,10 @@ class MirrorListener : NotificationListenerService(), Messaging {
         if (sms && !display && connection.state.value.device?.profiles?.map == "CONNECTED") return
         // Glasses without a display read out chat messages only and drop the rest unpresented: another app's
         // chat goes to them as a WhatsApp message, and so does what Visor has to tell; anything else not at all.
-        val says = chat(sbn.notification) || own(sbn) || sms && sbn.notification.category == Notification.CATEGORY_MESSAGE
-        val chatProvider = PROVIDERS[sbn.packageName] ?: GlassesNotification.PROVIDER_WHATSAPP.takeIf { !display && says }
-        if (chatProvider == null && !display) return
+        val says = conversation(sbn.notification) || own(sbn)
+        val known = PROVIDERS[sbn.packageName] ?: GlassesNotification.PROVIDER_WHATSAPP.takeIf { !display && says }
+        if (known == null && !display) return
+        val chatProvider = if (display || sms) known else known?.let(::readOut)
         apps.saw(sbn.packageName)
         if (!choice.enabled.value || !ready() || sbn.packageName in apps.muted.value) return
         if (choice.onlyLocked.value && !phoneLocked()) return
@@ -164,9 +177,9 @@ class MirrorListener : NotificationListenerService(), Messaging {
         val appName = appName(sbn.packageName)
         // The phone's texts, SMS or RCS, go as native messages, which the glasses' Messages app files by thread.
         (if (sms) GlassesNotification.PROVIDER_NATIVE else chatProvider)?.let { provider ->
-            message(sbn, provider, appName)?.let { m ->
+            message(sbn, provider, appName, sms)?.let { m ->
                 deliver(m)
-                if (replyAction(n) != null) announced = Conversation(sbn.key, m.sender, appName)
+                if (replyAction(n) != null) announced = Conversation(sbn.key, m.title, appName)
             }
             return
         }
@@ -187,6 +200,21 @@ class MirrorListener : NotificationListenerService(), Messaging {
             channel = n.channelId,
         )
         deliver(note)
+    }
+
+    /**
+     * The glasses read out only the messaging apps switched on in them, and stay silent for the others. A pair where
+     * [provider] never was takes its messages as the phone's own, when those are on (#296).
+     */
+    private fun readOut(provider: Int): Int {
+        // {2 apps {1 provider, 2 on, 3 announced}}, as Base64.
+        val stored = settings.state.value.stored["assistant_comms_provider_settings_protobuf"].orEmpty()
+        val on = runCatching { Wire.parse(Base64.decode(stored, Base64.DEFAULT)).repeatedBytes(2).map(Wire::parse) }.getOrDefault(emptyList())
+            .filter { it.varint(2) != 0L && it.varint(3) != 0L }.map { it.varint(1).toInt() }
+        if (provider in on || GlassesNotification.PROVIDER_NATIVE !in on) return provider
+        if (!standInSaid) log.add("Notifications: a chat app is off on the glasses; its messages go as phone messages")
+        standInSaid = true
+        return GlassesNotification.PROVIDER_NATIVE
     }
 
     /** To the glasses now, or once the conversation with the assistant is over. */
@@ -253,9 +281,10 @@ class MirrorListener : NotificationListenerService(), Messaging {
 
     /**
      * A chat app's newest message as the glasses' own announcer takes it: an incoming message from
-     * that provider, with the sender and the conversation from the notification's MessagingStyle.
+     * that provider, with the sender and the conversation from the notification's MessagingStyle, or from its title
+     * without one. [sms] is the phone's own Messages app; another app's message under its provider names the app.
      */
-    private fun message(sbn: StatusBarNotification, provider: Int, appName: String): GlassesNotification? {
+    private fun message(sbn: StatusBarNotification, provider: Int, appName: String, sms: Boolean): GlassesNotification? {
         val extras = sbn.notification.extras
         @Suppress("DEPRECATION")
         val last = (extras.getParcelableArray(Notification.EXTRA_MESSAGES))?.lastOrNull() as? Bundle
@@ -263,26 +292,32 @@ class MirrorListener : NotificationListenerService(), Messaging {
         val person = last?.getParcelable("sender_person") as? Person
         val sender = last?.getCharSequence("sender")?.toString()
             ?: person?.name?.toString()
-            ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.ifBlank { null } ?: appName
         val text = last?.getCharSequence("text")?.toString()
             ?: (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         val time = last?.getLong("time")?.takeIf { it > 0 } ?: sbn.postTime
         val group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)
-        val native = provider == GlassesNotification.PROVIDER_NATIVE
-        // A text names its sender by number and its thread as the SMS store does, as svc70 lists them.
-        val number = if (native) numberOf(person, sender) else null
+        val standsIn = provider == GlassesNotification.PROVIDER_NATIVE && !sms
+        // A text names its sender by number and its thread as the SMS store does, as svc70 lists them. Another app's message
+        // has neither: an answer to it must not go to that number as a text.
+        val number = if (sms) numberOf(person, sender) else null
         // The thread the glasses answer with (FoA 2) names the notification's reply action, for every provider.
         val threadId = threadOf(sbn, number, group)
         // Kept from every update, the user's own reply included, so the newest action sends.
         replyAction(sbn.notification)?.let { textReplies.put(threadId, sbn.key, it) }
+        if (standsIn) textReplies.chat(threadId)
         if (text.isBlank()) return null
         // A reply sent from the notification is added to it as the user's own message: not news for the glasses.
         @Suppress("DEPRECATION")
         val user = extras.getParcelable(Notification.EXTRA_MESSAGING_PERSON) as? Person
         if (last != null && fromUser(last, user)) return null
-        if (sentAt[sbn.key] == time) return null
+        val before = sentAt[sbn.key]
+        if (before == time || last == null && before != null && time - before < REPOST_MS && sentText[sbn.key] == text) return null
         sentAt[sbn.key] = time
         while (sentAt.size > MAX_KEPT) sentAt.remove(sentAt.keys.first())
+        if (last == null) sentText[sbn.key] = text
+        while (sentText.size > MAX_KEPT) sentText.remove(sentText.keys.first())
+        val names = if (standsIn && !own(sbn)) ", $appName" else ""
         return GlassesNotification(
             key = sbn.key,
             pkg = APP_IDS[provider] ?: sbn.packageName,
@@ -292,11 +327,11 @@ class MirrorListener : NotificationListenerService(), Messaging {
             postTime = time,
             type = GlassesNotification.TYPE_INCOMING_MESSAGE,
             provider = provider,
-            sender = sender,
-            senderId = number ?: person?.key ?: person?.uri?.substringAfter(':').orEmpty(),
+            sender = sender + names,
+            senderId = if (standsIn) "" else number ?: person?.key ?: person?.uri?.substringAfter(':').orEmpty(),
             threadId = threadId,
             isGroup = group,
-            groupName = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty(),
+            groupName = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.let { it + names }.orEmpty(),
         )
     }
 
@@ -357,6 +392,10 @@ class MirrorListener : NotificationListenerService(), Messaging {
     @Suppress("DEPRECATION")
     private fun chat(n: Notification): Boolean = n.extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.isNotEmpty() == true
 
+    /** A [chat], or a message the app only marks as one, as WeChat does (#296); one it keeps secret is not read out. */
+    private fun conversation(n: Notification): Boolean =
+        chat(n) || n.category == Notification.CATEGORY_MESSAGE && n.visibility != Notification.VISIBILITY_SECRET
+
     // The action that takes typed text: the app's own "Reply".
     private fun replyAction(n: Notification): Notification.Action? =
         n.actions?.firstOrNull { it.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY && !it.remoteInputs.isNullOrEmpty() }
@@ -374,7 +413,7 @@ class MirrorListener : NotificationListenerService(), Messaging {
     override fun chats(): List<PhoneChat> {
         val sms = Telephony.Sms.getDefaultSmsPackage(this)
         return forAssistant()
-            .filter { chat(it.notification) || it.packageName == sms }
+            .filter { conversation(it.notification) || it.packageName == sms }
             .mapNotNull(::chatOf)
             .take(MAX_CHATS)
     }
@@ -504,5 +543,6 @@ private const val RELEASE_CHECK_MS = 500L
 private const val QUIET_MS = 1_500L
 private const val MAX_HOLD_MS = 120_000L
 private const val MAX_KEPT = 300
+private const val REPOST_MS = 5_000L
 private const val MAX_CHATS = 10
 private const val MAX_LINES = 3
