@@ -1015,7 +1015,7 @@ abstract class LiveStream(
                 startAnswer?.complete(Wire.parse(event.payload).varint(1))
             event.serviceId == SVC_STATUS && isDeviceStateType(event.messageType) -> runCatching {
                 val display = isDisplayBuild(connection.state.value.info?.build)
-                _device.update { decodeDeviceStatePush(event.payload, display, it ?: DeviceState()) }
+                _device.update { decodeDeviceStatePush(event.messageType, event.payload, display, it ?: DeviceState()) }
             }
             // Airship, whose receiver reports for itself; everything else goes in the log, once per service.
             event.serviceId == SVC_STATUS || event.serviceId == SVC_AIRSHIP -> Unit

@@ -966,9 +966,9 @@ fun modelWords(id: String): String {
     return if (version.isEmpty()) name else "$name $version"
 }
 
-/** The phone speaks a partner-language voice, and a glasses voice that runs session turns (sessionVoices). */
+/** The phone speaks a partner-language voice, and one of [sessionVoices], which holds voices and whole languages. */
 fun phoneSpeaksVoice(voice: String?, sessionVoices: Set<String>): Boolean =
-    isPhoneVoice(voice) || (voice != null && voice in sessionVoices)
+    isPhoneVoice(voice) || (voice != null && (voice in sessionVoices || voice.substringBefore('.') in sessionVoices))
 
 /** The provider's models, newest first, with the empty choice on top and a way to type an id it does not list. */
 @Composable

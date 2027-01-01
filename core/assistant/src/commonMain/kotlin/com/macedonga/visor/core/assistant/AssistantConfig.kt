@@ -174,7 +174,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
     val config: StateFlow<AssistantConfig> = _config.asStateFlow()
 
     private val _sessionVoices = MutableStateFlow(prefs.getStringSet(SESSION_VOICES, null).orEmpty().toSet())
-    /** Voices the glasses spoke session turns in, where the phone speaks. */
+    /** Voices the glasses spoke session turns in, and languages, such as "en_US", they say no answers in: there the phone speaks. */
     val sessionVoices: StateFlow<Set<String>> = _sessionVoices.asStateFlow()
 
     fun markSessionVoice(voice: String) = setSessionVoices { it + voice }

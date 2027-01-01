@@ -618,6 +618,11 @@ class Assistant(
         // That session's voice, and the voice of one that kept its microphone open past the question.
         @Volatile var sessionVoice: String? = null
         @Volatile var leftOpen: String? = null
+        // The voice the glasses name in their question, which can lag behind the one picked.
+        @Volatile var askedVoice: String? = null
+        // Answers in a row their own voice did not say, and requests for a photo they did not answer.
+        @Volatile var unspoken = 0
+        @Volatile var photosUnanswered = 0
         // The interaction the microphone is open for, and each request's session when the two differ.
         @Volatile var listening: String? = null
         val sessionOf = ConcurrentHashMap<String, String>()
@@ -1573,6 +1578,9 @@ class Assistant(
         }
         m[8].asText().takeIf { it.isNotBlank() && !l.streamIds.containsKey(interaction) }?.let { l.streamIds[interaction] = it }
         l.simplified = m[30] as? Boolean ?: ((release ?: 0) >= SIMPLIFIED_SINCE)
+        l.askedVoice = m[10].asText().takeIf { VOICE_ID.matches(it) }
+        // Newer firmware, or another pair, which says every language.
+        if (l.simplified) l.askedVoice?.substringBefore('.')?.takeIf { it in store.sessionVoices.value }?.let(store::forgetSessionVoice)
         // The glasses' own understanding of the request, e.g. IN:REPLY_MESSAGE, and its slots: fields 23 and 26, or the
         // OnDeviceIntent {1 name, 4 slots} that Meta's schema puts in 55 and in understanding.nluResult, with 23 and 26 flags.
         val nlu = m[55].asStruct().ifEmpty { m[2].asStruct()[2].asStruct()[2].asStruct() }
@@ -2005,7 +2013,7 @@ class Assistant(
         val partner = interaction in l.partnerTurns
         val alwaysPhoto = store.config.value.alwaysPhoto
         val visualQuestion = live != null || (store.config.value.vision &&
-            (alwaysPhoto || visual.glassesCaptured || visual.glassesWantImage || (!partner && audio == null && soundsVisual(transcript))))
+            ((alwaysPhoto && l.photosUnanswered < PHOTO_TRIES) || visual.glassesCaptured || visual.glassesWantImage || (!partner && audio == null && soundsVisual(transcript))))
         val image = live ?: if (visualQuestion) photo(l, interaction, visual) else null
         if (image != null) keepPhoto(turn, image)
         fun checkCameraTurn(needsCamera: Boolean = true) {
@@ -2695,7 +2703,12 @@ class Assistant(
                 }
                 say("No photo arrived in ${(currentTimeMillis() - asked) / 1000} s; during the wait svc53 ${waiting.count("svc53")}, " +
                     "airship ${waiting.count("airship")}, ev74 ${waiting.count("ev74")}, ev65 ${waiting.count("ev65")}$mayBlock")
+                // Glasses from 2024 answer none, and a photo with every question cost each answer these seconds (#292).
+                if (!visual.glassesCaptured && waiting.count("ev74") == 0 && ++l.photosUnanswered == PHOTO_TRIES && store.config.value.alwaysPhoto) {
+                    say("The glasses answer no request for a photo: only questions about what the wearer sees ask for one now")
+                }
             }
+            if (image != null) l.photosUnanswered = 0
             return image
         } finally {
             if (pending === waiting) pending = null
@@ -2735,7 +2748,7 @@ class Assistant(
         val voice = voice
         val answerLocale = if (heardAudio && voice != null) voice.languageOf(text, spoken(l)) else spoken(l)
         val sameLanguage = answerLocale.language == l.glassesLocale.language
-        val ownVoice = c.tts == TtsPath.GLASSES && !l.foreign && c.speechLanguage.isEmpty() && sameLanguage
+        val ownVoice = glassesSpeak(l, c) && sameLanguage
         // Without a voice of the phone's, the glasses' own says every answer. In Live AI its ev60 would end the session.
         if (voice == null || (text.isEmpty() && partner) || (!live && !l.sessionTurn && (written || ownVoice))) {
             speakOnGlasses(l, interaction, transcript, text, listen)
@@ -2751,6 +2764,10 @@ class Assistant(
         return spoken.ms
     }
 
+    /** The glasses' own voice is picked, and it says the language they are set to. */
+    private fun glassesSpeak(l: Link, c: AssistantConfig): Boolean = c.tts == TtsPath.GLASSES && !l.foreign && c.speechLanguage.isEmpty() &&
+        l.askedVoice?.let { it.substringBefore('.') in store.sessionVoices.value } != true
+
     /** An answer's words, as far as they are [whole], and whether the glasses listen on after them. */
     private class Words(@Volatile var text: String, @Volatile var listen: Boolean, @Volatile var whole: Boolean = true)
 
@@ -2765,7 +2782,7 @@ class Assistant(
         val c = store.config.value
         val voice = voice ?: return null
         val written = l.typedOf.containsKey(interaction) || interaction in l.written
-        val ownVoice = !live && !l.sessionTurn && c.tts == TtsPath.GLASSES && !l.foreign && c.speechLanguage.isEmpty()
+        val ownVoice = !live && !l.sessionTurn && glassesSpeak(l, c)
         if (!written) openReader(c)
         if (display() || interaction in l.partnerTurns || written || ownVoice) return null
         return Aloud(l, interaction, transcript, recognised, voice, asked, live, onStart)
@@ -3089,13 +3106,31 @@ class Assistant(
             l.simplified -> listOf(answer, complete)
             else -> listOf(complete, answer)
         }
+        val sounding = connection.state.value.device?.audioActive == true
         for (event in events) {
             sendNetEvent(l, m0, event)
             delay(20)
         }
         l.mux.send(m0, answerAlive(monoNanos() / 1_000_000), messageType = MT_NET_EVENT)
+        if (sounding && !partner && !l.simplified && text.isNotEmpty()) scope.launch { heardSaid(l) }
         pressTime.answered(ANSWERED_HOLD_MS)
         say(if (text.isEmpty()) "Ended the turn without a word" else "Answered in the glasses' voice${voiceId?.let { " ($it)" }.orEmpty()}, ${text.length} characters")
+    }
+
+    /**
+     * Glasses from 2024 say answers in Italian, but end one in English without a word: their sound goes off 50 ms after
+     * it came (#292). After two such in a row the phone speaks that language.
+     */
+    private suspend fun heardSaid(l: Link) {
+        val ended = withTimeoutOrNull(UNSPOKEN_MS) { connection.state.first { it.device?.audioActive == false } } != null
+        if (!ended) {
+            l.unspoken = 0
+            return
+        }
+        val language = l.askedVoice?.substringBefore('.') ?: return
+        if (++l.unspoken < UNSPOKEN_TRIES) return
+        store.markSessionVoice(language)
+        say("The glasses ended $UNSPOKEN_TRIES answers without saying them: the phone speaks in $language from now on")
     }
 
     /**
@@ -3682,6 +3717,10 @@ class Assistant(
         const val MIN_MODEL_MS = 6_000L
         const val PHOTO_WAIT_MS = 8_000L
         const val PHOTO_TAKEN_WAIT_MS = 5_000L
+        const val PHOTO_TRIES = 2
+        // The shortest answer said takes longer.
+        const val UNSPOKEN_MS = 250L
+        const val UNSPOKEN_TRIES = 2
         // Then the phone's engine speaks instead.
         const val CLOUD_SPEECH_WAIT_MS = 20_000L
         // For a later sentence, with the answer already playing.

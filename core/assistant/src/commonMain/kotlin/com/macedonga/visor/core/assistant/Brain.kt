@@ -461,7 +461,8 @@ class Brain(
         fun systemFor(withAudio: Boolean) = Prompt(
             lasting, clock + news + (if (own) "" else approvalsPrompt()) + photos + (if (withAudio) audioPrompt() else "") + if (note.isNotBlank()) " $note" else "",
         )
-        var recent = if (own) past.takeLast(PHONE_MODEL_EXCHANGES).map { it.copy(image = null) } else past.takeLast(MAX_EXCHANGES)
+        val blind = own && phoneModel(c)?.sees != true
+        var recent = if (own) past.takeLast(PHONE_MODEL_EXCHANGES).map { if (blind) it.copy(image = null) else it } else past.takeLast(MAX_EXCHANGES)
         // Text read out word for word is long.
         val tokens = if (audience == Audience.PHONE || c.lowVision) PHONE_TOKENS else GLASSES_TOKENS
         val search = c.webSearch && c.provider.search != null && !store.cannotSearch(c)

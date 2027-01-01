@@ -19,6 +19,8 @@ val DISPLAY_STATUS_TYPES: Set<Int> = (
 /** Every svc28 type that carries a DeviceState. 2005 is the snapshot; the rest name one field. */
 private val DEVICE_STATE_TYPES: Set<Int> = (2005..2037).toSet() + (2039..2044)
 private const val MT_DEVICE_STATE_START = 2005
+private const val MT_AUDIO_ACTIVE = 2022
+private const val MT_STREAMING_ACTIVE = 2023
 
 private val CHARGE_STATE: Map<Long, String> = mapOf(
     0L to "NO_DATA", 1L to "CHARGING", 2L to "CHARGING_FULL", 3L to "CHARGING_LOW", 4L to "NOT_CHARGING",
@@ -120,6 +122,8 @@ data class DeviceState(
     val deepSleepPending: Boolean? = null,
     val inDeepSleep: Boolean? = null,
     val thermal: Thermal? = null,
+    /** The glasses play or hear something, such as a turn of their assistant from its first sound to its last. */
+    val audioActive: Boolean? = null,
     val streamingActive: Boolean? = null,
     val storage: Storage? = null,
     val volume: Volume? = null,
@@ -174,8 +178,17 @@ private fun input(top: Wire.Fields, field: Int, source: String, table: Map<Long,
  * [base] with what a svc28 DeviceState message, full or partial, carries. The Display sends it wrapped,
  * HNDeviceState {1: stateCommon, 2: deviceLockState}, and Meta's app unwraps it by device type: [display].
  */
-fun decodeDeviceStatePush(payload: ByteArray, display: Boolean, base: DeviceState?): DeviceState =
-    decodeDeviceStateFull(if (display) Wire.parse(payload).bytes(1) else payload, base ?: DeviceState())
+fun decodeDeviceStatePush(messageType: Int, payload: ByteArray, display: Boolean, base: DeviceState?): DeviceState {
+    val common = if (display) Wire.parse(payload).bytes(1) else payload
+    val state = decodeDeviceStateFull(common, base ?: DeviceState())
+    // Off is left out of the message, which then is empty.
+    return when {
+        common.isNotEmpty() -> state
+        messageType == MT_AUDIO_ACTIVE -> state.copy(audioActive = false)
+        messageType == MT_STREAMING_ACTIVE -> state.copy(streamingActive = false)
+        else -> state
+    }
+}
 
 private val BAND_FIT = mapOf(0L to "OFF", 1L to "LOOSE", 2L to "TIGHT", 3L to "UNKNOWN")
 private val BAND_ORIENTATION = mapOf(0L to "UNKNOWN", 1L to "INCONCLUSIVE", 2L to "CORRECT", 3L to "INCORRECT")
@@ -243,6 +256,7 @@ private fun decodeDeviceStateFull(payload: ByteArray, base: DeviceState): Device
             throttling = bool(t.varint(3)), throttleReason = t.varint(4),
         ))
     }
+    if (top.has(16)) state = state.copy(audioActive = bool(top.varint(16)))
     if (top.has(17)) state = state.copy(streamingActive = bool(top.varint(17)))
     if (top.has(19)) {
         val b = Wire.parse(top.bytes(19))
