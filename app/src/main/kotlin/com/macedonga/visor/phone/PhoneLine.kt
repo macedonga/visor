@@ -77,7 +77,7 @@ class PhoneLine @Inject constructor(
         }
         if (inCall()) return@withContext HandsetDone("A call is already under way on the phone.", failed = true)
         val number = when (val pick = contacts.pick(who, kind)) {
-            is Pick.Not -> return@withContext HandsetDone(pick.text, failed = !pick.ask, asked = pick.ask)
+            is Pick.Not -> return@withContext unpicked(pick)
             is Pick.One -> pick.number
         }
         confirm.ask(context.getString(R.string.confirm_call_title, number.name.ifEmpty { number.number }), number.number,
@@ -91,6 +91,11 @@ class PhoneLine @Inject constructor(
         else HandsetDone("Calling ${number.label}${if (whatsApp) " on WhatsApp" else ""}. Say only that, in a few words.", subject = number.name)
     }
 
+    private fun unpicked(pick: Pick.Not): HandsetDone {
+        log.add("Phone: nobody to call or text yet: ${pick.why}")
+        return HandsetDone(pick.text, failed = !pick.ask, asked = pick.ask)
+    }
+
     override suspend fun text(who: String, kind: String, message: String): HandsetDone = withContext(Dispatchers.IO) {
         if (!context.allows(Manifest.permission.SEND_SMS)) {
             return@withContext HandsetDone(
@@ -98,7 +103,7 @@ class PhoneLine @Inject constructor(
             )
         }
         val number = when (val pick = contacts.pick(who, kind)) {
-            is Pick.Not -> return@withContext HandsetDone(pick.text, failed = !pick.ask, asked = pick.ask)
+            is Pick.Not -> return@withContext unpicked(pick)
             is Pick.One -> pick.number
         }
         confirm.ask(context.getString(R.string.confirm_text_title, number.name.ifEmpty { number.number }), message,

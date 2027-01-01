@@ -33,8 +33,8 @@ data class ContactNumber(
 sealed interface Pick {
     data class One(val number: ContactNumber) : Pick
 
-    /** Nothing to dial or text: [ask] when the wearer only has to choose. */
-    data class Not(val text: String, val ask: Boolean) : Pick
+    /** Nothing to dial or text: [ask] when the wearer only has to choose, [why] for the log, which names nobody. */
+    data class Not(val text: String, val ask: Boolean, val why: String) : Pick
 }
 
 /** Finds the number the wearer means by a contact's name, as they say it to the glasses. */
@@ -44,13 +44,13 @@ class ContactFinder @Inject constructor(@ApplicationContext private val context:
     /** The number [who] names: a number as it is, else a contact by name or nickname, narrowed by [kind]. */
     fun pick(who: String, kind: String): Pick {
         if (isPhoneNumber(who)) return Pick.One(ContactNumber(0, who, who.filter { it.isDigit() || it == '+' }, "", false))
-        if (!context.allows(Manifest.permission.READ_CONTACTS)) return Pick.Not(NO_CONTACTS, false)
+        if (!context.allows(Manifest.permission.READ_CONTACTS)) return Pick.Not(NO_CONTACTS, false, "contacts not allowed")
         val found = runCatching { byName(who).ifEmpty { byNickname(who) } }.getOrDefault(emptyList()).ifEmpty {
             val heard = runCatching { bySound(who) }.getOrNull()
             if (heard == null || heard.found.isEmpty()) {
-                return Pick.Not("No contact matches \"$who\". Ask the wearer for the name as it is saved on the phone, or the number.", false)
+                return Pick.Not("No contact matches \"$who\". Ask the wearer for the name as it is saved on the phone, or the number.", false, "no contact has that name")
             }
-            if (!heard.sure) return Pick.Not(soundsLike(who, heard.found.take(MAX_LISTED).map { it.first().name }), true)
+            if (!heard.sure) return Pick.Not(soundsLike(who, heard.found.take(MAX_LISTED).map { it.first().name }), true, "only names that sound like it")
             heard.found.flatten()
         }
         val people = found.groupBy { it.contact }.values
@@ -59,7 +59,7 @@ class ContactFinder @Inject constructor(@ApplicationContext private val context:
             ?: return Pick.Not(
                 "Several contacts match \"$who\": ${people.take(MAX_LISTED).joinToString("; ") { it.first().name }}. " +
                     "Ask the wearer which one, then try again with the full name.",
-                true,
+                true, "several contacts have that name",
             )
         val name = person.first().name
         val numbers = person.distinctBy { digits(it.number) }
@@ -71,7 +71,7 @@ class ContactFinder @Inject constructor(@ApplicationContext private val context:
         if (chosen != null) return Pick.One(chosen)
         val listed = numbers.joinToString("; ") { "${it.kind.ifEmpty { "number" }} ${it.number}" }
         val lead = if (wanted.isEmpty()) "$name has no $kind number" else "$name has several numbers"
-        return Pick.Not("$lead: $listed. Ask the wearer which one, then try again with that number.", true)
+        return Pick.Not("$lead: $listed. Ask the wearer which one, then try again with that number.", true, if (wanted.isEmpty()) "no number of that kind" else "several numbers for that name")
     }
 
     private fun byName(who: String): List<ContactNumber> =

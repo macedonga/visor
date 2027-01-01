@@ -144,7 +144,7 @@ internal class IosHandset(
     override suspend fun call(who: String, kind: String, whatsApp: Boolean): HandsetDone {
         if (observer.calls.any { (it as? CXCall)?.hasEnded == false }) return HandsetDone("A call is already under way on the phone.", failed = true)
         val number = when (val pick = contacts.pick(who, kind)) {
-            is Pick.Not -> return HandsetDone(pick.text, failed = !pick.ask, asked = pick.ask)
+            is Pick.Not -> return unpicked(pick)
             is Pick.One -> pick.number
         }
         val digits = number.number.filter { it.isDigit() || it == '+' }
@@ -177,9 +177,14 @@ internal class IosHandset(
         }
     }
 
+    private fun unpicked(pick: Pick.Not): HandsetDone {
+        log("Phone: nobody to call or text yet: ${pick.why}")
+        return HandsetDone(pick.text, failed = !pick.ask, asked = pick.ask)
+    }
+
     override suspend fun text(who: String, kind: String, message: String): HandsetDone {
         val number = when (val pick = contacts.pick(who, kind)) {
-            is Pick.Not -> return HandsetDone(pick.text, failed = !pick.ask, asked = pick.ask)
+            is Pick.Not -> return unpicked(pick)
             is Pick.One -> pick.number
         }
         val dial = number.number.filter { it.isDigit() || it == '+' }
@@ -426,8 +431,8 @@ internal class ContactNumber(val contact: String, val name: String, val number: 
 internal sealed interface Pick {
     class One(val number: ContactNumber) : Pick
 
-    /** Nothing to dial or text: [ask] when the wearer only has to choose. */
-    class Not(val text: String, val ask: Boolean) : Pick
+    /** Nothing to dial or text: [ask] when the wearer only has to choose, [why] for the log, which names nobody. */
+    class Not(val text: String, val ask: Boolean, val why: String) : Pick
 }
 
 /** The iPhone's contacts: the number the wearer means by a name, as Android's ContactFinder, and the book for the glasses. */
@@ -461,13 +466,13 @@ internal class IosContacts {
 
     fun pick(who: String, kind: String): Pick {
         if (isPhoneNumber(who)) return Pick.One(ContactNumber("", who, who.filter { it.isDigit() || it == '+' }, ""))
-        if (!allowed) return Pick.Not(NO_CONTACTS, false)
+        if (!allowed) return Pick.Not(NO_CONTACTS, false, "contacts not allowed")
         val found = runCatching { byName(who).ifEmpty { byNickname(who) } }.getOrDefault(emptyList()).ifEmpty {
             val heard = runCatching { bySound(who) }.getOrNull()
             if (heard == null || heard.found.isEmpty()) {
-                return Pick.Not("No contact matches \"$who\". Ask the wearer for the name as it is saved on the phone, or the number.", false)
+                return Pick.Not("No contact matches \"$who\". Ask the wearer for the name as it is saved on the phone, or the number.", false, "no contact has that name")
             }
-            if (!heard.sure) return Pick.Not(soundsLike(who, heard.found.take(MAX_LISTED).map(::nameOf)), true)
+            if (!heard.sure) return Pick.Not(soundsLike(who, heard.found.take(MAX_LISTED).map(::nameOf)), true, "only names that sound like it")
             heard.found.flatMap(::numbersOf)
         }
         val people = found.groupBy { it.contact }.values
@@ -475,7 +480,7 @@ internal class IosContacts {
             ?: return Pick.Not(
                 "Several contacts match \"$who\": ${people.take(MAX_LISTED).joinToString("; ") { it.first().name }}. " +
                     "Ask the wearer which one, then try again with the full name.",
-                true,
+                true, "several contacts have that name",
             )
         val name = person.first().name
         val numbers = person.distinctBy { digits(it.number) }
@@ -486,7 +491,7 @@ internal class IosContacts {
         if (chosen != null) return Pick.One(chosen)
         val listed = numbers.joinToString("; ") { "${it.kind.ifEmpty { "number" }} ${it.number}" }
         val lead = if (wanted.isEmpty()) "$name has no $kind number" else "$name has several numbers"
-        return Pick.Not("$lead: $listed. Ask the wearer which one, then try again with that number.", true)
+        return Pick.Not("$lead: $listed. Ask the wearer which one, then try again with that number.", true, if (wanted.isEmpty()) "no number of that kind" else "several numbers for that name")
     }
 
     private val keys: List<Any?> get() = listOf(
