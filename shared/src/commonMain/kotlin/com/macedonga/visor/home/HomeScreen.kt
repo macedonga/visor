@@ -382,10 +382,12 @@ fun HomeScreen(
                     Spacer(Modifier.height(FOOT))
                 }
             }
-            // The Display's tools, for a Display: known by its build while connected, by what it last said while away.
+            // The tool cards: captions and translation for every pair, the rest for a Display, known by its build
+            // while connected and by what it last said while away.
             val shelf = host.shelf
-            if (shelf != null && !elsewhere && (isDisplayBuild(state.info?.build) || isDisplayProduct(selectedProduct))) {
-                item(key = "display") { shelf(Modifier.padding(top = 4.dp, bottom = 8.dp).appear(entrance, 4)) }
+            if (shelf != null && !elsewhere) {
+                val display = isDisplayBuild(state.info?.build) || isDisplayProduct(selectedProduct)
+                item(key = "display") { shelf(Modifier.padding(top = 4.dp, bottom = 8.dp).appear(entrance, 4), display) }
             }
             item(key = "places") {
                 val camera = elsewhere || hasCamera(productId(state.info?.build) ?: selectedProduct)

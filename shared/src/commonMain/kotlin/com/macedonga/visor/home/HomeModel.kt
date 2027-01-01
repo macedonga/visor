@@ -113,8 +113,8 @@ class HomeHost(
     val onRemoveMetaAi: (() -> Unit)? = null,
     /** Runs an import once the phone allows one. */
     val gate: (() -> Unit) -> Unit = { it() },
-    /** The Display's tools. */
-    val shelf: (@Composable (Modifier) -> Unit)? = null,
+    /** The home's tool cards; the second argument is whether this pair has a display. */
+    val shelf: (@Composable (Modifier, Boolean) -> Unit)? = null,
 )
 
 /** What the home reads coming back to it, set by the screens it opened. */
