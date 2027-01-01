@@ -39,7 +39,7 @@ data class CaptionsState(
 )
 
 /**
- * The Display's live captions and translation, started as the Meta app starts them: svc28 StartApp (2000) for app 31,
+ * Live captions and translation, started as the Meta app starts them: svc28 StartApp (2000) for app 31,
  * TRANSLATION, with `action.lst_lc.action` and the two languages as intent data, closed with StopApp (2002) and the
  * matching stop action. The glasses recognise the speech themselves and send each turn back on svc72 as a
  * TwoWayTranslation; they say so when the wearer stops it there.
