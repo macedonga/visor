@@ -269,6 +269,8 @@
     <string name="live_wifi_network_note">The glasses join this Wi-Fi and stream to the phone over the local network. Use a 2.4 GHz network: 5 GHz at 80 MHz stalls the glasses\' Wi-Fi.</string>
     <string name="language_voice">Voice</string>
     <string name="voice_ai_named">%1$s (AI voice)</string>
+    <string name="voice_female">Female voice</string>
+    <string name="voice_male">Male voice</string>
     <string name="voice_pitch_higher">Higher pitch</string>
     <string name="voice_pitch_medium">Medium pitch</string>
     <string name="voice_pitch_lower">Lower pitch</string>

@@ -174,7 +174,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
     val config: StateFlow<AssistantConfig> = _config.asStateFlow()
 
     private val _sessionVoices = MutableStateFlow(prefs.getStringSet(SESSION_VOICES, null).orEmpty().toSet())
-    /** Voices the glasses spoke session turns in, and languages, such as "en_US", they say no answers in: there the phone speaks. */
+    // Older builds also stored whole languages here. Only exact voice IDs count now.
     val sessionVoices: StateFlow<Set<String>> = _sessionVoices.asStateFlow()
 
     fun markSessionVoice(voice: String) = setSessionVoices { it + voice }
@@ -185,6 +185,16 @@ class AssistantConfigStore(private val prefs: Prefs) {
     private fun setSessionVoices(change: (Set<String>) -> Set<String>) {
         _sessionVoices.update(change)
         prefs.edit().putStringSet(SESSION_VOICES, _sessionVoices.value).apply()
+    }
+
+    // A plain turn clears a session marker, but does not prove that the voice made a sound.
+    private val _silentVoices = MutableStateFlow(prefs.getStringSet(SILENT_VOICES, null).orEmpty().toSet())
+    val silentVoices: StateFlow<Set<String>> = _silentVoices.asStateFlow()
+
+    fun setSilent(voice: String, silent: Boolean) {
+        if ((voice in silentVoices.value) == silent) return
+        _silentVoices.update { if (silent) it + voice else it - voice }
+        prefs.edit().putStringSet(SILENT_VOICES, silentVoices.value).apply()
     }
 
     private val openVoices = MutableStateFlow(prefs.getStringSet(OPEN_VOICES, null).orEmpty().toSet())
@@ -511,6 +521,7 @@ class AssistantConfigStore(private val prefs: Prefs) {
 
     private companion object {
         const val FIELDS = "server_fields"
+        const val SILENT_VOICES = "silent_voices"
         const val SESSION_VOICES = "session_voices"
         const val OPEN_VOICES = "open_voices"
         const val NO_SEARCH = "no_search"

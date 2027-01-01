@@ -282,6 +282,8 @@
     <string name="live_wifi_network_note">Очки подключаются к этому Wi-Fi и передают видео на телефон по локальной сети. Используйте сеть 2,4 ГГц: 5 ГГц с шириной 80 МГц подвешивает Wi-Fi очков.</string>
     <string name="language_voice">Голос</string>
     <string name="voice_ai_named">%1$s (ИИ-голос)</string>
+    <string name="voice_female">Женский голос</string>
+    <string name="voice_male">Мужской голос</string>
     <string name="voice_pitch_higher">Тон выше</string>
     <string name="voice_pitch_medium">Средний тон</string>
     <string name="voice_pitch_lower">Тон ниже</string>
