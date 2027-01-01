@@ -234,18 +234,22 @@ class MirrorListener : NotificationListenerService(), Messaging {
             assistant.liveAiPhase.value != LiveAiPhase.OFF ||
             connection.state.value.device?.assistantAttention in ATTENTIVE
 
-    /** Lets the held ones go a moment after the conversation ends, or after a long wait whatever happens. */
+    /** Lets the held ones go a moment after the conversation ends, or after a long wait. */
     private suspend fun release() {
         while (held.isNotEmpty()) {
             delay(RELEASE_CHECK_MS)
-            if (talking() && System.currentTimeMillis() - heldSince < MAX_HOLD_MS) continue
+            if (talking() && !waitedEnough()) continue
             delay(QUIET_MS)
-            if (talking() && System.currentTimeMillis() - heldSince < MAX_HOLD_MS) continue
+            if (talking() && !waitedEnough()) continue
             val out = held.values.toList()
             held.clear()
             out.forEach(::send)
         }
     }
+
+    /** Glasses without a lens drop a message that comes during Live AI, so there it waits for the session's end (#275). */
+    private fun waitedEnough(): Boolean =
+        System.currentTimeMillis() - heldSince >= MAX_HOLD_MS && (display() || assistant.liveAiPhase.value == LiveAiPhase.OFF)
 
     /**
      * A chat app's newest message as the glasses' own announcer takes it: an incoming message from
