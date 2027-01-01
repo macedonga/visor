@@ -21,4 +21,6 @@
     <string name="captions_no_space">The phone needs %1$s free</string>
     <string name="captions_download_stopped">The download stopped</string>
     <string name="captions_not_installed">The glasses did not install it</string>
+    <string name="captions_speak_aloud">Say translations aloud</string>
+    <string name="captions_speak_aloud_sub">On glasses with no display, each finished translation is spoken in your language. Turn it off if the glasses already say it.</string>
 </resources>
