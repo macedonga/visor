@@ -118,7 +118,7 @@ internal class StreamPump(private val channel: CBL2CAPChannel) : NSObject(), NSS
         when (handleEvent) {
             NSStreamEventHasBytesAvailable -> drain()
             NSStreamEventHasSpaceAvailable -> space.trySend(Unit)
-            NSStreamEventEndEncountered -> fail("the glasses closed the link")
+            NSStreamEventEndEncountered -> fail("the glasses closed the channel")
             NSStreamEventErrorOccurred -> fail(aStream.streamError?.localizedDescription ?: "the link failed")
         }
     }

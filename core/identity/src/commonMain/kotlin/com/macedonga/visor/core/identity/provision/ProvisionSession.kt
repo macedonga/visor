@@ -54,7 +54,7 @@ suspend fun provision(
                 val connection = DataXConnection(link, ChannelRegistry())
                 val reader = connection.startReader(this)
                 try {
-                    ProvisioningFlow(connection, backend, key.publicKey64, onStep).run()
+                    ProvisioningFlow(connection, backend, key.publicKey64, { link.lastCommand }, onStep).run()
                 } finally {
                     // Close first: a read blocked on the socket does not answer cancellation, and
                     // the reader would hold this scope open until it did.

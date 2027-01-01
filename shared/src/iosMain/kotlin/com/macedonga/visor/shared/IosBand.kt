@@ -80,7 +80,9 @@ internal suspend fun bandNearby(millis: Long, first: Boolean): String? {
     } finally {
         Bluetooth.stopScan()
     }
-    return heard.maxByOrNull { (_, v) -> (if (v.first) 1_000 else 0) + v.second }?.key
+    val best = heard.maxByOrNull { (_, v) -> (if (v.first) 1_000 else 0) + v.second }
+    if (best != null) LeHold.note("heard ${heard.size} band(s), the one taken ${if (best.value.first) "in" else "not in"} pairing mode, ${best.value.second} dBm")
+    return best?.key
 }
 
 /**
@@ -111,7 +113,11 @@ internal class IosBandSetup(
                 val identifier = bandNearby(SCAN_MS, first = false) ?: return@launch fail(Reason.NOT_PAIRED)
                 log.add("Band setup: changing owner on $identifier")
                 // No existing key: the band gets one of its own.
-                val result = provision(transport = LeTransport(identifier, psm = Band.PSM, openMs = LeTransport.PAIRING_MS, ancs = false), source = login) { step ->
+                val result = provision(
+                    transport = LeTransport(identifier, psm = Band.PSM, openMs = LeTransport.PAIRING_MS, ancs = false),
+                    source = login,
+                    onLink = { log.add("Band setup: link $it") },
+                ) { step ->
                     _status.value = Status.Running(step)
                     log.add("Band setup: ${step.name.lowercase()}")
                 }

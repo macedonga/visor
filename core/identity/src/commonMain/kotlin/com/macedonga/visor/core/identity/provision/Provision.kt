@@ -13,6 +13,7 @@ import com.macedonga.visor.core.protocol.Wire
 import com.macedonga.visor.core.protocol.fmt
 import com.macedonga.visor.core.protocol.nanoTime
 import com.macedonga.visor.core.session.DataXConnection
+import com.macedonga.visor.core.transport.TransportClosedException
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -35,6 +36,7 @@ private const val USER_AGENT = "Dalvik/2.1.0 (Linux; U; Android 15)"
 private const val STEP_TIMEOUT_MILLIS = 20_000L
 private const val SLOW_MILLIS = 3_000L
 private const val PRESS_TIMEOUT_MILLIS = 90_000L
+private const val UNASKED_SAID = 6
 
 open class ProvisioningError(message: String) : Exception(message)
 
@@ -179,8 +181,12 @@ internal class ProvisioningFlow(
     private val connection: DataXConnection,
     private val backend: PairingBackend,
     private val appPubkey: ByteArray,
+    private val lastCommand: () -> Int?,
     private val onStep: (ProvisionStep) -> Unit,
 ) {
+    /** What came that no step waited for: a device that closes the link without an answer may have said why. */
+    private val unasked = mutableListOf<String>()
+
     private val channel = connection.openChannel(ServiceId.IDENTITY.value)
     private var first = true
 
@@ -211,7 +217,12 @@ internal class ProvisioningFlow(
                 waitingForSlow = false
                 slow?.invoke()
             }
-            val message = withTimeoutOrNull(if (waitingForSlow) minOf(remaining, untilSlow) else remaining) { connection.receive() } ?: continue
+            val message = try {
+                withTimeoutOrNull(if (waitingForSlow) minOf(remaining, untilSlow) else remaining) { connection.receive() } ?: continue
+            } catch (closed: TransportClosedException) {
+                val waited = (nanoTime() - start) / 1_000_000
+                throw TransportClosedException("${closed.message}, $waited ms into the wait for ${messageType.name}; ${heard()}", closed)
+            }
             if (message.info.messageType == messageType.value) return message.payload
             if (message.info.flags.hasError && message.info.channelId == mirror) {
                 if (message.info.errorId == IdentityStatus.INVALID_USER_ID.value) throw WrongOwnerError()
@@ -219,9 +230,16 @@ internal class ProvisioningFlow(
                     "glasses answered status 0x%04x while awaiting %s".fmt(message.info.errorId, messageType.name),
                 )
             }
+            unasked += "service %d type 0x%04x status 0x%04x on 0x%04x (%d bytes)".fmt(
+                message.info.serviceId, message.info.messageType, message.info.errorId, message.info.channelId, message.payload.size,
+            )
         }
-        throw ProvisioningError("timed out awaiting ${messageType.name}")
+        throw ProvisioningError("timed out awaiting ${messageType.name}; ${heard()}")
     }
+
+    private fun heard(): String =
+        "it sent ${if (unasked.isEmpty()) "nothing else" else unasked.takeLast(UNASKED_SAID).joinToString(", ")}" +
+            lastCommand()?.let { ", command 0x%02x".fmt(it) }.orEmpty()
 
     suspend fun run(): Changed {
         onStep(ProvisionStep.IDENTITY)

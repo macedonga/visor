@@ -181,7 +181,7 @@ internal object LeHold {
     }
 
     fun dropped(target: CBPeripheral, error: NSError?) {
-        if (!isHeld(target)) return
+        if (!isHeld(target)) return note("the link to ${target.identifier.UUIDString} ended (${error?.localizedDescription ?: "closed by this iPhone"})")
         val why = error?.localizedDescription ?: "the glasses closed the link"
         up.value = null
         readOnLink = false
