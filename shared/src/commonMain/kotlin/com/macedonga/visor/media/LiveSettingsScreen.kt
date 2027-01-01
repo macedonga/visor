@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.core.media.LiveOverlay
+import com.macedonga.visor.core.media.LiveSettings
 import com.macedonga.visor.core.media.LiveWifi
 import com.macedonga.visor.core.media.StreamQuality
 import com.macedonga.visor.res.Res
@@ -25,6 +26,7 @@ import com.macedonga.visor.res.live_listen_long
 import com.macedonga.visor.res.live_overlay_grid
 import com.macedonga.visor.res.live_overlay_heat
 import com.macedonga.visor.res.live_overlay_readouts
+import com.macedonga.visor.res.live_picture_only
 import com.macedonga.visor.res.live_settings_bitrate
 import com.macedonga.visor.res.live_settings_frame_rate
 import com.macedonga.visor.res.live_settings_on_picture
@@ -201,7 +203,7 @@ fun LiveSettingsScreen(model: PhoneLive) {
         item(key = "picture") {
             Column {
                 SectionLabel(stringResource(Res.string.live_settings_on_picture))
-                LiveOverlayRows(model, settings.overlays)
+                LiveOverlayRows(model, settings)
             }
         }
     }
@@ -209,11 +211,17 @@ fun LiveSettingsScreen(model: PhoneLive) {
 
 /** What sits on the picture, each on or off: here and in the Live view's sheet. */
 @Composable
-internal fun LiveOverlayRows(model: PhoneLive, overlays: Set<LiveOverlay>) {
-    val rows = listOf(
+internal fun LiveOverlayRows(model: PhoneLive, settings: LiveSettings) {
+    val overlays = listOf(
         LiveOverlay.READOUTS to Res.string.live_overlay_readouts,
         LiveOverlay.HEAT to Res.string.live_overlay_heat,
         LiveOverlay.GRID to Res.string.live_overlay_grid,
     )
-    Rows(rows) { (overlay, name) -> ToggleRow(stringResource(name), overlay in overlays, { model.setOverlay(overlay, it) }) }
+    Rows(listOf(null to Res.string.live_picture_only) + if (settings.pictureOnly) emptyList() else overlays) { (overlay, name) ->
+        if (overlay == null) {
+            ToggleRow(stringResource(name), settings.pictureOnly, { on -> model.update { it.copy(pictureOnly = on) } })
+        } else {
+            ToggleRow(stringResource(name), overlay in settings.overlays, { model.setOverlay(overlay, it) })
+        }
+    }
 }

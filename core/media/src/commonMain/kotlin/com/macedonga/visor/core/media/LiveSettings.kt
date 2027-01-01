@@ -20,6 +20,8 @@ data class LiveSettings(
     val bitrate: Int = 4_000_000,
     val frameRate: Int = 30,
     val overlays: Set<LiveOverlay> = setOf(LiveOverlay.HEAT),
+    /** Nothing over the full picture, whatever [overlays] says: for sharing the screen. */
+    val pictureOnly: Boolean = false,
     val replaySeconds: Int = 120,
     /** The glasses' microphones in the phone's speaker while watching. Recordings get them either way. */
     val listen: Boolean = false,

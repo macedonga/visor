@@ -301,6 +301,7 @@ private class LiveDefaults {
         defaults.setInteger(next.bitrate.toLong(), P + "bitrate")
         defaults.setInteger(next.frameRate.toLong(), P + "frame_rate")
         defaults.setObject(next.overlays.joinToString(",") { it.name }, P + "overlays")
+        defaults.setBool(next.pictureOnly, P + "picture_only")
         defaults.setInteger(next.replaySeconds.toLong(), P + "replay_seconds")
         defaults.setBool(next.listen, P + "listen")
         defaults.setObject(next.rtmpUrl, P + "rtmp_url")
@@ -319,6 +320,7 @@ private class LiveDefaults {
             bitrate = if (has("bitrate")) defaults.integerForKey(P + "bitrate").toInt() else d.bitrate,
             frameRate = if (has("frame_rate")) defaults.integerForKey(P + "frame_rate").toInt() else d.frameRate,
             overlays = text("overlays")?.split(',')?.mapNotNull { o -> LiveOverlay.entries.firstOrNull { it.name == o } }?.toSet() ?: d.overlays,
+            pictureOnly = defaults.boolForKey(P + "picture_only"),
             replaySeconds = if (has("replay_seconds")) defaults.integerForKey(P + "replay_seconds").toInt() else d.replaySeconds,
             listen = if (has("listen")) defaults.boolForKey(P + "listen") else d.listen,
             rtmpUrl = text("rtmp_url") ?: d.rtmpUrl,

@@ -210,6 +210,8 @@
     <string name="live_overlay_readouts">해상도 및 비트레이트</string>
     <string name="live_overlay_heat">온도 및 배터리</string>
     <string name="live_overlay_grid">격자</string>
+    <string name="live_picture_only">영상만 표시</string>
+    <string name="live_full_screen">전체 화면</string>
     <string name="live_listen_long">안경 마이크 소리 듣기</string>
     <string name="live_broadcast_server">서버</string>
     <string name="live_broadcast_key">스트림 키</string>

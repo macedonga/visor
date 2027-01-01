@@ -4,11 +4,15 @@ import VisorCore
 @main
 struct VisorApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var barsHidden = false
 
     var body: some Scene {
         WindowGroup {
             // A computer's code read by the Camera app comes as visor://link/?c=…
             Screens().ignoresSafeArea().onOpenURL { AppLifeKt.appOpened(url: $0.absoluteString) }
+                .statusBarHidden(barsHidden)
+                .persistentSystemOverlays(barsHidden ? .hidden : .automatic)
+                .onAppear { MainViewControllerKt.onBarsHidden(change: { barsHidden = $0.boolValue }) }
         }
     }
 }

@@ -186,6 +186,7 @@ fun LiveScreen(model: PhoneLive, host: LiveHost, onClose: (streamed: Boolean) ->
     // Leaving the app goes to picture in picture where the phone has it; with the screen off it goes on only if
     // something is being made of it.
     host.window(running && shown, closing)
+    host.full(shown && !stepped && !closing)
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (!host.inPip() && !model.keepsGoing()) model.stop()
     }
@@ -270,13 +271,15 @@ fun LiveScreen(model: PhoneLive, host: LiveHost, onClose: (streamed: Boolean) ->
         )
         if (!pip && shown && !closing) {
             LiveOverlays(model, visible, step, bloom.value)
-            Captions(model, visible, ((bloom.value - 0.75f) / 0.25f).coerceIn(0f, 1f))
+            // An answer of the assistant may be private, and the picture is being shared.
+            Captions(model, visible, ((bloom.value - 0.75f) / 0.25f).coerceIn(0f, 1f) * if (settings.pictureOnly) step else 1f)
             if (step > 0.01f) {
                 SteppedChrome(
                     model = model,
                     window = window,
                     step = step,
                     onClose = close,
+                    onFull = { stepped = false; haptics.tick(0.4f) },
                     onMore = { sheet = true },
                     onBroadcast = { broadcastSheet = true },
                     onSnapshot = {

@@ -20,6 +20,7 @@ class LiveSettingsStore(context: Context) {
             .putInt("bitrate", next.bitrate)
             .putInt("frame_rate", next.frameRate)
             .putStringSet("overlays", next.overlays.map { it.name }.toSet())
+            .putBoolean("picture_only", next.pictureOnly)
             .putInt("replay_seconds", next.replaySeconds)
             .putBoolean("listen", next.listen)
             .putString("rtmp_url", next.rtmpUrl)
@@ -42,6 +43,7 @@ class LiveSettingsStore(context: Context) {
             bitrate = prefs.getInt("bitrate", d.bitrate),
             frameRate = prefs.getInt("frame_rate", d.frameRate),
             overlays = prefs.getStringSet("overlays", null)?.mapNotNull { runCatching { LiveOverlay.valueOf(it) }.getOrNull() }?.toSet() ?: d.overlays,
+            pictureOnly = prefs.getBoolean("picture_only", d.pictureOnly),
             replaySeconds = prefs.getInt("replay_seconds", d.replaySeconds),
             listen = prefs.getBoolean("listen", d.listen),
             rtmpUrl = prefs.getString("rtmp_url", d.rtmpUrl).orEmpty(),

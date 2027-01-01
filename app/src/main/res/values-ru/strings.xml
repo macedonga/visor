@@ -231,6 +231,8 @@
     <string name="live_overlay_readouts">Разрешение и битрейт</string>
     <string name="live_overlay_heat">Нагрев и батарея</string>
     <string name="live_overlay_grid">Сетка</string>
+    <string name="live_picture_only">Только изображение</string>
+    <string name="live_full_screen">Во весь экран</string>
     <string name="live_listen_long">Слушать микрофоны очков</string>
     <string name="live_broadcast_server">Сервер</string>
     <string name="live_broadcast_key">Ключ потока</string>

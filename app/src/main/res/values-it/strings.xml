@@ -217,6 +217,8 @@
     <string name="live_overlay_readouts">Risoluzione e bitrate</string>
     <string name="live_overlay_heat">Calore e batteria</string>
     <string name="live_overlay_grid">Griglia</string>
+    <string name="live_picture_only">Solo l\'immagine</string>
+    <string name="live_full_screen">Schermo intero</string>
     <string name="live_listen_long">Senti i microfoni degli occhiali</string>
     <string name="live_broadcast_server">Server</string>
     <string name="live_broadcast_key">Chiave dello stream</string>

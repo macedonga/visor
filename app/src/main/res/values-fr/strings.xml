@@ -217,6 +217,8 @@
     <string name="live_overlay_readouts">Résolution et débit</string>
     <string name="live_overlay_heat">Chaleur et batterie</string>
     <string name="live_overlay_grid">Grille</string>
+    <string name="live_picture_only">Image seule</string>
+    <string name="live_full_screen">Plein écran</string>
     <string name="live_listen_long">Écouter les microphones des lunettes</string>
     <string name="live_broadcast_server">Serveur</string>
     <string name="live_broadcast_key">Clé de flux</string>

@@ -124,6 +124,7 @@ import com.macedonga.visor.res.live_broadcast_to
 import com.macedonga.visor.res.live_close
 import com.macedonga.visor.res.live_ended
 import com.macedonga.visor.res.live_failed
+import com.macedonga.visor.res.live_full_screen
 import com.macedonga.visor.res.live_glasses_photo
 import com.macedonga.visor.res.live_heat_critical
 import com.macedonga.visor.res.live_heat_light
@@ -452,12 +453,23 @@ internal fun LiveOverlays(model: PhoneLive, visible: Rect, step: Float, bloom: F
     val settings by model.settings.collectAsStateWithLifecycle()
     val status by model.status.collectAsStateWithLifecycle()
     val shown = ((bloom - 0.75f) / 0.25f).coerceIn(0f, 1f)
-    if (LiveOverlay.GRID in settings.overlays) Grid(visible, shown)
+    val bare = settings.pictureOnly
+    if (LiveOverlay.GRID in settings.overlays) Grid(visible, if (bare) shown * step else shown)
     Box(
         Modifier
             .fillMaxSize()
             .graphicsLayer { alpha = shown * (1f - step * 2.2f).coerceIn(0f, 1f) },
     ) {
+        if (bare) {
+            val recording by model.recording.collectAsStateWithLifecycle()
+            val broadcast by model.broadcast.collectAsStateWithLifecycle()
+            // A frozen picture must not pass for a live one, nor a broadcast be forgotten.
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(8.dp)) {
+                if (recording != null || broadcast.airing) PipBadge(recording != null)
+                if (status.phase == LivePhase.RESTARTING) Reconnecting(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+            }
+            return@Box
+        }
         // A dark breath behind the words at the top and, with the heat on, the bottom.
         Box(Modifier.fillMaxWidth().height(140.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))))
         if (LiveOverlay.HEAT in settings.overlays) {
@@ -763,6 +775,7 @@ internal fun SteppedChrome(
     window: Rect,
     step: Float,
     onClose: () -> Unit,
+    onFull: () -> Unit,
     onMore: () -> Unit,
     onBroadcast: () -> Unit,
     onSnapshot: () -> Unit,
@@ -796,6 +809,9 @@ internal fun SteppedChrome(
             RoundIcon(VisorIcons.Close, stringResource(Res.string.live_close), onClose, size = 48.dp)
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { StatusChip(model) }
             RoundIcon(VisorIcons.Settings, stringResource(Res.string.live_more), onMore, size = 48.dp)
+        }
+        Box(Modifier.offset { IntOffset((window.right - 54.dp.toPx()).roundToInt(), (window.top + 6.dp.toPx()).roundToInt()) }) {
+            RoundIcon(VisorIcons.FullScreen, stringResource(Res.string.live_full_screen), onFull, size = 48.dp, background = Color.Black.copy(alpha = 0.38f))
         }
         Column(
             Modifier.fillMaxWidth().offset { IntOffset(0, (window.bottom + with(density) { 14.dp.toPx() }).roundToInt()) }.onSizeChanged { readouts = it.height },
@@ -906,7 +922,7 @@ internal fun LiveSheet(model: PhoneLive, onSettings: () -> Unit, onDismiss: () -
     VisorSheet(onDismiss) {
         SheetTitle(stringResource(Res.string.live_settings_on_picture))
         SheetBody {
-            LiveOverlayRows(model, settings.overlays)
+            LiveOverlayRows(model, settings)
             Spacer(Modifier.height(12.dp))
             Card {
                 val detail = (if (auto) stringResource(Res.string.live_auto) else stringResource(Res.string.live_manual)) +

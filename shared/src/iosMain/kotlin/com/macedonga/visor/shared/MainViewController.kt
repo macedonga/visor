@@ -43,6 +43,14 @@ fun MainViewController(): UIViewController {
     } }
 }
 
+internal var barsHidden: (Boolean) -> Unit = {}
+    private set
+
+/** The Swift shell, which owns the status bar and the home indicator, hides them when [change] says so. */
+fun onBarsHidden(change: (Boolean) -> Unit) {
+    barsHidden = change
+}
+
 /** [phone], or the demo its welcome opens, in memory only: leaving it, or a new launch, is the welcome again. */
 @Composable
 private fun WithDemo(phone: Phone, demo: Boolean = false) {

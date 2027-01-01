@@ -209,6 +209,8 @@
     <string name="live_overlay_readouts">Độ phân giải và bitrate</string>
     <string name="live_overlay_heat">Nhiệt độ và pin</string>
     <string name="live_overlay_grid">Lưới</string>
+    <string name="live_picture_only">Chỉ hình ảnh</string>
+    <string name="live_full_screen">Toàn màn hình</string>
     <string name="live_listen_long">Nghe micro của kính</string>
     <string name="live_broadcast_server">Máy chủ</string>
     <string name="live_broadcast_key">Khóa phát trực tiếp</string>

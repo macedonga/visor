@@ -139,4 +139,6 @@ class LiveHost(
     val inPip: () -> Boolean = { false },
     /** The phone's window while the Live shows: [live] once a picture has shown and the stream runs, [closing] on the way out. */
     val window: @Composable (live: Boolean, closing: Boolean) -> Unit = { _, _ -> },
+    /** Whether the picture fills the screen, without the controls. */
+    val full: @Composable (on: Boolean) -> Unit = {},
 )

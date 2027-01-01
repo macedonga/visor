@@ -180,6 +180,8 @@ class PhoneHost(
     val livePicture: @Composable (PhoneLive) -> LivePicture? = { null },
     /** Keeps the screen on while [on]. */
     val keepAwake: @Composable (on: Boolean) -> Unit = {},
+    /** Takes the phone's own bars off the screen while [on]. */
+    val hideBars: @Composable (on: Boolean) -> Unit = {},
     val loginSheet: @Composable (page: String, redirect: String, onCode: (String?) -> Unit) -> Unit = { _, _, _ -> },
     /** Computers' codes the phone opened as links, and places a tapped notice asks for. */
     val links: MutableStateFlow<String?> = MutableStateFlow(null),
@@ -534,6 +536,7 @@ private fun LivePlace(live: PhoneLive, host: PhoneHost, controls: Boolean, onSet
             wifiOn = { true }, onWifi = host.openSettings,
             pip = false,
             window = { on, _ -> host.keepAwake(on) },
+            full = { host.hideBars(it) },
         ),
         onClose, onSettings, onOpen = onOpen, controls = controls,
     )

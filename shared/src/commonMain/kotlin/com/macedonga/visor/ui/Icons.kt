@@ -96,6 +96,8 @@ object VisorIcons {
 
     val Close = icon("M6.5 6.5l11 11", "M17.5 6.5l-11 11")
 
+    val FullScreen = icon("M4.5 9V4.5H9", "M15 4.5h4.5V9", "M19.5 15v4.5H15", "M9 19.5H4.5V15")
+
     val ChevronDown = icon("M6.5 9.5l5.5 5.5 5.5-5.5")
 
     val ChevronLeft = icon("M14 6.5l-5.5 5.5 5.5 5.5")

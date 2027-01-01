@@ -212,6 +212,8 @@
     <string name="live_overlay_readouts">分辨率和码率</string>
     <string name="live_overlay_heat">温度与电量</string>
     <string name="live_overlay_grid">网格</string>
+    <string name="live_picture_only">仅显示画面</string>
+    <string name="live_full_screen">全屏</string>
     <string name="live_listen_long">聆听眼镜麦克风的声音</string>
     <string name="live_broadcast_server">服务器</string>
     <string name="live_broadcast_key">推流密钥</string>

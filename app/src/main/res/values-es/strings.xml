@@ -217,6 +217,8 @@
     <string name="live_overlay_readouts">Resolución y tasa de bits</string>
     <string name="live_overlay_heat">Temperatura y batería</string>
     <string name="live_overlay_grid">Cuadrícula</string>
+    <string name="live_picture_only">Solo la imagen</string>
+    <string name="live_full_screen">Pantalla completa</string>
     <string name="live_listen_long">Escuchar los micrófonos de las gafas</string>
     <string name="live_broadcast_server">Servidor</string>
     <string name="live_broadcast_key">Clave de emisión</string>

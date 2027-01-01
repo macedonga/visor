@@ -127,7 +127,7 @@ class Backups @Inject constructor(
 
         val liveJson = JSONObject()
             .put("manual", l.manual).put("quality", l.quality.name).put("bitrate", l.bitrate).put("frameRate", l.frameRate)
-            .put("overlays", JSONArray(l.overlays.map { it.name })).put("replaySeconds", l.replaySeconds)
+            .put("overlays", JSONArray(l.overlays.map { it.name })).put("pictureOnly", l.pictureOnly).put("replaySeconds", l.replaySeconds)
             .put("listen", l.listen).put("rtmpUrl", l.rtmpUrl).put("rtmpCodec", l.rtmpCodec.name)
             // The Wi-Fi password stays out unless explicitly encrypted, like the stream key.
             .put("wifi", l.wifi.name).put("glassesHost", l.glassesHost).put("wifiSsid", l.wifiSsid).put("wifiOpen", l.wifiOpen)
@@ -307,6 +307,7 @@ class Backups @Inject constructor(
                     bitrate = o.optInt("bitrate", it.bitrate),
                     frameRate = o.optInt("frameRate", it.frameRate),
                     overlays = o.optJSONArray("overlays")?.let { a -> (0 until a.length()).mapNotNull { i -> runCatching { LiveOverlay.valueOf(a.getString(i)) }.getOrNull() }.toSet() } ?: it.overlays,
+                    pictureOnly = o.optBoolean("pictureOnly", it.pictureOnly),
                     replaySeconds = o.optInt("replaySeconds", it.replaySeconds),
                     listen = o.optBoolean("listen", it.listen),
                     rtmpUrl = o.optString("rtmpUrl", it.rtmpUrl),

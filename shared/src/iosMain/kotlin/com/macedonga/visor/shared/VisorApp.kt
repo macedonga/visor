@@ -56,6 +56,12 @@ private fun rememberIphoneHost(): PhoneHost = remember {
                 onDispose { UIApplication.sharedApplication.idleTimerDisabled = false }
             }
         },
+        hideBars = { on ->
+            DisposableEffect(on) {
+                barsHidden(on)
+                onDispose { barsHidden(false) }
+            }
+        },
         loginSheet = { page, redirect, onCode -> MetaLoginSheet(page, redirect, onCode) },
         links = openedLinks, opens = notices.opens,
         onSwitches = { (it as? IosPhone)?.connectCallsAndTexts() },
