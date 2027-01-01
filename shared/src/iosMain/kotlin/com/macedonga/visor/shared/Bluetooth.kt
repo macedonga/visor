@@ -62,8 +62,9 @@ internal const val META_SERVICE = "FD5F"
 internal const val META_COMPANY_ID = 0x01AB
 
 /**
- * The PSM characteristic in [META_SERVICE]: `00 00`, then the PSM, little-endian. Its read needs an encrypted link. The
- * glasses notify it with one byte, 0x00, their keep-alive: every 10 s while this iPhone's channel is down, and on request.
+ * The PSM characteristic in [META_SERVICE]: the plain PSM, then the secured one, little-endian. The glasses send
+ * `00 00` for the first, a Neural Band can send the first alone. Its read needs an encrypted link. The glasses notify it
+ * with one byte, 0x00, their keep-alive: every 10 s while this iPhone's channel is down, and on request.
  */
 internal val PSM_CHARACTERISTIC = CBUUID.UUIDWithString("05ACBE9F-6F61-4CA9-80BF-C8BBB52991C0")
 
@@ -365,8 +366,8 @@ internal object Bluetooth {
 
         @ObjCSignatureOverride
         override fun peripheral(peripheral: CBPeripheral, didUpdateValueForCharacteristic: CBCharacteristic, error: NSError?) {
-            // The keep-alive is one byte, 0x00, every 10 s while L2CAP is down: only an error or the PSM's four bytes answer
-            // a read that waits.
+            // The keep-alive is one byte, 0x00, every 10 s while L2CAP is down: only an error or a PSM, two bytes
+            // at least, answers a read that waits.
             val read = reads[peripheral.identifier.UUIDString]
             val value = didUpdateValueForCharacteristic.value?.toByteArray()
             if (read != null && read.asked && !read.done.isCompleted && didUpdateValueForCharacteristic.UUID == PSM_CHARACTERISTIC &&
@@ -434,8 +435,8 @@ internal object Bluetooth {
         ),
     )
 
-    // `00 00` and the PSM.
-    private const val PSM_VALUE_BYTES = 4
+    // One word; the keep-alive is a single byte.
+    private const val PSM_VALUE_BYTES = 2
     private const val AGAIN_MS = 1_500L
     private const val READ_AGAIN = 5
     private const val OPEN_TRIES = 6
