@@ -35,8 +35,8 @@ import com.macedonga.visor.kit.server.Routes
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What both phones answer programs, apps and linked computers, in one body: each is a thing Visor already does for its own screens. */
@@ -54,6 +54,8 @@ class PhoneAnswers(
     private val voices: ProgramVoices,
     private val tools: ToolOffers,
 ) {
+    private val touches = GlassesTouches(connection)
+
     /** Answers them in [routes]. */
     fun into(routes: Routes) = with(routes) {
         answer(Methods.GLASSES_STATUS) { _, _ -> glasses.status(glasses.known()) }
@@ -118,12 +120,16 @@ class PhoneAnswers(
     }
 
     /** The touches and buttons the glasses tell of themselves: over Wi-Fi while the Live runs, over Bluetooth otherwise. */
-    fun inputs(): Flow<GlassesInput> = merge(connection.serviceData, live.wifiData)
-        .filter { it.serviceId == SVC_STATUS && isDeviceStateType(it.messageType) }
-        .transform { push ->
-            val display = isDisplayBuild(connection.state.value.info?.build)
-            runCatching { decodeInputs(push.messageType, push.payload, display) }.getOrDefault(emptyList()).forEach { emit(kitInput(it)) }
+    fun inputs(): Flow<GlassesInput> = flow {
+        touches.during {
+            merge(connection.serviceData, live.wifiData)
+                .filter { it.serviceId == SVC_STATUS && isDeviceStateType(it.messageType) }
+                .collect { push ->
+                    val display = isDisplayBuild(connection.state.value.info?.build)
+                    runCatching { decodeInputs(push.messageType, push.payload, display) }.getOrDefault(emptyList()).forEach { emit(kitInput(it)) }
+                }
         }
+    }
 
     fun requireDisplay() {
         val product = productId(connection.state.value.info?.build) ?: seen.product.value
