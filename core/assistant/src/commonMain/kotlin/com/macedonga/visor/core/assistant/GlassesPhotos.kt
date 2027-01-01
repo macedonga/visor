@@ -20,6 +20,8 @@ class GlassesPhotos : Responder {
     private val parts = ByteArrayOutputStream()
     private var id = ""
     private val recent = LinkedHashMap<String, ByteArray>()
+    // The last one no question has had yet, by its id.
+    private var unclaimed: Pair<String, ByteArray>? = null
 
     private val _arrived = MutableSharedFlow<Pair<String, ByteArray>>(extraBufferCapacity = 4)
     val arrived: SharedFlow<Pair<String, ByteArray>> = _arrived.asSharedFlow()
@@ -35,9 +37,9 @@ class GlassesPhotos : Responder {
                 val bytes = parts.toByteArray()
                 parts.reset()
                 if (bytes.isEmpty()) return
-                // One without an id is never taken by a later question.
-                if (id.isNotEmpty()) synchronized(recent) {
-                    recent[id] = bytes
+                synchronized(recent) {
+                    unclaimed = id to bytes
+                    if (id.isNotEmpty()) recent[id] = bytes
                     while (recent.size > KEPT) recent.remove(recent.keys.first())
                 }
                 _arrived.tryEmit(id to bytes)
@@ -46,7 +48,19 @@ class GlassesPhotos : Responder {
     }
 
     /** The photo with [id], if it already came; it is handed over once. */
-    fun take(id: String): ByteArray? = synchronized(recent) { recent.remove(id) }
+    fun take(id: String): ByteArray? = synchronized(recent) {
+        if (unclaimed?.first == id) unclaimed = null
+        recent.remove(id)
+    }
+
+    /** Whether a photo came since [forget] that no question has had. */
+    val waiting: Boolean get() = synchronized(recent) { unclaimed != null }
+
+    /** That photo, for a question that names none. It stays under its id: the glasses' own request can still come for it (#234). */
+    fun takeUnclaimed(): ByteArray? = synchronized(recent) { unclaimed?.second.also { unclaimed = null } }
+
+    /** The next question is another one: a photo from before is not about it. */
+    fun forget() = synchronized(recent) { unclaimed = null }
 
     private companion object {
         const val KEPT = 4

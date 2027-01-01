@@ -346,6 +346,7 @@ class Assistant(
         val ended = CompletableDeferred<Unit>().also { micEnded = it }
         val heard = CompletableDeferred<Unit>().also { l.recognitionDone = it }
         l.listening = micInteraction
+        glassesPhotos.forget()
         if (micInteraction.isEmpty() || !store.config.value.enabled) return
         say("Listening to the microphone for $micInteraction")
         // The question as the phone hears it, every utterance before the answer: the recogniser can split it, and its
@@ -733,6 +734,9 @@ class Assistant(
         // The text the glasses read in each question's photo, from their ev65.
         private val ocr = ConcurrentHashMap<String, CompletableDeferred<String>>()
         fun ocrOf(interaction: String): CompletableDeferred<String> = ocr.getOrPut(interaction) { CompletableDeferred() }
+        /** The text already read for [interaction], or for the session it was asked in. */
+        suspend fun ocrRead(interaction: String): String? =
+            listOfNotNull(interaction, sessionOf[interaction]).firstNotNullOfOrNull { ocr[it]?.takeIf { text -> text.isCompleted } }?.await()
         // The glasses' tool calls waiting for their ev312, by JSON-RPC id; and device intents waiting for their ev381.
         val calls = ConcurrentHashMap<String, CompletableDeferred<String>>()
         val handovers = ConcurrentHashMap<String, CompletableDeferred<Pair<Boolean, String>>>()
@@ -952,7 +956,10 @@ class Assistant(
 
     /** [interaction]'s turn is over: the glasses listen again, unless a newer one has taken its place. */
     private fun setDone(l: Link, interaction: String) {
-        if (l.voiced == interaction) setPhase(l, AssistantPhase.LISTENING)
+        if (l.voiced != interaction) return
+        // One that came too late for this question is not the next one's.
+        glassesPhotos.forget()
+        setPhase(l, AssistantPhase.LISTENING)
     }
 
     /** The model at work on [interaction]'s answer, which ends when the wearer gives it up or asks something else. */
@@ -1488,7 +1495,7 @@ class Assistant(
         val interaction = f[1].asText()
         pending?.saw("ev65")
         val text = glassesOcr(f[2].asText())
-        say(if (text == null) "Unreadable OCR from the glasses" else "The glasses read ${text.lines().count { it.isNotEmpty() }} lines of text in the photo")
+        say(if (text == null) "Unreadable OCR from the glasses" else "The glasses read ${text.lines().count { it.isNotEmpty() }} lines of text in the photo for $interaction")
         // Without text the question goes on at once.
         l.ocrOf(interaction).complete(text.orEmpty())
     }
@@ -2012,8 +2019,10 @@ class Assistant(
         if (live != null) say("Answering with the Live view's picture")
         val partner = interaction in l.partnerTurns
         val alwaysPhoto = store.config.value.alwaysPhoto
+        // A question only the phone heard names no photo, but the glasses may have sent one while it was asked (#298).
+        val brought = !visual.glassesCaptured && glassesPhotos.waiting
         val visualQuestion = live != null || (store.config.value.vision &&
-            ((alwaysPhoto && l.photosUnanswered < PHOTO_TRIES) || visual.glassesCaptured || visual.glassesWantImage || (!partner && audio == null && soundsVisual(transcript))))
+            ((alwaysPhoto && l.photosUnanswered < PHOTO_TRIES) || brought || visual.glassesCaptured || visual.glassesWantImage || (!partner && audio == null && soundsVisual(transcript))))
         val image = live ?: if (visualQuestion) photo(l, interaction, visual) else null
         if (image != null) keepPhoto(turn, image)
         fun checkCameraTurn(needsCamera: Boolean = true) {
@@ -2037,7 +2046,13 @@ class Assistant(
             }
         } else null
         // The glasses' OCR of the photo they took comes just after the question; a model without vision has only this.
-        val read = visual.ocr.ifEmpty { if (visual.glassesCaptured) ocrAfter(l, interaction, visual, started, seen = image != null) else null }
+        val read = visual.ocr.ifEmpty {
+            when {
+                visual.glassesCaptured -> ocrAfter(l, interaction, visual, started, seen = image != null)
+                brought -> l.ocrRead(interaction)
+                else -> null
+            }
+        }
         val note = listOfNotNull(
             (if (alwaysPhoto && !visual.glassesCaptured && !visual.glassesWantImage) {
                 "A photo from the glasses was requested with this question, but it did not arrive; mention that only if the question needs what the wearer sees."
@@ -2669,6 +2684,9 @@ class Assistant(
         pending = waiting
         try {
             early?.let { offerEarly(it) }
+            if (!waiting.image.isCompleted && !visual.glassesCaptured) {
+                glassesPhotos.takeUnclaimed()?.let { offerImage(it, "svc53, sent while the question was asked") }
+            }
             if (waiting.image.isCompleted) return waiting.image.await()
             if (!visual.glassesCaptured) {
                 val m0 = l.m0 ?: return null
