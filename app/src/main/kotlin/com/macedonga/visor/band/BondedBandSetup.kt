@@ -15,6 +15,7 @@ import com.macedonga.visor.core.identity.devicePublicKey
 import com.macedonga.visor.core.identity.provision.ProvisionStep
 import com.macedonga.visor.core.identity.provision.WrongOwnerError
 import com.macedonga.visor.core.identity.provision.provision
+import com.macedonga.visor.core.identity.token.TokenError
 import com.macedonga.visor.core.protocol.Band
 import com.macedonga.visor.core.transport.BluetoothLeTransport
 import com.macedonga.visor.log.EventLog
@@ -60,6 +61,7 @@ class BondedBandSetup @Inject constructor(
             val glasses = connection.pair.value
             val owned = withContext(Dispatchers.IO) { store.ownerKeyPem() != null }
             if (glasses == null || !owned) return@launch fail(Reason.NO_GLASSES)
+            if (!withContext(Dispatchers.IO) { login.source.hasCachedLogin }) return@launch fail(Reason.LOGGED_OUT)
             link.release()
             try {
                 // A band paired more than once leaves a bond per pairing; the one that answers is the band. A band that
@@ -93,6 +95,8 @@ class BondedBandSetup @Inject constructor(
                     },
                     failed.why.name,
                 )
+            } catch (error: TokenError) {
+                fail(BandSetup.reason(error), error.message.orEmpty())
             } catch (error: Exception) {
                 val wrong = error is WrongOwnerError
                 fail(if (wrong) Reason.WRONG_OWNER else Reason.FAILED, error.message ?: error.javaClass.simpleName)

@@ -181,6 +181,9 @@ private fun setupProblem(status: BandSetup.Status): String? {
         BandSetup.Reason.REFUSED -> stringResource(Res.string.band_pair_fail_band_refused)
         BandSetup.Reason.WRONG_OWNER -> stringResource(Res.string.band_pair_fail_wrong_owner)
         BandSetup.Reason.BLUETOOTH_OFF -> stringResource(Res.string.bluetooth_off)
+        BandSetup.Reason.LOGGED_OUT -> stringResource(Res.string.accounts_logged_out)
+        BandSetup.Reason.META_UNREACHABLE -> stringResource(Res.string.accounts_unreachable)
+        BandSetup.Reason.META_REFUSED -> stringResource(Res.string.accounts_meta_refused)
         BandSetup.Reason.FAILED -> stringResource(Res.string.band_failed)
     }
 }
@@ -205,6 +208,9 @@ fun pairWords(status: BandPair.Status): String? = when (status) {
         BandPair.Reason.WRONG_OWNER -> stringResource(Res.string.band_pair_fail_wrong_owner)
         BandPair.Reason.UNSUPPORTED -> stringResource(Res.string.band_pair_fail_unsupported)
         BandPair.Reason.REFUSED -> stringResource(Res.string.band_refused)
+        BandPair.Reason.LOGGED_OUT -> stringResource(Res.string.accounts_logged_out)
+        BandPair.Reason.META_UNREACHABLE -> stringResource(Res.string.accounts_unreachable)
+        BandPair.Reason.META_REFUSED -> stringResource(Res.string.accounts_meta_refused)
         BandPair.Reason.FAILED -> stringResource(Res.string.band_failed)
     }
     else -> null

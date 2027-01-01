@@ -1,6 +1,7 @@
 package com.macedonga.visor.band
 
 import com.macedonga.visor.core.identity.provision.ProvisionStep
+import com.macedonga.visor.core.identity.token.TokenError
 import kotlinx.coroutines.flow.StateFlow
 
 /** A Neural Band this phone owns: where it is, the key its lease hints name, the Display it goes with, and its own owner key. */
@@ -31,7 +32,12 @@ interface BandSetup {
         data class Failed(val reason: Reason) : Status
     }
 
-    enum class Reason { NO_GLASSES, NOT_PAIRED, NO_ANSWER, REFUSED, WRONG_OWNER, BLUETOOTH_OFF, FAILED }
+    enum class Reason { NO_GLASSES, NOT_PAIRED, NO_ANSWER, REFUSED, WRONG_OWNER, BLUETOOTH_OFF, LOGGED_OUT, META_UNREACHABLE, META_REFUSED, FAILED }
+
+    companion object {
+        /** Why Meta gave no token for the change of owner. */
+        fun reason(error: TokenError): Reason = if (error.unreachable) Reason.META_UNREACHABLE else Reason.META_REFUSED
+    }
 
     val status: StateFlow<Status>
 

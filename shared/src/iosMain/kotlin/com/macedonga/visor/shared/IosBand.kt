@@ -14,6 +14,7 @@ import com.macedonga.visor.core.identity.IdentityStore
 import com.macedonga.visor.core.identity.nowIso
 import com.macedonga.visor.core.identity.provision.WrongOwnerError
 import com.macedonga.visor.core.identity.provision.provision
+import com.macedonga.visor.core.identity.token.TokenError
 import com.macedonga.visor.core.identity.token.WebLoginSource
 import com.macedonga.visor.core.protocol.Band
 import com.macedonga.visor.core.transport.ConnectFailure
@@ -104,6 +105,7 @@ internal class IosBandSetup(
         scope.launch {
             val glasses = connection.pair.value
             if (glasses == null || store.ownerKeyPem() == null) return@launch fail(Reason.NO_GLASSES)
+            if (!login.hasCachedLogin) return@launch fail(Reason.LOGGED_OUT)
             link.release()
             try {
                 val identifier = bandNearby(SCAN_MS, first = false) ?: return@launch fail(Reason.NOT_PAIRED)
@@ -129,6 +131,7 @@ internal class IosBandSetup(
 
     private fun reason(error: Exception): Reason = when {
         error is WrongOwnerError -> Reason.WRONG_OWNER
+        error is TokenError -> BandSetup.reason(error)
         bondProblem(error) != null -> Reason.REFUSED
         error is TransportConnectException -> when (error.failure) {
             ConnectFailure.BLUETOOTH_OFF, ConnectFailure.PERMISSION_REFUSED -> Reason.BLUETOOTH_OFF

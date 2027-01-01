@@ -55,7 +55,7 @@ class BandPair(
 
     enum class Step { SETUP, MANIFEST, WEAR, BAND, PAIRING, CONNECTING }
 
-    enum class Reason { NOT_CONNECTED, NO_BAND, NO_ANSWER, BAND_REFUSED, WRONG_OWNER, UNSUPPORTED, REFUSED, FAILED }
+    enum class Reason { NOT_CONNECTED, NO_BAND, NO_ANSWER, BAND_REFUSED, WRONG_OWNER, UNSUPPORTED, REFUSED, LOGGED_OUT, META_UNREACHABLE, META_REFUSED, FAILED }
 
     private class Stop(val reason: Reason, val detail: String = "", val unreached: Boolean = false) : Exception(detail)
 
@@ -274,6 +274,9 @@ class BandPair(
             BandSetup.Reason.REFUSED -> Stop(Reason.BAND_REFUSED)
             BandSetup.Reason.WRONG_OWNER -> Stop(Reason.WRONG_OWNER)
             BandSetup.Reason.NO_GLASSES -> Stop(Reason.NOT_CONNECTED)
+            BandSetup.Reason.LOGGED_OUT -> Stop(Reason.LOGGED_OUT)
+            BandSetup.Reason.META_UNREACHABLE -> Stop(Reason.META_UNREACHABLE)
+            BandSetup.Reason.META_REFUSED -> Stop(Reason.META_REFUSED)
             BandSetup.Reason.BLUETOOTH_OFF, BandSetup.Reason.FAILED -> Stop(Reason.FAILED, done.reason.name)
         }
     }
