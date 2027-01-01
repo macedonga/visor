@@ -16,9 +16,9 @@ import com.macedonga.visor.res.Res
 import com.macedonga.visor.ui.pluralStringResource
 import com.macedonga.visor.ui.stringResource
 
-/** The Display's cards on the home over a phone's [tools], as Android's shelf reads its own. */
+/** The tool cards on the home over a phone's [tools], as Android's shelf reads its own; only captions without a [display]. */
 @Composable
-fun PhoneShelf(tools: PhoneTools, onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier) {
+fun PhoneShelf(tools: PhoneTools, onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, display: Boolean = true) {
     val text by tools.prompter.text.collectAsStateWithLifecycle()
     val prompter by tools.prompter.state.collectAsStateWithLifecycle()
     val glasses by tools.prompter.glasses.collectAsStateWithLifecycle()
@@ -36,5 +36,6 @@ fun PhoneShelf(tools: PhoneTools, onOpen: (DisplayTool) -> Unit, modifier: Modif
         mirror = null,
         onOpen = onOpen,
         modifier = modifier,
+        display = display,
     )
 }
