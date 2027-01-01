@@ -104,7 +104,6 @@ private fun ModelRow(m: PhoneModel, state: ModelState, onGet: () -> Unit, onStop
 @Composable
 private fun GetSheet(phone: OnPhone, m: PhoneModel, onDone: () -> Unit) {
     val lacks = phone.lacks(m)
-    val size = byteWords(m.bytes)
     if (lacks > 0) {
         VisorSheet(onDone) {
             SheetBody { SheetTitle(stringResource(Res.string.on_phone_full, m.title), stringResource(Res.string.on_phone_needs, byteWords(lacks))) }
@@ -112,16 +111,21 @@ private fun GetSheet(phone: OnPhone, m: PhoneModel, onDone: () -> Unit) {
         }
         return
     }
+    if (phone.metered) MobileDataSheet(m.title, m.bytes, { phone.get(m, it) }, onDone)
+    else ConfirmSheet(stringResource(Res.string.on_phone_get, m.title), byteWords(m.bytes), stringResource(Res.string.language_download), onConfirm = { phone.get(m, false) }, onDismiss = onDone)
+}
+
+/** Asked before [name] is downloaded on mobile data: now, or once there is Wi-Fi. [onGet] hears whether any network will do. */
+@Composable
+internal fun MobileDataSheet(name: String, bytes: Long, onGet: (Boolean) -> Unit, onDone: () -> Unit) {
     val get = { anyNetwork: Boolean ->
         onDone()
-        phone.get(m, anyNetwork)
+        onGet(anyNetwork)
     }
-    if (phone.metered) {
-        VisorSheet(onDone) {
-            SheetBody { SheetTitle(stringResource(Res.string.on_phone_get, m.title), stringResource(Res.string.on_phone_mobile_data, size)) }
-            SheetAnswers(stringResource(Res.string.language_download), { get(true) }, stringResource(Res.string.on_phone_wait), { get(false) })
-        }
-    } else ConfirmSheet(stringResource(Res.string.on_phone_get, m.title), size, stringResource(Res.string.language_download), onConfirm = { get(false) }, onDismiss = onDone)
+    VisorSheet(onDone) {
+        SheetBody { SheetTitle(stringResource(Res.string.on_phone_get, name), stringResource(Res.string.on_phone_mobile_data, byteWords(bytes))) }
+        SheetAnswers(stringResource(Res.string.language_download), { get(true) }, stringResource(Res.string.on_phone_wait), { get(false) })
+    }
 }
 
 /** What answers without internet, in a word for the settings; null on a phone that can run no model. */

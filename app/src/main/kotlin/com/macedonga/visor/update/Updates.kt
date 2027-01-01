@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import androidx.annotation.StringRes
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
@@ -20,14 +22,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /** Asks GitHub for the latest release twice a day while Visor runs, and tells once about each newer one. Its [Release] url is the APK's. */
 @Singleton
-class Updates @Inject constructor(@ApplicationContext private val context: Context) : UpdateModel {
+class Updates @Inject constructor(@ApplicationContext private val context: Context, private val installer: UpdateInstall) : UpdateModel {
     private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var loop: Job? = null
@@ -39,13 +43,27 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
     /** The latest release, when it is newer than this build. */
     override val newer: StateFlow<Release?> = _newer.asStateFlow()
 
+    private val _noted = MutableStateFlow(if (BuildConfig.TAGGED) saved()?.takeIf(::telling) else null)
+    override val noted: StateFlow<Release?> = _noted.asStateFlow()
+    override val otherPhone = "iPhone"
+
     override val looks: Boolean get() = BuildConfig.TAGGED
+
+    override val step: StateFlow<UpdateStep>? get() = installer.step
+    override val inUse: StateFlow<InUse?> by lazy { installer.inUse.stateIn(scope, SharingStarted.WhileSubscribed(), null) }
+    override val metered: Boolean get() = context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+
+    override fun get(anyNetwork: Boolean) = installer.get(anyNetwork)
+    override fun stop() = installer.stop()
+    override fun install() = installer.install()
 
     fun start() {
         if (loop != null || !BuildConfig.TAGGED) return
+        scope.launch { _newer.collect(installer::take) }
         loop = scope.launch {
             while (true) {
-                if (_enabled.value && System.currentTimeMillis() - prefs.getLong(KEY_CHECKED, 0) > EVERY_MS) check()
+                // Visor up to 4.8.0 kept no notes.
+                if (_enabled.value && (System.currentTimeMillis() - prefs.getLong(KEY_CHECKED, 0) > EVERY_MS || !prefs.contains(KEY_NOTES))) check()
                 delay(TICK_MS)
             }
         }
@@ -62,19 +80,28 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
         // Offline or rate limited: the next tick tries again.
         val latest = runCatching { latest() }.getOrNull() ?: return
         prefs.edit().putLong(KEY_CHECKED, System.currentTimeMillis())
-            .putString(KEY_VERSION, latest.version).putString(KEY_URL, latest.url).apply()
+            .putString(KEY_VERSION, latest.version).putString(KEY_URL, latest.url).putString(KEY_PAGE, latest.page)
+            .putString(KEY_NOTES, latest.notes).putLong(KEY_BYTES, latest.bytes).putString(KEY_SHA256, latest.sha256).apply()
+        _noted.value = latest.takeIf(::telling)
         val newer = latest.takeIf { newerThan(it.version, BuildConfig.VERSION_NAME) }
         _newer.value = newer
         if (newer != null && prefs.getString(KEY_TOLD, null) != newer.version) {
-            notifyRelease(newer)
+            notify(R.string.update_ready, newer.version)
             prefs.edit().putString(KEY_TOLD, newer.version).apply()
         }
     }
 
     private fun saved(): Release? {
         val version = prefs.getString(KEY_VERSION, null) ?: return null
-        return Release(version, prefs.getString(KEY_URL, null) ?: return null)
+        val url = prefs.getString(KEY_URL, null) ?: return null
+        return Release(
+            version, url, prefs.getString(KEY_PAGE, null) ?: url, prefs.getString(KEY_NOTES, null).orEmpty(),
+            prefs.getLong(KEY_BYTES, 0), prefs.getString(KEY_SHA256, null).orEmpty(),
+        )
     }
+
+    // Notes of a release behind this build are old news.
+    private fun telling(release: Release) = release.version == BuildConfig.VERSION_NAME || newerThan(release.version, BuildConfig.VERSION_NAME)
 
     private fun latest(): Release? {
         val http = URL(LATEST).openConnection() as HttpURLConnection
@@ -86,24 +113,33 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
             if (http.responseCode != 200) return null
             val json = JSONObject(http.inputStream.use { it.readBytes().decodeToString() })
             val assets = json.optJSONArray("assets")
-            val apk = assets?.let { a -> (0 until a.length()).map(a::getJSONObject).firstOrNull { it.optString("name").endsWith(".apk") } }
-            return Release(json.getString("tag_name").removePrefix("v"), apk?.optString("browser_download_url") ?: json.getString("html_url"))
+            // One whose APK is not there yet is not out.
+            val apk = assets?.let { a -> (0 until a.length()).map(a::getJSONObject).firstOrNull { it.optString("name").endsWith(".apk") } } ?: return null
+            return Release(
+                json.getString("tag_name").removePrefix("v"), apk.getString("browser_download_url"), json.getString("html_url"), json.optString("body"),
+                apk.getLong("size"), apk.optString("digest").substringAfter("sha256:", ""),
+            )
         } finally {
             http.disconnect()
         }
     }
 
-    private fun notifyRelease(release: Release) {
+    /** This build has just replaced another: says so when Visor installed it, which closed it under the person's hands. */
+    fun replaced() {
+        context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+        if (installer.installed(BuildConfig.VERSION_NAME)) notify(R.string.update_done, BuildConfig.VERSION_NAME)
+    }
+
+    private fun notify(@StringRes title: Int, version: String) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.update_channel), NotificationManager.IMPORTANCE_LOW))
         val open = Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_UPDATE)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val download = PendingIntent.getActivity(context, 2, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val about = PendingIntent.getActivity(context, 2, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_visor)
-            .setContentTitle(context.getString(R.string.update_ready, release.version))
-            .setContentText(context.getString(R.string.update_ready_text))
-            .setContentIntent(download)
+            .setContentTitle(context.getString(title, version))
+            .setContentIntent(about)
             .setAutoCancel(true)
             .build()
         manager.notify(NOTIFICATION_ID, notification)
@@ -119,6 +155,10 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
         const val KEY_CHECKED = "checked"
         const val KEY_VERSION = "version"
         const val KEY_URL = "url"
+        const val KEY_PAGE = "page"
+        const val KEY_NOTES = "notes"
+        const val KEY_BYTES = "bytes"
+        const val KEY_SHA256 = "sha256"
         const val KEY_TOLD = "told"
     }
 }

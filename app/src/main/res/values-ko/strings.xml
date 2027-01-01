@@ -944,7 +944,8 @@
     <string name="about_sum_update">Visor %1$s, %2$s 출시됨</string>
     <string name="update_channel">업데이트</string>
     <string name="update_ready">Visor %1$s 출시됨</string>
-    <string name="update_ready_text">GitHub에서 다운로드</string>
+    <string name="update_notes">새로운 기능</string>
+    <string name="update_done">Visor %1$s 설치됨</string>
     <string name="update_look">업데이트 확인</string>
 
     <string name="event_log_save">저장</string>

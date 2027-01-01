@@ -930,7 +930,8 @@
     <string name="about_sum_update">Visor %1$s, đã có %2$s</string>
     <string name="update_channel">Cập nhật</string>
     <string name="update_ready">Đã có Visor %1$s</string>
-    <string name="update_ready_text">Tải về từ GitHub</string>
+    <string name="update_notes">Có gì mới</string>
+    <string name="update_done">Đã cài Visor %1$s</string>
     <string name="update_look">Kiểm tra cập nhật</string>
     <string name="event_log_save">Lưu</string>
     <string name="event_log_share">Chia sẻ</string>

@@ -100,6 +100,7 @@ fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean, onDemo: () -> Unit) {
                 MainActivity.OPEN_ACCOUNTS -> AccountsKey
                 MainActivity.OPEN_LIVE -> LiveKey
                 MainActivity.OPEN_COMPUTERS -> ComputersKey
+                MainActivity.OPEN_UPDATE -> AboutKey
                 MainActivity.OPEN_REMINDERS -> MemoriesKey
                 else -> return@collect
             }

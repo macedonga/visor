@@ -931,7 +931,8 @@
     <string name="about_sum_update">Visor %1$s，已有 %2$s</string>
     <string name="update_channel">更新</string>
     <string name="update_ready">Visor %1$s 已发布</string>
-    <string name="update_ready_text">从 GitHub 下载</string>
+    <string name="update_notes">新功能</string>
+    <string name="update_done">Visor %1$s 已安装</string>
     <string name="update_look">检查更新</string>
     <string name="event_log_save">保存</string>
     <string name="event_log_share">分享</string>

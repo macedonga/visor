@@ -969,7 +969,8 @@
     <string name="about_sum_update">Visor %1$s, %2$s is out</string>
     <string name="update_channel">Updates</string>
     <string name="update_ready">Visor %1$s is out</string>
-    <string name="update_ready_text">Download it from GitHub</string>
+    <string name="update_notes">What\'s new</string>
+    <string name="update_done">Visor %1$s is installed</string>
     <string name="update_look">Check for updates</string>
 
     <string name="event_log_save">Save</string>

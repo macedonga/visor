@@ -30,10 +30,14 @@ internal class IphoneUpdates(private val current: String, override val looks: Bo
     private val _newer = MutableStateFlow(if (looks && _enabled.value) saved()?.takeIf { newerThan(it.version, current) } else null)
     override val newer: StateFlow<Release?> = _newer.asStateFlow()
 
+    private val _noted = MutableStateFlow(if (looks) saved()?.takeIf(::telling) else null)
+    override val noted: StateFlow<Release?> = _noted.asStateFlow()
+    override val otherPhone = "Android"
+
     init {
         if (looks) scope.launch {
             while (true) {
-                if (_enabled.value && nowMillis() - defaults.doubleForKey(KEY_CHECKED) > EVERY_MS) check()
+                if (_enabled.value && (nowMillis() - defaults.doubleForKey(KEY_CHECKED) > EVERY_MS || defaults.stringForKey(KEY_NOTES) == null)) check()
                 delay(TICK_MS)
             }
         }
@@ -61,18 +65,23 @@ internal class IphoneUpdates(private val current: String, override val looks: Bo
             if (assets.none { it.endsWith(".ipa") }) return@mapNotNull null
             if (r["draft"]?.jsonPrimitive?.booleanOrNull == true) return@mapNotNull null
             if (r["prerelease"]?.jsonPrimitive?.booleanOrNull == true && !early) return@mapNotNull null
-            Release(tag.removePrefix(TAG), page)
+            Release(tag.removePrefix(TAG), page, notes = r["body"]?.jsonPrimitive?.contentOrNull.orEmpty())
         }.reduceOrNull { a, b -> if (newerThan(b.version, a.version)) b else a } ?: return
         defaults.setDouble(nowMillis().toDouble(), KEY_CHECKED)
         defaults.setObject(newest.version, KEY_VERSION)
         defaults.setObject(newest.url, KEY_URL)
+        defaults.setObject(newest.notes, KEY_NOTES)
+        _noted.value = newest.takeIf(::telling)
         if (_enabled.value) _newer.value = newest.takeIf { newerThan(it.version, current) }
     }
 
     private fun saved(): Release? {
         val version = defaults.stringForKey(KEY_VERSION) ?: return null
-        return Release(version, defaults.stringForKey(KEY_URL) ?: return null)
+        return Release(version, defaults.stringForKey(KEY_URL) ?: return null, notes = defaults.stringForKey(KEY_NOTES).orEmpty())
     }
+
+    // Notes of a release behind this build are old news.
+    private fun telling(release: Release) = release.version == current || newerThan(release.version, current)
 
     private companion object {
         // Newest first.
@@ -84,5 +93,6 @@ internal class IphoneUpdates(private val current: String, override val looks: Bo
         const val KEY_CHECKED = "update.checked"
         const val KEY_VERSION = "update.version"
         const val KEY_URL = "update.url"
+        const val KEY_NOTES = "update.notes"
     }
 }

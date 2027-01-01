@@ -54,6 +54,10 @@
     <!-- Keeps the Wi-Fi awake while files go to a linked computer. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Installs a newer Visor when the person taps Update; Android asks them the first time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
@@ -240,6 +244,11 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Android's answers to an update Visor hands it. -->
+        <receiver
+            android:name=".update.InstallAnswer"
+            android:exported="false" />
 
         <!-- A reminder is due or answered, or what its alarm was set by changed. -->
         <receiver

@@ -1008,7 +1008,8 @@
     <string name="about_sum_update">Visor %1$s, вышла версия %2$s</string>
     <string name="update_channel">Обновления</string>
     <string name="update_ready">Вышел Visor %1$s</string>
-    <string name="update_ready_text">Скачайте его с GitHub</string>
+    <string name="update_notes">Что нового</string>
+    <string name="update_done">Visor %1$s установлен</string>
     <string name="update_look">Проверить обновления</string>
 
     <string name="event_log_save">Сохранить</string>

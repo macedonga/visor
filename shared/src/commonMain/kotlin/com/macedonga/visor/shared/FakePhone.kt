@@ -260,7 +260,8 @@ class FakePhone(val scene: String, library: CaptureLibrary? = null) : Phone {
 
     // On "update", a release newer than this build and the switch to look.
     override val updates = object : UpdateModel {
-        override val newer = MutableStateFlow(if (scene == "update") Release("9.9.0", REPO_URL) else null)
+        override val newer = MutableStateFlow(if (scene == "update") Release("9.9.0", REPO_URL, notes = "## New\n\n- **Updates in Visor.** Read what is new before you get it.") else null)
+        override val otherPhone = "Android"
         override val enabled = MutableStateFlow(true)
         override val looks = scene == "update"
         override fun setEnabled(on: Boolean) = enabled.update { on }

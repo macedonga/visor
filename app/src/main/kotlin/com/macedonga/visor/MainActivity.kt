@@ -25,8 +25,6 @@ import com.macedonga.visor.log.EventLog
 import com.macedonga.visor.phone.askCompanionOnce
 import com.macedonga.visor.phone.observeCompanions
 import com.macedonga.visor.settings.AiConsentAsk
-import com.macedonga.visor.update.Updates
-import com.macedonga.visor.update.openLink
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
@@ -40,7 +38,6 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    @Inject lateinit var updates: Updates
     @Inject lateinit var connection: GlassesConnection
     @Inject lateinit var log: EventLog
     @Inject lateinit var computers: DesktopDoor
@@ -58,7 +55,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val open = if (savedInstanceState == null) intent?.let { it.getStringExtra(EXTRA_OPEN) ?: computerOf(it) } else null
-        open?.let(::take)
+        open?.let(opens::trySend)
         // The mark opens the app where the system splash leaves it, unless the launch goes straight somewhere else.
         val mark = savedInstanceState == null && open == null
         setContent {
@@ -106,17 +103,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        (intent.getStringExtra(EXTRA_OPEN) ?: computerOf(intent))?.let(::take)
+        (intent.getStringExtra(EXTRA_OPEN) ?: computerOf(intent))?.let(opens::trySend)
     }
 
     // A computer's code, read by a camera app or opened from the site: the Computers page asks whether to link it.
     private fun computerOf(intent: Intent): String? =
         intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.takeIf(computers::read)?.let { OPEN_COMPUTERS }
-
-    // The update notification comes here, not to the browser: a PendingIntent stays explicit.
-    private fun take(open: String) {
-        if (open == OPEN_UPDATE) updates.newer.value?.let { openLink(this, it.url) } else opens.trySend(open)
-    }
 
     companion object {
         const val OPEN_UPDATE = "update"
