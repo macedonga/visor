@@ -68,6 +68,8 @@ fun associateCompanion(context: Context, address: String?, ask: (IntentSender) -
  * running, until no app on the phone can scan at all.
  */
 fun observeCompanions(context: Context, log: EventLog) {
+    // Presence observation arrived in Android 12; on Android 11 the reconnect ladder stands alone.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     val cdm = context.getSystemService(CompanionDeviceManager::class.java) ?: return
     val prefs = context.getSharedPreferences("companion", Context.MODE_PRIVATE)
     val before = prefs.getStringSet(OBSERVED, emptySet()).orEmpty()
