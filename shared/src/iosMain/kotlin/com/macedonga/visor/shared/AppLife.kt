@@ -103,6 +103,11 @@ internal fun CoroutineScope.keepInBackground(connection: GlassesConnection, log:
             LeHold.release()
         }
     }
+    launch(Dispatchers.Main) {
+        connection.state.map { it.device?.inDeepSleep }.distinctUntilChanged().collect { asleep ->
+            if (asleep != null) LeHold.sleep(asleep)
+        }
+    }
     val time = LinkTime(log::add)
     launch(Dispatchers.Main) {
         connection.state.map { it.link }.distinctUntilChanged().collect { link ->
@@ -122,7 +127,13 @@ internal fun CoroutineScope.keepInBackground(connection: GlassesConnection, log:
         // iOS can end Visor from here on without a word.
         log.save()
     }
-    center.addObserverForName(UIApplicationWillEnterForegroundNotification, null, NSOperationQueue.mainQueue) { _ -> log.add("App: in front") }
+    center.addObserverForName(UIApplicationWillEnterForegroundNotification, null, NSOperationQueue.mainQueue) { _ ->
+        log.add("App: in front")
+        if (LeHold.wanted() && connection.state.value.link == LinkState.LOST) {
+            LeHold.note("back in front; ending the reconnect wait")
+            connection.retryNow()
+        }
+    }
 }
 
 /**

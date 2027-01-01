@@ -35,6 +35,7 @@ import platform.CoreBluetooth.CBPeripheral
 import platform.CoreBluetooth.CBPeripheralState
 import platform.CoreBluetooth.CBPeripheralStateConnected
 import platform.CoreBluetooth.CBPeripheralStateConnecting
+import platform.CoreBluetooth.CBPeripheralStateDisconnected
 import platform.CoreBluetooth.CBPeripheralStateDisconnecting
 import platform.CoreBluetooth.CBService
 import platform.CoreBluetooth.CBUUID
@@ -51,7 +52,8 @@ import platform.Foundation.NSUUID
 internal object LeHold {
 
     /** The held peripheral while its LE link is up. */
-    val up = MutableStateFlow<CBPeripheral?>(null)
+    private val link = LeLink<CBPeripheral>()
+    val up get() = link.up
 
     // Kept for the event log: what comes before the log reads them, at a relaunch, waits for it.
     private val _notes = MutableSharedFlow<String>(replay = 32, extraBufferCapacity = 32, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -84,28 +86,58 @@ internal object LeHold {
     }
 
     /** Keep the link to [target] from now on, and ask for it now if it is down; a pair held before is let go. */
-    fun hold(target: CBPeripheral) {
+    fun hold(target: CBPeripheral, refresh: Boolean) {
         val id = target.identifier.UUIDString
         if (identifier != id) {
             release()
             identifier = id
-            note("holding $id")
+            note("holding the glasses")
         }
-        take(target)
+        val pending = peripheral
+        // A cancelled request may already be down by the next attempt.
+        if (link.replacement != null) {
+            if (pending?.state != CBPeripheralStateDisconnected) {
+                if (refresh && pending != null) Bluetooth.made?.cancelPeripheralConnection(pending)
+                return
+            }
+            link.ended()
+        }
+        if (link.sleeping && up.value != null) {
+            renew("the glasses went to sleep")
+            return
+        }
+        if (refresh && pending?.state == CBPeripheralStateConnecting && up.value == null) {
+            renew("the pending connection did not answer", target)
+            return
+        }
+        if (up.value == null && pending?.state != CBPeripheralStateConnecting) take(target)
         reach()
+    }
+
+    fun sleep(asleep: Boolean) {
+        if (up.value != null) link.sleeping = asleep
+    }
+
+    // Cancel only our request. Its terminal callback starts the next one, never two side by side.
+    fun renew(why: String, next: CBPeripheral? = null) {
+        val target = peripheral ?: return
+        if (power != CBManagerStatePoweredOn || !link.renew(next ?: target)) return
+        readOnLink = false
+        note("$why; renewing the LE connection")
+        Bluetooth.made?.cancelPeripheralConnection(target)
     }
 
     /** Let go of the held link, as the connection has ended. */
     fun release() {
         val target = peripheral
+        link.ended()
         identifier = null
         peripheral = null
         psm = null
         readOnLink = false
-        up.value = null
         if (target != null) {
             Bluetooth.made?.cancelPeripheralConnection(target)
-            note("let go of ${target.identifier.UUIDString}")
+            note("let go of the glasses")
         }
     }
 
@@ -123,7 +155,7 @@ internal object LeHold {
 
     /** The session is up: the keep-alive is asked for again if iOS has not granted it yet, as before a first pairing. */
     fun ready() {
-        up.value?.let(::subscribe)
+        up.value?.target?.let(::subscribe)
     }
 
     /** A channel opened on [target]'s link, after a PSM read that named [named], or nothing or no read. */
@@ -137,7 +169,7 @@ internal object LeHold {
     fun restored(peripherals: List<CBPeripheral>) {
         restoredLinks = peripherals
         peripherals.forEach(Bluetooth::adopt)
-        note("iOS restored ${peripherals.size} link(s)" + peripherals.joinToString("") { "; ${it.identifier.UUIDString} ${words(it.state)}" })
+        note("iOS restored ${peripherals.size} link(s)" + peripherals.joinToString("") { "; ${words(it.state)}" })
     }
 
     fun powered(state: CBManagerState) {
@@ -164,18 +196,21 @@ internal object LeHold {
 
     fun linked(target: CBPeripheral) {
         if (!isHeld(target)) return
+        if (!link.linked(target)) return
         take(target)
-        if (up.value == null) {
-            note("connection up")
-            readOnLink = false
-        }
-        up.value = target
+        note("connection up")
+        readOnLink = false
         subscribe(target)
         cue()
     }
 
     fun failed(target: CBPeripheral, error: NSError?) {
         if (!isHeld(target)) return
+        if (link.replacement != null) {
+            link.ended()?.let(::take)
+            reach()
+            return
+        }
         // Asked for again by the session's next attempt.
         note("iOS did not connect: ${error?.localizedDescription ?: "no reason given"}")
     }
@@ -183,8 +218,8 @@ internal object LeHold {
     fun dropped(target: CBPeripheral, error: NSError?) {
         if (!isHeld(target)) return note("the link to ${target.identifier.UUIDString} ended (${error?.localizedDescription ?: "closed by this iPhone"})")
         val why = error?.localizedDescription ?: "the glasses closed the link"
-        up.value = null
         readOnLink = false
+        link.ended()?.let(::take)
         note("connection down ($why)")
         down?.invoke(why)
         reach()
@@ -227,8 +262,8 @@ internal object LeHold {
 
     // The link in hand, for the session: a channel open on it ends, and the session finds the glasses gone.
     private fun lost(why: String) {
+        link.ended()
         note(why)
-        up.value = null
         readOnLink = false
         down?.invoke(why)
     }
@@ -282,26 +317,67 @@ internal class HeldLeTransport(private val identifier: String) : Transport {
     // Counts closes, so a close during the wait for the link ends the wait.
     private val closes = MutableStateFlow(0)
 
+    private val recovery = LeRecovery()
+
     override suspend fun connect() {
         close()
         framing = SduFraming.SETUP
         val before = closes.value
-        val target = Bluetooth.peripheral(identifier)
-        withContext(Dispatchers.Main) { LeHold.hold(target) }
+        val refresh = recovery.refresh() && LeHold.up.value == null
+        val target = if (refresh) {
+            LeHold.note("looking for the saved glasses again")
+            Bluetooth.rediscover(identifier)
+        } else null
+        if (refresh) LeHold.note(if (target == null) "scan ended without a match" else "scan found the saved glasses")
+        val knownTarget = target ?: try {
+            Bluetooth.peripheral(identifier)
+        } catch (e: TransportConnectException) {
+            if (e.failure != ConnectFailure.BAD_ADDRESS) throw e
+            recovery.missed()
+            LeHold.note("saved peripheral missing from Bluetooth cache")
+            throw e
+        }
+        withContext(Dispatchers.Main) {
+            if (closes.value == before) LeHold.hold(knownTarget, refresh)
+        }
         val linked = withTimeoutOrNull(LINK_MS) {
-            merge(LeHold.up.filter { it?.identifier?.UUIDString == identifier }, closes.filter { it != before }.map { null }).first()
+            merge(LeHold.up.filter { it?.target?.identifier?.UUIDString == identifier }, closes.filter { it != before }.map { null }).first()
         }
         if (closes.value != before) throw TransportClosedException("closed while waiting for the glasses")
-        linked ?: throw TransportConnectException(ConnectFailure.NO_ANSWER, "nothing answered: asleep, in the case or out of range")
+        if (linked == null) {
+            recovery.missed()
+            LeHold.note("LE wait expired")
+            throw TransportConnectException(ConnectFailure.NO_ANSWER, "nothing answered: asleep, in the case or out of range")
+        }
+        recovery.connected()
         // Until a channel opens on a link, each attempt reads the PSM first: the read encrypts the link, and pairs this
         // iPhone if it is not yet.
         val known = withContext(Dispatchers.Main) { LeHold.psm.takeIf { LeHold.readOnLink } }
-        val found = if (known == null) Bluetooth.readPsm(linked, LeTransport.PAIRING_MS) else null
-        val psm = known ?: found?.psm ?: withContext(Dispatchers.Main) { LeHold.psm } ?: META_LE_PSM
-        if (closes.value != before) throw TransportClosedException("closed while the PSM was read")
-        val channel = Bluetooth.openL2cap(linked, psm, OPEN_MS, found?.refused)
-        withContext(Dispatchers.Main) { LeHold.read(linked, found?.psm) }
+        val current = { LeHold.up.value === linked && closes.value == before }
+        val found: Bluetooth.PsmFound?
+        val psm: Int
+        val channel = try {
+            found = if (known == null) Bluetooth.readPsm(linked.target, LeTransport.PAIRING_MS, current) else null
+            psm = known ?: found?.psm ?: withContext(Dispatchers.Main) { LeHold.psm } ?: META_LE_PSM
+            if (!current()) throw TransportClosedException("link changed while the PSM was read")
+            LeHold.note("opening L2CAP psm $psm after " + if (known == null) "PSM read" else "previous open")
+            Bluetooth.openL2cap(linked.target, psm, OPEN_MS, found?.refused, current)
+        } catch (e: TransportConnectException) {
+            withContext(Dispatchers.Main) {
+                if (e.failure == ConnectFailure.NO_ANSWER && current()) {
+                    LeHold.renew("PSM read or L2CAP open failed")
+                }
+            }
+            throw e
+        }
         pump = withContext(Dispatchers.Main) {
+            if (!current()) {
+                channel.inputStream?.close()
+                channel.outputStream?.close()
+                throw TransportClosedException("link changed while the channel opened")
+            }
+            LeHold.read(linked.target, found?.psm)
+            LeHold.note("L2CAP open on psm $psm")
             StreamPump(channel).also { opened -> LeHold.opened(this@HeldLeTransport) { why -> opened.fail(why) } }
         }
         if (closes.value != before) {
