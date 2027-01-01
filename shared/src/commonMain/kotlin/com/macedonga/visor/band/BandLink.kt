@@ -575,6 +575,7 @@ class BandLink(
         val opened = GlassesSession(
             transport = transport(address),
             trust = IdentityTrustExchange(BundleCredentials(identity)),
+            waitsForOffer = true,
         )
         session = opened
         job = scope.launch {

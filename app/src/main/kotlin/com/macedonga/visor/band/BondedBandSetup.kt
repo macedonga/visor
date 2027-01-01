@@ -75,6 +75,7 @@ class BondedBandSetup @Inject constructor(
                     transport = BluetoothLeTransport(context, address, defaultPsm = Band.PSM, randomAddress = true),
                     // No existing key: the band gets one of its own.
                     source = login.source,
+                    waitsForOffer = true,
                     onLink = { log.add("Band setup: link $it") },
                 ) { step ->
                     _status.value = Status.Running(step)

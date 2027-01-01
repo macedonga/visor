@@ -65,7 +65,7 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
   bytes). With a random first byte the Display matches no key, and svc151 answers error 2.
 - Firmware from 2024 offers AirShield parameters 5 and no version, and says nothing on a link that announced 31. A Neural
   Band that offers 3 hangs up instead. Each bit changes the keys or the frames (`Kdf`), so `openSecureLink` opens the link
-  again announcing what the peer offers.
+  again announcing what the peer offers. A band is opened once (`waitsForOffer`): in pairing mode it does not take a second link.
 - Framing is `4 + length`, not `header_len + length`.
 - A block-aligned frame gets no pad. A whole block of `0xD0` after it makes a Gen 1 on firmware 109 drop the link.
 - Trust is signed with `NONEwithECDSA` over a prehashed digest, coordinates fixed at 32 bytes,

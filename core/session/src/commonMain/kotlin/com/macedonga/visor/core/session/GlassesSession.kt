@@ -81,6 +81,8 @@ class GlassesSession(
     private val trust: TrustExchange? = null,
     // How many attempts in a row may end with our credential unanswered before that counts as the glasses' answer.
     private val trustRetries: Int = 0,
+    /** See [openSecureLink]. */
+    private val waitsForOffer: Boolean = false,
 ) {
 
     // An unlimited channel rather than a SharedFlow.
@@ -207,7 +209,7 @@ class GlassesSession(
         publish(LinkStateChanged(LinkState.CONNECTING))
         try {
             // Each phase has its own deadline.
-            val link = openSecureLink(transport, parameters, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering during link setup") {
+            val link = openSecureLink(transport, parameters, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering during link setup", waitsForOffer) {
                 publish(LinkStateChanged(LinkState.LINK_SETUP))
             }
             parameters = link.suited
@@ -323,7 +325,7 @@ class GlassesSession(
         if (extra != null) return LinkMove(false, "a second link is already up")
         var pump: Job? = null
         try {
-            val link = openSecureLink(next, parameters, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering on the new link")
+            val link = openSecureLink(next, parameters, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering on the new link", waitsForOffer)
             val frames = LinkFrames(link)
             pump = frames.start(scope)
             // The new link's own trust and EndLinkSetup run on a mux of its own, before it joins the session.

@@ -34,6 +34,8 @@ suspend fun provision(
     transport: Transport,
     source: WebLoginSource,
     existingKeyPem: ByteArray? = null,
+    /** See [openSecureLink]; for a Neural Band. */
+    waitsForOffer: Boolean = false,
     onLink: (String) -> Unit = {},
     onStep: (ProvisionStep) -> Unit = {},
 ): ProvisioningResult {
@@ -50,6 +52,7 @@ suspend fun provision(
                     Kdf.ALL,
                     GlassesSession.LINK_SETUP_READ_TIMEOUT_MILLIS,
                     "the glasses stopped answering during link setup",
+                    waitsForOffer,
                 ) { onStep(ProvisionStep.SECURE_LINK) }
                 onLink(link.handshake)
                 val connection = DataXConnection(link, ChannelRegistry())

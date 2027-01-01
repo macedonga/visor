@@ -37,11 +37,16 @@ class HandshakeException(message: String) : Exception(message)
  */
 class SecureLink(
     private val transport: Transport,
-    /** The EncryptionParameters this side announces; its frames follow them. */
+    /** The EncryptionParameters this side announces. */
     private val parameters: Int = Kdf.ALL,
+    /** Hold back our EnableEncryption until the peer's request, and answer with what both support, as Meta's app does. */
+    private val waitsForOffer: Boolean = false,
 ) {
 
-    private val multiplexed = parameters and Kdf.MULTIPLEXED != 0
+    /** The parameters of this link's keys and frames: [parameters], less what the peer lacks when this side waits for its offer. */
+    private var agreed = parameters
+
+    private val multiplexed get() = agreed and Kdf.MULTIPLEXED != 0
 
     private val txMutex = Mutex()
 
@@ -107,12 +112,12 @@ class SecureLink(
             LinkSetupMsgType.REQUEST_ENCRYPTION,
             RequestEncryption(publicKey = myPublic, challenge = myChallenge, supportedParameters = parameters, airshieldVersion = version).encode(),
         )
-        // Send our EnableEncryption IMMEDIATELY.
-        sendLinkSetup(
+        suspend fun enable() = sendLinkSetup(
             ENABLE_CHANNEL,
             LinkSetupMsgType.ENABLE_ENCRYPTION,
-            EnableEncryption(publicKey = myPublic, seed = mySeed, iv = myIv, base = mySeq, parameters = parameters).encode(),
+            EnableEncryption(publicKey = myPublic, seed = mySeed, iv = myIv, base = mySeq, parameters = agreed).encode(),
         )
+        if (!waitsForOffer) enable()
 
         var peerRequest: RequestEncryption? = null
         var peerEnable: EnableEncryption? = null
@@ -128,8 +133,14 @@ class SecureLink(
             val info = Header.parse(sdu)
             val payload = sdu.copyOfRange(info.headerLen, sdu.size)
             when (info.messageType) {
-                LinkSetupMsgType.REQUEST_ENCRYPTION.value ->
-                    peerRequest = RequestEncryption.decode(payload)
+                LinkSetupMsgType.REQUEST_ENCRYPTION.value -> {
+                    val offer = RequestEncryption.decode(payload)
+                    if (waitsForOffer && peerRequest == null) {
+                        if (offer.hasSupportedParameters) agreed = parameters and offer.supportedParameters
+                        enable()
+                    }
+                    peerRequest = offer
+                }
 
                 LinkSetupMsgType.ENABLE_ENCRYPTION.value ->
                     peerEnable = EnableEncryption.decode(payload)
@@ -145,7 +156,11 @@ class SecureLink(
                 "handshake: missing RequestEncryption / EnableEncryption from peer",
             )
         }
-        suited = if (!request.hasSupportedParameters || request.supportedParameters and FORMAT == FORMAT) Kdf.ALL else request.supportedParameters and Kdf.ALL
+        suited = when {
+            waitsForOffer -> parameters
+            !request.hasSupportedParameters || request.supportedParameters and FORMAT == FORMAT -> Kdf.ALL
+            else -> request.supportedParameters and Kdf.ALL
+        }
         // Only DATA and COMMAND frames follow, and a COMMAND shares DataX's bit 7: a relay's commands would unframe the link.
         transport.handshakeDone(if (multiplexed) SduFraming.FRAMED else SduFraming.UNTYPED)
 
@@ -159,9 +174,9 @@ class SecureLink(
         )
 
         // What both ends support is what the link uses: the band offers 27, no Multikey.
-        val multikey = (parameters and request.supportedParameters and enable.parameters and Kdf.MULTIKEY) != 0
-        val directSecret = parameters and Kdf.DIRECT_SECRET != 0
-        val signedMethod = parameters and Kdf.SIGNED_METHOD != 0
+        val multikey = (agreed and request.supportedParameters and enable.parameters and Kdf.MULTIKEY) != 0
+        val directSecret = agreed and Kdf.DIRECT_SECRET != 0
+        val signedMethod = agreed and Kdf.SIGNED_METHOD != 0
         // Keep exactly as measured: TX takes the peer's RequestEncryption challenge as nonce and
         // our seed.
         // The quirks of each peer message pick its direction's HKDF info and MAC word, as libairshield does (#80).
@@ -184,7 +199,7 @@ class SecureLink(
             "phasedLinkSetupSupported=${enable.phasedLinkSetupSupported} " +
             "supportedLinkSetupServices=${enable.supportedLinkSetupServices} " +
             "linkSwitchVersionSupported=${enable.linkSwitchVersionSupported}; " +
-            "publicKeysEqual=${request.publicKey.contentEquals(enable.publicKey)} multikey=$multikey announced=$parameters " +
+            "publicKeysEqual=${request.publicKey.contentEquals(enable.publicKey)} multikey=$multikey announced=$parameters agreed=$agreed " +
             "queuedDuringHandshake=$handshakeQueued"
     }
 
@@ -316,20 +331,22 @@ class SecureLink(
 
 /**
  * [transport] connected and its AirShield handshake done within [millis]. Glasses that turn out to speak another
- * AirShield than the one [parameters] announce are connected to once more, in theirs.
+ * AirShield than the one [parameters] announce are connected to once more, in theirs. A peer that does not come back
+ * well from a closed link, as a Neural Band in pairing mode (#286), is opened with [waitsForOffer]: one connection does.
  */
 suspend fun openSecureLink(
     transport: Transport,
     parameters: Int,
     millis: Long,
     what: String,
+    waitsForOffer: Boolean = false,
     onConnected: () -> Unit = {},
 ): SecureLink {
     var announced = parameters
     repeat(2) { round ->
         transport.connect()
         onConnected()
-        val link = SecureLink(transport, announced)
+        val link = SecureLink(transport, announced, waitsForOffer)
         withLinkDeadline(transport, millis, what) { link.open() }
         if (link.matched || round == 1) return link
         announced = link.suited

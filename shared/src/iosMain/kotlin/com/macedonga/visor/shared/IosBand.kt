@@ -116,6 +116,7 @@ internal class IosBandSetup(
                 val result = provision(
                     transport = LeTransport(identifier, psm = Band.PSM, openMs = LeTransport.PAIRING_MS, ancs = false),
                     source = login,
+                    waitsForOffer = true,
                     onLink = { log.add("Band setup: link $it") },
                 ) { step ->
                     _status.value = Status.Running(step)
