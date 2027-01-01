@@ -60,7 +60,8 @@ class BluetoothLeTransport(
     override suspend fun connect() {
         close()
         val before = closes.get()
-        if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             throw TransportConnectException(ConnectFailure.PERMISSION_REFUSED, "Visor may not use Bluetooth yet")
         }
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter

@@ -88,7 +88,10 @@ enum class Need(val title: Int, val why: Int) {
 
     /** The runtime permissions to ask for next, or empty when only a system page can grant it. */
     fun ask(context: Context): Array<String> = when (this) {
-        NEARBY -> arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        // Android 11: connecting needs no runtime grant; a BLE scan asks for fine location.
+        NEARBY -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
         LISTENER -> emptyArray()
         NOTIFY -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
         MIC -> arrayOf(Manifest.permission.RECORD_AUDIO)

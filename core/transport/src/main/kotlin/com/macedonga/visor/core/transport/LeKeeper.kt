@@ -1,4 +1,5 @@
 package com.macedonga.visor.core.transport
+import android.os.Build
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -48,7 +49,8 @@ class LeKeeper(private val context: Context) {
     fun hold(address: String) {
         if (gatt != null && device?.address == address) return
         release()
-        if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             return note("no Bluetooth permission")
         }
         val found = context.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(address) ?: return note("no Bluetooth")
