@@ -1,4 +1,5 @@
 package com.macedonga.visor.core.transport
+import android.os.Build
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -113,8 +114,8 @@ class BluetoothRfcommTransport(
                 "$address is not a Bluetooth address",
             )
         }
-        if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-            != PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
         ) {
             throw permissionRefused(null)
         }
