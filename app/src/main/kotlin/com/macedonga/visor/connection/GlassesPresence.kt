@@ -35,6 +35,10 @@ class GlassesPresence : CompanionDeviceService() {
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onDeviceAppeared(address: String) = appeared(address)
 
+    // Before Android 13 this one is abstract: without it, glasses going out of reach crash the app (#295).
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onDeviceDisappeared(address: String) = Unit
+
     /** Reaches the pair Visor is for when it is the one at [address]; another pair stays as it is. */
     private fun appeared(address: String?) {
         if (address == null) return
