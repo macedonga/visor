@@ -337,7 +337,9 @@ fun OnboardingRoute(
         val need = asking
         // Refused for good, Android asks no more: Visor's own page is the way left.
         val refused = need == Need.NEARBY && Need.NEARBY.ask(context).none { result[it] == true }
-        if (refused && activity?.shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_SCAN) == false) openAppPage(context)
+        val askedPermission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
+            Manifest.permission.BLUETOOTH_SCAN else Manifest.permission.ACCESS_FINE_LOCATION
+        if (refused && activity?.shouldShowRequestPermissionRationale(askedPermission) == false) openAppPage(context)
         tick++
     }
     var afterBluetooth by remember { mutableStateOf<(() -> Unit)?>(null) }
