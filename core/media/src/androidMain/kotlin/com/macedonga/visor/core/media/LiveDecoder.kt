@@ -1,6 +1,7 @@
 package com.macedonga.visor.core.media
 
 import android.media.MediaCodec
+import android.media.MediaCodecInfo.CodecCapabilities
 import android.media.MediaFormat
 import android.os.Handler
 import android.os.HandlerThread
@@ -88,7 +89,6 @@ class LiveDecoder(
         format.setInteger(MediaFormat.KEY_MAX_HEIGHT, MAX_SIDE)
         format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT)
         format.setInteger(MediaFormat.KEY_PRIORITY, 0)
-        format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
         if (config != null) format.setByteBuffer("csd-0", ByteBuffer.wrap(config))
 
         val t = HandlerThread("live-decoder").also { it.start() }
@@ -96,6 +96,9 @@ class LiveDecoder(
         try {
             val c = MediaCodec.createDecoderByType(videoCodec.mime)
             made = c
+            // Asked only of a decoder that has it: HiSilicon's refuses the whole configuration otherwise (#294).
+            val quick = runCatching { c.codecInfo.getCapabilitiesForType(videoCodec.mime).isFeatureSupported(CodecCapabilities.FEATURE_LowLatency) }
+            if (quick.getOrDefault(false)) format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
             c.setCallback(object : MediaCodec.Callback() {
                 override fun onInputBufferAvailable(codec: MediaCodec, index: Int) {
                     freeInputs.offer(index)
