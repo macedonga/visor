@@ -209,6 +209,7 @@
     <string name="live_heat_severe">Très chaud</string>
     <string name="live_heat_critical">Surchauffe</string>
     <string name="live_heat_severe_warning">Les lunettes sont chaudes et risquent d\'arrêter bientôt la caméra</string>
+    <string name="live_no_sound">Lancé pendant un appel, donc la vidéo n\'a pas de son</string>
     <string name="live_battery">Batterie</string>
     <string name="live_auto">Auto</string>
     <string name="live_manual">Manuel</string>

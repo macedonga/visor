@@ -396,6 +396,7 @@ internal class FakeLive(override val glasses: StateFlow<GlassesState>, running: 
     override val health = MutableStateFlow(StreamHealth("NORMAL", 82))
     override val rung = MutableStateFlow<Rung?>(Rung(StreamQuality.FULL_HD, 4_000_000, 30))
     override val auto = MutableStateFlow(true)
+    override val silent = MutableStateFlow(false)
     override val stats = MutableStateFlow(StreamStats(frames = 2_820, bytes = 46_000_000, bytesPerSecond = 492_000, fps = 30, delayMs = 84, maxGapMs = 41))
     override val recording = MutableStateFlow<RecordingState?>(null)
     override val broadcast = MutableStateFlow(BroadcastState())

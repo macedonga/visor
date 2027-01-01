@@ -209,6 +209,7 @@
     <string name="live_heat_severe">Molto caldi</string>
     <string name="live_heat_critical">Surriscaldati</string>
     <string name="live_heat_severe_warning">Gli occhiali sono caldi e potrebbero fermare la fotocamera a breve</string>
+    <string name="live_no_sound">Avviata durante una chiamata, quindi il video è senza audio</string>
     <string name="live_battery">Batteria</string>
     <string name="live_auto">Auto</string>
     <string name="live_manual">Manuale</string>

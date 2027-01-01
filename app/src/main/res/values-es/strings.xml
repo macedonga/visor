@@ -209,6 +209,7 @@
     <string name="live_heat_severe">Muy calientes</string>
     <string name="live_heat_critical">Sobrecalentadas</string>
     <string name="live_heat_severe_warning">Las gafas están calientes y pueden detener la cámara pronto</string>
+    <string name="live_no_sound">Empezó durante una llamada, así que el vídeo no tiene sonido</string>
     <string name="live_battery">Batería</string>
     <string name="live_auto">Auto</string>
     <string name="live_manual">Manual</string>

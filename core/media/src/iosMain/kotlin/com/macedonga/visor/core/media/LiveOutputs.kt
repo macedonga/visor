@@ -201,6 +201,8 @@ actual class LiveOutputs(private val folder: CaptureFolder) {
     /** A new stream: the ring starts empty. */
     actual fun onStreamStarted() {
         replay.clear()
+        // The last stream's sound: this one may have none, and an MP4 with an empty sound track does not finish.
+        aac = null
     }
 
     private companion object {

@@ -175,6 +175,8 @@ actual class LiveOutputs(private val context: Context, private val albums: Album
     /** A new stream: the ring starts empty. */
     actual fun onStreamStarted() {
         replay.clear()
+        // The last stream's sound: this one may have none, and an MP4 with an empty sound track does not finish.
+        aac = null
     }
 
     private fun stamp(at: Long) = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(at))

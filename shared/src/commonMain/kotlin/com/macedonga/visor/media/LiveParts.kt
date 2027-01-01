@@ -149,6 +149,7 @@ import com.macedonga.visor.res.live_problem_vpn
 import com.macedonga.visor.res.live_problem_wifi_busy
 import com.macedonga.visor.res.live_problem_wifi_direct
 import com.macedonga.visor.res.live_problem_wifi_off
+import com.macedonga.visor.res.live_no_sound
 import com.macedonga.visor.res.live_rec
 import com.macedonga.visor.res.live_reconnecting
 import com.macedonga.visor.res.live_record
@@ -647,7 +648,7 @@ fun spanWords(seconds: Long): String = when {
     else -> stringResource(Res.string.span_seconds, seconds)
 }
 
-/** Heat and broadcast changes, said once as they happen. */
+/** Missing sound, heat and broadcast changes, said once as they happen. */
 @Composable
 internal fun LiveWatchers(model: PhoneLive) {
     val device by model.device.collectAsStateWithLifecycle()
@@ -658,6 +659,24 @@ internal fun LiveWatchers(model: PhoneLive) {
     // Only heat that may stop the camera is worth a word, and only once the picture is up.
     val status by model.status.collectAsStateWithLifecycle()
     val severe = health == "SEVERE" || health == "CRITICAL"
+    val silent by model.silent.collectAsStateWithLifecycle()
+    val recording by model.recording.collectAsStateWithLifecycle()
+    var told by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(silent, status.phase == LivePhase.RUNNING) {
+        if (!silent) {
+            told = false
+        } else if (status.phase == LivePhase.RUNNING && !told) {
+            told = true
+            sayNoSound(model)
+        }
+    }
+    // Again as something is made of it, where the missing sound would be found too late.
+    val making = recording != null || broadcast.airing
+    var made by rememberSaveable { mutableStateOf(making) }
+    LaunchedEffect(making) {
+        if (making && !made && silent) sayNoSound(model)
+        made = making
+    }
     // Kept across a trip to the settings, so coming back does not say it again.
     var warned by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(severe, status.phase == LivePhase.RUNNING) {
@@ -685,6 +704,8 @@ internal fun LiveWatchers(model: PhoneLive) {
         }
     }
 }
+
+private fun sayNoSound(model: PhoneLive) = model.say(Res.string.live_no_sound, warning = true, icon = VisorIcons.SpeakerOff)
 
 /** In picture in picture: only that something is being kept. */
 @Composable
@@ -758,6 +779,7 @@ internal fun SteppedChrome(
     val settings by model.settings.collectAsStateWithLifecycle()
     val recording by model.recording.collectAsStateWithLifecycle()
     val broadcast by model.broadcast.collectAsStateWithLifecycle()
+    val silent by model.silent.collectAsStateWithLifecycle()
     val held by produceState(0L) {
         while (true) {
             value = model.replayHeldUs / 1_000_000
@@ -789,9 +811,10 @@ internal fun SteppedChrome(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (model.broadcasts) Toggle(VisorIcons.Live, stringResource(Res.string.live_broadcast), broadcast.airing, Modifier.semantics { selected = broadcast.airing }) { haptics.toggle(); onBroadcast() }
-                Toggle(if (settings.listen) VisorIcons.Speaker else VisorIcons.SpeakerOff, stringResource(Res.string.live_listen), settings.listen, Modifier.switchRow(settings.listen)) {
+                val listens = settings.listen && !silent
+                Toggle(if (listens) VisorIcons.Speaker else VisorIcons.SpeakerOff, stringResource(Res.string.live_listen), listens, Modifier.switchRow(listens), dim = silent) {
                     haptics.toggle()
-                    model.update { it.copy(listen = !it.listen) }
+                    if (silent) sayNoSound(model) else model.update { it.copy(listen = !it.listen) }
                 }
             }
             Spacer(Modifier.height(22.dp))
@@ -857,12 +880,12 @@ private fun RecordButton(recording: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Toggle(icon: ImageVector, text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun Toggle(icon: ImageVector, text: String, on: Boolean, modifier: Modifier = Modifier, dim: Boolean = false, onClick: () -> Unit) {
     val colors = Visor.colors
     val back by animateColorAsState(if (on) Color.White else colors.raised.copy(alpha = 0.85f), tween(180), label = "back")
     val front by animateColorAsState(if (on) Color.Black else colors.textPrimary, tween(180), label = "front")
     Row(
-        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(back)
+        Modifier.graphicsLayer { alpha = if (dim) 0.5f else 1f }.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(back)
             .clickable(interactionSource = null, indication = ripple(color = if (on) Color.Black else colors.textPrimary), onClick = onClick).then(modifier).padding(start = 12.dp, end = 16.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

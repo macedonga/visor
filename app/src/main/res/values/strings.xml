@@ -210,6 +210,7 @@
     <string name="live_heat_severe">Very hot</string>
     <string name="live_heat_critical">Overheating</string>
     <string name="live_heat_severe_warning">The glasses are hot and may stop the camera soon</string>
+    <string name="live_no_sound">Started during a call, so the video has no sound</string>
     <string name="live_battery">Battery</string>
     <string name="live_auto">Auto</string>
     <string name="live_manual">Manual</string>

@@ -5,6 +5,8 @@ import com.macedonga.visor.core.connection.SessionHostFactory
 import com.macedonga.visor.core.identity.IdentityStore
 import com.macedonga.visor.core.protocol.nanoTime
 import com.macedonga.visor.core.transport.LinkMeter
+import platform.CallKit.CXCall
+import platform.CallKit.CXCallObserver
 
 /**
  * The Live on an iPhone, over the import's own networks: one both are on, else the glasses' own network. The ladder
@@ -20,6 +22,7 @@ class IosLiveStream(
     private val network: ImportNetwork,
 ) : LiveStream(connection, receiver, store, hosts, meter, outputs) {
     private var path: ImportNetwork.Path? = null
+    private val calls = CXCallObserver()
 
     override suspend fun bringUpWifi(band: Int, live: Boolean): Boolean = climb(LiveWifi.DIRECT, live)
 
@@ -55,6 +58,9 @@ class IosLiveStream(
     }
 
     override val farewell: Int? get() = null
+
+    // An iPhone does not say where another app's call plays, so any call counts.
+    override suspend fun micTaken(): Boolean = calls.calls.any { (it as? CXCall)?.hasEnded == false }
 
     override suspend fun jpeg(replay: Replay): ByteArray? = frameJpeg(replay, quality = 88)
 }

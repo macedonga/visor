@@ -51,6 +51,9 @@ interface PhoneLive {
     val health: StateFlow<StreamHealth>
     val rung: StateFlow<Rung?>
     val auto: StateFlow<Boolean>
+
+    /** The stream has no sound, because a call had the glasses' microphones when it started. */
+    val silent: StateFlow<Boolean>
     val stats: StateFlow<StreamStats>
 
     val recording: StateFlow<RecordingState?>

@@ -203,6 +203,8 @@ class AndroidLiveStream(
         glassesNetwork = null
     }
 
+    override suspend fun micTaken(): Boolean = headsetMicTaken(context)
+
     override suspend fun jpeg(replay: Replay): ByteArray? = grabJpeg(replay, quality = 88)
 
     // Followed over adb: logcat -s VisorLive.

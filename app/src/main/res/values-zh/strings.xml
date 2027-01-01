@@ -204,6 +204,7 @@
     <string name="live_heat_severe">非常热</string>
     <string name="live_heat_critical">过热</string>
     <string name="live_heat_severe_warning">眼镜很烫，相机可能很快停止工作</string>
+    <string name="live_no_sound">在通话期间开始，因此视频没有声音</string>
     <string name="live_battery">电量</string>
     <string name="live_auto">自动</string>
     <string name="live_manual">手动</string>

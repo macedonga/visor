@@ -362,6 +362,10 @@ abstract class LiveStream(
 
     private val pilot = QualityPilot()
 
+    /** Without sound: a call had the glasses' microphones when it started. */
+    private val _silent = MutableStateFlow(false)
+    val silent: StateFlow<Boolean> = _silent.asStateFlow()
+
     /** Heat and battery as the stream itself reports them, for when svc28 says nothing over Wi-Fi. */
     private val _health = MutableStateFlow(StreamHealth())
     val health: StateFlow<StreamHealth> = _health.asStateFlow()
@@ -606,6 +610,7 @@ abstract class LiveStream(
         _rung.value = Rung(quality, bitrate, frameRate)
         _device.value = connection.state.value.device
         _health.value = StreamHealth()
+        _silent.value = false
         _status.value = LiveStatus(LivePhase.WIFI)
         _since.value = 0
         supported = null
@@ -697,8 +702,12 @@ abstract class LiveStream(
         }
 
         // The glasses' microphones, as the Meta app asks for them: 48 kHz stereo AAC-LC. Live AI hears on svc15 instead.
-        val audio = ask(StreamType.CONFIGURE_AUDIO_STREAM_REQUEST) { configureAudio(it, LIVE_AUDIO, enabled = !p.liveAi) }
-        say("Configure audio ${if (p.liveAi) "off" else "48 kHz stereo AAC"}: ${audio.words()}")
+        // While a call has them, a stream that asks for them brings no picture either (#275).
+        _silent.value = !p.liveAi && micTaken()
+        if (_silent.value) say("A call has the microphone: going on without sound")
+        val sound = !p.liveAi && !_silent.value
+        val audio = ask(StreamType.CONFIGURE_AUDIO_STREAM_REQUEST) { configureAudio(it, LIVE_AUDIO, enabled = sound) }
+        say("Configure audio ${if (sound) "48 kHz stereo AAC" else "off"}: ${audio.words()}")
 
         val control = ask(StreamType.CONTROL_STREAM_REQUEST) { controlStream(it, StreamAction.START) }
         commandedAt = currentTimeMillis()
@@ -901,6 +910,9 @@ abstract class LiveStream(
 
     /** What the session over Wi-Fi tells the glasses as it closes, so the next join finds their Wi-Fi free; null for none. */
     protected open val farewell: Int? get() = if (onGlassesNetwork) MT_DESTROY_SOFT_AP else MT_LEAVE_ACCESS_POINT
+
+    /** Whether a call has the glasses' microphones now. */
+    protected abstract suspend fun micTaken(): Boolean
 
     /** The picture of [replay] as a JPEG. */
     protected abstract suspend fun jpeg(replay: Replay): ByteArray?

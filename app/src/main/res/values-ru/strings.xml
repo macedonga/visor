@@ -223,6 +223,7 @@
     <string name="live_heat_severe">Очень горячие</string>
     <string name="live_heat_critical">Перегрев</string>
     <string name="live_heat_severe_warning">Очки горячие и скоро могут отключить камеру</string>
+    <string name="live_no_sound">Запущено во время звонка, поэтому видео без звука</string>
     <string name="live_battery">Батарея</string>
     <string name="live_auto">Авто</string>
     <string name="live_manual">Вручную</string>

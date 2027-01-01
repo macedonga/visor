@@ -86,6 +86,7 @@ class IosLive(
     override val health = stream.health
     override val rung = stream.rung
     override val auto = stream.auto
+    override val silent = stream.silent
     override val stats = stream.receiver.stats
     override val recording = outputs.recording
     override val broadcast: StateFlow<BroadcastState> = outputs.broadcast.state

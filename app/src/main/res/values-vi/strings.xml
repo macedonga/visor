@@ -201,6 +201,7 @@
     <string name="live_heat_severe">Rất nóng</string>
     <string name="live_heat_critical">Quá nhiệt</string>
     <string name="live_heat_severe_warning">Kính đang nóng và có thể sớm tắt camera</string>
+    <string name="live_no_sound">Bắt đầu trong lúc gọi nên video không có tiếng</string>
     <string name="live_battery">Pin</string>
     <string name="live_auto">Tự động</string>
     <string name="live_manual">Thủ công</string>

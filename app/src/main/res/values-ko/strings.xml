@@ -202,6 +202,7 @@
     <string name="live_heat_severe">매우 뜨거움</string>
     <string name="live_heat_critical">과열됨</string>
     <string name="live_heat_severe_warning">안경이 뜨거워 곧 카메라가 중지될 수 있습니다</string>
+    <string name="live_no_sound">통화 중에 시작되어 영상에 소리가 없습니다</string>
     <string name="live_battery">배터리</string>
     <string name="live_auto">자동</string>
     <string name="live_manual">수동</string>
