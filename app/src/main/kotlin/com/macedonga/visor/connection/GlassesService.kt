@@ -40,6 +40,7 @@ import com.macedonga.visor.core.session.LinkState
 import com.macedonga.visor.core.settings.GlassesSettings
 import com.macedonga.visor.core.transport.LeKeeper
 import com.macedonga.visor.display.CaptionTranscripts
+import com.macedonga.visor.display.TranslationSpeaker
 import com.macedonga.visor.gallery.ImportChoice
 import com.macedonga.visor.gallery.importOnItsOwn
 import com.macedonga.visor.gallery.notePlaces
@@ -153,6 +154,10 @@ class GlassesService : Service() {
     // Injected so captions started from the glasses are kept while no screen is open.
     @Inject
     lateinit var captionTranscripts: CaptionTranscripts
+
+    // Injected so a translation on glasses with no display is said aloud while no screen is open.
+    @Inject
+    lateinit var translationSpeaker: TranslationSpeaker
 
     @Inject
     lateinit var features: Features

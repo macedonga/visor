@@ -18,7 +18,7 @@ import platform.UIKit.UIApplicationOpenSettingsURLString
 /** What only the iPhone can say or open, for the home. */
 // Bluetooth refused shows the way to Visor's page in Settings: iOS asks only once by itself.
 @Composable
-fun rememberHomeHost(shelf: (@Composable (Modifier) -> Unit)? = null): HomeHost {
+fun rememberHomeHost(shelf: (@Composable (Modifier, Boolean) -> Unit)? = null): HomeHost {
     var allowed by remember { mutableStateOf(bluetoothAllowed()) }
     var metaAi by remember { mutableStateOf(metaAiInstalled()) }
     LifecycleResumeEffect(Unit) {

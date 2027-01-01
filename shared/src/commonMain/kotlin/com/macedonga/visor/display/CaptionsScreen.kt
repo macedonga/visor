@@ -35,6 +35,7 @@ import com.macedonga.visor.settings.RoundIcon
 import com.macedonga.visor.settings.Rows
 import com.macedonga.visor.settings.SectionLabel
 import com.macedonga.visor.settings.SettingsPage
+import com.macedonga.visor.settings.ToggleRow
 import com.macedonga.visor.settings.ValueRow
 import com.macedonga.visor.settings.WidePill
 import com.macedonga.visor.settings.row
@@ -47,7 +48,13 @@ import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.StringResource
 
 /** Captions or translation, and the languages, as last chosen. */
-data class CaptionsChoice(val mode: CaptionsMode = CaptionsMode.CAPTIONS, val self: String = "en", val other: String = "es") {
+data class CaptionsChoice(
+    val mode: CaptionsMode = CaptionsMode.CAPTIONS,
+    val self: String = "en",
+    val other: String = "es",
+    /** Say each finished translation aloud; only heard on glasses with no display to read it on. */
+    val speakAloud: Boolean = true,
+) {
     /** What the others speak; in captions, the wearer's own language. */
     val heard: String get() = if (mode == CaptionsMode.CAPTIONS) self else other
 }
@@ -78,6 +85,9 @@ interface CaptionsModel {
     /** The last sessions' turns, kept across launches. */
     val saved: StateFlow<List<SavedCaptions>>
 
+    /** This phone can say a finished translation aloud on glasses with no display. */
+    val speakAloudSupported: Boolean get() = false
+
     /** Keep [choice]; while the glasses caption, they stop and start again with the latest one. */
     fun choose(choice: CaptionsChoice)
     fun start(mode: CaptionsMode, self: String, other: String)
@@ -89,7 +99,7 @@ interface CaptionsModel {
     fun cancel()
 }
 
-/** Captions and translation on the Display: what and in which languages, then what the glasses hear, turn by turn. [share] hands a transcript on. */
+/** Captions and translation: what and in which languages, then what the glasses hear, turn by turn. [share] hands a transcript on. */
 @Composable
 fun CaptionsScreen(model: CaptionsModel, share: (String) -> Unit) {
     val choice by model.choice.collectAsStateWithLifecycle()
@@ -160,6 +170,13 @@ fun CaptionsScreen(model: CaptionsModel, share: (String) -> Unit) {
                 row { ValueRow(stringResource(Side.SELF.title(choice.mode)), languageName(choice.self), { picking = Side.SELF }) },
                 if (choice.mode == CaptionsMode.TRANSLATION) row {
                     ValueRow(stringResource(Res.string.captions_other), languageName(choice.other), { picking = Side.OTHER })
+                } else null,
+                if (choice.mode == CaptionsMode.TRANSLATION && model.speakAloudSupported) row {
+                    ToggleRow(
+                        stringResource(Res.string.captions_speak_aloud), choice.speakAloud,
+                        { model.choose(choice.copy(speakAloud = it)) },
+                        sub = stringResource(Res.string.captions_speak_aloud_sub),
+                    )
                 } else null,
             )
         }
@@ -269,7 +286,7 @@ fun captionsSummary(choice: CaptionsChoice): String =
 private fun languageOptions(): List<Triple<String, String, String?>> =
     LANGUAGES.map { Triple(it, languageName(it), null) }.sortedBy { it.second }
 
-// The languages the Display's Captions app lists.
+// The languages the glasses' captions and translation list.
 private val LANGUAGES = listOf(
     "en", "es", "it", "fr", "de", "pt", "zh", "ja", "ko", "hi", "te", "bn", "nl", "tl", "gu", "pa", "kn", "ml", "da",
     "fi", "sv", "ru", "vi", "tr", "he", "pl", "hu", "cs", "hr", "el", "ms", "ta", "mr", "ar", "id", "th", "ur",

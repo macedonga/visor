@@ -235,7 +235,7 @@ fun HomeRoute(
             metaAi = metaAi,
             onRemoveMetaAi = { openAppPage(context, META_AI_PACKAGE) },
             gate = gate,
-            shelf = { modifier -> DisplayShelf(onDisplayTool, modifier) },
+            shelf = { modifier, display -> DisplayShelf(onDisplayTool, modifier, display) },
         ),
         onSetUp, onChangeOwner, onMedia, onLive, onMetaAi, onSettings,
     )

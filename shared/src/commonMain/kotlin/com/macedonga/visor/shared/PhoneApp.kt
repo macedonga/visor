@@ -174,7 +174,7 @@ class PhoneHost(
     val locale: String,
     val localeOptions: (thisPhone: String) -> List<Control.Option>,
     val keysWarning: StringResource,
-    val homeHost: @Composable (shelf: (@Composable (Modifier) -> Unit)?) -> HomeHost = { HomeHost(shelf = it) },
+    val homeHost: @Composable (shelf: (@Composable (Modifier, Boolean) -> Unit)?) -> HomeHost = { HomeHost(shelf = it) },
     val computers: @Composable (ComputerDoor) -> Unit = {},
     val phoneAccess: (@Composable (Phone) -> Unit)? = null,
     val livePicture: @Composable (PhoneLive) -> LivePicture? = { null },
@@ -429,8 +429,8 @@ private fun Place(
         )
         place == HomeKey -> HomeScreen(
             returning, home,
-            host.homeHost { modifier ->
-                PhoneShelf(phone.tools, onOpen = { t ->
+            host.homeHost { modifier, display ->
+                PhoneShelf(phone.tools, display = display, onOpen = { t ->
                     when (t) {
                         DisplayTool.TELEPROMPTER -> open(PrompterKey)
                         DisplayTool.CAPTIONS -> open(CaptionsKey)

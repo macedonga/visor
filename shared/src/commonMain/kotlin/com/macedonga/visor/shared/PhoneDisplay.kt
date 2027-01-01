@@ -71,6 +71,7 @@ class KeptCaptionsChoice(private val kept: Kept) : CaptionsChoiceStore {
             runCatching { CaptionsMode.valueOf(kept.text(MODE).orEmpty()) }.getOrDefault(CaptionsMode.CAPTIONS),
             kept.text(SELF) ?: "en",
             kept.text(OTHER) ?: "es",
+            kept.text(SPEAK)?.toBooleanStrictOrNull() ?: true,
         ),
     )
     override val choice: StateFlow<CaptionsChoice> = _choice.asStateFlow()
@@ -80,12 +81,14 @@ class KeptCaptionsChoice(private val kept: Kept) : CaptionsChoiceStore {
         kept.put(MODE, choice.mode.name)
         kept.put(SELF, choice.self)
         kept.put(OTHER, choice.other)
+        kept.put(SPEAK, choice.speakAloud.toString())
     }
 
     private companion object {
         const val MODE = "mode"
         const val SELF = "self"
         const val OTHER = "other"
+        const val SPEAK = "speak_aloud"
     }
 }
 
@@ -97,6 +100,7 @@ class PhoneCaptions(
     private val packs: CaptionPackInstall,
     transcripts: SavedTranscripts,
     private val scope: CoroutineScope,
+    override val speakAloudSupported: Boolean = false,
 ) : CaptionsModel {
     override val choice = choices.choice
     override val state = captions.state
@@ -107,7 +111,10 @@ class PhoneCaptions(
     private var restart: Job? = null
 
     override fun choose(choice: CaptionsChoice) {
+        val before = choices.choice.value
         choices.choose(choice)
+        // Only what the glasses were started with needs a restart; saying translations aloud is the phone's own.
+        if (before.mode == choice.mode && before.self == choice.self && before.heard == choice.heard) return
         if (restart?.isActive == true || captions.state.value.phase != CaptionsPhase.LIVE) return
         restart = scope.launch {
             captions.stop()
