@@ -57,6 +57,11 @@ fun rememberImportGate(): (() -> Unit) -> Unit {
 private fun importPermissions(): Array<String> = buildSet {
     addAll(wifiDirectPermissions)
     if (Build.VERSION.SDK_INT >= 37) add(Manifest.permission.ACCESS_LOCAL_NETWORK)
-    add(Manifest.permission.BLUETOOTH_CONNECT)
-    add(Manifest.permission.BLUETOOTH_SCAN)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        add(Manifest.permission.BLUETOOTH_CONNECT)
+        add(Manifest.permission.BLUETOOTH_SCAN)
+    } else {
+        // Android 11: BLE scans ride on fine location.
+        add(Manifest.permission.ACCESS_FINE_LOCATION)
+    }
 }.toTypedArray()
