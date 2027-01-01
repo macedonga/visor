@@ -621,8 +621,8 @@ class Assistant(
         @Volatile var leftOpen: String? = null
         // The voice the glasses name in their question, which can lag behind the one picked.
         @Volatile var askedVoice: String? = null
-        // Answers in a row their own voice did not say, and requests for a photo they did not answer.
-        @Volatile var unspoken = 0
+        // Voice whose last answer ended early, and requests for a photo they did not answer.
+        @Volatile var unspoken: String? = null
         @Volatile var photosUnanswered = 0
         // The interaction the microphone is open for, and each request's session when the two differ.
         @Volatile var listening: String? = null
@@ -1586,8 +1586,8 @@ class Assistant(
         m[8].asText().takeIf { it.isNotBlank() && !l.streamIds.containsKey(interaction) }?.let { l.streamIds[interaction] = it }
         l.simplified = m[30] as? Boolean ?: ((release ?: 0) >= SIMPLIFIED_SINCE)
         l.askedVoice = m[10].asText().takeIf { VOICE_ID.matches(it) }
-        // Newer firmware, or another pair, which says every language.
-        if (l.simplified) l.askedVoice?.substringBefore('.')?.takeIf { it in store.sessionVoices.value }?.let(store::forgetSessionVoice)
+        // Retry this voice on newer firmware or another pair using simplified forwarding.
+        if (l.simplified) l.askedVoice?.let { store.setSilent(it, false) }
         // The glasses' own understanding of the request, e.g. IN:REPLY_MESSAGE, and its slots: fields 23 and 26, or the
         // OnDeviceIntent {1 name, 4 slots} that Meta's schema puts in 55 and in understanding.nluResult, with 23 and 26 flags.
         val nlu = m[55].asStruct().ifEmpty { m[2].asStruct()[2].asStruct()[2].asStruct() }
@@ -2784,7 +2784,7 @@ class Assistant(
 
     /** The glasses' own voice is picked, and it says the language they are set to. */
     private fun glassesSpeak(l: Link, c: AssistantConfig): Boolean = c.tts == TtsPath.GLASSES && !l.foreign && c.speechLanguage.isEmpty() &&
-        l.askedVoice?.let { it.substringBefore('.') in store.sessionVoices.value } != true
+        l.askedVoice?.let { it in store.silentVoices.value } != true
 
     /** An answer's words, as far as they are [whole], and whether the glasses listen on after them. */
     private class Words(@Volatile var text: String, @Volatile var listen: Boolean, @Volatile var whole: Boolean = true)
@@ -3124,31 +3124,30 @@ class Assistant(
             l.simplified -> listOf(answer, complete)
             else -> listOf(complete, answer)
         }
+        val requested = l.askedVoice
         val sounding = connection.state.value.device?.audioActive == true
         for (event in events) {
             sendNetEvent(l, m0, event)
             delay(20)
         }
         l.mux.send(m0, answerAlive(monoNanos() / 1_000_000), messageType = MT_NET_EVENT)
-        if (sounding && !partner && !l.simplified && text.isNotEmpty()) scope.launch { heardSaid(l) }
+        if (sounding && !partner && !l.simplified && text.isNotEmpty() && requested != null) {
+            scope.launch { heardSaid(l, requested) }
+        }
         pressTime.answered(ANSWERED_HOLD_MS)
         say(if (text.isEmpty()) "Ended the turn without a word" else "Answered in the glasses' voice${voiceId?.let { " ($it)" }.orEmpty()}, ${text.length} characters")
     }
 
-    /**
-     * Glasses from 2024 say answers in Italian, but end one in English without a word: their sound goes off 50 ms after
-     * it came (#292). After two such in a row the phone speaks that language.
-     */
-    private suspend fun heardSaid(l: Link) {
+    /** Two early audio stops in a row for the same voice. Other voices in its language may work (#292). */
+    private suspend fun heardSaid(l: Link, voice: String) {
         val ended = withTimeoutOrNull(UNSPOKEN_MS) { connection.state.first { it.device?.audioActive == false } } != null
-        if (!ended) {
-            l.unspoken = 0
+        if (!ended || l.unspoken != voice) {
+            l.unspoken = if (ended) voice else null
             return
         }
-        val language = l.askedVoice?.substringBefore('.') ?: return
-        if (++l.unspoken < UNSPOKEN_TRIES) return
-        store.markSessionVoice(language)
-        say("The glasses ended $UNSPOKEN_TRIES answers without saying them: the phone speaks in $language from now on")
+        l.unspoken = null
+        store.setSilent(voice, true)
+        say("The glasses ended two answers without saying them: the phone speaks for $voice from now on")
     }
 
     /**
@@ -3738,7 +3737,6 @@ class Assistant(
         const val PHOTO_TRIES = 2
         // The shortest answer said takes longer.
         const val UNSPOKEN_MS = 250L
-        const val UNSPOKEN_TRIES = 2
         // Then the phone's engine speaks instead.
         const val CLOUD_SPEECH_WAIT_MS = 20_000L
         // For a later sentence, with the answer already playing.

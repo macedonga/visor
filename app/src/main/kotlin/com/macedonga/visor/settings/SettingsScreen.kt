@@ -519,8 +519,9 @@ private fun summary(topic: Topic, model: SettingsViewModel, state: SettingsState
     val base = when (topic) {
         Topic.META_AI -> {
             val config by model.assistant.config.collectAsStateWithLifecycle()
+            val silentVoices by model.assistant.silentVoices.collectAsStateWithLifecycle()
             val sessionVoices by model.assistant.sessionVoices.collectAsStateWithLifecycle()
-            assistantWords(config.copy(tts = if (config.tts == TtsPath.GLASSES && phoneSpeaksVoice(settings.value(VOICE_KEY), sessionVoices)) TtsPath.PHONE else config.tts))
+            assistantWords(config.copy(tts = if (config.tts == TtsPath.GLASSES && phoneSpeaksVoice(settings.value(VOICE_KEY), sessionVoices, silentVoices)) TtsPath.PHONE else config.tts))
         }
         Topic.LANGUAGE -> {
             val voice = settings.value(VOICE_KEY)

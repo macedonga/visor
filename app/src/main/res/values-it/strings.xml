@@ -268,6 +268,8 @@
     <string name="live_wifi_network_note">Gli occhiali si collegano a questo Wi-Fi e trasmettono al telefono sulla rete locale. Usa una rete a 2,4 GHz: il 5 GHz a 80 MHz blocca il Wi-Fi degli occhiali.</string>
     <string name="language_voice">Voce</string>
     <string name="voice_ai_named">%1$s (voce IA)</string>
+    <string name="voice_female">Voce femminile</string>
+    <string name="voice_male">Voce maschile</string>
     <string name="voice_pitch_higher">Tono più alto</string>
     <string name="voice_pitch_medium">Tono medio</string>
     <string name="voice_pitch_lower">Tono più basso</string>

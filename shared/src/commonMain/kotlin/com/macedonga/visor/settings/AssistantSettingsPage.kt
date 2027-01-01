@@ -99,6 +99,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
     val settingsState by settings.state.collectAsStateWithLifecycle()
     val voice = settingsState.stored[VOICE_KEY] ?: settings.value(VOICE_KEY)
     val partner = isPhoneVoice(voice)
+    val silentVoices by model.store.silentVoices.collectAsStateWithLifecycle()
     val sessionVoices by model.store.sessionVoices.collectAsStateWithLifecycle()
     val phase by model.phase.collectAsStateWithLifecycle()
     val mic = phone.settingsMic()
@@ -258,7 +259,7 @@ fun AssistantSettingsPage(model: AssistantSettings, onLogin: () -> Unit, open: (
     var ttsTrying by remember { mutableStateOf(false) }
     var ttsProblem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val phoneSpeaks = phoneSpeaksVoice(voice, sessionVoices) || config.speechLanguage.isNotEmpty()
+    val phoneSpeaks = phoneSpeaksVoice(voice, sessionVoices, silentVoices) || config.speechLanguage.isNotEmpty()
     val known = settings.specs.keys
 
     SettingsPage(stringResource(Res.string.topic_meta_ai)) {
@@ -966,9 +967,9 @@ fun modelWords(id: String): String {
     return if (version.isEmpty()) name else "$name $version"
 }
 
-/** The phone speaks a partner-language voice, and one of [sessionVoices], which holds voices and whole languages. */
-fun phoneSpeaksVoice(voice: String?, sessionVoices: Set<String>): Boolean =
-    isPhoneVoice(voice) || (voice != null && (voice in sessionVoices || voice.substringBefore('.') in sessionVoices))
+/** The phone speaks partner, session and silent voices. */
+fun phoneSpeaksVoice(voice: String?, sessionVoices: Set<String>, silentVoices: Set<String>): Boolean =
+    isPhoneVoice(voice) || (voice != null && (voice in sessionVoices || voice in silentVoices))
 
 /** The provider's models, newest first, with the empty choice on top and a way to type an id it does not list. */
 @Composable

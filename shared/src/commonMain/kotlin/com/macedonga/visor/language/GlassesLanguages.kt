@@ -56,7 +56,11 @@ val GLASSES_LANGUAGES: List<GlassesLanguage> = listOf(
             named("en_US.60", "Awkwafina", Res.string.voice_pitch_higher), named("en_US.pf06", "Deepika Padukone", Res.string.voice_pitch_medium),
             named("en_US.63", "John Cena", Res.string.voice_pitch_lower), named("en_US.pf02", "Judi Dench", Res.string.voice_pitch_higher),
             named("en_US.61", "Keegan-Michael Key", Res.string.voice_pitch_lower), named("en_US.62", "Kristen Bell", Res.string.voice_pitch_higher),
-        ),
+        ) + (0..6).map { id ->
+            // Built-in English voices on Ray-Ban Meta Gen 1 (#292).
+            val tone = if (id == 1 || id == 3) Res.string.voice_male else Res.string.voice_female
+            named("en_US.$id", "en_US.$id", tone, ai = false)
+        },
         "en_US.mai_01",
     ),
     GlassesLanguage(
