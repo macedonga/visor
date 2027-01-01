@@ -418,8 +418,8 @@ class BandLink(
         }
     }
 
-    // svc102 on bands with AirShield 0x11 and up, svc10 before, as the Meta app picks; a service that does not know the
-    // version request (0xd001) is not the band's. A band without a manifest answers the request with an error (0xc004
+    // svc102 on bands with AirShield 0x11 and up, svc10 before, as the Meta app picks; a service that is not there (0xc001,
+    // #286) or does not know the version request (0xd001) is not the band's. A band without a manifest answers the request with an error (0xc004
     // on a reset band, #95), and the Meta app sends its manifest all the same, without asking first. With [salt], a
     // band already holding that manifest is left alone.
     private suspend fun install(authority: ByteArray, manifest: ByteArray, salt: ByteArray?): ManifestInstall {
@@ -427,7 +427,10 @@ class BandLink(
             when (val before = manifestVersion(service)) {
                 null -> continue
                 is ManifestAnswer.Refused -> {
-                    if (before.error == UNKNOWN_TYPE) continue
+                    if (before.error == UNKNOWN_TYPE || before.error == NO_SERVICE) {
+                        forgetChannel(before.channel)
+                        continue
+                    }
                     log.add("Band: no manifest on svc$service (0x%04x); installing Visor's".fmt(before.error))
                     // The Meta app installs on another channel than the one it asked on.
                     forgetChannel(before.channel)
@@ -731,6 +734,7 @@ class BandLink(
         val MANIFEST_SERVICES = listOf(102, ManifestMessages.SERVICE)
         // DataX unknown_type: the service is there but does not handle the message.
         const val UNKNOWN_TYPE = 0xD001
+        const val NO_SERVICE = 0xC001
         const val HAPTICS_PLAYED = 1
         const val RELEASE_MS = 10_000L
         const val HEAR_MS = 8_000L
