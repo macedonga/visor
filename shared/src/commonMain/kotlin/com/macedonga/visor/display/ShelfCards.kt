@@ -30,17 +30,17 @@ import com.macedonga.visor.settings.CARD_RADIUS
 import com.macedonga.visor.ui.VisorIcons
 import com.macedonga.visor.ui.stringResource
 
-/** What the Display's cards on the home open. */
+/** What the home's tool cards open; captions and translation are for every pair, the rest for a Display. */
 enum class DisplayTool { TELEPROMPTER, CAPTIONS, GESTURES, MIRROR }
 
-/** The Display's tools on the home: a card each, with what it holds now; [mirror] is null on a phone without the mirror. */
+/** The tools on the home: a card each, with what it holds now; [mirror] is null on a phone without the mirror, and only the captions card shows without a [display]. */
 @Composable
-fun ShelfCards(prompter: String, captions: String, gestures: String, mirror: String?, onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier) {
+fun ShelfCards(prompter: String, captions: String, gestures: String, mirror: String?, onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, display: Boolean = true) {
     LazyRow(modifier, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        item(key = "prompter") { ToolCard(VisorIcons.Lines, stringResource(Res.string.prompter_title), prompter, onClick = { onOpen(DisplayTool.TELEPROMPTER) }) }
+        if (display) item(key = "prompter") { ToolCard(VisorIcons.Lines, stringResource(Res.string.prompter_title), prompter, onClick = { onOpen(DisplayTool.TELEPROMPTER) }) }
         item(key = "captions") { ToolCard(VisorIcons.Captions, stringResource(Res.string.captions_title), captions, onClick = { onOpen(DisplayTool.CAPTIONS) }) }
-        item(key = "gestures") { ToolCard(VisorIcons.Band, stringResource(Res.string.gestures_title), gestures, onClick = { onOpen(DisplayTool.GESTURES) }) }
-        if (mirror != null) item(key = "mirror") { ToolCard(VisorIcons.Mirror, stringResource(Res.string.mirror_title), mirror, onClick = { onOpen(DisplayTool.MIRROR) }) }
+        if (display) item(key = "gestures") { ToolCard(VisorIcons.Band, stringResource(Res.string.gestures_title), gestures, onClick = { onOpen(DisplayTool.GESTURES) }) }
+        if (display && mirror != null) item(key = "mirror") { ToolCard(VisorIcons.Mirror, stringResource(Res.string.mirror_title), mirror, onClick = { onOpen(DisplayTool.MIRROR) }) }
     }
 }
 
