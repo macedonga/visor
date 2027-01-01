@@ -49,16 +49,16 @@ object AirShieldCipher {
 }
 
 /** One direction's crypto on AirShield DATA frame bodies: [seal] for tx, [unseal] for rx. */
-class FrameCrypto(keys: SessionKeys, initSeq: Int = 0, quirks: Int = 0, legacy: Boolean = false) {
+class FrameCrypto(keys: SessionKeys, initSeq: Int = 0, quirks: Int = 0, signedMethod: Boolean = true) {
     private val aesKey: ByteArray
     private val hmacKey: ByteArray
     private var iv: ByteArray
     private var seq: Int = initSeq
 
-    // The quirks byte is the word's top byte: 02 02 00 01 under QCS7 (libairshield Framing, #80). Before [Kdf.MODERN]
-    // there is no word.
+    // The quirks byte is the word's top byte: 02 02 00 01 under QCS7 (libairshield Framing, #80). Without
+    // [Kdf.SIGNED_METHOD] there is no word.
     private val macPrefix =
-        if (legacy) ByteArray(0) else AirShieldCipher.le32(AirShieldCipher.COUNTER_PREFIX or ((quirks and 0xFF) shl 24))
+        if (signedMethod) AirShieldCipher.le32(AirShieldCipher.COUNTER_PREFIX or ((quirks and 0xFF) shl 24)) else ByteArray(0)
 
     init {
         require(keys.aesKey.size == 32 && keys.hmacKey.size == 32 && keys.iv.size == AirShieldCipher.BLOCK) {

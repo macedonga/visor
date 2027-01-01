@@ -4,6 +4,7 @@ import com.macedonga.visor.core.identity.rawPublicKey
 import com.macedonga.visor.core.identity.text
 import com.macedonga.visor.core.identity.token.SessionEnded
 import com.macedonga.visor.core.identity.token.WebLoginSource
+import com.macedonga.visor.core.protocol.Kdf
 import com.macedonga.visor.core.session.ChannelRegistry
 import com.macedonga.visor.core.session.DataXConnection
 import com.macedonga.visor.core.session.GlassesSession
@@ -46,7 +47,7 @@ suspend fun provision(
             coroutineScope {
                 val link = openSecureLink(
                     transport,
-                    legacy = false,
+                    Kdf.ALL,
                     GlassesSession.LINK_SETUP_READ_TIMEOUT_MILLIS,
                     "the glasses stopped answering during link setup",
                 ) { onStep(ProvisionStep.SECURE_LINK) }

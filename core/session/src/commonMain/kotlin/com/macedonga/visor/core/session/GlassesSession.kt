@@ -1,6 +1,7 @@
 package com.macedonga.visor.core.session
 
 import com.macedonga.visor.core.protocol.EndLinkSetup
+import com.macedonga.visor.core.protocol.Kdf
 import com.macedonga.visor.core.protocol.LinkSetupMsgType
 import com.macedonga.visor.core.protocol.LinkSwitch
 import com.macedonga.visor.core.protocol.Monitor
@@ -99,7 +100,7 @@ class GlassesSession(
 
     // The AirShield the glasses spoke last, so a reconnect opens in it at once.
     @Volatile
-    private var legacy = false
+    private var parameters = Kdf.ALL
 
     private var trustsUnanswered = 0
 
@@ -206,10 +207,10 @@ class GlassesSession(
         publish(LinkStateChanged(LinkState.CONNECTING))
         try {
             // Each phase has its own deadline.
-            val link = openSecureLink(transport, legacy, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering during link setup") {
+            val link = openSecureLink(transport, parameters, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering during link setup") {
                 publish(LinkStateChanged(LinkState.LINK_SETUP))
             }
-            legacy = link.peerIsLegacy
+            parameters = link.suited
             secureLink = link
 
             registry = ChannelRegistry()
@@ -322,7 +323,7 @@ class GlassesSession(
         if (extra != null) return LinkMove(false, "a second link is already up")
         var pump: Job? = null
         try {
-            val link = openSecureLink(next, legacy, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering on the new link")
+            val link = openSecureLink(next, parameters, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering on the new link")
             val frames = LinkFrames(link)
             pump = frames.start(scope)
             // The new link's own trust and EndLinkSetup run on a mux of its own, before it joins the session.
