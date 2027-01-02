@@ -1,5 +1,7 @@
 package com.macedonga.visor.core.media
 
+import android.content.ContentResolver
+import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ImageDecoder
@@ -28,7 +30,31 @@ import kotlin.math.sin
  */
 fun decodeStill(file: File): Bitmap {
     val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, _, _ -> decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
-    val degrees = when (exifOrientation(file)) {
+    return orientStill(bitmap, exifOrientation(file))
+}
+
+/** Some HEIC readers ignore the sensor rotation stored in the embedded Exif block. */
+fun orientGalleryHeic(resolver: ContentResolver, uri: Uri, bitmap: Bitmap): Bitmap {
+    if (bitmap.height > bitmap.width) return bitmap
+    return runCatching {
+        val data = resolver.openInputStream(uri)?.use { it.readLimitedExif() } ?: return bitmap
+        orientStill(bitmap, exifOrientation(data))
+    }.getOrDefault(bitmap)
+}
+
+private fun java.io.InputStream.readLimitedExif(): ByteArray {
+    val bytes = ByteArray(EXIF_SEARCH_BYTES.toInt())
+    var used = 0
+    while (used < bytes.size) {
+        val count = read(bytes, used, bytes.size - used)
+        if (count <= 0) break
+        used += count
+    }
+    return bytes.copyOf(used)
+}
+
+private fun orientStill(bitmap: Bitmap, orientation: Int): Bitmap {
+    val degrees = when (orientation) {
         ExifInterface.ORIENTATION_ROTATE_90 -> 90
         ExifInterface.ORIENTATION_ROTATE_180 -> 180
         ExifInterface.ORIENTATION_ROTATE_270 -> 270
@@ -52,6 +78,10 @@ internal fun landscapeCrop(bitmap: Bitmap): Bitmap {
 private fun exifOrientation(file: File): Int {
     // Not InputStream.readNBytes: Android has it from 13 (#297).
     val data = RandomAccessFile(file, "r").use { ByteArray(minOf(it.length(), EXIF_SEARCH_BYTES).toInt()).also(it::readFully) }
+    return exifOrientation(data)
+}
+
+private fun exifOrientation(data: ByteArray): Int {
     val at = indexOf(data, EXIF_HEADER).takeIf { it >= 0 } ?: return ExifInterface.ORIENTATION_NORMAL
     val tiff = at + EXIF_HEADER.size
     if (tiff + 8 > data.size) return ExifInterface.ORIENTATION_NORMAL
@@ -60,7 +90,7 @@ private fun exifOrientation(file: File): Int {
     else ((data[o].toInt() and 0xFF) shl 8) or (data[o + 1].toInt() and 0xFF)
     fun u32(o: Int) = if (little) u16(o) or (u16(o + 2) shl 16) else (u16(o) shl 16) or u16(o + 2)
     val ifd = tiff + u32(tiff + 4)
-    if (ifd < tiff || ifd + 2 > data.size) return ExifInterface.ORIENTATION_NORMAL
+    if (ifd < tiff || ifd > data.size - 2) return ExifInterface.ORIENTATION_NORMAL
     for (i in 0 until u16(ifd)) {
         val entry = ifd + 2 + i * 12
         if (entry + 12 > data.size) break
