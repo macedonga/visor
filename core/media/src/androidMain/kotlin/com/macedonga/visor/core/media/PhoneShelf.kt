@@ -51,6 +51,8 @@ class PhoneShelf(private val context: Context, albums: Albums) : CaptureShelf {
     override val dismissed: StateFlow<Set<String>> get() = index.dismissed
     override val previews = File(context.filesDir, "previews")
 
+    override fun fullStill(file: File) = hasPhotoResolution(file)
+
     override fun makePreview(handle: String, file: File): Boolean {
         val uri = index.entries.value[handle]?.uri ?: return false
         val thumb = context.contentResolver.loadThumbnail(Uri.parse(uri), Size(320, 320), null)

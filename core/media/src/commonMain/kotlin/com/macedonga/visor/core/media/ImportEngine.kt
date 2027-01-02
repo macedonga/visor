@@ -424,7 +424,7 @@ open class ImportEngine(
             val asked = left.flatMap { c -> c.wanted.map { it.id } }.toSet() intersect missing
             say("${asked.size} files did not come: asking for them again")
             missing = try {
-                overWifi(left, asked)
+                overWifi(left, asked, retry = true)
             } catch (unavailable: WifiUnavailable) {
                 say("${unavailable.message}: the rest waits for the next import")
                 return false
@@ -435,7 +435,7 @@ open class ImportEngine(
     }
 
     /** Brings [assets], which are of [captures]; gives the ones that did not come. */
-    private suspend fun overWifi(captures: List<Capture>, assets: Set<String>): Set<String> {
+    private suspend fun overWifi(captures: List<Capture>, assets: Set<String>, retry: Boolean = false): Set<String> {
         val target = connection.state.value.target ?: throw WifiUnavailable("no glasses connected")
         val bundle = store.load(target.serial) ?: throw WifiUnavailable("these glasses have no key on this phone")
         val path = network.open(::say)
@@ -448,6 +448,11 @@ open class ImportEngine(
                 for (capture in captures) {
                     // The capture request skips a delivered asset, so that one is asked for by itself.
                     for (asset in capture.wanted) if (asset.delivered && asset.id in assets) requestAsset(link, capture.handle, asset.id)
+                    if (retry && capture.ambiguousStill && capture.main?.id?.let { it in assets } == true) {
+                        for (still in capture.stillCandidates()) {
+                            if (still.id !in assets && still.id !in _previews.value) requestAsset(link, capture.handle, still.id)
+                        }
+                    }
                     requestCapture(link, capture.handle, LINK_WIFI)
                 }
             }
@@ -622,6 +627,7 @@ open class ImportEngine(
             }
             return
         }
+        var completed: String? = null
         try {
             val capture = captures.value.firstOrNull { c -> c.assets.any { it.id == received.offer.uuid } }
             val ext = extension(received.file)
@@ -637,7 +643,21 @@ open class ImportEngine(
                     refresh()
                 }
             }
-            val asked = capture?.takeIf { c -> c.wanted.any { it.id == received.offer.uuid } }
+            val id = received.offer.uuid
+            val still = capture?.takeIf { c -> c.ambiguousStill && c.stillCandidates().any { it.id == id } }
+            if (still != null) {
+                // The JPEG can arrive before import starts. It must never satisfy the main
+                // request, even if the capture list guessed its ID was the original.
+                if (still.handle !in _inFlight.value || !received.verified || ext != "heic") return
+                if (shelf.hasMain(still.handle) || !shelf.fullStill(received.file)) return
+                val slot = checkNotNull(still.main).id
+                shelf.take(still, slot, received.file)
+                completed = slot
+                markDelivered(still.handle, id)
+                say("Accepted full HEIC for ${still.handle.take(8)}")
+                return
+            }
+            val asked = capture?.takeIf { c -> c.wanted.any { it.id == id } }
             when {
                 // Asked for twice, it can come twice; the capture is whole and in the gallery already.
                 asked != null && asked.handle in shelf.kept.value && asked.handle !in _inFlight.value -> Unit
@@ -651,6 +671,7 @@ open class ImportEngine(
                 }
                 asked != null -> {
                     shelf.take(asked, received.offer.uuid, received.file)
+                    completed = id
                     markDelivered(asked.handle, received.offer.uuid)
                 }
                 capture != null -> Unit
@@ -666,7 +687,7 @@ open class ImportEngine(
             say("Could not save a file: ${error.message}")
         } finally {
             received.file.delete()
-            awaited = awaited - received.offer.uuid
+            completed?.let { awaited = awaited - it }
         }
     }
 

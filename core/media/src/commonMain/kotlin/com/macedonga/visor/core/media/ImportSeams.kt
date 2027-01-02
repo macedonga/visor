@@ -43,6 +43,9 @@ interface CaptureShelf {
     /** The folder of the glasses' own small pictures, one JPEG for each asset id. */
     val previews: DiskFile
 
+    /** Check the dimensions of an unsized HEIC where the platform has an image reader. */
+    fun fullStill(file: DiskFile): Boolean = true
+
     /** Generate a small fallback from the published copy if no preview arrived. */
     fun makePreview(handle: String, file: DiskFile): Boolean = false
 

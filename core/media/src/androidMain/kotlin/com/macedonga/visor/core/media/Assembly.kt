@@ -2,6 +2,7 @@ package com.macedonga.visor.core.media
 
 import android.content.ContentValues
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.MediaStore
 import java.io.File
@@ -10,6 +11,13 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import org.json.JSONObject
+
+// Read only the header. The glasses send 240 × 320 JPEG posters alongside megapixel stills.
+internal fun hasPhotoResolution(file: File): Boolean {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, bounds)
+    return bounds.outWidth >= 640 && bounds.outHeight >= 640
+}
 
 /**
  * Once a capture's photo or video and what goes with it are here ([Staging] gathers them in files/staging), makes
@@ -74,6 +82,11 @@ class Assembly(
                 Kept(handle, uri.toString(), type, takenAt, lat = place?.lat, lon = place?.lon)
             }
             else -> {
+                // An older build may already have staged a preview before this update.
+                if (main.inputStream().use { it.read() == 0xff && it.read() == 0xd8 } && !hasPhotoResolution(main)) {
+                    main.delete()
+                    error("Only a thumbnail arrived")
+                }
                 main.copyTo(File(keep, STILL), overwrite = true)
                 runCatching { developed(dir, handle, type, takenAt, place, landscape) }.getOrElse { error ->
                     // A photo this phone cannot develop still goes to the gallery, as the glasses' own HEIC.
