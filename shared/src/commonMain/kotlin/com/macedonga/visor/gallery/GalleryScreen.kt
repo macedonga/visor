@@ -102,6 +102,7 @@ import com.macedonga.visor.res.Res
 import com.macedonga.visor.settings.ActionPill
 import com.macedonga.visor.settings.BAR
 import com.macedonga.visor.settings.Card
+import com.macedonga.visor.settings.SIDE
 import com.macedonga.visor.settings.SheetBody
 import com.macedonga.visor.settings.SheetTitle
 import com.macedonga.visor.settings.VisorSheet
@@ -365,11 +366,18 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
                         SheetTitle(
                             pluralStringResource(Res.plurals.gallery_discard_title, remote, remote),
                             if (local == 0) stringResource(Res.string.gallery_discard_warning)
-                            else stringResource(Res.string.gallery_discard_mixed, local),
+                            else pluralStringResource(Res.plurals.gallery_discard_mixed, local, local),
                         )
-                        WidePill(stringResource(Res.string.gallery_discard), { confirm(false) })
-                        if (local > 0) WidePill(stringResource(Res.string.gallery_discard_all), { confirm(true) }, quiet = true)
-                        WidePill(stringResource(Res.string.cancel), { discard = null }, quiet = true)
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = SIDE),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            WidePill(stringResource(Res.string.gallery_discard), { confirm(false) }, Modifier.fillMaxWidth())
+                            if (local > 0) {
+                                WidePill(stringResource(Res.string.gallery_discard_all), { confirm(true) }, Modifier.fillMaxWidth(), quiet = true)
+                            }
+                            WidePill(stringResource(Res.string.cancel), { discard = null }, Modifier.fillMaxWidth(), quiet = true)
+                        }
                     }
                 }
             } else LaunchedEffect(Unit) { discard = null }
@@ -384,7 +392,7 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
                         if (deletion == Deletion.PHONE_FAILED) stringResource(Res.string.gallery_discard_phone_failed)
                         else stringResource(Res.string.gallery_discard_failed, deleteProgress.confirmed, deleteProgress.total),
                     )
-                    WidePill(stringResource(Res.string.close), model::dismissDeletionError)
+                    WidePill(stringResource(Res.string.close), model::dismissDeletionError, Modifier.fillMaxWidth().padding(horizontal = SIDE))
                 }
             }
             Deletion.IDLE -> Unit
