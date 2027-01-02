@@ -12,7 +12,7 @@ internal val LocalPictures = staticCompositionLocalOf<GalleryPictures> { error("
 @Composable
 fun rememberThumb(item: GalleryItem?, previews: Map<String, String>): State<ImageBitmap?> {
     val pictures = LocalPictures.current
-    val preview = item?.capture?.preview?.let { previews[it.id] }
+    val preview = item?.capture?.cachedPreview(previews)
     val key = item?.phone?.uri ?: preview
     return produceState(item?.let(pictures::cachedThumb), item?.key, key, item?.phone?.size) {
         if (item != null) pictures.thumb(item, preview)?.let { value = it }
@@ -23,10 +23,10 @@ fun rememberThumb(item: GalleryItem?, previews: Map<String, String>): State<Imag
 @Composable
 fun rememberPicture(item: GalleryItem?, previews: Map<String, String>, maxSide: Int): State<ImageBitmap?> {
     val pictures = LocalPictures.current
-    val preview = item?.capture?.preview?.let { previews[it.id] }
-    return produceState(item?.let { pictures.cachedPicture(it, maxSide) ?: pictures.cachedThumb(it) }, item?.key, item?.phone?.uri, item?.phone?.size, maxSide) {
+    val preview = item?.capture?.cachedPreview(previews)
+    return produceState(item?.let { pictures.cachedPicture(it, maxSide) ?: pictures.cachedThumb(it) }, item?.key, item?.phone?.uri, item?.phone?.size, preview, maxSide) {
         if (item == null) return@produceState
-        if (value == null) pictures.thumb(item, preview)?.let { value = it }
+        if (value == null || item.onGlassesOnly) pictures.thumb(item, preview)?.let { value = it }
         pictures.picture(item, maxSide)?.let { value = it }
     }
 }

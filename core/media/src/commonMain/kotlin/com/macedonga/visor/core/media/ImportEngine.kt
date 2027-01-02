@@ -152,6 +152,7 @@ open class ImportEngine(
         override fun say(text: String) = this@ImportEngine.say(text)
 
         override fun saved(handle: String) {
+            captures.value.firstOrNull { it.handle == handle }?.let { ensurePreview(it) }
             _saved.update { it + 1 }
             _imported.tryEmit(handle)
             _inFlight.update { it - handle }
@@ -170,7 +171,7 @@ open class ImportEngine(
     }
 
     private val _previews = MutableStateFlow(
-        previewDir.children().associateBy { it.getName().substringBeforeLast('.') },
+        previewDir.children().filter { it.getName().endsWith(".jpg") && it.length() > 0 }.associateBy { it.getName().substringBeforeLast('.') },
     )
 
     /** Preview JPEGs on this phone, by asset id. */
@@ -247,7 +248,7 @@ open class ImportEngine(
     /** Ask over Bluetooth for every preview this phone does not have yet. */
     private fun fetchPreviews() {
         val missing = captures.value.mapNotNull { c -> c.preview?.let { c.handle to it.id } }
-            .filter { (_, id) -> id !in _previews.value && previewsAsked.add(id) }
+            .filter { (_, id) -> _previews.value[id]?.exists() != true && previewsAsked.add(id) }
         if (missing.isEmpty()) return
         connection.submit { link -> for ((handle, id) in missing) requestAsset(link, handle, id) }
         say("Asked the glasses for ${missing.size} previews")
@@ -298,7 +299,11 @@ open class ImportEngine(
     private fun gone(handle: String) {
         val capture = _captures.value.firstOrNull { it.handle == handle } ?: return
         _captures.update { list -> list.filter { it.handle != handle } }
-        capture.preview?.let { p -> _previews.value[p.id]?.delete(); _previews.update { it - p.id } }
+        monitor.locked {
+            val ids = capture.assets.filter { it.kind == KIND_STILL }.map { it.id } + handle
+            ids.forEach { _previews.value[it]?.delete() }
+            _previews.update { it - ids }
+        }
     }
 
     /** After an "import all new", what was taken while it ran is imported too, each capture once. */
@@ -623,6 +628,9 @@ open class ImportEngine(
             // Every capture's small JPEG is kept for the list, whatever else happens to the file.
             if (received.verified && ext == "jpg" && received.offer.size < PREVIEW_MAX_BYTES) {
                 keepPreview(received)
+                if (capture != null && capture.preview?.id != received.offer.uuid) {
+                    say("Saved alternate JPEG preview for ${capture.handle.take(8)}")
+                }
                 // A preview for a capture not in the list is one just taken.
                 if (capture == null && now() - lastAutoRefresh > 3_000) {
                     lastAutoRefresh = now()
@@ -659,6 +667,29 @@ open class ImportEngine(
         } finally {
             received.file.delete()
             awaited = awaited - received.offer.uuid
+        }
+    }
+
+    // Also used for older imports. A missing thumbnail must never fail a save.
+    @OptIn(ExperimentalUuidApi::class)
+    fun ensurePreview(capture: Capture) {
+        val id = capture.preview?.id ?: capture.handle
+        if (capture.cachedPreview(_previews.value)?.exists() == true || capture.handle !in shelf.kept.value) return
+        if (id.isBlank() || '/' in id || '\\' in id) return
+        val tmp = DiskFile(previewDir, "${Uuid.random()}.tmp")
+        try {
+            previewDir.mkdirs()
+            if (!shelf.makePreview(capture.handle, tmp)) return
+            monitor.locked {
+                if (captures.value.none { it.handle == capture.handle } || capture.cachedPreview(_previews.value)?.exists() == true) return@locked
+                val file = DiskFile(previewDir, "$id.jpg")
+                tmp.moveOver(file)
+                _previews.update { it + (id to file) }
+            }
+        } catch (_: Exception) {
+            say("Could not create a gallery preview")
+        } finally {
+            tmp.delete()
         }
     }
 

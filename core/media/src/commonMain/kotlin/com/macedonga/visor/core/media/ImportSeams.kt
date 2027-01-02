@@ -43,6 +43,9 @@ interface CaptureShelf {
     /** The folder of the glasses' own small pictures, one JPEG for each asset id. */
     val previews: DiskFile
 
+    /** Generate a small fallback from the published copy if no preview arrived. */
+    fun makePreview(handle: String, file: DiskFile): Boolean = false
+
     /** Who hears what the shelf does. Called once, before anything else. */
     fun attach(listener: Listener)
 

@@ -2,6 +2,9 @@ package com.macedonga.visor.core.media
 
 import android.content.ContentValues
 import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.util.Size
 import android.provider.MediaStore
 import java.io.File
 import java.time.ZonedDateTime
@@ -47,6 +50,12 @@ class PhoneShelf(private val context: Context, albums: Albums) : CaptureShelf {
     override val kept: StateFlow<Map<String, *>> get() = index.entries
     override val dismissed: StateFlow<Set<String>> get() = index.dismissed
     override val previews = File(context.filesDir, "previews")
+
+    override fun makePreview(handle: String, file: File): Boolean {
+        val uri = index.entries.value[handle]?.uri ?: return false
+        val thumb = context.contentResolver.loadThumbnail(Uri.parse(uri), Size(320, 320), null)
+        return file.outputStream().use { thumb.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+    }
 
     override fun attach(listener: CaptureShelf.Listener) {
         this.listener = listener
