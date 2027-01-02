@@ -94,6 +94,7 @@ import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.media.CaptureType
+import com.macedonga.visor.core.media.ImportEngine.Deletion
 import com.macedonga.visor.core.media.ImportProblem
 import com.macedonga.visor.home.countWords
 import com.macedonga.visor.res.*
@@ -101,6 +102,11 @@ import com.macedonga.visor.res.Res
 import com.macedonga.visor.settings.ActionPill
 import com.macedonga.visor.settings.BAR
 import com.macedonga.visor.settings.Card
+import com.macedonga.visor.settings.ConfirmSheet
+import com.macedonga.visor.settings.SheetBody
+import com.macedonga.visor.settings.SheetTitle
+import com.macedonga.visor.settings.VisorSheet
+import com.macedonga.visor.settings.WidePill
 import com.macedonga.visor.settings.Hairline
 import com.macedonga.visor.settings.LocalBack
 import com.macedonga.visor.settings.ProgressRing
@@ -137,7 +143,11 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
     val problem by model.problem.collectAsStateWithLifecycle()
     val overBluetooth by model.overBluetooth.collectAsStateWithLifecycle()
     val progress by model.progress.collectAsStateWithLifecycle()
-    val ready by model.ready.collectAsStateWithLifecycle()
+    val connected by model.ready.collectAsStateWithLifecycle()
+    val deleteProgress by model.deleteProgress.collectAsStateWithLifecycle()
+    val deletion by model.deletion.collectAsStateWithLifecycle()
+    val ready = connected && deletion != Deletion.DELETING
+    var discard by remember { mutableStateOf<List<GalleryItem>?>(null) }
 
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     val anyFavorite = remember(items) { items.any { it.favorite } }
@@ -337,6 +347,30 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
         }
 
         val chosen = shown.filter { it.key in selection }
+        val canDiscard = ready && inFlight.isEmpty() && chosen.isNotEmpty() && chosen.size == selection.size && chosen.all { it.onGlassesOnly && it.capture != null }
+        discard?.let { batch ->
+            if (canDiscard && batch == chosen) {
+                ConfirmSheet(
+                    pluralStringResource(Res.plurals.gallery_discard_title, batch.size, batch.size),
+                    stringResource(Res.string.gallery_discard_warning),
+                    stringResource(Res.string.gallery_discard_confirm),
+                    onConfirm = { discard = null; model.discard(batch); endSelection() },
+                    onDismiss = { discard = null },
+                )
+            } else LaunchedEffect(Unit) { discard = null }
+        }
+        when (deletion) {
+            Deletion.DELETING -> VisorSheet(onDismiss = {}, held = true) {
+                SheetBody { IslandRow(stringResource(Res.string.gallery_discarding, deleteProgress.confirmed, deleteProgress.total), { ProgressRing(null, Modifier.size(18.dp)) }) }
+            }
+            Deletion.UNCONFIRMED -> VisorSheet(onDismiss = model::dismissDeletionError) {
+                SheetBody {
+                    SheetTitle(stringResource(Res.string.gallery_discard_failed, deleteProgress.confirmed, deleteProgress.total))
+                    WidePill(stringResource(Res.string.close), model::dismissDeletionError)
+                }
+            }
+            Deletion.IDLE -> Unit
+        }
         // What the bar last showed, kept while it fades out.
         val lastChosen = remember { mutableStateOf(emptyList<GalleryItem>()) }
         SideEffect { if (chosen.isNotEmpty()) lastChosen.value = chosen }
@@ -348,6 +382,7 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
         ) {
             SelectionBar(
                 chosen.ifEmpty { lastChosen.value },
+                onDiscard = if (canDiscard) ({ discard = chosen }) else null,
                 canImport = ready,
                 onImport = {
                     gate { model.import(chosen) }
@@ -763,6 +798,7 @@ private fun Tile(
 @Composable
 private fun SelectionBar(
     chosen: List<GalleryItem>,
+    onDiscard: (() -> Unit)?,
     canImport: Boolean,
     onImport: () -> Unit,
     onShare: () -> Unit,
@@ -778,6 +814,7 @@ private fun SelectionBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (chosen.any { it.onGlassesOnly }) ActionPill(stringResource(Res.string.gallery_import), onImport, Modifier.padding(horizontal = 4.dp), enabled = canImport)
+        if (onDiscard != null) RoundIcon(VisorIcons.Trash, stringResource(Res.string.gallery_discard), onDiscard)
         if (onPhone.isNotEmpty()) {
             RoundIcon(VisorIcons.Share, stringResource(Res.string.gallery_share), onShare, size = 48.dp)
             RoundIcon(if (allFavorite) VisorIcons.HeartFilled else VisorIcons.Heart, stringResource(Res.string.gallery_favorite), { onFavorite(!allFavorite) }, size = 48.dp, selected = allFavorite)

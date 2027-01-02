@@ -11,6 +11,7 @@ import android.util.Size
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
 import com.macedonga.visor.core.connection.GlassesConnection
+import com.macedonga.visor.core.media.ImportEngine.Deletion
 import com.macedonga.visor.core.media.MediaImport
 import com.macedonga.visor.core.media.wifiDirectAllowed
 import com.macedonga.visor.core.media.wifiIsOn
@@ -71,6 +72,7 @@ fun importOnItsOwn(context: Context, scope: CoroutineScope, connection: GlassesC
                 (mode == AutoImport.ALWAYS || device?.battery?.charging == true) &&
                 device?.streamingActive != true &&
                 !media.importing.value && media.inFlight.value.isEmpty() &&
+                media.deletion.value != Deletion.DELETING &&
                 fresh.isNotEmpty() &&
                 wifiIsOn(context) && wifiDirectAllowed(context)
             val now = System.currentTimeMillis()
