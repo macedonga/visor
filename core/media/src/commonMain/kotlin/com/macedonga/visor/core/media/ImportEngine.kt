@@ -196,6 +196,7 @@ open class ImportEngine(
     private var onWifi = false
 
     // The pair the capture list came from.
+    @Volatile
     private var listedFor: String? = null
 
     init {
@@ -230,7 +231,10 @@ open class ImportEngine(
                         deleteAsked.clear()
                         refresh()
                     }
-                    LinkState.LOST, LinkState.DISCONNECTED -> if (!onWifi) receiver.abandon()
+                    LinkState.LOST, LinkState.DISCONNECTED -> {
+                        deleting?.result?.complete(false)
+                        if (!onWifi) receiver.abandon()
+                    }
                     else -> Unit
                 }
             }
@@ -281,6 +285,64 @@ open class ImportEngine(
     private fun isFresh(c: Capture, kept: Map<String, *> = shelf.kept.value, dismissed: Set<String> = shelf.dismissed.value) =
         c.isNew && c.isMedia && c.handle !in kept && c.handle !in dismissed
 
+    enum class Deletion { IDLE, DELETING, UNCONFIRMED, PHONE_FAILED }
+
+    data class DeleteProgress(val confirmed: Int = 0, val total: Int = 0)
+    private val _deleteProgress = MutableStateFlow(DeleteProgress())
+    val deleteProgress = _deleteProgress.asStateFlow()
+
+    private val _deletion = MutableStateFlow(Deletion.IDLE)
+    val deletion = _deletion.asStateFlow()
+    fun dismissDeletionError() {
+        _deletion.update { if (it == Deletion.DELETING) it else Deletion.IDLE }
+    }
+
+    private class DeleteRequest(val handle: String, val result: CompletableDeferred<Boolean> = CompletableDeferred())
+    @Volatile private var deleting: DeleteRequest? = null
+
+    /** Only finish the phone side after the original glasses session confirms every selected handle. */
+    fun discard(selected: List<Capture>, afterConfirmed: () -> Boolean) {
+        val link = connection.link
+        fun connected() = link != null && connection.link === link && connection.state.value.link == LinkState.READY &&
+            listedFor == connection.state.value.target?.serial
+        fun eligible(c: Capture) = c.isMedia && captures.value.any { it === c } &&
+            c.handle !in shelf.dismissed.value
+        monitor.locked {
+            if (_deletion.value != Deletion.IDLE) return@locked
+            _deleteProgress.value = DeleteProgress(total = selected.size)
+            if (!connected() || importing.value || inFlight.value.isNotEmpty() || selected.isEmpty() || !selected.all(::eligible)) {
+                _deletion.value = Deletion.UNCONFIRMED
+                return@locked
+            }
+            _deletion.value = Deletion.DELETING
+            scope.launch {
+                var confirmed = 0
+                var result = Deletion.UNCONFIRMED
+                try {
+                    for (capture in selected) {
+                        if (!connected()) break
+                        val request = DeleteRequest(capture.handle)
+                        deleting = request
+                        connection.submit { session ->
+                            if (deleting === request && !request.result.isCompleted && connected() && eligible(capture)) deleteCapture(session, capture.handle)
+                            else request.result.complete(false)
+                        }
+                        val ok = withTimeoutOrNull(10_000L) { request.result.await() } ?: break
+                        if (!ok || !connected()) break
+                        confirmed++
+                        _deleteProgress.value = DeleteProgress(confirmed, selected.size)
+                    }
+                    if (confirmed == selected.size) {
+                        result = if (afterConfirmed()) Deletion.IDLE else Deletion.PHONE_FAILED
+                    }
+                } finally {
+                    deleting = null
+                    _deletion.value = result
+                }
+            }
+        }
+    }
+
     /**
      * Delete from the glasses what is on this phone, as the Meta app does once it has a capture, and what the person
      * deleted here. Each handle once per Bluetooth session; dropped while Wi-Fi has the glasses, so the listing after
@@ -315,6 +377,7 @@ open class ImportEngine(
     fun import(captures: List<Capture>) {
         if (captures.isEmpty()) return
         monitor.locked {
+            if (_deletion.value == Deletion.DELETING) return@locked
             _inFlight.update { it + captures.map { c -> c.handle } }
             val busy = running?.isActive == true
             // A silent import gives way after STUCK_MILLIS; one waiting on Bluetooth never does.
@@ -557,14 +620,17 @@ open class ImportEngine(
             }
             MT_DELETE_OK -> data.payload.decodeToString().trimEnd('\u0000').let { handle ->
                 gone(handle)
+                deleting?.takeIf { it.handle == handle }?.result?.complete(true)
                 say("Deleted ${handle.take(8)} from the glasses")
             }
             // "<handle>:<reason>"; a capture they no longer have is as good as deleted.
             MT_DELETE_FAIL -> data.payload.decodeToString().trimEnd('\u0000').let { text ->
                 val handle = text.substringBefore(':')
                 val reason = text.substringAfter(':', "").trim()
-                if (reason.contains("No such capture")) gone(handle)
+                val missing = reason.contains("No such capture")
+                if (missing) gone(handle)
                 else say("The glasses kept ${handle.take(8)}: ${reason.ifEmpty { "no reason given" }}")
+                deleting?.takeIf { it.handle == handle }?.result?.complete(missing)
             }
             MT_ASSET_GONE -> say("The glasses could not send a preview")
             MT_LINK_CHANGE_OK -> say("The glasses queued ${data.payload.decodeToString().take(8)}")

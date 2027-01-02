@@ -71,9 +71,17 @@ class GalleryViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, connection.state.value.link == LinkState.READY)
 
     override fun import(items: Collection<GalleryItem>) = media.import(items.filter { it.onGlassesOnly }.mapNotNull { it.capture })
+    override val deleteProgress get() = media.deleteProgress
+    override val deletion get() = media.deletion
+    override fun discard(items: List<GalleryItem>, includePhone: Boolean) {
+        val captures = items.mapNotNull { it.removableCapture }.distinctBy { it.handle }
+        val uris = if (includePhone) items.mapNotNull { it.phone?.uri }.toSet() else emptySet()
+        media.discard(captures) { library.trashConfirmed(uris) }
+    }
+    override fun dismissDeletionError() = media.dismissDeletionError()
 
     override fun delete(items: Collection<GalleryItem>) {
-        val handles = items.mapNotNull { i -> i.phone?.let { it.uri to (i.kept?.handle ?: i.capture?.handle) } }.toMap()
+        val handles = items.mapNotNull { i -> i.phone?.let { it.uri to i.kept?.handle } }.toMap()
         library.delete(handles.keys) { uri -> handles[uri]?.let(media.index::dismiss) }
     }
 

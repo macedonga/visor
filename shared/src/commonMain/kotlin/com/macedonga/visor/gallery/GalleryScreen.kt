@@ -94,6 +94,7 @@ import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.core.design.Visor
 import com.macedonga.visor.core.media.CaptureType
+import com.macedonga.visor.core.media.ImportEngine.Deletion
 import com.macedonga.visor.core.media.ImportProblem
 import com.macedonga.visor.home.countWords
 import com.macedonga.visor.res.*
@@ -101,6 +102,11 @@ import com.macedonga.visor.res.Res
 import com.macedonga.visor.settings.ActionPill
 import com.macedonga.visor.settings.BAR
 import com.macedonga.visor.settings.Card
+import com.macedonga.visor.settings.SIDE
+import com.macedonga.visor.settings.SheetBody
+import com.macedonga.visor.settings.SheetTitle
+import com.macedonga.visor.settings.VisorSheet
+import com.macedonga.visor.settings.WidePill
 import com.macedonga.visor.settings.Hairline
 import com.macedonga.visor.settings.LocalBack
 import com.macedonga.visor.settings.ProgressRing
@@ -137,7 +143,11 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
     val problem by model.problem.collectAsStateWithLifecycle()
     val overBluetooth by model.overBluetooth.collectAsStateWithLifecycle()
     val progress by model.progress.collectAsStateWithLifecycle()
-    val ready by model.ready.collectAsStateWithLifecycle()
+    val connected by model.ready.collectAsStateWithLifecycle()
+    val deleteProgress by model.deleteProgress.collectAsStateWithLifecycle()
+    val deletion by model.deletion.collectAsStateWithLifecycle()
+    val ready = connected && deletion != Deletion.DELETING
+    var discard by remember { mutableStateOf<List<GalleryItem>?>(null) }
 
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     val anyFavorite = remember(items) { items.any { it.favorite } }
@@ -174,11 +184,16 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
     val flat = remember(days) { days.flatMap { it.items } }
     val order by rememberUpdatedState(flat)
 
-    fun delete(chosen: Collection<GalleryItem>) {
-        val onPhone = chosen.filter { it.phone != null }
-        if (onPhone.isEmpty()) return
+    val canDiscard = ready && inFlight.isEmpty() && deletion == Deletion.IDLE
+    fun delete(chosen: List<GalleryItem>) {
+        if (chosen.isEmpty()) return
         haptics.toggle()
-        model.delete(onPhone)
+        if (chosen.any { it.removableCapture != null }) {
+            if (canDiscard) discard = chosen
+        } else {
+            model.delete(chosen)
+            endSelection()
+        }
     }
 
     fun importOne(item: GalleryItem) {
@@ -337,6 +352,51 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
         }
 
         val chosen = shown.filter { it.key in selection }
+        discard?.let { batch ->
+            val remote = batch.mapNotNull { it.removableCapture?.handle }.distinct().size
+            val local = batch.mapNotNull { it.phone?.uri }.distinct().size
+            fun confirm(includePhone: Boolean) {
+                discard = null
+                model.discard(batch, includePhone)
+                endSelection()
+            }
+            if (canDiscard && batch.all { it in items }) {
+                VisorSheet(onDismiss = { discard = null }) {
+                    SheetBody {
+                        SheetTitle(
+                            pluralStringResource(Res.plurals.gallery_discard_title, remote, remote),
+                            if (local == 0) stringResource(Res.string.gallery_discard_warning)
+                            else pluralStringResource(Res.plurals.gallery_discard_mixed, local, local),
+                        )
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = SIDE),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            WidePill(stringResource(Res.string.gallery_discard), { confirm(false) }, Modifier.fillMaxWidth())
+                            if (local > 0) {
+                                WidePill(stringResource(Res.string.gallery_discard_all), { confirm(true) }, Modifier.fillMaxWidth(), quiet = true)
+                            }
+                            WidePill(stringResource(Res.string.cancel), { discard = null }, Modifier.fillMaxWidth(), quiet = true)
+                        }
+                    }
+                }
+            } else LaunchedEffect(Unit) { discard = null }
+        }
+        when (deletion) {
+            Deletion.DELETING -> VisorSheet(onDismiss = {}, held = true) {
+                SheetBody { IslandRow(stringResource(Res.string.gallery_discarding, deleteProgress.confirmed, deleteProgress.total), { ProgressRing(null, Modifier.size(18.dp)) }) }
+            }
+            Deletion.UNCONFIRMED, Deletion.PHONE_FAILED -> VisorSheet(onDismiss = model::dismissDeletionError) {
+                SheetBody {
+                    SheetTitle(
+                        if (deletion == Deletion.PHONE_FAILED) stringResource(Res.string.gallery_discard_phone_failed)
+                        else stringResource(Res.string.gallery_discard_failed, deleteProgress.confirmed, deleteProgress.total),
+                    )
+                    WidePill(stringResource(Res.string.close), model::dismissDeletionError, Modifier.fillMaxWidth().padding(horizontal = SIDE))
+                }
+            }
+            Deletion.IDLE -> Unit
+        }
         // What the bar last showed, kept while it fades out.
         val lastChosen = remember { mutableStateOf(emptyList<GalleryItem>()) }
         SideEffect { if (chosen.isNotEmpty()) lastChosen.value = chosen }
@@ -348,6 +408,7 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
         ) {
             SelectionBar(
                 chosen.ifEmpty { lastChosen.value },
+                canDelete = chosen.size == selection.size && (canDiscard || chosen.none { it.removableCapture != null }),
                 canImport = ready,
                 onImport = {
                     gate { model.import(chosen) }
@@ -355,7 +416,7 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
                 },
                 onShare = { host.share(chosen) },
                 onFavorite = { on -> haptics.toggle(); model.favorite(chosen, on) },
-                onDelete = { delete(chosen); endSelection() },
+                onDelete = { delete(chosen) },
             )
         }
 
@@ -763,6 +824,7 @@ private fun Tile(
 @Composable
 private fun SelectionBar(
     chosen: List<GalleryItem>,
+    canDelete: Boolean,
     canImport: Boolean,
     onImport: () -> Unit,
     onShare: () -> Unit,
@@ -781,8 +843,8 @@ private fun SelectionBar(
         if (onPhone.isNotEmpty()) {
             RoundIcon(VisorIcons.Share, stringResource(Res.string.gallery_share), onShare, size = 48.dp)
             RoundIcon(if (allFavorite) VisorIcons.HeartFilled else VisorIcons.Heart, stringResource(Res.string.gallery_favorite), { onFavorite(!allFavorite) }, size = 48.dp, selected = allFavorite)
-            RoundIcon(VisorIcons.Trash, stringResource(Res.string.gallery_delete), onDelete, size = 48.dp)
         }
+        if (canDelete) RoundIcon(VisorIcons.Trash, stringResource(Res.string.gallery_delete), onDelete, size = 48.dp)
     }
 }
 

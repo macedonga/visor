@@ -76,6 +76,20 @@
     <string name="gallery_empty_favorites">Nessun preferito</string>
     <string name="gallery_favorites">Preferiti</string>
     <string name="gallery_share">Condividi</string>
+    <string name="gallery_discard">Elimina solo dagli occhiali</string>
+    <plurals name="gallery_discard_title">
+        <item quantity="one">Eliminare %d elemento dagli occhiali?</item>
+        <item quantity="other">Eliminare %d elementi dagli occhiali?</item>
+    </plurals>
+    <string name="gallery_discard_warning">Gli elementi selezionati verranno eliminati definitivamente dagli occhiali. Potrebbero essere le uniche copie. Questa operazione è irreversibile.</string>
+    <plurals name="gallery_discard_mixed">
+        <item quantity="one">La rimozione dagli occhiali è definitiva. «Elimina ovunque» sposta nel cestino anche %d copia sul telefono.</item>
+        <item quantity="other">La rimozione dagli occhiali è definitiva. «Elimina ovunque» sposta nel cestino anche %d copie sul telefono.</item>
+    </plurals>
+    <string name="gallery_discard_all">Elimina ovunque</string>
+    <string name="gallery_discard_phone_failed">Le copie sugli occhiali sono state eliminate. Alcune copie sul telefono non sono state spostate nel cestino.</string>
+    <string name="gallery_discarding">Eliminazione dagli occhiali… Conferme ricevute: %1$d su %2$d</string>
+    <string name="gallery_discard_failed">Eliminazione interrotta. Conferme ricevute dagli occhiali: %1$d su %2$d. Controlla cosa è rimasto prima di riprovare.</string>
     <string name="gallery_delete">Elimina</string>
     <string name="gallery_favorite">Preferito</string>
     <string name="gallery_edit">Modifica</string>

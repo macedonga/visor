@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import com.macedonga.visor.core.media.Capture
 import com.macedonga.visor.core.media.CaptureType
+import com.macedonga.visor.core.media.ImportEngine.Deletion
 import com.macedonga.visor.core.media.ImportProblem
 import com.macedonga.visor.core.media.Kept
 import kotlin.math.abs
@@ -34,6 +35,9 @@ data class GalleryItem(
     val kept: Kept?,
 ) {
     val onGlassesOnly: Boolean get() = phone == null
+
+    // A nearby timestamp helps pair tiles, but cannot authorize a remote deletion.
+    val removableCapture: Capture? get() = capture?.takeIf { onGlassesOnly || kept?.handle == it.handle && kept.uri == phone?.uri }
 
     /** The day it was taken, where the phone is, in days since 1970. */
     val date: Long get() = dayOf(takenAt)
@@ -84,6 +88,10 @@ interface GalleryModel {
     /** The glasses can be asked for what they hold. */
     val ready: StateFlow<Boolean>
     fun import(items: Collection<GalleryItem>)
+    val deleteProgress: StateFlow<com.macedonga.visor.core.media.ImportEngine.DeleteProgress>
+    val deletion: StateFlow<Deletion>
+    fun discard(items: List<GalleryItem>, includePhone: Boolean)
+    fun dismissDeletionError()
 
     /** Takes the phone copies out of sight at once; they go for good once the undo runs out. */
     fun delete(items: Collection<GalleryItem>)

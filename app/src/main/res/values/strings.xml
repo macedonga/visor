@@ -77,6 +77,20 @@
     <string name="gallery_empty_favorites">No favourites</string>
     <string name="gallery_favorites">Favourites</string>
     <string name="gallery_share">Share</string>
+    <string name="gallery_discard">Delete from glasses only</string>
+    <plurals name="gallery_discard_title">
+        <item quantity="one">Delete %d item from the glasses?</item>
+        <item quantity="other">Delete %d items from the glasses?</item>
+    </plurals>
+    <string name="gallery_discard_warning">This permanently deletes the selected items from the glasses. They may be the only copies. This cannot be undone.</string>
+    <plurals name="gallery_discard_mixed">
+        <item quantity="one">Deletion from the glasses is permanent. “Delete everywhere” also moves %d phone copy to trash.</item>
+        <item quantity="other">Deletion from the glasses is permanent. “Delete everywhere” also moves %d phone copies to trash.</item>
+    </plurals>
+    <string name="gallery_discard_all">Delete everywhere</string>
+    <string name="gallery_discard_phone_failed">The glasses copies are gone. Some phone copies could not be moved to trash.</string>
+    <string name="gallery_discarding">Deleting from glasses… %1$d of %2$d confirmed</string>
+    <string name="gallery_discard_failed">Deletion stopped. The glasses confirmed %1$d of %2$d. Check what remains before trying again.</string>
     <string name="gallery_delete">Delete</string>
     <string name="gallery_favorite">Favourite</string>
     <string name="gallery_edit">Edit</string>

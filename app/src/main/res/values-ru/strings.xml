@@ -80,6 +80,24 @@
     <string name="gallery_empty_favorites">Нет избранного</string>
     <string name="gallery_favorites">Избранное</string>
     <string name="gallery_share">Поделиться</string>
+    <string name="gallery_discard">Удалить только с очков</string>
+    <plurals name="gallery_discard_title">
+        <item quantity="one">Удалить %d файл с очков?</item>
+        <item quantity="few">Удалить %d файла с очков?</item>
+        <item quantity="many">Удалить %d файлов с очков?</item>
+        <item quantity="other">Удалить %d файла с очков?</item>
+    </plurals>
+    <string name="gallery_discard_warning">Выбранные файлы будут удалены с очков навсегда. Это могут быть единственные копии. Отменить действие нельзя.</string>
+    <plurals name="gallery_discard_mixed">
+        <item quantity="one">С очков файлы удаляются навсегда. Если выбрать «Удалить везде», в корзину телефона попадёт %d копия.</item>
+        <item quantity="few">С очков файлы удаляются навсегда. Если выбрать «Удалить везде», в корзину телефона попадут %d копии.</item>
+        <item quantity="many">С очков файлы удаляются навсегда. Если выбрать «Удалить везде», в корзину телефона попадут %d копий.</item>
+        <item quantity="other">С очков файлы удаляются навсегда. Если выбрать «Удалить везде», в корзину телефона попадут %d копии.</item>
+    </plurals>
+    <string name="gallery_discard_all">Удалить везде</string>
+    <string name="gallery_discard_phone_failed">Копии с очков удалены. Не все копии на телефоне удалось переместить в корзину.</string>
+    <string name="gallery_discarding">Удаление с очков… Подтверждено: %1$d из %2$d</string>
+    <string name="gallery_discard_failed">Удаление остановлено. Очки подтвердили удаление %1$d из %2$d. Перед повторной попыткой проверьте, какие файлы остались.</string>
     <string name="gallery_delete">Удалить</string>
     <string name="gallery_favorite">Избранное</string>
     <string name="gallery_edit">Редактировать</string>

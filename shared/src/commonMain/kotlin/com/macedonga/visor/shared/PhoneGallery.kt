@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.macedonga.visor.core.media.ImportEngine.Deletion
 import com.macedonga.visor.core.media.ImportProblem
 import com.macedonga.visor.core.media.Kept
 import com.macedonga.visor.gallery.CameraFacts
@@ -88,6 +89,10 @@ class PhoneGalleryModel(private val library: CaptureLibrary, private val scope: 
     override val overBluetooth = MutableStateFlow(false)
     override val ready = MutableStateFlow(false)
     override fun import(items: Collection<GalleryItem>) = Unit
+    override val deleteProgress = MutableStateFlow(com.macedonga.visor.core.media.ImportEngine.DeleteProgress())
+    override val deletion = MutableStateFlow(Deletion.IDLE)
+    override fun discard(items: List<GalleryItem>, includePhone: Boolean) = Unit
+    override fun dismissDeletionError() = Unit
 
     override fun delete(items: Collection<GalleryItem>) {
         commitPending()
