@@ -162,6 +162,7 @@
     <string name="import_problem_wifi_off">Wi-Fi is off</string>
     <string name="import_problem_not_allowed">Nearby devices not allowed</string>
     <string name="import_problem_failed">Import failed</string>
+    <string name="import_problem_queue_empty">Some originals did not arrive. Check the first device used to import them and its Gallery trash.</string>
     <string name="import_problem_cut_off">The glasses disconnected</string>
     <string name="import_problem_damaged">Some files arrived damaged</string>
     <string name="import_problem_not_saved">Couldn\'t save to the phone</string>

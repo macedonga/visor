@@ -17,6 +17,7 @@ fun importProblemText(problem: ImportProblem): String = stringResource(
         ImportProblem.Kind.WIFI_OFF -> Res.string.import_problem_wifi_off
         ImportProblem.Kind.NOT_ALLOWED -> Res.string.import_problem_not_allowed
         ImportProblem.Kind.FAILED -> Res.string.import_problem_failed
+        ImportProblem.Kind.QUEUE_EMPTY -> Res.string.import_problem_queue_empty
         ImportProblem.Kind.CUT_OFF -> Res.string.import_problem_cut_off
         ImportProblem.Kind.DAMAGED -> Res.string.import_problem_damaged
         ImportProblem.Kind.NOT_SAVED -> Res.string.import_problem_not_saved
