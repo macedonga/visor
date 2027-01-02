@@ -211,8 +211,10 @@ internal class AppleOpusDecoder : OpusDecoder {
         // A packet that plays nothing, as a code-3 packet of no frames, is skipped: a converter for none cannot be made.
         if (n <= 0) return emptyList()
         if (n != frames) {
+            // Made before the old one is closed: the phone refuses some lengths, and the old one then stays in use.
+            val next = Converter({ opus(n) }, { pcm() })
             converter?.close()
-            converter = Converter({ opus(n) }, { pcm() })
+            converter = next
             frames = n
         }
         val codec = converter ?: return emptyList()

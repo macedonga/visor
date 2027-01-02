@@ -80,8 +80,11 @@ private class IosReminderBell(scope: CoroutineScope, private val log: (String) -
 
     init {
         scope.launch {
-            val done = UNNotificationAction.actionWithIdentifier(DONE, getString(Res.string.done), UNNotificationActionOptionNone)
-            val snooze = UNNotificationAction.actionWithIdentifier(SNOOZE, getString(Res.string.reminder_snooze, Reminders.SNOOZE_MIN), UNNotificationActionOptionNone)
+            // Read before the calls: an identifier already turned into an NSString is freed when getString suspends.
+            val doneTitle = getString(Res.string.done)
+            val snoozeTitle = getString(Res.string.reminder_snooze, Reminders.SNOOZE_MIN)
+            val done = UNNotificationAction.actionWithIdentifier(DONE, doneTitle, UNNotificationActionOptionNone)
+            val snooze = UNNotificationAction.actionWithIdentifier(SNOOZE, snoozeTitle, UNNotificationActionOptionNone)
             center.setNotificationCategories(
                 setOf(UNNotificationCategory.categoryWithIdentifier(CATEGORY, listOf(done, snooze), emptyList<String>(), UNNotificationCategoryOptionCustomDismissAction)),
             )
