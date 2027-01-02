@@ -102,7 +102,6 @@ import com.macedonga.visor.res.Res
 import com.macedonga.visor.settings.ActionPill
 import com.macedonga.visor.settings.BAR
 import com.macedonga.visor.settings.Card
-import com.macedonga.visor.settings.ConfirmSheet
 import com.macedonga.visor.settings.SheetBody
 import com.macedonga.visor.settings.SheetTitle
 import com.macedonga.visor.settings.VisorSheet
@@ -184,11 +183,16 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
     val flat = remember(days) { days.flatMap { it.items } }
     val order by rememberUpdatedState(flat)
 
-    fun delete(chosen: Collection<GalleryItem>) {
-        val onPhone = chosen.filter { it.phone != null }
-        if (onPhone.isEmpty()) return
+    val canDiscard = ready && inFlight.isEmpty() && deletion == Deletion.IDLE
+    fun delete(chosen: List<GalleryItem>) {
+        if (chosen.isEmpty()) return
         haptics.toggle()
-        model.delete(onPhone)
+        if (chosen.any { it.removableCapture != null }) {
+            if (canDiscard) discard = chosen
+        } else {
+            model.delete(chosen)
+            endSelection()
+        }
     }
 
     fun importOne(item: GalleryItem) {
@@ -347,25 +351,39 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
         }
 
         val chosen = shown.filter { it.key in selection }
-        val canDiscard = ready && inFlight.isEmpty() && chosen.isNotEmpty() && chosen.size == selection.size && chosen.all { it.onGlassesOnly && it.capture != null }
         discard?.let { batch ->
-            if (canDiscard && batch == chosen) {
-                ConfirmSheet(
-                    pluralStringResource(Res.plurals.gallery_discard_title, batch.size, batch.size),
-                    stringResource(Res.string.gallery_discard_warning),
-                    stringResource(Res.string.gallery_discard_confirm),
-                    onConfirm = { discard = null; model.discard(batch); endSelection() },
-                    onDismiss = { discard = null },
-                )
+            val remote = batch.mapNotNull { it.removableCapture?.handle }.distinct().size
+            val local = batch.mapNotNull { it.phone?.uri }.distinct().size
+            fun confirm(includePhone: Boolean) {
+                discard = null
+                model.discard(batch, includePhone)
+                endSelection()
+            }
+            if (canDiscard && batch.all { it in items }) {
+                VisorSheet(onDismiss = { discard = null }) {
+                    SheetBody {
+                        SheetTitle(
+                            pluralStringResource(Res.plurals.gallery_discard_title, remote, remote),
+                            if (local == 0) stringResource(Res.string.gallery_discard_warning)
+                            else stringResource(Res.string.gallery_discard_mixed, local),
+                        )
+                        WidePill(stringResource(Res.string.gallery_discard), { confirm(false) })
+                        if (local > 0) WidePill(stringResource(Res.string.gallery_discard_all), { confirm(true) }, quiet = true)
+                        WidePill(stringResource(Res.string.cancel), { discard = null }, quiet = true)
+                    }
+                }
             } else LaunchedEffect(Unit) { discard = null }
         }
         when (deletion) {
             Deletion.DELETING -> VisorSheet(onDismiss = {}, held = true) {
                 SheetBody { IslandRow(stringResource(Res.string.gallery_discarding, deleteProgress.confirmed, deleteProgress.total), { ProgressRing(null, Modifier.size(18.dp)) }) }
             }
-            Deletion.UNCONFIRMED -> VisorSheet(onDismiss = model::dismissDeletionError) {
+            Deletion.UNCONFIRMED, Deletion.PHONE_FAILED -> VisorSheet(onDismiss = model::dismissDeletionError) {
                 SheetBody {
-                    SheetTitle(stringResource(Res.string.gallery_discard_failed, deleteProgress.confirmed, deleteProgress.total))
+                    SheetTitle(
+                        if (deletion == Deletion.PHONE_FAILED) stringResource(Res.string.gallery_discard_phone_failed)
+                        else stringResource(Res.string.gallery_discard_failed, deleteProgress.confirmed, deleteProgress.total),
+                    )
                     WidePill(stringResource(Res.string.close), model::dismissDeletionError)
                 }
             }
@@ -382,7 +400,7 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
         ) {
             SelectionBar(
                 chosen.ifEmpty { lastChosen.value },
-                onDiscard = if (canDiscard) ({ discard = chosen }) else null,
+                canDelete = chosen.size == selection.size && (canDiscard || chosen.none { it.removableCapture != null }),
                 canImport = ready,
                 onImport = {
                     gate { model.import(chosen) }
@@ -390,7 +408,7 @@ private fun Gallery(model: GalleryModel, host: GalleryHost, open: String?, edit:
                 },
                 onShare = { host.share(chosen) },
                 onFavorite = { on -> haptics.toggle(); model.favorite(chosen, on) },
-                onDelete = { delete(chosen); endSelection() },
+                onDelete = { delete(chosen) },
             )
         }
 
@@ -798,7 +816,7 @@ private fun Tile(
 @Composable
 private fun SelectionBar(
     chosen: List<GalleryItem>,
-    onDiscard: (() -> Unit)?,
+    canDelete: Boolean,
     canImport: Boolean,
     onImport: () -> Unit,
     onShare: () -> Unit,
@@ -814,12 +832,11 @@ private fun SelectionBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (chosen.any { it.onGlassesOnly }) ActionPill(stringResource(Res.string.gallery_import), onImport, Modifier.padding(horizontal = 4.dp), enabled = canImport)
-        if (onDiscard != null) RoundIcon(VisorIcons.Trash, stringResource(Res.string.gallery_discard), onDiscard)
         if (onPhone.isNotEmpty()) {
             RoundIcon(VisorIcons.Share, stringResource(Res.string.gallery_share), onShare, size = 48.dp)
             RoundIcon(if (allFavorite) VisorIcons.HeartFilled else VisorIcons.Heart, stringResource(Res.string.gallery_favorite), { onFavorite(!allFavorite) }, size = 48.dp, selected = allFavorite)
-            RoundIcon(VisorIcons.Trash, stringResource(Res.string.gallery_delete), onDelete, size = 48.dp)
         }
+        if (canDelete) RoundIcon(VisorIcons.Trash, stringResource(Res.string.gallery_delete), onDelete, size = 48.dp)
     }
 }
 

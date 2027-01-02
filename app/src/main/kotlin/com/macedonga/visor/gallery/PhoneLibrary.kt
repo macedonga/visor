@@ -89,8 +89,7 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
     private fun commit(uris: Set<String>, then: (String) -> Unit) {
         for (uri in uris) {
             runCatching {
-                trash(uri)
-                then(uri)
+                if (trash(uri)) then(uri)
             }
         }
         _leaving.update { it - uris }
@@ -105,9 +104,18 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
         }
     }
 
+    /** The user already confirmed both locations. Called on IO after every glasses reply. */
+    fun trashConfirmed(uris: Set<String>): Boolean {
+        if (uris.isEmpty()) return true
+        var success = true
+        for (uri in uris) if (!runCatching { trash(uri) }.getOrDefault(false)) success = false
+        reload()
+        return success
+    }
+
     /** The system's trash keeps it for 30 days. */
-    private fun trash(uri: String) {
-        context.contentResolver.update(Uri.parse(uri), ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, 1) }, null, null)
+    private fun trash(uri: String): Boolean {
+        return context.contentResolver.update(Uri.parse(uri), ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, 1) }, null, null) > 0
     }
 
     fun setFavorite(uris: Collection<String>, favorite: Boolean) {

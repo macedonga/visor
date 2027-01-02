@@ -91,7 +91,7 @@ class PhoneGalleryModel(private val library: CaptureLibrary, private val scope: 
     override fun import(items: Collection<GalleryItem>) = Unit
     override val deleteProgress = MutableStateFlow(com.macedonga.visor.core.media.ImportEngine.DeleteProgress())
     override val deletion = MutableStateFlow(Deletion.IDLE)
-    override fun discard(items: List<GalleryItem>) = Unit
+    override fun discard(items: List<GalleryItem>, includePhone: Boolean) = Unit
     override fun dismissDeletionError() = Unit
 
     override fun delete(items: Collection<GalleryItem>) {

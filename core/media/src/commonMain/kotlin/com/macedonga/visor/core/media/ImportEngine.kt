@@ -285,7 +285,7 @@ open class ImportEngine(
     private fun isFresh(c: Capture, kept: Map<String, *> = shelf.kept.value, dismissed: Set<String> = shelf.dismissed.value) =
         c.isNew && c.isMedia && c.handle !in kept && c.handle !in dismissed
 
-    enum class Deletion { IDLE, DELETING, UNCONFIRMED }
+    enum class Deletion { IDLE, DELETING, UNCONFIRMED, PHONE_FAILED }
 
     data class DeleteProgress(val confirmed: Int = 0, val total: Int = 0)
     private val _deleteProgress = MutableStateFlow(DeleteProgress())
@@ -293,13 +293,15 @@ open class ImportEngine(
 
     private val _deletion = MutableStateFlow(Deletion.IDLE)
     val deletion = _deletion.asStateFlow()
-    fun dismissDeletionError() { _deletion.compareAndSet(Deletion.UNCONFIRMED, Deletion.IDLE) }
+    fun dismissDeletionError() {
+        _deletion.update { if (it == Deletion.DELETING) it else Deletion.IDLE }
+    }
 
     private class DeleteRequest(val handle: String, val result: CompletableDeferred<Boolean> = CompletableDeferred())
     @Volatile private var deleting: DeleteRequest? = null
 
-    /** Explicit deletion of glasses-only selections, including earlier imports removed from the phone. Never replay a destructive command after reconnecting. */
-    fun discard(selected: List<Capture>) {
+    /** Only finish the phone side after the original glasses session confirms every selected handle. */
+    fun discard(selected: List<Capture>, afterConfirmed: () -> Boolean) {
         val link = connection.link
         fun connected() = link != null && connection.link === link && connection.state.value.link == LinkState.READY &&
             listedFor == connection.state.value.target?.serial
@@ -315,6 +317,7 @@ open class ImportEngine(
             _deletion.value = Deletion.DELETING
             scope.launch {
                 var confirmed = 0
+                var result = Deletion.UNCONFIRMED
                 try {
                     for (capture in selected) {
                         if (!connected()) break
@@ -325,13 +328,16 @@ open class ImportEngine(
                             else request.result.complete(false)
                         }
                         val ok = withTimeoutOrNull(10_000L) { request.result.await() } ?: break
-                        if (!ok) break
+                        if (!ok || !connected()) break
                         confirmed++
                         _deleteProgress.value = DeleteProgress(confirmed, selected.size)
                     }
+                    if (confirmed == selected.size) {
+                        result = if (afterConfirmed()) Deletion.IDLE else Deletion.PHONE_FAILED
+                    }
                 } finally {
                     deleting = null
-                    _deletion.value = if (confirmed == selected.size) Deletion.IDLE else Deletion.UNCONFIRMED
+                    _deletion.value = result
                 }
             }
         }
