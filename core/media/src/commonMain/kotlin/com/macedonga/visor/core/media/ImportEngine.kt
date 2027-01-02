@@ -152,7 +152,7 @@ open class ImportEngine(
         override fun say(text: String) = this@ImportEngine.say(text)
 
         override fun saved(handle: String) {
-            captures.value.firstOrNull { it.handle == handle }?.let { ensurePreview(it) }
+            captures.value.firstOrNull { it.handle == handle }?.let { shelf.clearHeld(it); ensurePreview(it) }
             _saved.update { it + 1 }
             _imported.tryEmit(handle)
             _inFlight.update { it - handle }
@@ -298,6 +298,7 @@ open class ImportEngine(
     /** The glasses no longer have [handle]: it leaves the list, and its preview this phone. */
     private fun gone(handle: String) {
         val capture = _captures.value.firstOrNull { it.handle == handle } ?: return
+        shelf.clearHeld(capture)
         _captures.update { list -> list.filter { it.handle != handle } }
         monitor.locked {
             val ids = capture.assets.filter { it.kind == KIND_STILL }.map { it.id } + handle
@@ -413,7 +414,15 @@ open class ImportEngine(
      * True when everything asked for came.
      */
     private suspend fun fetch(captures: List<Capture>): Boolean {
-        var missing = overWifi(captures, captures.flatMap { c -> c.wanted.map { it.id } }.toSet())
+        val requested = captures.flatMap { c -> c.wanted.map { it.id } }.toMutableSet()
+        for (capture in captures) {
+            if (capture.still != null && shelf.restoreStill(capture)) {
+                requested.remove(capture.still?.id)
+                say("Matched a held still to ${capture.handle.take(8)}")
+            }
+        }
+        if (requested.isEmpty()) return true
+        var missing = overWifi(captures, requested)
         repeat(ROUNDS - 1) {
             if (missing.isEmpty()) return true
             withTimeoutOrNull(GONE_MILLIS) { connection.state.first { it.link == LinkState.READY } } ?: return false
@@ -675,7 +684,10 @@ open class ImportEngine(
                     markDelivered(asked.handle, received.offer.uuid)
                 }
                 capture != null -> Unit
-                // Not in the list: the full still is always HEIC and the video MP4, the thumbnail JPEG.
+                // Several HEICs can precede one listing while Bluetooth is paused.
+                ext == "heic" && onWifi && shelf.holdStill(id, received.file) ->
+                    say("Holding a still until its capture is listed")
+                // Outside an import, retain the existing standalone save path.
                 ext == "heic" || ext == "mp4" -> {
                     val where = shelf.saveLoose(received.file, video = ext == "mp4")
                     _saved.update { it + 1 }

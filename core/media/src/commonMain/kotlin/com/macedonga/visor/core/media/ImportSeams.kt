@@ -46,6 +46,11 @@ interface CaptureShelf {
     /** Check the dimensions of an unsized HEIC where the platform has an image reader. */
     fun fullStill(file: DiskFile): Boolean = true
 
+    /** Files arriving during Wi-Fi before Bluetooth has listed their capture. */
+    fun holdStill(id: String, file: DiskFile): Boolean = false
+    fun restoreStill(capture: Capture): Boolean = false
+    fun clearHeld(capture: Capture) {}
+
     /** Generate a small fallback from the published copy if no preview arrived. */
     fun makePreview(handle: String, file: DiskFile): Boolean = false
 

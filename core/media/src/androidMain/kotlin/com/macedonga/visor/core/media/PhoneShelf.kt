@@ -51,6 +51,20 @@ class PhoneShelf(private val context: Context, albums: Albums) : CaptureShelf {
     override val dismissed: StateFlow<Set<String>> get() = index.dismissed
     override val previews = File(context.filesDir, "previews")
 
+    private val pending = PendingStills(File(context.cacheDir, "pending-stills"))
+
+    override fun holdStill(id: String, file: File) = pending.hold(id, file)
+
+    override fun restoreStill(capture: Capture): Boolean {
+        if (hasMain(capture.handle)) return false
+        val main = capture.still ?: return false
+        val file = pending.match(capture) ?: return false
+        take(capture, main.id, file)
+        return true
+    }
+
+    override fun clearHeld(capture: Capture) = pending.remove(capture)
+
     override fun fullStill(file: File) = hasPhotoResolution(file)
 
     override fun makePreview(handle: String, file: File): Boolean {
@@ -66,7 +80,10 @@ class PhoneShelf(private val context: Context, albums: Albums) : CaptureShelf {
     override fun take(capture: Capture, assetId: String, file: File) = assembly.take(capture, assetId, file)
     override fun saveLoose(file: File, video: Boolean): String = assembly.saveLoose(file, video)
     override fun hasMain(handle: String): Boolean = assembly.hasMain(handle)
-    override fun saveStragglers(olderThanMs: Long) = assembly.saveStragglers(olderThanMs)
+    override fun saveStragglers(olderThanMs: Long) {
+        pending.expire()
+        assembly.saveStragglers(olderThanMs)
+    }
 
     /** To Download/Visor. */
     override fun keepBugReport(file: File): String {
