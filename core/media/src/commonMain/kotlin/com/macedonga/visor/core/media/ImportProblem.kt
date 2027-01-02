@@ -17,6 +17,7 @@ data class ImportProblem(val kind: Kind, val handles: Set<String> = emptySet()) 
 
         /** The glasses went quiet or away halfway: asleep in the closed case, or out of reach. */
         CUT_OFF,
+        QUEUE_EMPTY,
 
         /** A file failed its checksum. The glasses count it delivered all the same. */
         DAMAGED,

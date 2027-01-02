@@ -175,6 +175,7 @@
     <string name="import_problem_wifi_off">Wi-Fi выключен</string>
     <string name="import_problem_not_allowed">Нет доступа к устройствам поблизости</string>
     <string name="import_problem_failed">Импорт не удался</string>
+    <string name="import_problem_queue_empty">Некоторые оригиналы не получены. Проверьте устройство, на которое вы впервые импортировали эти файлы, и корзину галереи.</string>
     <string name="import_problem_cut_off">Очки отключились</string>
     <string name="import_problem_damaged">Некоторые файлы пришли повреждёнными</string>
     <string name="import_problem_not_saved">Не удалось сохранить на телефон</string>

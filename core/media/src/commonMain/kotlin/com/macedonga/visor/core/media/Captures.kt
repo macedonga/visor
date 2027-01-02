@@ -12,6 +12,7 @@ private const val MT_DELETE = 3
 const val MT_DELETE_OK = 4
 const val MT_DELETE_FAIL = 5
 private const val MT_ASSET_REQUEST = 0x83
+const val MT_ASSET_OK = 0x84
 const val MT_ASSET_GONE = 0x85
 private const val MT_LINK_CHANGE = 0x86
 const val MT_LINK_CHANGE_OK = 0x87

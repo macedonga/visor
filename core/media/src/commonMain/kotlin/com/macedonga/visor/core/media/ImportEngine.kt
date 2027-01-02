@@ -341,15 +341,17 @@ open class ImportEngine(
         _problem.value = null
         say(network.state())
         try {
+            var emptyQueue = false
             val blocked = network.blocked()
             if (blocked != null) {
                 say(blocked.words)
                 _problem.value = ImportProblem(blocked.kind, handles = handles)
-            } else if (!fetch(captures)) {
+            } else if (!fetch(captures) { emptyQueue = it }) {
                 val missing = handles.filterTo(HashSet()) { it in _inFlight.value && !shelf.hasMain(it) }
                 if (missing.isNotEmpty()) {
-                    say("${missing.size} did not come: the glasses went quiet")
-                    _problem.update { p -> ImportProblem(ImportProblem.Kind.CUT_OFF, handles = missing + p?.handles.orEmpty()) }
+                    val kind = if (emptyQueue) ImportProblem.Kind.QUEUE_EMPTY else ImportProblem.Kind.CUT_OFF
+                    say("${missing.size} originals missing: $kind")
+                    _problem.update { p -> ImportProblem(kind, handles = missing + p?.handles.orEmpty()) }
                 }
             }
         } catch (unavailable: WifiUnavailable) {
@@ -407,8 +409,8 @@ open class ImportEngine(
      * Over Wi-Fi, then again for the files that did not come: [ROUNDS] times in all, or until a repeat brings nothing.
      * True when everything asked for came.
      */
-    private suspend fun fetch(captures: List<Capture>): Boolean {
-        var missing = overWifi(captures, captures.flatMap { c -> c.wanted.map { it.id } }.toSet())
+    private suspend fun fetch(captures: List<Capture>, queueStatus: (Boolean) -> Unit): Boolean {
+        var missing = overWifi(captures, captures.flatMap { c -> c.wanted.map { it.id } }.toSet(), queueStatus)
         repeat(ROUNDS - 1) {
             if (missing.isEmpty()) return true
             withTimeoutOrNull(GONE_MILLIS) { connection.state.first { it.link == LinkState.READY } } ?: return false
@@ -419,7 +421,7 @@ open class ImportEngine(
             val asked = left.flatMap { c -> c.wanted.map { it.id } }.toSet() intersect missing
             say("${asked.size} files did not come: asking for them again")
             missing = try {
-                overWifi(left, asked)
+                overWifi(left, asked, queueStatus, retry = true)
             } catch (unavailable: WifiUnavailable) {
                 say("${unavailable.message}: the rest waits for the next import")
                 return false
@@ -430,7 +432,8 @@ open class ImportEngine(
     }
 
     /** Brings [assets], which are of [captures]; gives the ones that did not come. */
-    private suspend fun overWifi(captures: List<Capture>, assets: Set<String>): Set<String> {
+    private suspend fun overWifi(captures: List<Capture>, assets: Set<String>, queueStatus: (Boolean) -> Unit, retry: Boolean = false): Set<String> {
+        queueStatus(false)
         val target = connection.state.value.target ?: throw WifiUnavailable("no glasses connected")
         val bundle = store.load(target.serial) ?: throw WifiUnavailable("these glasses have no key on this phone")
         val path = network.open(::say)
@@ -446,7 +449,7 @@ open class ImportEngine(
                     requestCapture(link, capture.handle, LINK_WIFI)
                 }
             }
-            return receive(GlassesTarget(link, target.serial), bundle)
+            return receive(GlassesTarget(link, target.serial), bundle, queueStatus, if (retry) captures else emptyList())
         } finally {
             awaited = emptySet()
             // Even when cancelled: a network left up or a session left paused would block the next import.
@@ -462,7 +465,7 @@ open class ImportEngine(
     }
 
     /** One session over Wi-Fi, held until airship has been quiet for a while. Gives what is still awaited. */
-    private suspend fun receive(target: GlassesTarget, bundle: IdentityBundle): Set<String> = coroutineScope {
+    private suspend fun receive(target: GlassesTarget, bundle: IdentityBundle, queueStatus: (Boolean) -> Unit, retryCaptures: List<Capture>): Set<String> = coroutineScope {
         val host = hosts.create(target, bundle)
         val ready = CompletableDeferred<Boolean>()
         var lost = false
@@ -475,6 +478,12 @@ open class ImportEngine(
                         LinkState.READY -> ready.complete(true)
                         LinkState.LOST, LinkState.DISCONNECTED -> if (ready.isCompleted) lost = true
                         else -> Unit
+                    }
+                    is ServiceData -> if (event.serviceId == SVC_MEDIA) {
+                        when (event.messageType) {
+                            MT_ASSET_GONE -> say("Wi-Fi: glasses could not supply a requested asset")
+                            MT_ASSET_OK -> say("Wi-Fi: glasses acknowledged an asset request")
+                        }
                     }
                     is ProtocolError -> _notes.tryEmit("Wi-Fi: ${event.detail}")
                     else -> Unit
@@ -491,6 +500,8 @@ open class ImportEngine(
             val readyAt = now()
             val expecting = awaited.isNotEmpty()
             var busyAt = readyAt
+            var directAt = readyAt
+            var triedDirect = false
             while (!lost) {
                 delay(250)
                 val idle = receiver.transfers.value.isEmpty()
@@ -498,12 +509,41 @@ open class ImportEngine(
                 // Done once every named file is saved or the glasses report an empty queue.
                 if (idle && expecting && awaited.isEmpty()) break
                 if (idle && !expecting && receiver.queueEmptyAt > readyAt) break
+                // Whole-capture requeues can return only posters. Once the retry drains,
+                // request outstanding files on the live Wi-Fi session, even if flags are stale.
+                if (!triedDirect && retryCaptures.isNotEmpty() && idle &&
+                    receiver.queueEmptyAt > readyAt && receiver.queueEmptyAt >= busyAt && awaited.isNotEmpty()
+                ) {
+                    triedDirect = true
+                    directAt = now()
+                    val pending = awaited
+                    val requests = retryCaptures.flatMap { c ->
+                        c.wanted.filter { it.id in pending }.map { c.handle to it }
+                    }.distinctBy { it.second.id }
+                    val mains = retryCaptures.mapNotNull { it.main?.id }.toSet()
+                    val originals = requests.filter { it.second.id in mains }
+                    say("Wi-Fi: requesting ${requests.size} files directly, ${originals.size} originals, " +
+                        "${originals.count { it.second.delivered }} already marked delivered")
+                    host.submit { link ->
+                        for ((handle, asset) in requests.sortedByDescending { it.second.id in mains }) {
+                            if (asset.id in awaited) requestAsset(link, handle, asset.id)
+                        }
+                    }
+                    continue
+                }
                 // Some glasses say so every few seconds, which is not a sign that more is coming.
-                if (idle && receiver.queueEmptyAt - busyAt > IDLE_MILLIS) break
-                val quiet = now() - maxOf(receiver.lastActivity, readyAt)
+                if (idle && receiver.queueEmptyAt - maxOf(busyAt, directAt) > IDLE_MILLIS) break
+                val quiet = now() - maxOf(receiver.lastActivity, directAt)
                 if (quiet > IDLE_MILLIS || now() - readyAt > MAX_MILLIS) break
             }
-            say(if (lost) "The Wi-Fi link dropped" else "Done over Wi-Fi")
+            val empty = !lost && receiver.transfers.value.isEmpty() && receiver.queueEmptyAt > readyAt &&
+                receiver.queueEmptyAt >= busyAt && awaited.isNotEmpty()
+            queueStatus(empty)
+            say(when {
+                lost -> "The Wi-Fi link dropped"
+                empty -> "Wi-Fi queue empty with ${awaited.size} requested files outstanding"
+                else -> "Done over Wi-Fi"
+            })
             awaited
         } finally {
             host.stop()
@@ -566,7 +606,7 @@ open class ImportEngine(
                 if (reason.contains("No such capture")) gone(handle)
                 else say("The glasses kept ${handle.take(8)}: ${reason.ifEmpty { "no reason given" }}")
             }
-            MT_ASSET_GONE -> say("The glasses could not send a preview")
+            MT_ASSET_GONE -> say("The glasses could not send a requested asset")
             MT_LINK_CHANGE_OK -> say("The glasses queued ${data.payload.decodeToString().take(8)}")
             MT_CAPTURE_GONE -> say("The glasses no longer have that capture")
             else -> if (data.messageType >= 0x8000) say("The glasses refused the request (0x%04x)".fmt(data.messageType))

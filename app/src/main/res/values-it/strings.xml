@@ -161,6 +161,7 @@
     <string name="import_problem_wifi_off">Il Wi-Fi è spento</string>
     <string name="import_problem_not_allowed">Dispositivi nelle vicinanze non consentiti</string>
     <string name="import_problem_failed">Importazione non riuscita</string>
+    <string name="import_problem_queue_empty">Alcuni originali non sono arrivati. Controlla il primo dispositivo usato per importarli e il cestino della galleria.</string>
     <string name="import_problem_cut_off">Gli occhiali si sono disconnessi</string>
     <string name="import_problem_damaged">Alcuni file sono arrivati danneggiati</string>
     <string name="import_problem_not_saved">Impossibile salvare sul telefono</string>

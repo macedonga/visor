@@ -264,7 +264,7 @@ class PhoneGroup(private val context: Context, private val note: (String) -> Uni
         var answered = false
         for (attempt in 0 until ATTEMPTS) {
             channel?.close()
-            val ch = m.initialize(context, p2pLooper) { note("Wi-Fi Direct: Android dropped the channel") }
+            val ch = m.initialize(context, p2pLooper) { note("Wi-Fi Direct: channel disconnected") }
                 ?: throw WifiUnavailable("Wi-Fi Direct would not start")
             channel = ch
             val state = withTimeoutOrNull(P2P_MILLIS) { suspendCancellableCoroutine { cont -> m.requestP2pState(ch) { cont.resume(it) } } }
