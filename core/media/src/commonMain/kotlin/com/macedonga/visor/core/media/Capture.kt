@@ -76,6 +76,19 @@ data class Capture(
     /** The small JPEG the glasses make of every capture: a photo's thumbnail, a video's poster. */
     val preview: Asset? get() = stills.firstOrNull()
 
+    // Gen 1 can list several zero-sized stills. The JPEG pushed over Bluetooth
+    // may be a different still from the one guessed by size.
+    fun <T : Any> cachedPreview(files: Map<String, T>): T? =
+        preview?.let { files[it.id] } ?: assets.firstNotNullOfOrNull {
+            if (it.kind == KIND_STILL) files[it.id] else null
+        } ?: files[handle]
+
+    // A zero-size list gives no reliable ordering. Keep the guessed main ID as the
+    // transfer slot, but allow another full still from this capture to fill it.
+    internal val ambiguousStill: Boolean get() = unsized && still != null
+
+    internal fun stillCandidates() = assets.filter { it.kind == KIND_STILL }
+
     /** The main asset has not gone to any phone yet. */
     val isNew: Boolean get() = main?.delivered == false
 

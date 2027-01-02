@@ -85,7 +85,13 @@ class GalleryViewModel @Inject constructor(
 
     override val pictures = object : GalleryPictures {
         override fun cachedThumb(item: GalleryItem) = Images.cached(Images.thumbKey(item))
-        override suspend fun thumb(item: GalleryItem, preview: String?) = Images.thumb(context, item, preview?.let(::File))
+        override suspend fun thumb(item: GalleryItem, preview: String?): ImageBitmap? {
+            val capture = item.capture
+            if (preview == null && capture != null && item.phone != null && item.kept != null) {
+                withContext(Dispatchers.IO) { media.ensurePreview(capture) }
+            }
+            return Images.thumb(context, item, preview?.let(::File))
+        }
         override fun cachedPicture(item: GalleryItem, maxSide: Int) = Images.cached(Images.pictureKey(item, maxSide))
         override suspend fun picture(item: GalleryItem, maxSide: Int) = Images.picture(context, item, maxSide)
     }

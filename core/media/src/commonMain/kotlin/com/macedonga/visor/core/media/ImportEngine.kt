@@ -152,6 +152,7 @@ open class ImportEngine(
         override fun say(text: String) = this@ImportEngine.say(text)
 
         override fun saved(handle: String) {
+            captures.value.firstOrNull { it.handle == handle }?.let { shelf.clearHeld(it); ensurePreview(it) }
             _saved.update { it + 1 }
             _imported.tryEmit(handle)
             _inFlight.update { it - handle }
@@ -170,7 +171,7 @@ open class ImportEngine(
     }
 
     private val _previews = MutableStateFlow(
-        previewDir.children().associateBy { it.getName().substringBeforeLast('.') },
+        previewDir.children().filter { it.getName().endsWith(".jpg") && it.length() > 0 }.associateBy { it.getName().substringBeforeLast('.') },
     )
 
     /** Preview JPEGs on this phone, by asset id. */
@@ -247,7 +248,7 @@ open class ImportEngine(
     /** Ask over Bluetooth for every preview this phone does not have yet. */
     private fun fetchPreviews() {
         val missing = captures.value.mapNotNull { c -> c.preview?.let { c.handle to it.id } }
-            .filter { (_, id) -> id !in _previews.value && previewsAsked.add(id) }
+            .filter { (_, id) -> _previews.value[id]?.exists() != true && previewsAsked.add(id) }
         if (missing.isEmpty()) return
         connection.submit { link -> for ((handle, id) in missing) requestAsset(link, handle, id) }
         say("Asked the glasses for ${missing.size} previews")
@@ -297,8 +298,13 @@ open class ImportEngine(
     /** The glasses no longer have [handle]: it leaves the list, and its preview this phone. */
     private fun gone(handle: String) {
         val capture = _captures.value.firstOrNull { it.handle == handle } ?: return
+        shelf.clearHeld(capture)
         _captures.update { list -> list.filter { it.handle != handle } }
-        capture.preview?.let { p -> _previews.value[p.id]?.delete(); _previews.update { it - p.id } }
+        monitor.locked {
+            val ids = capture.assets.filter { it.kind == KIND_STILL }.map { it.id } + handle
+            ids.forEach { _previews.value[it]?.delete() }
+            _previews.update { it - ids }
+        }
     }
 
     /** After an "import all new", what was taken while it ran is imported too, each capture once. */
@@ -408,7 +414,15 @@ open class ImportEngine(
      * True when everything asked for came.
      */
     private suspend fun fetch(captures: List<Capture>): Boolean {
-        var missing = overWifi(captures, captures.flatMap { c -> c.wanted.map { it.id } }.toSet())
+        val requested = captures.flatMap { c -> c.wanted.map { it.id } }.toMutableSet()
+        for (capture in captures) {
+            if (capture.still != null && shelf.restoreStill(capture)) {
+                requested.remove(capture.still?.id)
+                say("Matched a held still to ${capture.handle.take(8)}")
+            }
+        }
+        if (requested.isEmpty()) return true
+        var missing = overWifi(captures, requested)
         repeat(ROUNDS - 1) {
             if (missing.isEmpty()) return true
             withTimeoutOrNull(GONE_MILLIS) { connection.state.first { it.link == LinkState.READY } } ?: return false
@@ -419,7 +433,7 @@ open class ImportEngine(
             val asked = left.flatMap { c -> c.wanted.map { it.id } }.toSet() intersect missing
             say("${asked.size} files did not come: asking for them again")
             missing = try {
-                overWifi(left, asked)
+                overWifi(left, asked, retry = true)
             } catch (unavailable: WifiUnavailable) {
                 say("${unavailable.message}: the rest waits for the next import")
                 return false
@@ -430,7 +444,7 @@ open class ImportEngine(
     }
 
     /** Brings [assets], which are of [captures]; gives the ones that did not come. */
-    private suspend fun overWifi(captures: List<Capture>, assets: Set<String>): Set<String> {
+    private suspend fun overWifi(captures: List<Capture>, assets: Set<String>, retry: Boolean = false): Set<String> {
         val target = connection.state.value.target ?: throw WifiUnavailable("no glasses connected")
         val bundle = store.load(target.serial) ?: throw WifiUnavailable("these glasses have no key on this phone")
         val path = network.open(::say)
@@ -443,6 +457,11 @@ open class ImportEngine(
                 for (capture in captures) {
                     // The capture request skips a delivered asset, so that one is asked for by itself.
                     for (asset in capture.wanted) if (asset.delivered && asset.id in assets) requestAsset(link, capture.handle, asset.id)
+                    if (retry && capture.ambiguousStill && capture.main?.id?.let { it in assets } == true) {
+                        for (still in capture.stillCandidates()) {
+                            if (still.id !in assets && still.id !in _previews.value) requestAsset(link, capture.handle, still.id)
+                        }
+                    }
                     requestCapture(link, capture.handle, LINK_WIFI)
                 }
             }
@@ -617,19 +636,37 @@ open class ImportEngine(
             }
             return
         }
+        var completed: String? = null
         try {
             val capture = captures.value.firstOrNull { c -> c.assets.any { it.id == received.offer.uuid } }
             val ext = extension(received.file)
             // Every capture's small JPEG is kept for the list, whatever else happens to the file.
             if (received.verified && ext == "jpg" && received.offer.size < PREVIEW_MAX_BYTES) {
                 keepPreview(received)
+                if (capture != null && capture.preview?.id != received.offer.uuid) {
+                    say("Saved alternate JPEG preview for ${capture.handle.take(8)}")
+                }
                 // A preview for a capture not in the list is one just taken.
                 if (capture == null && now() - lastAutoRefresh > 3_000) {
                     lastAutoRefresh = now()
                     refresh()
                 }
             }
-            val asked = capture?.takeIf { c -> c.wanted.any { it.id == received.offer.uuid } }
+            val id = received.offer.uuid
+            val still = capture?.takeIf { c -> c.ambiguousStill && c.stillCandidates().any { it.id == id } }
+            if (still != null) {
+                // The JPEG can arrive before import starts. It must never satisfy the main
+                // request, even if the capture list guessed its ID was the original.
+                if (still.handle !in _inFlight.value || !received.verified || ext != "heic") return
+                if (shelf.hasMain(still.handle) || !shelf.fullStill(received.file)) return
+                val slot = checkNotNull(still.main).id
+                shelf.take(still, slot, received.file)
+                completed = slot
+                markDelivered(still.handle, id)
+                say("Accepted full HEIC for ${still.handle.take(8)}")
+                return
+            }
+            val asked = capture?.takeIf { c -> c.wanted.any { it.id == id } }
             when {
                 // Asked for twice, it can come twice; the capture is whole and in the gallery already.
                 asked != null && asked.handle in shelf.kept.value && asked.handle !in _inFlight.value -> Unit
@@ -643,10 +680,14 @@ open class ImportEngine(
                 }
                 asked != null -> {
                     shelf.take(asked, received.offer.uuid, received.file)
+                    completed = id
                     markDelivered(asked.handle, received.offer.uuid)
                 }
                 capture != null -> Unit
-                // Not in the list: the full still is always HEIC and the video MP4, the thumbnail JPEG.
+                // Several HEICs can precede one listing while Bluetooth is paused.
+                ext == "heic" && onWifi && shelf.holdStill(id, received.file) ->
+                    say("Holding a still until its capture is listed")
+                // Outside an import, retain the existing standalone save path.
                 ext == "heic" || ext == "mp4" -> {
                     val where = shelf.saveLoose(received.file, video = ext == "mp4")
                     _saved.update { it + 1 }
@@ -658,7 +699,30 @@ open class ImportEngine(
             say("Could not save a file: ${error.message}")
         } finally {
             received.file.delete()
-            awaited = awaited - received.offer.uuid
+            completed?.let { awaited = awaited - it }
+        }
+    }
+
+    // Also used for older imports. A missing thumbnail must never fail a save.
+    @OptIn(ExperimentalUuidApi::class)
+    fun ensurePreview(capture: Capture) {
+        val id = capture.preview?.id ?: capture.handle
+        if (capture.cachedPreview(_previews.value)?.exists() == true || capture.handle !in shelf.kept.value) return
+        if (id.isBlank() || '/' in id || '\\' in id) return
+        val tmp = DiskFile(previewDir, "${Uuid.random()}.tmp")
+        try {
+            previewDir.mkdirs()
+            if (!shelf.makePreview(capture.handle, tmp)) return
+            monitor.locked {
+                if (captures.value.none { it.handle == capture.handle } || capture.cachedPreview(_previews.value)?.exists() == true) return@locked
+                val file = DiskFile(previewDir, "$id.jpg")
+                tmp.moveOver(file)
+                _previews.update { it + (id to file) }
+            }
+        } catch (_: Exception) {
+            say("Could not create a gallery preview")
+        } finally {
+            tmp.delete()
         }
     }
 

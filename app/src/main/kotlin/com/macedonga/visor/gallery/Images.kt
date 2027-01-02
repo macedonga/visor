@@ -7,6 +7,7 @@ import android.util.LruCache
 import android.util.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.macedonga.visor.core.media.orientGalleryHeic
 import java.io.File
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +25,10 @@ object Images {
     suspend fun thumb(context: Context, item: GalleryItem, preview: File?): ImageBitmap? = load(thumbKey(item)) {
         val phone = item.phone
         if (phone != null) {
-            context.contentResolver.loadThumbnail(Uri.parse(phone.uri), Size(THUMB_PX, THUMB_PX), null).asImageBitmap()
+            val uri = Uri.parse(phone.uri)
+            val thumb = context.contentResolver.loadThumbnail(uri, Size(THUMB_PX, THUMB_PX), null)
+            if (phone.name.endsWith(".heic", ignoreCase = true)) orientGalleryHeic(context.contentResolver, uri, thumb).asImageBitmap()
+            else thumb.asImageBitmap()
         } else {
             preview?.let { ImageDecoder.decodeBitmap(ImageDecoder.createSource(it)).asImageBitmap() }
         }
@@ -38,13 +42,15 @@ object Images {
             if (phone.video) {
                 context.contentResolver.loadThumbnail(uri, Size(maxSide, maxSide), null).asImageBitmap()
             } else {
-                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+                val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
                     val long = max(info.size.width, info.size.height)
                     if (long > maxSide) {
                         val scale = maxSide.toFloat() / long
                         decoder.setTargetSize((info.size.width * scale).toInt(), (info.size.height * scale).toInt())
                     }
-                }.asImageBitmap()
+                }
+                if (phone.name.endsWith(".heic", ignoreCase = true)) orientGalleryHeic(context.contentResolver, uri, bitmap).asImageBitmap()
+                else bitmap.asImageBitmap()
             }
         }
     }
